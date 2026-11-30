@@ -4684,6 +4684,11 @@ characterize_pair(p3retval *retval,
   /* BEGIN "EXPENSIVE" computations on _individual_ primers
      in the pair.  These have been postponed until
      this point in the interests of efficiency.
+
+     A primer that fails one of these checks and is not itself "must
+     use" (PRIMER_PICK_ANYWAY) makes the pair fail, also for
+     check_primers: must_use of the pair only overrides the
+     constraints on the pair.
   */
 
   /* ============================================================= */
@@ -4727,7 +4732,7 @@ characterize_pair(p3retval *retval,
 
     if (!OK_OR_MUST_USE(&retval->fwd.oligo[m])) {
       pair_expl->considered--;
-      if (!must_use) return PAIR_FAILED;
+      return PAIR_FAILED;
     }
   }
    /* Thermodynamic approach, fwd-primer */
@@ -4738,7 +4743,7 @@ characterize_pair(p3retval *retval,
       
       if (!OK_OR_MUST_USE(&retval->fwd.oligo[m])) {
          pair_expl->considered--;
-         if (!must_use) return PAIR_FAILED;
+         return PAIR_FAILED;
       }
    }   
    if (retval->fwd.oligo[m].hairpin_th == ALIGN_SCORE_UNDEF 
@@ -4747,7 +4752,7 @@ characterize_pair(p3retval *retval,
                           &retval->fwd.expl, thal_arg_to_use, s1);
       if (!OK_OR_MUST_USE(&retval->fwd.oligo[m])) {
          pair_expl->considered--;
-         if (!must_use) return PAIR_FAILED;
+         return PAIR_FAILED;
       }
    }
    
@@ -4759,7 +4764,7 @@ characterize_pair(p3retval *retval,
 
     if (!OK_OR_MUST_USE(&retval->rev.oligo[n])) {
       pair_expl->considered--;
-      if (!must_use) return PAIR_FAILED;
+      return PAIR_FAILED;
     }
   }
    /* Thermodynamic approach */
@@ -4769,7 +4774,7 @@ characterize_pair(p3retval *retval,
       
       if (!OK_OR_MUST_USE(&retval->rev.oligo[n])) {
          pair_expl->considered--;
-         if (!must_use) return PAIR_FAILED;
+         return PAIR_FAILED;
       }  
    }
    if (retval->rev.oligo[n].hairpin_th == ALIGN_SCORE_UNDEF && pa->thermodynamic_oligo_alignment==1) {
@@ -4777,7 +4782,7 @@ characterize_pair(p3retval *retval,
                     &retval->rev.expl, thal_arg_to_use, s2_rev);
       if (!OK_OR_MUST_USE(&retval->rev.oligo[n])) {
          pair_expl->considered--;
-         if (!must_use) return PAIR_FAILED;
+         return PAIR_FAILED;
       }
    }
    
@@ -4815,7 +4820,7 @@ characterize_pair(p3retval *retval,
   }
   if (newly_checked && !OK_OR_MUST_USE(&retval->fwd.oligo[m])) {
     pair_expl->considered--;
-    if (!must_use) return PAIR_FAILED;
+    return PAIR_FAILED;
   }
 
   newly_checked = 0;
@@ -4836,7 +4841,7 @@ characterize_pair(p3retval *retval,
   }
   if (newly_checked && !OK_OR_MUST_USE(&retval->rev.oligo[n])) {
     pair_expl->considered--;
-    if (!must_use) return PAIR_FAILED;
+    return PAIR_FAILED;
   }
    
   /* End of mispriming of _individual_ primers to template and
@@ -4961,7 +4966,9 @@ characterize_pair(p3retval *retval,
    */
   if (pa->thermodynamic_oligo_alignment==0 && (compl_end = align(s2_rev, s1_rev, dpal_arg_to_use->end))
       > ppair->compl_end) {
-    if (compl_end > pa->pair_compl_end) {
+    /* A pair that is used anyway was already counted above. */
+    if (compl_end > pa->pair_compl_end
+        && ppair->compl_end <= pa->pair_compl_end) {
       if (update_stats) { pair_expl->compl_end++; }
       if (!must_use) return PAIR_FAILED;
     }

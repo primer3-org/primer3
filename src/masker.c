@@ -917,7 +917,12 @@ read_and_mask_sequence (input_sequence *input_seq, output_sequence *output_seq, 
         break;
       }
       if (c == 10 || c == 13) {
-        empty_buffer (output_seq, mp, mbuffer, FLUSH_ALL, parse_err);
+        /* wi == ri means a full buffer once a character was added */
+        if (!init_round && mbuffer->wi == mbuffer->ri) {
+          empty_buffer (output_seq, mp, mbuffer, FLUSH_FULL_BUFFER, parse_err);
+        } else {
+          empty_buffer (output_seq, mp, mbuffer, FLUSH_ALL, parse_err);
+        }
         write_header_to_output (output_seq, header, mp, parse_err);
         initialize_masking_buffer (mbuffer, word_length + mp->nucl_masked_in_3p_direction);
         init_round = 1;
@@ -980,7 +985,12 @@ read_and_mask_sequence (input_sequence *input_seq, output_sequence *output_seq, 
     }
   }
   
-  empty_buffer (output_seq, mp, mbuffer, FLUSH_ALL, parse_err);
+  /* wi == ri means a full buffer once a character was added */
+  if (!init_round && mbuffer->wi == mbuffer->ri) {
+    empty_buffer (output_seq, mp, mbuffer, FLUSH_FULL_BUFFER, parse_err);
+  } else {
+    empty_buffer (output_seq, mp, mbuffer, FLUSH_ALL, parse_err);
+  }
   delete_masking_buffer (mbuffer);
   free (header);
   return;

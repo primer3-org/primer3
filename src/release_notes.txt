@@ -125,6 +125,22 @@ changes results that use parameters from
 PRIMER_THERMODYNAMIC_PARAMETERS_PATH, because the initiation and R are
 not read from the parameter files.
 
+The entropy bonuses of the hairpin tetraloops (tetraloop.ds) were 1000
+times too large, for example 1610 instead of 1.61 cal/(mol K). They had
+been calculated correctly from the dG37 and dH values in the
+Supplemental Material of SantaLucia and Hicks (2004), but were then
+converted with the factor of the enthalpy file (kcal to cal). The error
+was in all releases since 2.2.0, when thal was added. 44 of the 77
+tetraloops were affected: all 38 with an A-T or T-A closing pair, among
+them the GNRA loops, and CAAAAG, CCTTGG, CGGGGG, GAAAAC, GCTTGC and
+GGGGGC. With the wrong values the closing base pair of such a loop was
+never formed, so these hairpins were missed or calculated much too low:
+GCGCTGAAAAGCGC was 65.2 C and is now 87.3 C, while the same stem with
+the loop CGAAAG was and is 88.3 C. Parameter directories copied from
+an older release and loaded with PRIMER_THERMODYNAMIC_PARAMETERS_PATH
+or ntthal -path still contain the wrong values; replace their 
+tetraloop.ds.
+
 Minor fixes:
 1. Compiler complains were fixed.
 
