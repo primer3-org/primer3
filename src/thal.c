@@ -100,22 +100,23 @@ struct tracer {
 //Functions for dimer calculation
 //=====================================================================================
  /* calc-s thermod values into dynamic progr table (dimer) */
-static void fillMatrix_dimer(int maxLoop, struct dpt_entry **dpt, double RC,
+static void fillMatrix_dimer(int maxLoop, struct dpt_entry **dpt, double salt_S,
                                  const unsigned char *numSeq1, const unsigned char *numSeq2, int oligo1_len,
                                  int oligo2_len, thal_results* o);
 static void calc_bulge_internal_dimer(int ii, int jj, int i, int j, double* EntropyEnthalpy,
-                                 const struct dpt_entry* const *dpt, const unsigned char *numSeq1, const unsigned char *numSeq2);
+                                 const struct dpt_entry* const *dpt, double salt_S,
+                                 const unsigned char *numSeq1, const unsigned char *numSeq2);
 static void traceback_dimer(int i, int j, int* ps1, int* ps2, const struct dpt_entry* const *dpt);
 /* calculate terminal entropy S and terminal enthalpy H starting reading from 5'end */
-static void LSH(int i, int j, double* EntropyEnthalpy, double RC,
+static void LSH(int i, int j, double* EntropyEnthalpy,
                const unsigned char *numSeq1, const unsigned char *numSeq2);
 
 //=====================================================================================
 //Functions for dimer and hairpin calculation
 //=====================================================================================
 /* calculate terminal entropy S and terminal enthalpy H starting reading from 3'end */
-static void RSH(int i, int j, double* EntropyEnthalpy, double RC, double dplx_init_S,
-               double dplx_init_H, const unsigned char *numSeq1, const unsigned char *numSeq2);
+static void RSH(int i, int j, double* EntropyEnthalpy,
+               const unsigned char *numSeq1, const unsigned char *numSeq2);
 
 //=====================================================================================
 //Functions for hairpin calculation
@@ -123,26 +124,25 @@ static void RSH(int i, int j, double* EntropyEnthalpy, double RC, double dplx_in
 static void initMatrix_monomer(struct dpt_entry **dpt, const unsigned char *numSeq1,
                               int oligo1_len); /* initiates thermodynamic parameter tables of entropy and enthalpy for monomer */
  /* calcs thermod values into dynamic progr table (monomer) */
-static void fillMatrix_monomer(int maxLoop, struct dpt_entry **dpt, double RC, const unsigned char *numSeq1,
-                              int oligo1_len, thal_results* o);
+static void fillMatrix_monomer(int maxLoop, struct dpt_entry **dpt, double salt_S,
+                              const unsigned char *numSeq1, int oligo1_len, thal_results* o);
 static void calc_bulge_internal_monomer(int ii, int jj, int i, int j, double* EntropyEnthalpy, int traceback, int maxLoop,
-                                    const struct dpt_entry* const *dpt, double RC,
+                                    const struct dpt_entry* const *dpt, double salt_S,
                                     const unsigned char *numSeq1);
-static void calc_terminal_bp(double temp, const struct dpt_entry* const *dpt, double *send5, double *hend5,
+static void calc_terminal_bp(const struct dpt_entry* const *dpt, double *send5, double *hend5,
                               double RC, const unsigned char *numSeq1, int oligo1_len);
 /* (S, H) for one of the four exterior-loop attachment patterns
    END5_1..END5_4; shared between calc_terminal_bp and traceback_monomer */
-static double end5_candidate(int variant, int i, int k, double RC,
-                             const struct dpt_entry* const *dpt,
-                             const unsigned char *numSeq1,
-                             const double *hend5, const double *send5,
-                             double *EntropyEnthalpy);
+static void end5_candidate(int variant, int i, int k,
+                           const struct dpt_entry* const *dpt,
+                           const unsigned char *numSeq1,
+                           double *EntropyEnthalpy);
 /* finds monomer structure that has maximum Tm */
 static void calc_hairpin(int i, int j, double* EntropyEnthalpy, const struct dpt_entry* const *dpt,
-                        double RC, const unsigned char *numSeq1, int oligo1_len);
+                        const unsigned char *numSeq1, int oligo1_len);
 static void push(struct tracer**, int, int, int, jmp_buf, thal_results*); /* to add elements to struct */
 static void traceback_monomer(int*, int, const struct dpt_entry* const *dpt, double *send5, double *hend5, double RC,
-                              const unsigned char *numSeq1, int oligo1_len, jmp_buf, thal_results*);
+                              double salt_S, const unsigned char *numSeq1, int oligo1_len, jmp_buf, thal_results*);
 
 /* drawDimer / drawHairpin are declared in thal_internal.h (defined in thal_draw.c) */
 
@@ -273,12 +273,17 @@ thal(const unsigned char *oligo_f,
 
    if (a->type==4) { /* calculate structure of monomer */
       double mh, ms;
+      /* The salt correction of the entropy is part of the DP: every base
+         pair after the first one of a stem gets it. So the structure is
+         chosen for the given salt conditions and ms needs no correction
+         afterwards. */
+      double salt_S = saltCorrectS(a->mv, a->dv, a->dntp);
       double *hend5 = (double*) safe_malloc((oligo1_len + 1) * sizeof(double), _jmp_buf, o);
       double *send5 = (double*) safe_malloc((oligo1_len + 1) * sizeof(double), _jmp_buf, o);
       int *bp = (int*) safe_calloc(oligo1_len, sizeof(int), _jmp_buf, o);
       initMatrix_monomer(dpt, numSeq1, oligo1_len);
-      fillMatrix_monomer(a->maxLoop, dpt, RC, numSeq1, oligo1_len, o);
-      calc_terminal_bp(a->temp, (const struct dpt_entry **)dpt, send5, hend5, RC, numSeq1, oligo1_len);
+      fillMatrix_monomer(a->maxLoop, dpt, salt_S, numSeq1, oligo1_len, o);
+      calc_terminal_bp((const struct dpt_entry **)dpt, send5, hend5, RC, numSeq1, oligo1_len);
       send5_dump(send5, hend5, oligo1_len, "after calc_terminal_bp");
       mh = hend5[oligo1_len];
       ms = send5[oligo1_len];
@@ -287,9 +292,9 @@ thal(const unsigned char *oligo_f,
       o->align_end_2 = -1;
       for (int i = 0; i < oligo1_len; ++i) bp[i] = 0;
       if(isFinite(mh)) {
-        traceback_monomer(bp, a->maxLoop, (const struct dpt_entry **) dpt, send5, hend5, RC, numSeq1, oligo1_len, _jmp_buf, o);
+        traceback_monomer(bp, a->maxLoop, (const struct dpt_entry **) dpt, send5, hend5, RC, salt_S, numSeq1, oligo1_len, _jmp_buf, o);
         /* traceback for unimolecular structure */
-        o->sec_struct=drawHairpin(bp, mh, ms, mode,a->temp, oligo1, oligo2, saltCorrectS(a->mv,a->dv,a->dntp), oligo1_len, oligo2_len, _jmp_buf, o); /* if mode=THL_FAST or THL_DEBUG_F then return after printing basic therm data */
+        o->sec_struct=drawHairpin(bp, mh, ms, mode,a->temp, oligo1, oligo2, oligo1_len, oligo2_len, _jmp_buf, o); /* if mode=THL_FAST or THL_DEBUG_F then return after printing basic therm data */
       } else if((mode != THL_FAST) && (mode != THL_DEBUG_F) && (mode != THL_STRUCT)) {
         fputs("No secondary structure could be calculated\n",stderr);
       }
@@ -312,9 +317,14 @@ thal(const unsigned char *oligo_f,
       double SH[2];
       int i, j;
       int *ps1, *ps2;
+      /* As for the hairpin, the salt correction of the entropy is part of
+         the DP: every base pair after the first one gets it. So the
+         structure with the lowest free energy is chosen for the given
+         salt conditions and o->ds needs no correction afterwards. */
+      double salt_S = saltCorrectS(a->mv, a->dv, a->dntp);
       ps1 = (int*) safe_calloc(oligo1_len, sizeof(int), _jmp_buf, o);
       ps2 = (int*) safe_calloc(oligo2_len, sizeof(int), _jmp_buf, o);
-      fillMatrix_dimer(a->maxLoop, dpt, RC, numSeq1, numSeq2, oligo1_len, oligo2_len, o);
+      fillMatrix_dimer(a->maxLoop, dpt, salt_S, numSeq1, numSeq2, oligo1_len, oligo2_len, o);
       /* calculate terminal basepairs */
       bestI = bestJ = 1; 
       G1 = bestG = _INFINITY;
@@ -327,7 +337,7 @@ thal(const unsigned char *oligo_f,
       for (; i <= oligo1_len; i++) {
          for (j = 1; j <= oligo2_len; j++) {
             if(is_complement[numSeq1[i]][numSeq2[j]]){
-               RSH(i, j, SH, RC, dplx_init_S_dimer, dplx_init_H_dimer, numSeq1, numSeq2);
+               RSH(i, j, SH, numSeq1, numSeq2);
                G1 = (dpt[i][j].h+ SH[1] + dplx_init_H_dimer) - TEMP_KELVIN*(dpt[i][j].s + SH[0] + dplx_init_S_dimer);  
                if(G1<bestG){
                   bestG = G1;
@@ -341,15 +351,10 @@ thal(const unsigned char *oligo_f,
       /* tracebacking; bestG stays infinite if no terminal pair was
          found (for END1/END2: none with the required 3' end) */
       if(isFinite(bestG)){
-         RSH(bestI, bestJ, SH, RC, dplx_init_S_dimer, dplx_init_H_dimer, numSeq1, numSeq2);
+         RSH(bestI, bestJ, SH, numSeq1, numSeq2);
          traceback_dimer(bestI, bestJ, ps1, ps2, (const struct dpt_entry **)dpt);
-         int N=0;
-         for(i=0;i<oligo1_len;i++)
-            if(ps1[i]>0) ++N;
-         N--;
          o->dh = dpt[bestI][bestJ].h+ SH[1] + dplx_init_H_dimer;
          o->ds = (dpt[bestI][bestJ].s + SH[0] + dplx_init_S_dimer) + sym_dS;
-         o->ds = o->ds + (N * saltCorrectS(a->mv,a->dv,a->dntp));
          o->dg = (o->dh) - (a->temp * o->ds);
          o->temp = ((o->dh) / (o->ds + RC)) - ABSOLUTE_ZERO;
          o->align_end_1=bestI;
@@ -379,7 +384,7 @@ thal(const unsigned char *oligo_f,
 //Functions for dimer calculation
 //=====================================================================================
 
-static void fillMatrix_dimer(int maxLoop, struct dpt_entry **dpt, double RC,
+static void fillMatrix_dimer(int maxLoop, struct dpt_entry **dpt, double salt_S,
                                  const unsigned char *numSeq1, const unsigned char *numSeq2, int oligo1_len,
                                  int oligo2_len, thal_results* o)
 {
@@ -396,16 +401,17 @@ static void fillMatrix_dimer(int maxLoop, struct dpt_entry **dpt, double RC,
             dpt[i][j].h = _INFINITY;
             dpt[i][j].s = -1.0;
          } else {
-            LSH(i, j, SH, RC, numSeq1, numSeq2);
+            LSH(i, j, SH, numSeq1, numSeq2);
             dpt[i][j].s = SH[0];
             dpt[i][j].h = SH[1];
             if (i > 1 && j > 1){
-               RSH(i, j, SH, RC, dplx_init_S_dimer, dplx_init_H_dimer, numSeq1, numSeq2);
+               RSH(i, j, SH, numSeq1, numSeq2);
                saved_RSH[0] = SH[0];
                saved_RSH[1] = SH[1];
 
                if(is_complement[numSeq1[i-1]][numSeq2[j-1]]){
-                  dpt[i][j].s = dpt[i-1][j-1].s + stackEntropies[numSeq1[i-1]][numSeq1[i]][numSeq2[j-1]][numSeq2[j]];
+                  /* salt_S: the pair (i,j) is one more base pair of the duplex */
+                  dpt[i][j].s = dpt[i-1][j-1].s + stackEntropies[numSeq1[i-1]][numSeq1[i]][numSeq2[j-1]][numSeq2[j]] + salt_S;
                   dpt[i][j].h = dpt[i-1][j-1].h + stackEnthalpies[numSeq1[i-1]][numSeq1[i]][numSeq2[j-1]][numSeq2[j]];
                   dpt[i][j].tb_i = i-1;
                   dpt[i][j].tb_j = j-1;
@@ -420,7 +426,7 @@ static void fillMatrix_dimer(int maxLoop, struct dpt_entry **dpt, double RC,
                   }
                   for (; ii > 0 && jj < j; --ii, ++jj) {
                      if(is_complement[numSeq1[ii]][numSeq2[jj]]){
-                        calc_bulge_internal_dimer(ii, jj, i, j, SH, (const struct dpt_entry **)dpt, numSeq1, numSeq2);
+                        calc_bulge_internal_dimer(ii, jj, i, j, SH, (const struct dpt_entry **)dpt, salt_S, numSeq1, numSeq2);
                         newG = SH[1]+saved_RSH[1] -TEMP_KELVIN*(SH[0]+saved_RSH[0]);
                         if(newG < bestG ) {
                            bestG = newG;
@@ -449,7 +455,7 @@ static void fillMatrix_dimer(int maxLoop, struct dpt_entry **dpt, double RC,
 
 static void 
 calc_bulge_internal_dimer(int i, int j, int ii, int jj, double* EntropyEnthalpy,
-                        const struct dpt_entry* const *dpt,
+                        const struct dpt_entry* const *dpt, double salt_S,
                         const unsigned char *numSeq1, const unsigned char *numSeq2)
 {
    int loopSize1, loopSize2, loopSize;
@@ -490,7 +496,8 @@ calc_bulge_internal_dimer(int i, int j, int ii, int jj, double* EntropyEnthalpy,
              (ILAS * abs(loopSize1 - loopSize2));
       }
    }
-   EntropyEnthalpy[0] = S + dpt[i][j].s;
+   /* salt_S: the pair (ii,jj) is one more base pair of the duplex */
+   EntropyEnthalpy[0] = S + dpt[i][j].s + salt_S;
    EntropyEnthalpy[1] = H + dpt[i][j].h;
    return;
 }
@@ -519,19 +526,24 @@ traceback_dimer(int i, int j, int* ps1, int* ps2, const struct dpt_entry* const 
 }
 
 static void 
-LSH(int i, int j, double* EntropyEnthalpy, double RC, const unsigned char *numSeq1, const unsigned char *numSeq2)
+LSH(int i, int j, double* EntropyEnthalpy, const unsigned char *numSeq1, const unsigned char *numSeq2)
 {
-   double S1, H1, T1, G1;
-   double S2, H2, T2, G2;
-   S1 = S2 = -1.0;
-   H1 = H2 = -_INFINITY;
-   T1 = T2 = -_INFINITY;
+   double S1, H1, G1;
+   double S2, H2, G2;
+   double S3, H3, S5, H5;
 
+   /* A helix end gets at most one end term: the terminal mismatch or one
+      dangling end, as in end5_candidate() for hairpins. The variants are
+      compared by their free energy at 37 C, as the rest of the dimer DP
+      does. All of them include the AT penalty of the terminal pair. */
+
+   /* Terminal mismatch */
    S1 = atpS[numSeq1[i]][numSeq2[j]] + tstack2Entropies[numSeq2[j]][numSeq2[j-1]][numSeq1[i]][numSeq1[i-1]];
    H1 = atpH[numSeq1[i]][numSeq2[j]] + tstack2Enthalpies[numSeq2[j]][numSeq2[j-1]][numSeq1[i]][numSeq1[i-1]];
    G1 = H1 - TEMP_KELVIN*S1;
-   
-   if(!is_complement[numSeq1[i-1]][numSeq2[j-1]]){ 
+
+   if(!is_complement[numSeq1[i-1]][numSeq2[j-1]]){
+      /* Dangling end */
       S2 = atpS[numSeq1[i]][numSeq2[j]];
       H2 = atpH[numSeq1[i]][numSeq2[j]];
       if ((numSeq1[i-1] == 4)){
@@ -541,38 +553,41 @@ LSH(int i, int j, double* EntropyEnthalpy, double RC, const unsigned char *numSe
          S2 += dangleEntropies5[numSeq2[j]][numSeq1[i]][numSeq1[i - 1]];
          H2 += dangleEnthalpies5[numSeq2[j]][numSeq1[i]][numSeq1[i - 1]];
       } else {
-         S2 += dangleEntropies3[numSeq2[j]][numSeq2[j - 1]][numSeq1[i]] +
-               dangleEntropies5[numSeq2[j]][numSeq1[i]][numSeq1[i - 1]];
-         H2 += dangleEnthalpies3[numSeq2[j]][numSeq2[j - 1]][numSeq1[i]] +
-               dangleEnthalpies5[numSeq2[j]][numSeq1[i]][numSeq1[i - 1]];
+         /* Both strands go on: only the more stable of the two dangling
+            ends counts, not their sum */
+         S3 = dangleEntropies3[numSeq2[j]][numSeq2[j - 1]][numSeq1[i]];
+         H3 = dangleEnthalpies3[numSeq2[j]][numSeq2[j - 1]][numSeq1[i]];
+         S5 = dangleEntropies5[numSeq2[j]][numSeq1[i]][numSeq1[i - 1]];
+         H5 = dangleEnthalpies5[numSeq2[j]][numSeq1[i]][numSeq1[i - 1]];
+         if (H3 - TEMP_KELVIN*S3 < H5 - TEMP_KELVIN*S5) {
+            S2 += S3;
+            H2 += H3;
+         } else {
+            S2 += S5;
+            H2 += H5;
+         }
       }
       G2 = H2 - TEMP_KELVIN*S2;
-      T2 = (H2 + dplx_init_H_dimer) / (S2 + dplx_init_S_dimer + RC);
-      if(G1<0) {
-         T1 = (H1 + dplx_init_H_dimer) / (S1 + dplx_init_S_dimer + RC);
-         if(T1 < T2  && G2<0) {
-            S1 = S2;
-            H1 = H2;
-            T1 = T2;
-         }
-      } else if(G2<0) {
+      if (G2 < G1) {
          S1 = S2;
          H1 = H2;
-         T1 = T2;
+         G1 = G2;
       }
+   } else {
+      /* Complementary neighbors would pair: no end term */
+      G1 = _INFINITY;
    }
-   
+
+   /* No end term: an end term counts only if it stabilizes at 37 C */
    S2 = atpS[numSeq1[i]][numSeq2[j]];
    H2 = atpH[numSeq1[i]][numSeq2[j]];
-   T2 = (H2 + dplx_init_H_dimer) / (S2 + dplx_init_S_dimer + RC);
-   G1 = H1 -TEMP_KELVIN*S1;   
-   G2 = H2 -TEMP_KELVIN*S2;
-   if(T1 < T2) {
-      EntropyEnthalpy[0] = S2;
-      EntropyEnthalpy[1] = H2;
-   } else {
+   G2 = H2 - TEMP_KELVIN*S2;
+   if (G1 < G2) {
       EntropyEnthalpy[0] = S1;
       EntropyEnthalpy[1] = H1;
+   } else {
+      EntropyEnthalpy[0] = S2;
+      EntropyEnthalpy[1] = H2;
    }
    return;
 }
@@ -582,69 +597,71 @@ LSH(int i, int j, double* EntropyEnthalpy, double RC, const unsigned char *numSe
 //=====================================================================================
 
 static void 
-RSH(int i, int j, double* EntropyEnthalpy, double RC, double dplx_init_S, double dplx_init_H, const unsigned char *numSeq1, const unsigned char *numSeq2)
+RSH(int i, int j, double* EntropyEnthalpy, const unsigned char *numSeq1, const unsigned char *numSeq2)
 {
-   double G1, G2;
-   double S1, S2;
-   double H1, H2;
-   double T1, T2;
-   S1 = S2 = -1.0;
-   H1 = H2 = _INFINITY;
-   T1 = T2 = -_INFINITY;
+   double S1, H1, G1;
+   double S2, H2, G2;
+   double S3, H3, S5, H5;
    if (is_complement[numSeq1[i]][numSeq2[j]] == 0) {
       EntropyEnthalpy[0] = -1.0;
       EntropyEnthalpy[1] = _INFINITY;
       return;
    }
+
+   /* One end term per helix end, compared by the free energy at 37 C; see
+      LSH(). */
+
+   /* Terminal mismatch */
    S1 = atpS[numSeq1[i]][numSeq2[j]] + tstack2Entropies[numSeq1[i]][numSeq1[i + 1]][numSeq2[j]][numSeq2[j + 1]];
    H1 = atpH[numSeq1[i]][numSeq2[j]] + tstack2Enthalpies[numSeq1[i]][numSeq1[i + 1]][numSeq2[j]][numSeq2[j + 1]];
    G1 = H1 - TEMP_KELVIN*S1;
-   
+
    if(!is_complement[numSeq1[i+1]][numSeq2[j+1]]){
+      /* Dangling end */
       S2 = atpS[numSeq1[i]][numSeq2[j]];
       H2 = atpH[numSeq1[i]][numSeq2[j]];
       if((numSeq2[j+1] == 4)){
          S2 += dangleEntropies3[numSeq1[i]][numSeq1[i + 1]][numSeq2[j]];
          H2 += dangleEnthalpies3[numSeq1[i]][numSeq1[i + 1]][numSeq2[j]];
-         G2 = H2 - TEMP_KELVIN*S2;
       } else if((numSeq1[i+1] == 4)){
          S2 += dangleEntropies5[numSeq1[i]][numSeq2[j]][numSeq2[j + 1]];
          H2 += dangleEnthalpies5[numSeq1[i]][numSeq2[j]][numSeq2[j + 1]];
-         G2 = H2 - TEMP_KELVIN*S2;
       } else {
-         S2 += dangleEntropies3[numSeq1[i]][numSeq1[i + 1]][numSeq2[j]] +
-               dangleEntropies5[numSeq1[i]][numSeq2[j]][numSeq2[j + 1]];
-         H2 += dangleEnthalpies3[numSeq1[i]][numSeq1[i + 1]][numSeq2[j]] +
-               dangleEnthalpies5[numSeq1[i]][numSeq2[j]][numSeq2[j + 1]];
-         G2 = H2 - TEMP_KELVIN*S2;
-      }
-
-      T2 = (H2 + dplx_init_H) / (S2 + dplx_init_S + RC);
-      if(G1<0) {
-         T1 = (H1 + dplx_init_H) / (S1 + dplx_init_S + RC);
-         if(T1 < T2 && G2<0) {
-            S1 = S2;
-            H1 = H2;
-            T1 = T2;
+         /* Both strands go on: only the more stable of the two dangling
+            ends counts, not their sum */
+         S3 = dangleEntropies3[numSeq1[i]][numSeq1[i + 1]][numSeq2[j]];
+         H3 = dangleEnthalpies3[numSeq1[i]][numSeq1[i + 1]][numSeq2[j]];
+         S5 = dangleEntropies5[numSeq1[i]][numSeq2[j]][numSeq2[j + 1]];
+         H5 = dangleEnthalpies5[numSeq1[i]][numSeq2[j]][numSeq2[j + 1]];
+         if (H3 - TEMP_KELVIN*S3 < H5 - TEMP_KELVIN*S5) {
+            S2 += S3;
+            H2 += H3;
+         } else {
+            S2 += S5;
+            H2 += H5;
          }
-      } else if(G2<0){
+      }
+      G2 = H2 - TEMP_KELVIN*S2;
+      if (G2 < G1) {
          S1 = S2;
          H1 = H2;
-         T1 = T2;
+         G1 = G2;
       }
+   } else {
+      /* Complementary neighbors would pair: no end term */
+      G1 = _INFINITY;
    }
 
+   /* No end term: an end term counts only if it stabilizes at 37 C */
    S2 = atpS[numSeq1[i]][numSeq2[j]];
    H2 = atpH[numSeq1[i]][numSeq2[j]];
-   T2 = (H2 + dplx_init_H) / (S2 + dplx_init_S + RC);
-   G1 = H1 -TEMP_KELVIN*S1;
-   G2 =  H2 -TEMP_KELVIN*S2;
-   if(T1 < T2) {
-      EntropyEnthalpy[0] = S2;
-      EntropyEnthalpy[1] = H2;
-   } else {
+   G2 = H2 - TEMP_KELVIN*S2;
+   if (G1 < G2) {
       EntropyEnthalpy[0] = S1;
       EntropyEnthalpy[1] = H1;
+   } else {
+      EntropyEnthalpy[0] = S2;
+      EntropyEnthalpy[1] = H2;
    }
    return;
 }
@@ -673,23 +690,25 @@ initMatrix_monomer(struct dpt_entry **dpt, const unsigned char *numSeq1, int oli
    dpt_dump(dpt, oligo1_len, oligo1_len, 1, "initMatrix_monomer");
 }
 static void
-fillMatrix_monomer(int maxLoop, struct dpt_entry **dpt, double RC, const unsigned char *numSeq1, int oligo1_len, thal_results* o)
+fillMatrix_monomer(int maxLoop, struct dpt_entry **dpt, double salt_S, const unsigned char *numSeq1, int oligo1_len, thal_results* o)
 {
    int i, j;
    double SH[2];
-   double T0, T1;
    double S1;
    double H1;
 
    for (j = 2; j <= oligo1_len; ++j) {
       for (i = j - min_hrpn_loop - 1; i >= 1; --i) {
          if (is_complement[numSeq1[i]][numSeq1[j]]) {
-            T0 = (dpt[i][j].h) /(dpt[i][j].s + RC);
-            S1 = (dpt[i+1][j-1].s + stackEntropies[numSeq1[i]][numSeq1[i+1]][numSeq1[j]][numSeq1[j-1]]);
+            /* salt_S: the pair (i,j) is one more base pair of the stem */
+            S1 = (dpt[i+1][j-1].s + stackEntropies[numSeq1[i]][numSeq1[i+1]][numSeq1[j]][numSeq1[j-1]]) + salt_S;
             H1 = (dpt[i+1][j-1].h + stackEnthalpies[numSeq1[i]][numSeq1[i+1]][numSeq1[j]][numSeq1[j-1]]);
-            T1 = (H1) /(S1 + RC);
-
-            if(T1 > T0) {
+            /* Parts of a structure are compared by their free energy at
+               37 C, as in calc_hairpin() and in the dimer. H / S is a
+               melting temperature only for a complete structure with
+               negative H and S. */
+            if (isFinite(H1)
+                && (H1 - TEMP_KELVIN * S1) < (dpt[i][j].h - TEMP_KELVIN * dpt[i][j].s)) {
                dpt[i][j].s = S1;
                dpt[i][j].h = H1;
             }
@@ -701,7 +720,7 @@ fillMatrix_monomer(int maxLoop, struct dpt_entry **dpt, double RC, const unsigne
                   SH[0] = -1.0;
                   SH[1] = _INFINITY;
                   if (is_complement[numSeq1[ii]][numSeq1[jj]]) {
-                     calc_bulge_internal_monomer(i, j, ii, jj, SH, 0, maxLoop, (const struct dpt_entry **) dpt, RC, numSeq1);
+                     calc_bulge_internal_monomer(i, j, ii, jj, SH, 0, maxLoop, (const struct dpt_entry **) dpt, salt_S, numSeq1);
                      if(isFinite(SH[1])) {
                         dpt[i][j].h = SH[1];
                         dpt[i][j].s = SH[0];
@@ -709,7 +728,7 @@ fillMatrix_monomer(int maxLoop, struct dpt_entry **dpt, double RC, const unsigne
                   }
                }
             }
-            calc_hairpin(i, j, SH, (const struct dpt_entry **)dpt, RC, numSeq1, oligo1_len);
+            calc_hairpin(i, j, SH, (const struct dpt_entry **)dpt, numSeq1, oligo1_len);
             dpt[i][j].s = SH[0];
             dpt[i][j].h = SH[1];
         }
@@ -723,7 +742,7 @@ fillMatrix_monomer(int maxLoop, struct dpt_entry **dpt, double RC, const unsigne
 }
 
 static void 
-calc_hairpin(int i, int j, double* EntropyEnthalpy, const struct dpt_entry* const *dpt, double RC, const unsigned char *numSeq1, int oligo1_len)
+calc_hairpin(int i, int j, double* EntropyEnthalpy, const struct dpt_entry* const *dpt, const unsigned char *numSeq1, int oligo1_len)
 {
    int loopSize = j - i - 1;
    double G1, G2;
@@ -766,7 +785,17 @@ calc_hairpin(int i, int j, double* EntropyEnthalpy, const struct dpt_entry* cons
       }
    }
 
-   RSH(i, j, SH, RC, 0.0, 0.0, numSeq1, numSeq1);
+   /* Closing a hairpin loop always costs entropy. An entropy of 0 or more
+      can only come from wrong parameters, for example a tetraloop.ds of a
+      release before 2.7.0 with bonuses 1000 times too large. Such a loop
+      is not formed; compared by free energy it would win against every
+      valid structure. */
+   if (EntropyEnthalpy[0] >= 0.0) {
+      EntropyEnthalpy[1] = _INFINITY;
+      EntropyEnthalpy[0] = -1.0;
+   }
+
+   RSH(i, j, SH, numSeq1, numSeq1);
    G1 = EntropyEnthalpy[1]+SH[1] -TEMP_KELVIN*(EntropyEnthalpy[0]+SH[0]);
    G2 = dpt[i][j].h+SH[1] -TEMP_KELVIN*(dpt[i][j].s+SH[0]);
      if(G2 < G1) {
@@ -778,14 +807,12 @@ calc_hairpin(int i, int j, double* EntropyEnthalpy, const struct dpt_entry* cons
 
 static void 
 calc_bulge_internal_monomer(int i, int j, int ii, int jj, double* EntropyEnthalpy, int traceback, int maxLoop,
-                        const struct dpt_entry* const *dpt, double RC, 
+                        const struct dpt_entry* const *dpt, double salt_S,
                         const unsigned char *numSeq1)
 {
    int loopSize1, loopSize2, loopSize;
-   double T1, T2;
    double S,H;
    /* int N, N_loop; Triinu, please review */
-   T1 = T2 = -_INFINITY;
    S = -1.0;
    H = _INFINITY;
    loopSize1 = ii - i - 1;
@@ -819,16 +846,20 @@ calc_bulge_internal_monomer(int i, int j, int ii, int jj, double* EntropyEnthalp
       }
    }
 
+   /* The pair (i,j) is one more base pair of the stem. The salt correction
+      is added in both modes, because traceback_monomer() compares this
+      value with the difference of two cells. */
+   S += salt_S;
+
    if(traceback!=1) {
       H += dpt[ii][jj].h; /* bulge koos otsaga, st bulge i,j-ni */
       S += dpt[ii][jj].s;
    }
 
    if(isFinite(H)) {
-      T1 = (H) / (S + RC);
-      T2 = (dpt[i][j].h) / ((dpt[i][j].s) + RC);
-
-      if((T1 > T2) || traceback==1) {
+      /* Compared by the free energy at 37 C, see fillMatrix_monomer() */
+      if (traceback == 1
+          || (H - TEMP_KELVIN * S) < (dpt[i][j].h - TEMP_KELVIN * dpt[i][j].s)) {
          EntropyEnthalpy[0] = S;
          EntropyEnthalpy[1] = H;
       }
@@ -855,24 +886,23 @@ calc_bulge_internal_monomer(int i, int j, int ii, int jj, double* EntropyEnthalp
          5' k+1 k+2 3'
          3'  i  i-1 5'
 
-   The (S, H) value includes the prefix structure (hend5[k], send5[k])
-   iff its melting point T0 = H/(S+RC) is non-negative — otherwise the
-   prefix is assumed to be the empty structure. T0 is returned because
-   traceback_monomer uses it to decide whether to push a prefix-DP
-   traceback frame.
+   The (S, H) value is that of the stem alone. A structure in the prefix
+   (bases 1..k) is not added: the melting temperature of two structures
+   together, (H1 + H2) / (S1 + S2), lies between the two single values,
+   so the sum never has the highest one. hend5[i] and send5[i] in
+   calc_terminal_bp therefore hold the best single hairpin in bases
+   1..i, and traceback_monomer traces only this stem.
 
    No is_complement validity check is performed. calc_terminal_bp
    applies one per variant; traceback_monomer relies on _INFINITY in
    invalid dpt cells to reject candidates via the downstream
    H<=0, S<=0 test. */
-static double
-end5_candidate(int variant, int i, int k, double RC,
+static void
+end5_candidate(int variant, int i, int k,
                const struct dpt_entry* const *dpt,
                const unsigned char *numSeq1,
-               const double *hend5, const double *send5,
                double *EntropyEnthalpy)
 {
-   double T0 = hend5[k] / (send5[k] + RC);
    double H = _INFINITY;
    double S = -1.0;
    switch (variant) {
@@ -896,9 +926,9 @@ end5_candidate(int variant, int i, int k, double RC,
         + dangleEntropies3[numSeq1[i - 1]][numSeq1[i]][numSeq1[k + 1]]
         + dpt[k + 1][i - 1].s;
       break;
-   case 4: /* END5_4 — Probably should not consider the case where k+1 and i
-              are complementary; in that case k+1 and i should be the
-              terminal bp instead. */
+   case 4: /* END5_4 — calc_terminal_bp does not use this variant if k+1
+              and i are complementary; in that case k+1 and i are the
+              terminal bp instead (END5_1). */
       H = atpH[numSeq1[k + 2]][numSeq1[i - 1]]
         + tstack2Enthalpies[numSeq1[i - 1]][numSeq1[i]][numSeq1[k + 2]][numSeq1[k + 1]]
         + dpt[k + 2][i - 1].h;
@@ -907,37 +937,35 @@ end5_candidate(int variant, int i, int k, double RC,
         + dpt[k + 2][i - 1].s;
       break;
    }
-   if (T0 >= 0.0) {
-      H += hend5[k];
-      S += send5[k];
-   }
    EntropyEnthalpy[0] = S;
    EntropyEnthalpy[1] = H;
-   return T0;
 }
 
 static void
-calc_terminal_bp(double temp, const struct dpt_entry* const *dpt, double *send5, double *hend5, double RC,
+calc_terminal_bp(const struct dpt_entry* const *dpt, double *send5, double *hend5, double RC,
                   const unsigned char *numSeq1, int oligo1_len) { /* compute exterior loop */
    int i, k;
    send5[0] = send5[1] = -1.0;
    hend5[0] = hend5[1] = _INFINITY;
 
-   double max_tm, S_max, H_max, H, S, T1, G;
+   /* The hairpin with the highest melting temperature is taken, whatever
+      this temperature is. There is no test for stability at 37 C, so the
+      result can be far below 37 C, as for dimers. */
+   double max_tm, S_max, H_max, H, S, T1;
    double SH[2];
    for (i = 2; i <= oligo1_len; i++){
       max_tm = (hend5[i - 1]) / (send5[i - 1] + RC);
       S_max = send5[i-1];
       H_max = hend5[i-1];
       for(k = 0; k <= i - min_hrpn_loop - 2; ++k) {
-         /* END5_1: stem (k+1..i), no flanks */
-         if (is_complement[numSeq1[i-1]][numSeq1[k+2]] && is_complement[numSeq1[i]][numSeq1[k+1]]) {
-            (void) end5_candidate(1, i, k, RC, dpt, numSeq1, hend5, send5, SH);
+         /* END5_1: stem (k+1..i), no flanks. The pair (k+1, i) may close a
+            bulge or an internal loop, so k+2 and i-1 need not pair. */
+         if (is_complement[numSeq1[i]][numSeq1[k+1]]) {
+            end5_candidate(1, i, k, dpt, numSeq1, SH);
             S = SH[0]; H = SH[1];
             if (H <= 0 && S <= 0) {
                T1 = H / (S + RC);
-               G = H - temp * S;
-               if ((max_tm < T1) && (G < 0.0)) {
+               if (max_tm < T1) {
                   H_max = H; S_max = S; max_tm = T1;
                }
             }
@@ -945,12 +973,11 @@ calc_terminal_bp(double temp, const struct dpt_entry* const *dpt, double *send5,
 
          /* END5_2: stem (k+2..i) with 5' overhang at k+1 */
          if (is_complement[numSeq1[i]][numSeq1[k+2]]) {
-            (void) end5_candidate(2, i, k, RC, dpt, numSeq1, hend5, send5, SH);
+            end5_candidate(2, i, k, dpt, numSeq1, SH);
             S = SH[0]; H = SH[1];
             if (H <= 0 && S <= 0) {
                T1 = H / (S + RC);
-               G = H - temp * S;
-               if ((max_tm < T1) && (G < 0.0)) {
+               if (max_tm < T1) {
                   H_max = H; S_max = S; max_tm = T1;
                }
             }
@@ -958,25 +985,25 @@ calc_terminal_bp(double temp, const struct dpt_entry* const *dpt, double *send5,
 
          /* END5_3: stem (k+1..i-1) with 3' overhang at i */
          if (is_complement[numSeq1[i-1]][numSeq1[k+1]]) {
-            (void) end5_candidate(3, i, k, RC, dpt, numSeq1, hend5, send5, SH);
+            end5_candidate(3, i, k, dpt, numSeq1, SH);
             S = SH[0]; H = SH[1];
             if (H <= 0 && S <= 0) {
                T1 = H / (S + RC);
-               G = H - temp * S;
-               if ((max_tm < T1) && (G < 0.0)) {
+               if (max_tm < T1) {
                   H_max = H; S_max = S; max_tm = T1;
                }
             }
          }
 
-         /* END5_4: stem (k+2..i-1) with both flanks (terminal mismatch) */
-         if (is_complement[numSeq1[i-1]][numSeq1[k+2]]) {
-            (void) end5_candidate(4, i, k, RC, dpt, numSeq1, hend5, send5, SH);
+         /* END5_4: stem (k+2..i-1) with both flanks (terminal mismatch).
+            Complementary flanks are no mismatch; they pair (END5_1). */
+         if (is_complement[numSeq1[i-1]][numSeq1[k+2]]
+             && !is_complement[numSeq1[i]][numSeq1[k+1]]) {
+            end5_candidate(4, i, k, dpt, numSeq1, SH);
             S = SH[0]; H = SH[1];
             if (H <= 0 && S <= 0) {
                T1 = H / (S + RC);
-               G = H - temp * S;
-               if ((max_tm < T1) && (G < 0.0)) {
+               if (max_tm < T1) {
                   H_max = H; S_max = S; max_tm = T1;
                }
             }
@@ -1001,7 +1028,7 @@ push(struct tracer** stack, int i, int j, int mtrx, jmp_buf _jmp_buf, thal_resul
 
 static void 
 traceback_monomer(int* bp, int maxLoop, const struct dpt_entry* const *dpt,
-               double *send5, double *hend5, double RC,
+               double *send5, double *hend5, double RC, double salt_S,
                const unsigned char *numSeq1, int oligo1_len,
                jmp_buf _jmp_buf, thal_results* o) /* traceback for unimolecular structure */
 {
@@ -1012,7 +1039,6 @@ traceback_monomer(int* bp, int maxLoop, const struct dpt_entry* const *dpt,
    double SH[2];
    double T1, H, S, max_tm;
 
-   double T0 = -_INFINITY;
    push(&stack,oligo1_len, 0, 1, _jmp_buf, o);
    while(stack) {
       top = stack;
@@ -1027,72 +1053,52 @@ traceback_monomer(int* bp, int maxLoop, const struct dpt_entry* const *dpt,
          max_tm = (hend5[i - 1]) / (send5[i - 1] + RC);
          for (k = 0; k <= i - min_hrpn_loop - 2; ++k){
             /* END5_1: stem (k+1..i), no flanks */
-            T0 = end5_candidate(1, i, k, RC, dpt, numSeq1, hend5, send5, SH);
+            end5_candidate(1, i, k, dpt, numSeq1, SH);
             S = SH[0]; H = SH[1];
             if (H <= 0 && S <= 0) {
                T1 = H / (S + RC);
                if (max_tm < T1) {
                   if (equal(send5[i], S) && equal(hend5[i], H)) {
-                     if (T0 >= 0.0) {
-                        push(&stack, k + 1, i, 0, _jmp_buf, o);
-                        push(&stack, k, 0, 1, _jmp_buf, o);
-                     } else {
-                        push(&stack, k + 1, i, 0, _jmp_buf, o);
-                     }
+                     push(&stack, k + 1, i, 0, _jmp_buf, o);
                      break;
                   }
                }
             }
 
             /* END5_2: stem (k+2..i) with 5' overhang at k+1 */
-            (void) end5_candidate(2, i, k, RC, dpt, numSeq1, hend5, send5, SH);
+            end5_candidate(2, i, k, dpt, numSeq1, SH);
             S = SH[0]; H = SH[1];
             if (H <= 0 && S <= 0) {
                T1 = H / (S + RC);
                if (max_tm < T1) {
                   if (equal(send5[i], S) && equal(hend5[i], H)) {
-                     if (T0 >= 0.0) {
-                        push(&stack, k + 2, i, 0, _jmp_buf, o);
-                        push(&stack, k, 0, 1, _jmp_buf, o);
-                     } else {
-                        push(&stack, k + 2, i, 0, _jmp_buf, o);
-                     }
+                     push(&stack, k + 2, i, 0, _jmp_buf, o);
                      break;
                   }
                }
             }
 
             /* END5_3: stem (k+1..i-1) with 3' overhang at i */
-            (void) end5_candidate(3, i, k, RC, dpt, numSeq1, hend5, send5, SH);
+            end5_candidate(3, i, k, dpt, numSeq1, SH);
             S = SH[0]; H = SH[1];
             if (H <= 0 && S <= 0) {
                T1 = H / (S + RC);
                if (max_tm < T1) {
                   if (equal(send5[i], S) && equal(hend5[i], H)) {
-                     if (T0 >= 0.0) {
-                        push(&stack, k + 1, i - 1, 0, _jmp_buf, o);
-                        push(&stack, k, 0, 1, _jmp_buf, o);
-                     } else {
-                        push(&stack, k + 1, i - 1, 0, _jmp_buf, o);
-                     }
+                     push(&stack, k + 1, i - 1, 0, _jmp_buf, o);
                      break;
                   }
                }
             }
 
             /* END5_4: stem (k+2..i-1) with both flanks (terminal mismatch) */
-            (void) end5_candidate(4, i, k, RC, dpt, numSeq1, hend5, send5, SH);
+            end5_candidate(4, i, k, dpt, numSeq1, SH);
             S = SH[0]; H = SH[1];
             if (H <= 0 && S <= 0) {
                T1 = H / (S + RC);
                if (max_tm < T1) {
                   if (equal(send5[i], S) && equal(hend5[i], H)) {
-                     if (T0 >= 0.0) {
-                        push(&stack, k + 2, i - 1, 0, _jmp_buf, o);
-                        push(&stack, k, 0, 1, _jmp_buf, o);
-                     } else {
-                        push(&stack, k + 2, i - 1, 0, _jmp_buf, o);
-                     }
+                     push(&stack, k + 2, i - 1, 0, _jmp_buf, o);
                      break;
                   }
                }
@@ -1104,7 +1110,7 @@ traceback_monomer(int* bp, int maxLoop, const struct dpt_entry* const *dpt,
          bp[j - 1] = i;
          SH[0] = -1.0;
          SH[1] = _INFINITY;
-         if (equal(dpt[i][j].s, stackEntropies[numSeq1[i]][numSeq1[i+1]][numSeq1[j]][numSeq1[j-1]] + dpt[i + 1][j - 1].s) &&
+         if (equal(dpt[i][j].s, stackEntropies[numSeq1[i]][numSeq1[i+1]][numSeq1[j]][numSeq1[j-1]] + dpt[i + 1][j - 1].s + salt_S) &&
              equal(dpt[i][j].h, stackEnthalpies[numSeq1[i]][numSeq1[i+1]][numSeq1[j]][numSeq1[j-1]] + dpt[i + 1][j - 1].h)) {
             push(&stack, i + 1, j - 1, 0, _jmp_buf, o);
          }
@@ -1116,7 +1122,7 @@ traceback_monomer(int* bp, int maxLoop, const struct dpt_entry* const *dpt,
                  jj = d + ii;
                  SH[0] = -1.0;
                  SH[1] = _INFINITY;
-                 calc_bulge_internal_monomer(i, j, ii, jj, SH, 1, maxLoop, dpt, RC, numSeq1);
+                 calc_bulge_internal_monomer(i, j, ii, jj, SH, 1, maxLoop, dpt, salt_S, numSeq1);
                  if (equal(dpt[i][j].s, SH[0] + dpt[ii][jj].s) &&
                      equal(dpt[i][j].h, SH[1] + dpt[ii][jj].h)) {
                     push(&stack, ii, jj, 0, _jmp_buf, o);

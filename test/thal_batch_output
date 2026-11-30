@@ -3,22 +3,22 @@ SEQ	      TAAG
 SEQ	CCGCAG    CTGCGG
 STR	GGCGTC    GACGCC
 STR	      GAAT      
-Calculated thermodynamical parameters for dimer:	dS = -229.619	dH = -79000	dG = -7783.53	t = 24.0906
+Calculated thermodynamical parameters for dimer:	dS = -207.619	dH = -72000	dG = -7606.83	t = 22.2008
 SEQ	AAAACCCGC         TACG-----
 SEQ	         TTTGCTAGC         
 STR	         AAACGATCG         
 STR	    AAAAA         TTCGCCCAA
-Calculated thermodynamical parameters for dimer:	dS = -229.619	dH = -79000	dG = -7783.53	t = 24.0906
+Calculated thermodynamical parameters for dimer:	dS = -207.619	dH = -72000	dG = -7606.83	t = 22.2008
 SEQ	             AAAACCCGC         TACG--------------------------------------------------------------------------
 SEQ	                      TTTGCTAGC                                                                              
 STR	                      AAACGATCG                                                                              
 STR	AACGATCGTTCGCCCAAAAAAA         TTCGCCCAAAAAAAAAACGATCGTTCGCCCAAAAAAAAAACGATCGTTCGCCCAAAAAAAAAACGATCGTTCGCCCAA
-Calculated thermodynamical parameters for dimer:	dS = -531.88	dH = -170000	dG = -5037.57	t = 26.1257
-SEQ	ACTGGAA         ACTGGTT G  CA  T TATA---         -------
-SEQ	       AGAGGAAGG       G GA  TC C       CCTTCCTCT       
-STR	       TCTCCTTCC       C CT  AG G       GGAAGGAGA       
-STR	                ATAT--- T  AC  G TTGGTCA         AAGGTCA
-Calculated thermodynamical parameters for dimer:	dS = -243.727	dH = -80800	dG = -5208.16	t = 15.5398
+Calculated thermodynamical parameters for dimer:	dS = -197.119	dH = -69100	dG = -7963.41	t = 23.0632
+SEQ	ACTGGAA         ACTGGTTGGGACATCTCTATACCTTCCTCT-------
+SEQ	       AGAGGAAGG                                     
+STR	       TCTCCTTCC                                     
+STR	                ATATCTCTACAGGGTTGGTCAGGAAGGAGAAAGGTCA
+Calculated thermodynamical parameters for dimer:	dS = -212.127	dH = -70200	dG = -4408.9	t = 9.58933
 SEQ	A     C  T     A
 SEQ	 GCTAT CG ATAGC 
 STR	 CGATA GC TATCG 

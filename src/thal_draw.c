@@ -260,7 +260,7 @@ drawDimer(int *ps1, int *ps2, const thal_mode mode, double t37,
 char *
 drawHairpin(int *bp, double mh, double ms, const thal_mode mode, double temp,
             const unsigned char *oligo1, const unsigned char *oligo2,
-            double saltCorrection, int oligo1_len, int oligo2_len,
+            int oligo1_len, int oligo2_len,
             jmp_buf _jmp_buf, thal_results *o)
 {
    (void) oligo2;
@@ -268,14 +268,15 @@ drawHairpin(int *bp, double mh, double ms, const thal_mode mode, double temp,
    int  ret_space = 0;
    char *ret_ptr;
    int ret_last_l, ret_first_r, ret_center, ret_left_end, ret_right_start, ret_left_len, ret_right_len;
+   int ret_li, ret_rj, ret_ni, ret_nj, ret_gap_l, ret_gap_r, ret_gap, ret_in_stem;
+   char *ret_arm_t, *ret_arm_m, *ret_arm_b;
    int ret_add_sp_l, ret_add_sp_r;
    char ret_center_char;
    char ret_para[400];
    char* ret_str;
    /* Plain text */
-   int i, N;
+   int i;
    ret_ptr = NULL;
-   N = 0;
    double mg, t;
    if (!isFinite(ms) || !isFinite(mh)) {
       if((mode != THL_FAST) && (mode != THL_DEBUG_F)) {
@@ -290,15 +291,9 @@ drawHairpin(int *bp, double mh, double ms, const thal_mode mode, double temp,
          strcpy(o->msg, "No predicted sec struc for given seq\n");
       }
    } else {
-      /* Count all paired bases, including the 3' end base */
-      for (i = 0; i < oligo1_len; ++i) {
-         if (bp[i] > 0) {
-            N++;
-         }
-      }
-      t = (mh / (ms + (((N/2)-1) * saltCorrection))) - ABSOLUTE_ZERO;
-      mg = mh - (temp * (ms + (((N/2)-1) * saltCorrection)));
-      ms = ms + (((N/2)-1) * saltCorrection);
+      /* ms already holds the salt correction, see thal() */
+      t = (mh / ms) - ABSOLUTE_ZERO;
+      mg = mh - (temp * ms);
       o->dg = mg;
       o->ds = ms;
       o->dh = mh;
@@ -378,19 +373,98 @@ drawHairpin(int *bp, double mh, double ms, const thal_mode mode, double temp,
        free(asciiRow);
        return ret_ptr;
      }
-     ret_center = ret_first_r - ret_last_l;
-     if (ret_center % 2 == 0) {
-       /* ret_center is odd */
-       ret_left_end = ret_last_l + (ret_first_r - ret_last_l) / 2 - 1;
-       ret_center_char = (char) oligo1[ret_left_end + 1];
-       ret_right_start = ret_left_end + 2;
-     } else {
-       /* ret_center is even */
-       ret_left_end = ret_last_l + (ret_first_r - ret_last_l - 1) / 2;
-       ret_right_start = ret_left_end + 1;
+     /* Build the two arms column by column, from the outermost base pair
+        to the loop, so that paired bases stand one above the other. In a
+        bulge or an asymmetric internal loop the side with fewer unpaired
+        bases is filled with '-', as in the drawing of dimers.
+        ret_arm_t is the 5' arm, ret_arm_m the line with the tics and
+        ret_arm_b the 3' arm, written backwards. */
+     ret_arm_t = (char*) safe_malloc(2 * oligo1_len + 2, _jmp_buf, o);
+     ret_arm_m = (char*) safe_malloc(2 * oligo1_len + 2, _jmp_buf, o);
+     ret_arm_b = (char*) safe_malloc(2 * oligo1_len + 2, _jmp_buf, o);
+     ret_left_len = 0;
+     ret_right_len = 0;
+     ret_li = -1;
+     ret_rj = -1;
+     for (i = 0 ; i < oligo1_len ; i++) {
+       if (bp[i] > 0) {
+         ret_li = i;
+         ret_rj = bp[i] - 1;
+         break;
+       }
      }
-     ret_left_len = ret_left_end + 1;
-     ret_right_len = oligo1_len - ret_right_start;
+     if (ret_li >= 0) {
+       /* Unpaired bases outside of the stem */
+       for (i = 0 ; i < ret_li ; i++) {
+         ret_arm_t[ret_left_len] = (char) oligo1[i];
+         ret_arm_m[ret_left_len] = ' ';
+         ret_left_len++;
+       }
+       for (i = oligo1_len - 1 ; i > ret_rj ; i--) {
+         ret_arm_b[ret_right_len++] = (char) oligo1[i];
+       }
+       /* The stem: one column for each base pair (ret_li, ret_rj) */
+       ret_in_stem = 1;
+       while (ret_in_stem) {
+         ret_arm_t[ret_left_len] = (char) oligo1[ret_li];
+         ret_arm_m[ret_left_len] = '|';
+         ret_left_len++;
+         ret_arm_b[ret_right_len++] = (char) oligo1[ret_rj];
+         /* The next base pair towards the loop */
+         ret_ni = ret_li + 1;
+         while (ret_ni < ret_rj && bp[ret_ni] == 0) {
+           ret_ni++;
+         }
+         if (ret_ni >= ret_rj || bp[ret_ni] - 1 < ret_ni) {
+           ret_in_stem = 0;
+         } else {
+           ret_nj = bp[ret_ni] - 1;
+           /* Unpaired bases between the two base pairs on each side */
+           ret_gap_l = ret_ni - ret_li - 1;
+           ret_gap_r = ret_rj - ret_nj - 1;
+           ret_gap = ret_gap_l;
+           if (ret_gap_r > ret_gap) {
+             ret_gap = ret_gap_r;
+           }
+           for (i = 0 ; i < ret_gap ; i++) {
+             if (i < ret_gap_l) {
+               ret_arm_t[ret_left_len] = (char) oligo1[ret_li + 1 + i];
+             } else {
+               ret_arm_t[ret_left_len] = '-';
+             }
+             ret_arm_m[ret_left_len] = ' ';
+             ret_left_len++;
+             if (i < ret_gap_r) {
+               ret_arm_b[ret_right_len++] = (char) oligo1[ret_rj - 1 - i];
+             } else {
+               ret_arm_b[ret_right_len++] = '-';
+             }
+           }
+           ret_li = ret_ni;
+           ret_rj = ret_nj;
+         }
+       }
+       /* The loop between the innermost base pair: one half on each arm.
+          With an odd number of bases the middle one is drawn in the turn. */
+       ret_center = ret_rj - ret_li;
+       if (ret_center % 2 == 0) {
+         ret_left_end = ret_li + ret_center / 2 - 1;
+         ret_center_char = (char) oligo1[ret_left_end + 1];
+         ret_right_start = ret_left_end + 2;
+       } else {
+         ret_left_end = ret_li + (ret_center - 1) / 2;
+         ret_right_start = ret_left_end + 1;
+       }
+       for (i = ret_li + 1 ; i <= ret_left_end ; i++) {
+         ret_arm_t[ret_left_len] = (char) oligo1[i];
+         ret_arm_m[ret_left_len] = ' ';
+         ret_left_len++;
+       }
+       for (i = ret_rj - 1 ; i >= ret_right_start ; i--) {
+         ret_arm_b[ret_right_len++] = (char) oligo1[i];
+       }
+     }
+     /* The shorter arm is shifted to the right, both arms end at the turn */
      ret_add_sp_l = 0;
      ret_add_sp_r = 0;
      if (ret_left_len > ret_right_len) {
@@ -404,18 +478,14 @@ drawHairpin(int *bp, double mh, double ms, const thal_mode mode, double temp,
      }
      save_append_string(&ret_str, &ret_space, o, "5' ", _jmp_buf);
      for (i = 0 ; i < ret_left_len ; i++) {
-       save_append_char(&ret_str, &ret_space, o, (char) oligo1[i], _jmp_buf);
+       save_append_char(&ret_str, &ret_space, o, ret_arm_t[i], _jmp_buf);
      }
      save_append_string(&ret_str, &ret_space, o, "U+2510\\n   ", _jmp_buf);
      for (i = 0 ; i < ret_add_sp_l ; i++) {
        save_append_char(&ret_str, &ret_space, o, ' ', _jmp_buf);
      }
      for (i = 0 ; i < ret_left_len ; i++) {
-       if (asciiRow[i] == '/') {
-         save_append_char(&ret_str, &ret_space, o, '|', _jmp_buf);
-       } else {
-         save_append_char(&ret_str, &ret_space, o, ' ', _jmp_buf);
-       }
+       save_append_char(&ret_str, &ret_space, o, ret_arm_m[i], _jmp_buf);
      }
      if (ret_center_char == '|' ) {
        save_append_string(&ret_str, &ret_space, o, "U+2502", _jmp_buf);
@@ -427,10 +497,13 @@ drawHairpin(int *bp, double mh, double ms, const thal_mode mode, double temp,
        save_append_char(&ret_str, &ret_space, o, ' ', _jmp_buf);
      }
      save_append_string(&ret_str, &ret_space, o, "3' ", _jmp_buf);
-     for (i = oligo1_len - 1 ; i > ret_right_start - 1; i--) {
-       save_append_char(&ret_str, &ret_space, o, (char) oligo1[i], _jmp_buf);
+     for (i = 0 ; i < ret_right_len ; i++) {
+       save_append_char(&ret_str, &ret_space, o, ret_arm_b[i], _jmp_buf);
      }
      save_append_string(&ret_str, &ret_space, o, "U+2518\\n", _jmp_buf);
+     free(ret_arm_t);
+     free(ret_arm_m);
+     free(ret_arm_b);
 
      ret_ptr = (char *) safe_malloc(strlen(ret_str) + 1, _jmp_buf, o);
      strcpy(ret_ptr, ret_str);

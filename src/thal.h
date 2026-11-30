@@ -100,7 +100,7 @@ typedef struct {
    double dv; /* concentration of divalent cations */
    double dntp; /* concentration of dNTP-s */
    double dna_conc; /* concentration of oligonucleotides */
-   double temp; /* temperature from which hairpin structures will be calculated */
+   double temp; /* temperature (Kelvin) of the reported dG; the structure is chosen at 37 C */
    int dimer; /* if non zero, dimer structure is calculated */
 } thal_args;
 

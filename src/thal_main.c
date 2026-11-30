@@ -130,7 +130,8 @@ int main(int argc, char** argv)
      "\n"
      "-a  mode             - alignment type, END1, END2, ANY and HAIRPIN, by default ANY (when duplex)\n"
      "\n"
-     "-t  temp             - temperature at which duplex is calculated, by default 37C\n"
+     "-t  temp             - temperature for the reported dG, by default 37C.\n"
+     "                       The structure is always chosen at 37C.\n"
      "\n"
      "-r                   - causes the alignment NOT to be displayed on stdout, _only_ Tm is printed\n"
      "\n"
@@ -228,7 +229,7 @@ int main(int argc, char** argv)
          i++;
       } else if (!strcmp("-r", argv[i])) { /* only temp is calculated */
          thal_only = 1;
-      } else if (!strcmp("-t", argv[i])) { /* temperature at which sec str are calculated */
+      } else if (!strcmp("-t", argv[i])) { /* temperature for the reported dG */
          if(argv[i+1]==NULL) {
             fprintf(stderr, usage, argv[0]);
             exit(P3_EXIT_USAGE);

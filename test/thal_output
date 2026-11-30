@@ -6,17 +6,17 @@ Calculated thermodynamical parameters for hairpin:	dS = -148.092	dH = -50600	dG 
 SEQ	//////----\\\\\\
 STR	CCGCAGTAAGCTGCGG
 EXIT=1
-Calculated thermodynamical parameters for dimer:	dS = -153.412	dH = -54000	dG = -6419.22	t = 11.7042
+Calculated thermodynamical parameters for dimer:	dS = -142.412	dH = -50400	dG = -6230.87	t = 9.09122
 SEQ	      TAAGCTGCGG
 SEQ	CCGCAG          
 STR	GGCGTC          
 STR	      GAATGACGCC
-Calculated thermodynamical parameters for dimer:	dS = -153.412	dH = -54000	dG = -6419.22	t = 11.7042
+Calculated thermodynamical parameters for dimer:	dS = -142.412	dH = -50400	dG = -6230.87	t = 9.09122
 SEQ	      TAAGCTGCGG
 SEQ	CCGCAG          
 STR	GGCGTC          
 STR	      GAATGACGCC
-Calculated thermodynamical parameters for dimer:	dS = -153.412	dH = -54000	dG = -6419.22	t = 11.7042
+Calculated thermodynamical parameters for dimer:	dS = -142.412	dH = -50400	dG = -6230.87	t = 9.09122
 SEQ	      TAAGCTGCGG
 SEQ	CCGCAG          
 STR	GGCGTC          
@@ -36,17 +36,17 @@ SEQ	CCGCAG    CTGCGG
 STR	GGCGTC    GACGCC
 STR	      GAAT      
 EXIT=1
-Calculated thermodynamical parameters for dimer:	dS = -280.682	dH = -93200	dG = -6146.61	t = 21.0047
+Calculated thermodynamical parameters for dimer:	dS = -270.582	dH = -90200	dG = -6279.13	t = 20.91
 SEQ	AAAACCCGC         TA-  ----
 SEQ	         TTTGCTAGC   CG    
 STR	         AAACGATCG   GC    
 STR	    AAAAA         TTC  CCAA
-Calculated thermodynamical parameters for dimer:	dS = -229.619	dH = -79000	dG = -7783.53	t = 24.0906
+Calculated thermodynamical parameters for dimer:	dS = -207.619	dH = -72000	dG = -7606.83	t = 22.2008
 SEQ	AAAACCCGC         TACG-----
 SEQ	         TTTGCTAGC         
 STR	         AAACGATCG         
 STR	    AAAAA         TTCGCCCAA
-Calculated thermodynamical parameters for dimer:	dS = -203.159	dH = -66200	dG = -3190.1	t = 3.46946
+Calculated thermodynamical parameters for dimer:	dS = -191.259	dH = -62200	dG = -2880.89	t = 0.355245
 SEQ	AACCCGCTT       AAAAA  ---------
 SEQ	         GCTAGCA     AA         
 STR	         CGATCGT     TT         
@@ -54,7 +54,7 @@ STR	     GCAT       -----  CGCCCAAAA
 Calculated thermodynamical parameters for hairpin:	dS = -77.7449	dH = -24700	dG = -587.432	t = 44.5559
 SEQ	-------///-----\\\----
 STR	AAAACCCGCTTTGCTAGCTACG
-Calculated thermodynamical parameters for dimer:	dS = -192.217	dH = -66500	dG = -6883.9	t = 18.0371
+Calculated thermodynamical parameters for dimer:	dS = -180.817	dH = -62700	dG = -6619.61	t = 15.8227
 SEQ	AACCCGCTTGCTAGCAAAAAAAAAACCCGCTTGCTAGCAAAAAAAAAACCCGCTTGCTAGCAAAAAAAAAACCCGCTTGCTAGCAAAAAAAAAACCCGCTT        ----------
 SEQ	                                                                                                     GCTAGCAA          
 STR	                                                                                                     CGATCGTT          
@@ -65,27 +65,27 @@ SEQ
 SEQ	A
 STR	T
 STR	 
-Calculated thermodynamical parameters for dimer:	dS = -35.7049	dH = -9800	dG = 1273.86	t = -136.78
-SEQ	   
-SEQ	ATA
-STR	TAT
-STR	   
-Calculated thermodynamical parameters for dimer:	dS = -35.7049	dH = -9800	dG = 1273.86	t = -136.78
-SEQ	   
-SEQ	ATA
-STR	TAT
-STR	   
-Calculated thermodynamical parameters for dimer:	dS = -35.7049	dH = -9800	dG = 1273.86	t = -136.78
-SEQ	   
-SEQ	TAT
-STR	ATA
-STR	   
-Calculated thermodynamical parameters for dimer:	dS = -126.01	dH = -43000	dG = -3918.09	t = -7.99325
+Calculated thermodynamical parameters for dimer:	dS = -19.4	dH = -5200	dG = 816.91	t = -179.555
+SEQ	AT --
+SEQ	  A  
+STR	  T  
+STR	   AT
+Calculated thermodynamical parameters for dimer:	dS = -19.4	dH = -5200	dG = 816.91	t = -179.555
+SEQ	AT --
+SEQ	  A  
+STR	  T  
+STR	   AT
+Calculated thermodynamical parameters for dimer:	dS = -19.4	dH = -5200	dG = 816.91	t = -179.555
+SEQ	TA --
+SEQ	  T  
+STR	  A  
+STR	   TA
+Calculated thermodynamical parameters for dimer:	dS = -108.21	dH = -37100	dG = -3538.76	t = -16.1682
 SEQ	         A     ACACACACACT
 SEQ	          AACAC           
 STR	          TTGTG           
 STR	GGTGTTGGGG     GGGGT------
-Calculated thermodynamical parameters for dimer:	dS = -126.01	dH = -43000	dG = -3918.09	t = -7.99325
+Calculated thermodynamical parameters for dimer:	dS = -108.21	dH = -37100	dG = -3538.76	t = -16.1682
 SEQ	         A     ACACACACACT
 SEQ	          AACAC           
 STR	          TTGTG           
@@ -105,7 +105,7 @@ SEQ	         A     A A  CACACT
 SEQ	          AACAC C CA      
 STR	          TTGTG G GT      
 STR	GGTGTTGGGG     G G  ------
-Calculated thermodynamical parameters for dimer:	dS = -44.8024	dH = -13800	dG = 95.4735	t = -102.697
+Calculated thermodynamical parameters for dimer:	dS = -42.0024	dH = -12800	dG = 227.054	t = -109.385
 SEQ	AAACGATCGTAGCGTTTCAGT  
 SEQ	                     CT
 STR	                     GA
@@ -115,78 +115,99 @@ SEQ	AGTCTCTCTCTCTCTCTC  ----
 SEQ	                  TC    
 STR	                  AG    
 STR	 TCTGACTTTGCGATGCT  CAAA
-Calculated thermodynamical parameters for dimer:	dS = -39.4024	dH = -12800	dG = -579.336	t = -103.75
-SEQ	AAACGATCGT  CGTTTCAGTCT------
-SEQ	          AG                 
-STR	          TC                 
-STR	         C  TCTCTCTCTCTCTCTGA
+Calculated thermodynamical parameters for dimer:	dS = -44.7024	dH = -14700	dG = -835.541	t = -91.3564
+SEQ	               AA  GATCGTAGCGTTTCAGTCT
+SEQ	                 AC                   
+STR	                 TG                   
+STR	CTCTCTCTCTCTCTCTC  A------------------
 Calculated thermodynamical parameters for hairpin:	dS = -101.25	dH = -32500	dG = -1097.4	t = 47.8385
 SEQ	/////-------\\\\\------
 STR	AAACGATCGTAGCGTTTCAGTCT
-Calculated thermodynamical parameters for dimer:	dS = -28.4	dH = -8000	dG = 808.26	t = -149.231
-SEQ	ACGCCGTTGCGCGC GCTGCG------------
-SEQ	              T                  
-STR	              A                  
-STR	               TTTTTTTTTTTTTTTTTT
+Calculated thermodynamical parameters for hairpin:	dS = -47.0424	dH = -13000	dG = 1590.21	t = 3.19627
+SEQ	//-----\\-----------
+STR	AGTCTCTCTCTCTCTCTCTC
+Calculated thermodynamical parameters for dimer:	dS = 5.7	dH = 3000	dG = 1232.14	t = -371.645
+SEQ	  CGCCGTTGCGCGCTGCTGCG
+SEQ	 A                    
+STR	 T                    
+STR	A TTTTTTTTTTTTTTTTT---
 Calculated thermodynamical parameters for hairpin:	dS = -80.1849	dH = -26800	dG = -1930.67	t = 61.0777
 SEQ	-///----\\\----------
 STR	ACGCCGTTGCGCGCTGCTGCG
-Calculated thermodynamical parameters for dimer:	dS = -7	dH = -800	dG = 1371.05	t = -254.614
+Calculated thermodynamical parameters for hairpin:	dS = -12.17	dH = -1700	dG = 2074.53	t = -133.462
+SEQ	-------------/----\
+STR	TTTTTTTTTTTTTTTTTTA
+Calculated thermodynamical parameters for dimer:	dS = -2.1	dH = 300	dG = 951.315	t = -280.991
 SEQ	TTTTTTTTTTATTTTTTTT ---------
 SEQ	                   T         
 STR	                   A         
 STR	          GGGGGGGGG GGGGGGGGG
-Calculated thermodynamical parameters for dimer:	dS = -22.3	dH = -6000	dG = 916.345	t = -170.513
+Calculated thermodynamical parameters for dimer:	dS = 0.7	dH = 1000	dG = 782.895	t = -301.352
 SEQ	TTTTTTTTTTA TTTTTTTT-
 SEQ	           T         
 STR	           A         
 STR	  GGGGGGGGG GGGGGGGGG
-Calculated thermodynamical parameters for dimer:	dS = -172.312	dH = -61400	dG = -7957.39	t = 21.3759
+Calculated thermodynamical parameters for hairpin:	dS = -29.27	dH = -7600	dG = 1478.09	t = -13.4985
+SEQ	----------/----\----
+STR	TTTTTTTTTTATTTTTTTTT
+Calculated thermodynamical parameters for dimer:	dS = -175.312	dH = -60600	dG = -6226.94	t = 13.4146
 SEQ	  AAA      ATTTT
 SEQ	     CGATCG     
 STR	     GCTAGC     
 STR	CCCCA      AAA--
-Calculated thermodynamical parameters for dimer:	dS = -194.569	dH = -64400	dG = -4054.29	t = 5.96661
+Calculated thermodynamical parameters for dimer:	dS = -196.069	dH = -64000	dG = -3189.06	t = 2.4413
 SEQ	  AAA      AT   
 SEQ	     CGATCG  TTT
 STR	     GCTAGC  AAA
 STR	CCCCA      --   
-Calculated thermodynamical parameters for dimer:	dS = -149.047	dH = -46200	dG = 26.8325	t = -23.697
+Calculated thermodynamical parameters for dimer:	dS = -140.847	dH = -43700	dG = -16.3975	t = -26.2646
 SEQ	AAACG     CCC ----
 SEQ	     ATCGA   C    
 STR	     TAGCT   G    
 STR	  TTT     A-- CAAA
-Calculated thermodynamical parameters for dimer:	dS = 1.9	dH = 2300	dG = 1710.71	t = -340.287
-SEQ	AAAAAAAAAAAAAA T------------
-SEQ	              A             
-STR	              T             
-STR	               CCCCCCCCCCCCC
-Calculated thermodynamical parameters for dimer:	dS = 1.9	dH = 2300	dG = 1710.71	t = -340.287
-SEQ	CCCCCCCCCCCCC --------------
-SEQ	             T              
-STR	             A              
-STR	            T AAAAAAAAAAAAAA
+Calculated thermodynamical parameters for hairpin:	dS = -53.08	dH = -15000	dG = 1462.76	t = 9.44231
+SEQ	---/----\-----
+STR	AAACGATCGATTTT
+Calculated thermodynamical parameters for hairpin:	dS = -53.08	dH = -15000	dG = 1462.76	t = 9.44231
+SEQ	---/----\-----
+STR	AAACGATCGACCCC
+Calculated thermodynamical parameters for dimer:	dS = 6.5	dH = 3200	dG = 1184.03	t = -381.045
+SEQ	A AAAAAAAAAAAAAT
+SEQ	 A              
+STR	 T              
+STR	  CCCCCCCCCCCCC-
+Calculated thermodynamical parameters for dimer:	dS = 6.5	dH = 3200	dG = 1184.03	t = -381.045
+SEQ	CCCCCCCCCCCCC -------------
+SEQ	             T             
+STR	             A             
+STR	           TA AAAAAAAAAAAAA
+Calculated thermodynamical parameters for hairpin:	dS = -11.54	dH = -900	dG = 2679.13	t = -195.16
+SEQ	---------/-----\
+STR	AAAAAAAAAAAAAAAT
 Calculated thermodynamical parameters for dimer:	dS = 0.1	dH = 1400	dG = 1368.98	t = -311.976
 SEQ	            A AAAAAAAAAAAAAT
 SEQ	             A              
 STR	             T              
 STR	CCCCCCCCCCCCC --------------
-Calculated thermodynamical parameters for dimer:	dS = -284.192	dH = -92500	dG = -4357.98	t = 15.5966
-SEQ	A      ----   --     
-SEQ	 CACACA    CAC  ACACA
-STR	 GTGTGT    GTG  TGTGT
-STR	       TGTT   GT     
-Calculated thermodynamical parameters for dimer:	dS = -284.192	dH = -92500	dG = -4357.98	t = 15.5966
-SEQ	A      ----   --     
-SEQ	 CACACA    CAC  ACACA
-STR	 GTGTGT    GTG  TGTGT
-STR	       TGTT   GT     
-Calculated thermodynamical parameters for dimer:	dS = -284.192	dH = -92500	dG = -4357.98	t = 15.5966
-SEQ	     TG   TTGT      -
-SEQ	TGTGT  GTG    TGTGTG 
-STR	ACACA  CAC    ACACAC 
-STR	     --   ----      A
-Calculated thermodynamical parameters for dimer:	dS = -19.8	dH = -5800	dG = 340.97	t = -169.502
+Calculated thermodynamical parameters for hairpin:	dS = -11.54	dH = -900	dG = 2679.13	t = -195.16
+SEQ	---------/-----\
+STR	AAAAAAAAAAAAAAAT
+Calculated thermodynamical parameters for dimer:	dS = -239.056	dH = -79200	dG = -5056.65	t = 14.6251
+SEQ	A      C--    ACA----
+SEQ	 CACACA   ACAC       
+STR	 GTGTGT   TGTG       
+STR	       TGT    GTTGTGT
+Calculated thermodynamical parameters for dimer:	dS = -134.712	dH = -46400	dG = -4619.03	t = -1.59957
+SEQ	ACACACACA      --------------
+SEQ	         CACACA              
+STR	         GTGTGT              
+STR	               TGTTGTGGTTGTGT
+Calculated thermodynamical parameters for dimer:	dS = -239.056	dH = -79200	dG = -5056.65	t = 14.6251
+SEQ	TGTGTTG    TGT      ---
+SEQ	       GTGT   TGTGTG   
+STR	       CACA   ACACAC   
+STR	      A    C--      ACA
+Calculated thermodynamical parameters for dimer:	dS = -16.2	dH = -4200	dG = 824.43	t = -192.934
 SEQ	        T AAAAAAAAAAAAA
 SEQ	         A             
 STR	         T             
@@ -196,12 +217,15 @@ SEQ	TAAAAAAAAAAAAA -------
 SEQ	              A       
 STR	              T       
 STR	     GGGGGGGGG GGGGGGG
+Calculated thermodynamical parameters for hairpin:	dS = -11.14	dH = -800	dG = 2655.07	t = -201.337
+SEQ	/-----\--------
+STR	TAAAAAAAAAAAAAA
 Calculated thermodynamical parameters for dimer:	dS = -16.2	dH = -4200	dG = 824.43	t = -192.934
 SEQ	T AAAAAAAAAAAAA-
 SEQ	 A              
 STR	 T              
 STR	  GGGGGGGGGGGGGG
-Calculated thermodynamical parameters for dimer:	dS = 8.2	dH = 4600	dG = 2056.77	t = -437.68
+Calculated thermodynamical parameters for dimer:	dS = 10.5	dH = 4800	dG = 1543.42	t = -460.222
 SEQ	TAAAAAAAAAAAAA --------------
 SEQ	              A              
 STR	              T              
@@ -211,7 +235,10 @@ SEQ	GGGGGGGGGGGGGG -
 SEQ	              T 
 STR	              A 
 STR	 AAAAAAAAAAAAA T
-Calculated thermodynamical parameters for dimer:	dS = -16.5	dH = -4400	dG = 717.475	t = -189.593
+Calculated thermodynamical parameters for hairpin:	dS = -11.14	dH = -800	dG = 2655.07	t = -201.337
+SEQ	/-----\--------
+STR	TAAAAAAAAAAAAAA
+Calculated thermodynamical parameters for dimer:	dS = -12.9	dH = -2800	dG = 1200.93	t = -216.075
 SEQ	              T AAAAAAAAAAAAA
 SEQ	               A             
 STR	               T             
@@ -221,7 +248,10 @@ SEQ	 TAAAAAAAAAAAAA
 SEQ	               A
 STR	               T
 STR	GGGGGGGGGGGGGGG 
-Calculated thermodynamical parameters for dimer:	dS = -16.5	dH = -4400	dG = 717.475	t = -189.593
+Calculated thermodynamical parameters for hairpin:	dS = -11.14	dH = -800	dG = 2655.07	t = -201.337
+SEQ	/-----\--------
+STR	TAAAAAAAAAAAAAA
+Calculated thermodynamical parameters for dimer:	dS = -12.9	dH = -2800	dG = 1200.93	t = -216.075
 SEQ	       AAAAAAAT AAAAAA
 SEQ	               A      
 STR	               T      
@@ -231,12 +261,15 @@ SEQ	 AAAAAAATAAAAAA
 SEQ	               A
 STR	               T
 STR	GGGGGGGGGGGGGGG 
+Calculated thermodynamical parameters for hairpin:	dS = -17.84	dH = -3400	dG = 2133.08	t = -82.567
+SEQ	-/-----\-------
+STR	AAAAAAATAAAAAAA
 Calculated thermodynamical parameters for dimer:	dS = -16.2	dH = -4200	dG = 824.43	t = -192.934
 SEQ	AAAAAAAT AAAAAA--------
 SEQ	        A              
 STR	        T              
 STR	         GGGGGGGGGGGGGG
-Calculated thermodynamical parameters for dimer:	dS = 8.2	dH = 4600	dG = 2056.77	t = -437.68
+Calculated thermodynamical parameters for dimer:	dS = 10.5	dH = 4800	dG = 1543.42	t = -460.222
 SEQ	AAAAAAATAAAAAA --------------
 SEQ	              A              
 STR	              T              
@@ -246,12 +279,18 @@ SEQ	GGGGGGGGGGGGGG --------
 SEQ	              T        
 STR	              A        
 STR	        AAAAAA TAAAAAAA
+Calculated thermodynamical parameters for hairpin:	dS = -17.84	dH = -3400	dG = 2133.08	t = -82.567
+SEQ	-/-----\-------
+STR	AAAAAAATAAAAAAA
 Calculated thermodynamical parameters for dimer:	dS = -7	dH = -1300	dG = 871.05	t = -243.028
 SEQ	AAAAAAAAAAAAA T-----
 SEQ	             A      
 STR	             T      
 STR	     GGGGGGGG GGGGGG
-Calculated thermodynamical parameters for dimer:	dS = -19.8	dH = -5800	dG = 340.97	t = -169.502
+Calculated thermodynamical parameters for hairpin:	dS = -11.54	dH = -900	dG = 2679.13	t = -195.16
+SEQ	--------/-----\
+STR	AAAAAAAAAAAAAAT
+Calculated thermodynamical parameters for dimer:	dS = -16.2	dH = -4200	dG = 824.43	t = -192.934
 SEQ	       T AAAAAAAAAAAAA
 SEQ	        A             
 STR	        T             
@@ -261,21 +300,24 @@ SEQ	TAAAAAAAAAAAAA ------
 SEQ	              A      
 STR	              T      
 STR	      GGGGGGGG GGGGGG
-Calculated thermodynamical parameters for dimer:	dS = -229.619	dH = -79000	dG = -7783.53	t = 24.0906
+Calculated thermodynamical parameters for hairpin:	dS = -11.14	dH = -800	dG = 2655.07	t = -201.337
+SEQ	/-----\--------
+STR	TAAAAAAAAAAAAAA
+Calculated thermodynamical parameters for dimer:	dS = -207.619	dH = -72000	dG = -7606.83	t = 22.2008
 SEQ	AAAACCCGC         TACG-----
 SEQ	         TTTGCTAGC         
 STR	         AAACGATCG         
 STR	    AAAAA         TTCGCCCAA
-Calculated thermodynamical parameters for dimer:	dS = -296.517	dH = -97100	dG = -5135.34	t = 18.7263
+Calculated thermodynamical parameters for dimer:	dS = -286.417	dH = -94100	dG = -5267.85	t = 18.5649
 SEQ	AAAACCCGC         T -  ----
 SEQ	         TTTGCTAGC A CG    
 STR	         AAACGATCG T GC    
 STR	    AAAAA         T C  CCAA
-Calculated thermodynamical parameters for dimer:	dS = -175.859	dH = -53900	dG = 642.804	t = -18.9262
-SEQ	AACCCGCTT       AAA AA ---------
-SEQ	         GCTAGCA   A  A         
-STR	         CGATCGT   T  T         
-STR	     GCAT       --- -- CGCCCAAAA
+Calculated thermodynamical parameters for dimer:	dS = -57.2049	dH = -17700	dG = 42.087	t = -83.5681
+SEQ	AACCCGCTTGCTAGCAAAAA   ---------
+SEQ	                    AAA         
+STR	                    TTT         
+STR	          GCATCGATCG   CGCCCAAAA
 Calculated thermodynamical parameters for hairpin:	dS = -77.7449	dH = -24700	dG = -587.432	t = 44.5559
 SEQ	-------///-----\\\----
 STR	AAAACCCGCTTTGCTAGCTACG
@@ -287,17 +329,17 @@ SEQ	         A     A A  CACACT
 SEQ	          AACAC C CA      
 STR	          TTGTG G GT      
 STR	GGTGTTGGGG     G G  ------
-Calculated thermodynamical parameters for dimer:	dS = -264.854	dH = -80400	dG = 1744.56	t = -6.05172
-SEQ	TGGGG   T  G GT    - ---
-SEQ	     GTG TG G  TGTG G   
-STR	     CAC AC C  ACAC C   
-STR	    T   -  A --    A AAA
-Calculated thermodynamical parameters for dimer:	dS = -39.4024	dH = -12800	dG = -579.336	t = -103.75
-SEQ	AAACGATCGT  CGTTTCAGTCT------
-SEQ	          AG                 
-STR	          TC                 
-STR	         C  TCTCTCTCTCTCTCTGA
-Calculated thermodynamical parameters for dimer:	dS = -44.8024	dH = -13800	dG = 95.4735	t = -102.697
+Calculated thermodynamical parameters for dimer:	dS = -122.5	dH = -38200	dG = -206.712	t = -32.3809
+SEQ	TGGGGGTGTTGGGGT    - ---------
+SEQ	               TGTG G         
+STR	               ACAC C         
+STR	             TC    A ACACACAAA
+Calculated thermodynamical parameters for dimer:	dS = -44.7024	dH = -14700	dG = -835.541	t = -91.3564
+SEQ	               AA  GATCGTAGCGTTTCAGTCT
+SEQ	                 AC                   
+STR	                 TG                   
+STR	CTCTCTCTCTCTCTCTC  A------------------
+Calculated thermodynamical parameters for dimer:	dS = -42.0024	dH = -12800	dG = 227.054	t = -109.385
 SEQ	AAACGATCGTAGCGTTTCAGT  
 SEQ	                     CT
 STR	                     GA
@@ -310,12 +352,15 @@ STR	 TCTGACTTTGCGATGCT  CAAA
 Calculated thermodynamical parameters for hairpin:	dS = -101.25	dH = -32500	dG = -1097.4	t = 47.8385
 SEQ	/////-------\\\\\------
 STR	AAACGATCGTAGCGTTTCAGTCT
-Calculated thermodynamical parameters for dimer:	dS = -28.4	dH = -8000	dG = 808.26	t = -149.231
-SEQ	ACGCCGTTGCGCGC GCTGCG------------
-SEQ	              T                  
-STR	              A                  
-STR	               TTTTTTTTTTTTTTTTTT
-Calculated thermodynamical parameters for dimer:	dS = -28.4	dH = -8000	dG = 808.26	t = -149.231
+Calculated thermodynamical parameters for hairpin:	dS = -47.0424	dH = -13000	dG = 1590.21	t = 3.19627
+SEQ	//-----\\-----------
+STR	AGTCTCTCTCTCTCTCTCTC
+Calculated thermodynamical parameters for dimer:	dS = 5.7	dH = 3000	dG = 1232.14	t = -371.645
+SEQ	  CGCCGTTGCGCGCTGCTGCG
+SEQ	 A                    
+STR	 T                    
+STR	A TTTTTTTTTTTTTTTTT---
+Calculated thermodynamical parameters for dimer:	dS = -24.8	dH = -6400	dG = 1291.72	t = -168.161
 SEQ	TTTTTTTTTTTTTTTTTT -----------------
 SEQ	                  A                 
 STR	                  T                 
@@ -323,16 +368,22 @@ STR	               GCG CGTCGCGCGTTGCCGCA
 Calculated thermodynamical parameters for hairpin:	dS = -80.1849	dH = -26800	dG = -1930.67	t = 61.0777
 SEQ	-///----\\\----------
 STR	ACGCCGTTGCGCGCTGCTGCG
-Calculated thermodynamical parameters for dimer:	dS = -22.3	dH = -6000	dG = 916.345	t = -170.513
+Calculated thermodynamical parameters for hairpin:	dS = -12.17	dH = -1700	dG = 2074.53	t = -133.462
+SEQ	-------------/----\
+STR	TTTTTTTTTTTTTTTTTTA
+Calculated thermodynamical parameters for dimer:	dS = 0.7	dH = 1000	dG = 782.895	t = -301.352
 SEQ	TTTTTTTTTTA TTTTTTTT
 SEQ	           T        
 STR	           A        
 STR	  GGGGGGGGG GGGGGGGG
-Calculated thermodynamical parameters for dimer:	dS = -7	dH = -800	dG = 1371.05	t = -254.614
+Calculated thermodynamical parameters for dimer:	dS = -2.1	dH = 300	dG = 951.315	t = -280.991
 SEQ	TTTTTTTTTTATTTTTTTT --------
 SEQ	                   T        
 STR	                   A        
 STR	          GGGGGGGGG GGGGGGGG
+Calculated thermodynamical parameters for hairpin:	dS = -29.27	dH = -7600	dG = 1478.09	t = -13.4985
+SEQ	----------/----\----
+STR	TTTTTTTTTTATTTTTTTTT
 Calculated thermodynamical parameters for dimer:	dS = -307.522	dH = -101100	dG = -5722.18	t = 21.0189
 SEQ	AA    G C         CC--
 SEQ	  CCGG T TTTTTTTAA    
@@ -348,456 +399,60 @@ SEQ	AACC         - A    --
 SEQ	    TTAAAAAAA A CCGG  
 STR	    AATTTTTTT T GGCC  
 STR	  CC         C G    AA
-Calculated thermodynamical parameters for dimer:	dS = -172.312	dH = -61400	dG = -7957.39	t = 21.3759
+Calculated thermodynamical parameters for hairpin:	dS = -76.9049	dH = -23000	dG = 852.042	t = 25.9208
+SEQ	-----///---------\\\
+STR	AACCGGGTCTTTTTTTAACC
+Calculated thermodynamical parameters for hairpin:	dS = -65.2024	dH = -18200	dG = 2022.53	t = 5.9807
+SEQ	--//-------------\\
+STR	AACCTTAAAAAAAAACCGG
+Calculated thermodynamical parameters for dimer:	dS = -175.312	dH = -60600	dG = -6226.94	t = 13.4146
 SEQ	  AAA      ATTTT
 SEQ	     CGATCG     
 STR	     GCTAGC     
 STR	CCCCA      AAA--
-Calculated thermodynamical parameters for dimer:	dS = -194.569	dH = -64400	dG = -4054.29	t = 5.96661
+Calculated thermodynamical parameters for dimer:	dS = -196.069	dH = -64000	dG = -3189.06	t = 2.4413
 SEQ	  AAA      AT   
 SEQ	     CGATCG  TTT
 STR	     GCTAGC  AAA
 STR	CCCCA      --   
-Calculated thermodynamical parameters for dimer:	dS = -34	dH = -10300	dG = 245.1	t = -126.34
+Calculated thermodynamical parameters for dimer:	dS = -21.4	dH = -5900	dG = 737.21	t = -170.646
 SEQ	AAACGATCGACCC --------
 SEQ	             C        
 STR	             G        
 STR	        TTTTA CTAGCAAA
-Calculated thermodynamical parameters for dimer:	dS = 1.9	dH = 2300	dG = 1710.71	t = -340.287
-SEQ	AAAAAAAAAAAAAA T------------
-SEQ	              A             
-STR	              T             
-STR	               CCCCCCCCCCCCC
-Calculated thermodynamical parameters for dimer:	dS = 1.9	dH = 2300	dG = 1710.71	t = -340.287
-SEQ	CCCCCCCCCCCCC --------------
-SEQ	             T              
-STR	             A              
-STR	            T AAAAAAAAAAAAAA
-Calculated thermodynamical parameters for dimer:	dS = 0.1	dH = 1400	dG = 1368.98	t = -311.976
-SEQ	            A AAAAAAAAAAAAAT
-SEQ	             A              
-STR	             T              
-STR	CCCCCCCCCCCCC --------------
-Calculated thermodynamical parameters for dimer:	dS = -335.707	dH = -108300	dG = -4180.56	t = 18.0845
-SEQ	A      C  -    A------
-SEQ	 CACACA AC ACAC       
-STR	 GTGTGT TG TGTG       
-STR	       -  T    GTTGTGT
-Calculated thermodynamical parameters for dimer:	dS = -332.064	dH = -104600	dG = -1610.35	t = 10.9174
-SEQ	     -  -    --     
-SEQ	 ACAC AC ACAC  ACACA
-STR	 TGTG TG TGTG  TGTGT
-STR	G    T  T    GT     
-Calculated thermodynamical parameters for dimer:	dS = -335.707	dH = -108300	dG = -4180.56	t = 18.0845
-SEQ	TGTGTTG   T   -      -
-SEQ	       GTG TGT TGTGTG 
-STR	       CAC ACA ACACAC 
-STR	      A   -   C      A
-Calculated thermodynamical parameters for dimer:	dS = -19.8	dH = -5800	dG = 340.97	t = -169.502
-SEQ	        T AAAAAAAAAAAAA
-SEQ	         A             
-STR	         T             
-STR	GGGGGGGGG GGGGGGG------
-Calculated thermodynamical parameters for dimer:	dS = 2.4	dH = 2200	dG = 1455.64	t = -338.319
-SEQ	TAAAAAAAAAAAAA -------
-SEQ	              A       
-STR	              T       
-STR	     GGGGGGGGG GGGGGGG
-Calculated thermodynamical parameters for dimer:	dS = -16.2	dH = -4200	dG = 824.43	t = -192.934
-SEQ	T AAAAAAAAAAAAA-
+Calculated thermodynamical parameters for hairpin:	dS = -53.08	dH = -15000	dG = 1462.76	t = 9.44231
+SEQ	---/----\-----
+STR	AAACGATCGATTTT
+Calculated thermodynamical parameters for hairpin:	dS = -53.08	dH = -15000	dG = 1462.76	t = 9.44231
+SEQ	---/----\-----
+STR	AAACGATCGACCCC
+Calculated thermodynamical parameters for dimer:	dS = 6.5	dH = 3200	dG = 1184.03	t = -381.045
+SEQ	A AAAAAAAAAAAAAT
 SEQ	 A              
 STR	 T              
-STR	  GGGGGGGGGGGGGG
-Calculated thermodynamical parameters for dimer:	dS = 8.2	dH = 4600	dG = 2056.77	t = -437.68
-SEQ	TAAAAAAAAAAAAA --------------
-SEQ	              A              
-STR	              T              
-STR	               GGGGGGGGGGGGGG
-Calculated thermodynamical parameters for dimer:	dS = -16.2	dH = -4200	dG = 824.43	t = -192.934
-SEQ	GGGGGGGGGGGGGG -
-SEQ	              T 
-STR	              A 
-STR	 AAAAAAAAAAAAA T
-Calculated thermodynamical parameters for dimer:	dS = -16.5	dH = -4400	dG = 717.475	t = -189.593
-SEQ	              T AAAAAAAAAAAAA
-SEQ	               A             
-STR	               T             
-STR	GGGGGGGGGGGGGGG -------------
-Calculated thermodynamical parameters for dimer:	dS = 2.4	dH = 2200	dG = 1455.64	t = -338.319
-SEQ	 TAAAAAAAAAAAAA 
-SEQ	               A
-STR	               T
-STR	GGGGGGGGGGGGGGG 
-Calculated thermodynamical parameters for dimer:	dS = -16.5	dH = -4400	dG = 717.475	t = -189.593
-SEQ	       AAAAAAAT AAAAAA
-SEQ	               A      
-STR	               T      
-STR	GGGGGGGGGGGGGGG ------
-Calculated thermodynamical parameters for dimer:	dS = 2.4	dH = 2200	dG = 1455.64	t = -338.319
-SEQ	 AAAAAAATAAAAAA 
-SEQ	               A
-STR	               T
-STR	GGGGGGGGGGGGGGG 
-Calculated thermodynamical parameters for dimer:	dS = -16.2	dH = -4200	dG = 824.43	t = -192.934
-SEQ	AAAAAAAT AAAAAA--------
-SEQ	        A              
-STR	        T              
-STR	         GGGGGGGGGGGGGG
-Calculated thermodynamical parameters for dimer:	dS = 8.2	dH = 4600	dG = 2056.77	t = -437.68
-SEQ	AAAAAAATAAAAAA --------------
-SEQ	              A              
-STR	              T              
-STR	               GGGGGGGGGGGGGG
-Calculated thermodynamical parameters for dimer:	dS = -16.2	dH = -4200	dG = 824.43	t = -192.934
-SEQ	GGGGGGGGGGGGGG --------
-SEQ	              T        
-STR	              A        
-STR	        AAAAAA TAAAAAAA
-Calculated thermodynamical parameters for dimer:	dS = -7	dH = -1300	dG = 871.05	t = -243.028
-SEQ	AAAAAAAAAAAAA T-----
-SEQ	             A      
-STR	             T      
-STR	     GGGGGGGG GGGGGG
-Calculated thermodynamical parameters for dimer:	dS = -19.8	dH = -5800	dG = 340.97	t = -169.502
-SEQ	       T AAAAAAAAAAAAA
-SEQ	        A             
-STR	        T             
-STR	GGGGGGGG GGGGGG-------
-Calculated thermodynamical parameters for dimer:	dS = 2.4	dH = 2200	dG = 1455.64	t = -338.319
-SEQ	TAAAAAAAAAAAAA ------
-SEQ	              A      
-STR	              T      
-STR	      GGGGGGGG GGGGGG
-Calculated thermodynamical parameters for dimer:	dS = -229.619	dH = -79000	dG = -7783.53	t = 24.0906
-SEQ	AAAACCCGC         TACG-----
-SEQ	         TTTGCTAGC         
-STR	         AAACGATCG         
-STR	    AAAAA         TTCGCCCAA
-Calculated thermodynamical parameters for dimer:	dS = -63.7024	dH = -21300	dG = -1542.69	t = -59.8534
-SEQ	AAAACCCGCTTTGCTAGCTA  ----
-SEQ	                    CG    
-STR	                    GC    
-STR	   AAAAAAAACGATCGTTC  CCAA
-Calculated thermodynamical parameters for dimer:	dS = -57.2049	dH = -17700	dG = 42.087	t = -83.5681
-SEQ	AACCCGCTTGCTAGCAAAAA   ---------
-SEQ	                    AAA         
-STR	                    TTT         
-STR	          GCATCGATCG   CGCCCAAAA
-Calculated thermodynamical parameters for hairpin:	dS = -77.7449	dH = -24700	dG = -587.432	t = 44.5559
-SEQ	-------///-----\\\----
-STR	AAAACCCGCTTTGCTAGCTACG
-Calculated thermodynamical parameters for hairpin:	dS = -73.6849	dH = -23400	dG = -546.641	t = 44.4186
-SEQ	-----///----\\\--------
-STR	AACCCGCTTGCTAGCAAAAAAAA
-Calculated thermodynamical parameters for dimer:	dS = -126.01	dH = -43000	dG = -3918.09	t = -7.99325
-SEQ	         A     ACACACACACT
-SEQ	          AACAC           
-STR	          TTGTG           
-STR	GGTGTTGGGG     GGGGT------
-Calculated thermodynamical parameters for dimer:	dS = -122.5	dH = -38200	dG = -206.712	t = -32.3809
-SEQ	TGGGGGTGTTGGGGT    - ---------
-SEQ	               TGTG G         
-STR	               ACAC C         
-STR	             TC    A ACACACAAA
-Calculated thermodynamical parameters for dimer:	dS = -39.4024	dH = -12800	dG = -579.336	t = -103.75
-SEQ	AAACGATCGT  CGTTTCAGTCT------
-SEQ	          AG                 
-STR	          TC                 
-STR	         C  TCTCTCTCTCTCTCTGA
-Calculated thermodynamical parameters for dimer:	dS = -44.8024	dH = -13800	dG = 95.4735	t = -102.697
-SEQ	AAACGATCGTAGCGTTTCAGT  
-SEQ	                     CT
-STR	                     GA
-STR	   CTCTCTCTCTCTCTCTCT  
-Calculated thermodynamical parameters for dimer:	dS = -40.2024	dH = -12100	dG = 368.784	t = -114.692
-SEQ	AGTCTCTCTCTCTCTCTC  ----
-SEQ	                  TC    
-STR	                  AG    
-STR	 TCTGACTTTGCGATGCT  CAAA
-Calculated thermodynamical parameters for hairpin:	dS = -101.25	dH = -32500	dG = -1097.4	t = 47.8385
-SEQ	/////-------\\\\\------
-STR	AAACGATCGTAGCGTTTCAGTCT
-Calculated thermodynamical parameters for dimer:	dS = -28.4	dH = -8000	dG = 808.26	t = -149.231
-SEQ	ACGCCGTTGCGCGC GCTGCG------------
-SEQ	              T                  
-STR	              A                  
-STR	               TTTTTTTTTTTTTTTTTT
-Calculated thermodynamical parameters for dimer:	dS = -28.4	dH = -8000	dG = 808.26	t = -149.231
-SEQ	TTTTTTTTTTTTTTTTTT -----------------
-SEQ	                  A                 
-STR	                  T                 
-STR	               GCG CGTCGCGCGTTGCCGCA
-Calculated thermodynamical parameters for hairpin:	dS = -80.1849	dH = -26800	dG = -1930.67	t = 61.0777
-SEQ	-///----\\\----------
-STR	ACGCCGTTGCGCGCTGCTGCG
-Calculated thermodynamical parameters for dimer:	dS = -22.3	dH = -6000	dG = 916.345	t = -170.513
-SEQ	TTTTTTTTTTA TTTTTTTT
-SEQ	           T        
-STR	           A        
-STR	  GGGGGGGGG GGGGGGGG
-Calculated thermodynamical parameters for dimer:	dS = -7	dH = -800	dG = 1371.05	t = -254.614
-SEQ	TTTTTTTTTTATTTTTTTT --------
-SEQ	                   T        
-STR	                   A        
-STR	          GGGGGGGGG GGGGGGGG
-Calculated thermodynamical parameters for dimer:	dS = -121.307	dH = -42900	dG = -5276.54	t = -0.70988
-SEQ	AA    GTCTTTTTTTAACC-
-SEQ	  CCGG               
-STR	  GGCC               
-STR	      AAAAAAAAATTCCAA
-Calculated thermodynamical parameters for dimer:	dS = -55.6024	dH = -18100	dG = -854.906	t = -75.8983
-SEQ	AACCGGGTCTTTTTTTAA  -----------------
-SEQ	                  CC                 
-STR	                  GG                 
-STR	                    CCAAAAAAAAATTCCAA
-Calculated thermodynamical parameters for dimer:	dS = -121.307	dH = -42900	dG = -5276.54	t = -0.70988
-SEQ	AACCTTAAAAAAAAA    --
-SEQ	               CCGG  
-STR	               GGCC  
-STR	 CCAATTTTTTTCTG    AA
-Calculated thermodynamical parameters for dimer:	dS = -172.312	dH = -61400	dG = -7957.39	t = 21.3759
-SEQ	  AAA      ATTTT
-SEQ	     CGATCG     
-STR	     GCTAGC     
-STR	CCCCA      AAA--
-Calculated thermodynamical parameters for dimer:	dS = -240.299	dH = -75000	dG = -471.13	t = -1.861
-SEQ	  AAA      A T  
-SEQ	     CGATCG T TT
-STR	     GCTAGC A AA
-STR	CCCCA      - -  
-Calculated thermodynamical parameters for dimer:	dS = -34	dH = -10300	dG = 245.1	t = -126.34
-SEQ	AAACGATCGACCC --------
-SEQ	             C        
-STR	             G        
-STR	        TTTTA CTAGCAAA
-Calculated thermodynamical parameters for dimer:	dS = 1.9	dH = 2300	dG = 1710.71	t = -340.287
-SEQ	AAAAAAAAAAAAAA T------------
-SEQ	              A             
-STR	              T             
-STR	               CCCCCCCCCCCCC
-Calculated thermodynamical parameters for dimer:	dS = 1.9	dH = 2300	dG = 1710.71	t = -340.287
-SEQ	CCCCCCCCCCCCC --------------
-SEQ	             T              
-STR	             A              
-STR	            T AAAAAAAAAAAAAA
+STR	  CCCCCCCCCCCCC-
+Calculated thermodynamical parameters for dimer:	dS = 6.5	dH = 3200	dG = 1184.03	t = -381.045
+SEQ	CCCCCCCCCCCCC -------------
+SEQ	             T             
+STR	             A             
+STR	           TA AAAAAAAAAAAAA
+Calculated thermodynamical parameters for hairpin:	dS = -11.54	dH = -900	dG = 2679.13	t = -195.16
+SEQ	---------/-----\
+STR	AAAAAAAAAAAAAAAT
 Calculated thermodynamical parameters for dimer:	dS = 0.1	dH = 1400	dG = 1368.98	t = -311.976
 SEQ	            A AAAAAAAAAAAAAT
 SEQ	             A              
 STR	             T              
 STR	CCCCCCCCCCCCC --------------
-Calculated thermodynamical parameters for dimer:	dS = -335.707	dH = -108300	dG = -4180.56	t = 18.0845
-SEQ	A      C  -    A------
-SEQ	 CACACA AC ACAC       
-STR	 GTGTGT TG TGTG       
-STR	       -  T    GTTGTGT
-Calculated thermodynamical parameters for dimer:	dS = -134.212	dH = -46200	dG = -4574.1	t = -1.97654
-SEQ	ACACACACA      --------------
-SEQ	         CACACA              
-STR	         GTGTGT              
-STR	               TGTTGTGGTTGTGT
-Calculated thermodynamical parameters for dimer:	dS = -335.707	dH = -108300	dG = -4180.56	t = 18.0845
-SEQ	TGTGTTG   T   -      -
-SEQ	       GTG TGT TGTGTG 
-STR	       CAC ACA ACACAC 
-STR	      A   -   C      A
-Calculated thermodynamical parameters for dimer:	dS = -19.8	dH = -5800	dG = 340.97	t = -169.502
-SEQ	        T AAAAAAAAAAAAA
-SEQ	         A             
-STR	         T             
-STR	GGGGGGGGG GGGGGGG------
-Calculated thermodynamical parameters for dimer:	dS = 2.4	dH = 2200	dG = 1455.64	t = -338.319
-SEQ	TAAAAAAAAAAAAA -------
-SEQ	              A       
-STR	              T       
-STR	     GGGGGGGGG GGGGGGG
-Calculated thermodynamical parameters for dimer:	dS = -16.2	dH = -4200	dG = 824.43	t = -192.934
-SEQ	T AAAAAAAAAAAAA-
-SEQ	 A              
-STR	 T              
-STR	  GGGGGGGGGGGGGG
-Calculated thermodynamical parameters for dimer:	dS = 8.2	dH = 4600	dG = 2056.77	t = -437.68
-SEQ	TAAAAAAAAAAAAA --------------
-SEQ	              A              
-STR	              T              
-STR	               GGGGGGGGGGGGGG
-Calculated thermodynamical parameters for dimer:	dS = -16.2	dH = -4200	dG = 824.43	t = -192.934
-SEQ	GGGGGGGGGGGGGG -
-SEQ	              T 
-STR	              A 
-STR	 AAAAAAAAAAAAA T
-Calculated thermodynamical parameters for dimer:	dS = -16.5	dH = -4400	dG = 717.475	t = -189.593
-SEQ	              T AAAAAAAAAAAAA
-SEQ	               A             
-STR	               T             
-STR	GGGGGGGGGGGGGGG -------------
-Calculated thermodynamical parameters for dimer:	dS = 2.4	dH = 2200	dG = 1455.64	t = -338.319
-SEQ	 TAAAAAAAAAAAAA 
-SEQ	               A
-STR	               T
-STR	GGGGGGGGGGGGGGG 
-Calculated thermodynamical parameters for dimer:	dS = -16.5	dH = -4400	dG = 717.475	t = -189.593
-SEQ	       AAAAAAAT AAAAAA
-SEQ	               A      
-STR	               T      
-STR	GGGGGGGGGGGGGGG ------
-Calculated thermodynamical parameters for dimer:	dS = 2.4	dH = 2200	dG = 1455.64	t = -338.319
-SEQ	 AAAAAAATAAAAAA 
-SEQ	               A
-STR	               T
-STR	GGGGGGGGGGGGGGG 
-Calculated thermodynamical parameters for dimer:	dS = -16.2	dH = -4200	dG = 824.43	t = -192.934
-SEQ	AAAAAAAT AAAAAA--------
-SEQ	        A              
-STR	        T              
-STR	         GGGGGGGGGGGGGG
-Calculated thermodynamical parameters for dimer:	dS = 8.2	dH = 4600	dG = 2056.77	t = -437.68
-SEQ	AAAAAAATAAAAAA --------------
-SEQ	              A              
-STR	              T              
-STR	               GGGGGGGGGGGGGG
-Calculated thermodynamical parameters for dimer:	dS = -16.2	dH = -4200	dG = 824.43	t = -192.934
-SEQ	GGGGGGGGGGGGGG --------
-SEQ	              T        
-STR	              A        
-STR	        AAAAAA TAAAAAAA
-Calculated thermodynamical parameters for dimer:	dS = -7	dH = -1300	dG = 871.05	t = -243.028
-SEQ	AAAAAAAAAAAAA T-----
-SEQ	             A      
-STR	             T      
-STR	     GGGGGGGG GGGGGG
-Calculated thermodynamical parameters for dimer:	dS = -19.8	dH = -5800	dG = 340.97	t = -169.502
-SEQ	       T AAAAAAAAAAAAA
-SEQ	        A             
-STR	        T             
-STR	GGGGGGGG GGGGGG-------
-Calculated thermodynamical parameters for dimer:	dS = 2.4	dH = 2200	dG = 1455.64	t = -338.319
-SEQ	TAAAAAAAAAAAAA ------
-SEQ	              A      
-STR	              T      
-STR	      GGGGGGGG GGGGGG
-Calculated thermodynamical parameters for dimer:	dS = -229.619	dH = -79000	dG = -7783.53	t = 24.0906
-SEQ	AAAACCCGC         TACG-----
-SEQ	         TTTGCTAGC         
-STR	         AAACGATCG         
-STR	    AAAAA         TTCGCCCAA
-Calculated thermodynamical parameters for dimer:	dS = -63.7024	dH = -21300	dG = -1542.69	t = -59.8534
-SEQ	AAAACCCGCTTTGCTAGCTA  ----
-SEQ	                    CG    
-STR	                    GC    
-STR	   AAAAAAAACGATCGTTC  CCAA
-Calculated thermodynamical parameters for dimer:	dS = -57.2049	dH = -17700	dG = 42.087	t = -83.5681
-SEQ	AACCCGCTTGCTAGCAAAAA   ---------
-SEQ	                    AAA         
-STR	                    TTT         
-STR	          GCATCGATCG   CGCCCAAAA
-Calculated thermodynamical parameters for hairpin:	dS = -77.7449	dH = -24700	dG = -587.432	t = 44.5559
-SEQ	-------///-----\\\----
-STR	AAAACCCGCTTTGCTAGCTACG
-Calculated thermodynamical parameters for hairpin:	dS = -73.6849	dH = -23400	dG = -546.641	t = 44.4186
-SEQ	-----///----\\\--------
-STR	AACCCGCTTGCTAGCAAAAAAAA
-Calculated thermodynamical parameters for dimer:	dS = -126.01	dH = -43000	dG = -3918.09	t = -7.99325
-SEQ	         A     ACACACACACT
-SEQ	          AACAC           
-STR	          TTGTG           
-STR	GGTGTTGGGG     GGGGT------
-Calculated thermodynamical parameters for dimer:	dS = -50.1	dH = -15900	dG = -361.485	t = -88.8204
-SEQ	TGGGGGTGTTGGGGTTGTG -------------
-SEQ	                   G             
-STR	                   C             
-STR	                TCA ACACACACACAAA
-Calculated thermodynamical parameters for dimer:	dS = -39.4024	dH = -12800	dG = -579.336	t = -103.75
-SEQ	AAACGATCGT  CGTTTCAGTCT------
-SEQ	          AG                 
-STR	          TC                 
-STR	         C  TCTCTCTCTCTCTCTGA
-Calculated thermodynamical parameters for dimer:	dS = -44.8024	dH = -13800	dG = 95.4735	t = -102.697
-SEQ	AAACGATCGTAGCGTTTCAGT  
-SEQ	                     CT
-STR	                     GA
-STR	   CTCTCTCTCTCTCTCTCT  
-Calculated thermodynamical parameters for dimer:	dS = -40.2024	dH = -12100	dG = 368.784	t = -114.692
-SEQ	AGTCTCTCTCTCTCTCTC  ----
-SEQ	                  TC    
-STR	                  AG    
-STR	 TCTGACTTTGCGATGCT  CAAA
-Calculated thermodynamical parameters for hairpin:	dS = -101.25	dH = -32500	dG = -1097.4	t = 47.8385
-SEQ	/////-------\\\\\------
-STR	AAACGATCGTAGCGTTTCAGTCT
-Calculated thermodynamical parameters for dimer:	dS = -28.4	dH = -8000	dG = 808.26	t = -149.231
-SEQ	ACGCCGTTGCGCGC GCTGCG------------
-SEQ	              T                  
-STR	              A                  
-STR	               TTTTTTTTTTTTTTTTTT
-Calculated thermodynamical parameters for dimer:	dS = -28.4	dH = -8000	dG = 808.26	t = -149.231
-SEQ	TTTTTTTTTTTTTTTTTT -----------------
-SEQ	                  A                 
-STR	                  T                 
-STR	               GCG CGTCGCGCGTTGCCGCA
-Calculated thermodynamical parameters for hairpin:	dS = -80.1849	dH = -26800	dG = -1930.67	t = 61.0777
-SEQ	-///----\\\----------
-STR	ACGCCGTTGCGCGCTGCTGCG
-Calculated thermodynamical parameters for dimer:	dS = -22.3	dH = -6000	dG = 916.345	t = -170.513
-SEQ	TTTTTTTTTTA TTTTTTTT
-SEQ	           T        
-STR	           A        
-STR	  GGGGGGGGG GGGGGGGG
-Calculated thermodynamical parameters for dimer:	dS = -7	dH = -800	dG = 1371.05	t = -254.614
-SEQ	TTTTTTTTTTATTTTTTTT --------
-SEQ	                   T        
-STR	                   A        
-STR	          GGGGGGGGG GGGGGGGG
-Calculated thermodynamical parameters for dimer:	dS = -121.307	dH = -42900	dG = -5276.54	t = -0.70988
-SEQ	AA    GTCTTTTTTTAACC-
-SEQ	  CCGG               
-STR	  GGCC               
-STR	      AAAAAAAAATTCCAA
-Calculated thermodynamical parameters for dimer:	dS = -55.6024	dH = -18100	dG = -854.906	t = -75.8983
-SEQ	AACCGGGTCTTTTTTTAA  -----------------
-SEQ	                  CC                 
-STR	                  GG                 
-STR	                    CCAAAAAAAAATTCCAA
-Calculated thermodynamical parameters for dimer:	dS = -121.307	dH = -42900	dG = -5276.54	t = -0.70988
-SEQ	AACCTTAAAAAAAAA    --
-SEQ	               CCGG  
-STR	               GGCC  
-STR	 CCAATTTTTTTCTG    AA
-Calculated thermodynamical parameters for dimer:	dS = -172.312	dH = -61400	dG = -7957.39	t = 21.3759
-SEQ	  AAA      ATTTT
-SEQ	     CGATCG     
-STR	     GCTAGC     
-STR	CCCCA      AAA--
-Calculated thermodynamical parameters for dimer:	dS = -40.1049	dH = -12100	dG = 338.522	t = -114.489
-SEQ	AAACGATCGAT   
-SEQ	           TTT
-STR	           AAA
-STR	CCCCAGCTAGC   
-Calculated thermodynamical parameters for dimer:	dS = -34	dH = -10300	dG = 245.1	t = -126.34
-SEQ	AAACGATCGACCC --------
-SEQ	             C        
-STR	             G        
-STR	        TTTTA CTAGCAAA
-Calculated thermodynamical parameters for dimer:	dS = 1.9	dH = 2300	dG = 1710.71	t = -340.287
-SEQ	AAAAAAAAAAAAAA T------------
-SEQ	              A             
-STR	              T             
-STR	               CCCCCCCCCCCCC
-Calculated thermodynamical parameters for dimer:	dS = 1.9	dH = 2300	dG = 1710.71	t = -340.287
-SEQ	CCCCCCCCCCCCC --------------
-SEQ	             T              
-STR	             A              
-STR	            T AAAAAAAAAAAAAA
-Calculated thermodynamical parameters for dimer:	dS = 0.1	dH = 1400	dG = 1368.98	t = -311.976
-SEQ	            A AAAAAAAAAAAAAT
-SEQ	             A              
-STR	             T              
-STR	CCCCCCCCCCCCC --------------
+Calculated thermodynamical parameters for hairpin:	dS = -11.54	dH = -900	dG = 2679.13	t = -195.16
+SEQ	---------/-----\
+STR	AAAAAAAAAAAAAAAT
 Calculated thermodynamical parameters for dimer:	dS = -135.912	dH = -47100	dG = -4946.85	t = 0.574769
 SEQ	A      CACACACA------
 SEQ	 CACACA              
 STR	 GTGTGT              
 STR	       TGTTGTGGTTGTGT
-Calculated thermodynamical parameters for dimer:	dS = -134.212	dH = -46200	dG = -4574.1	t = -1.97654
+Calculated thermodynamical parameters for dimer:	dS = -134.712	dH = -46400	dG = -4619.03	t = -1.59957
 SEQ	ACACACACA      --------------
 SEQ	         CACACA              
 STR	         GTGTGT              
@@ -807,7 +462,7 @@ SEQ	TGTGTTGGTGTTGT      -------
 SEQ	              TGTGTG       
 STR	              ACACAC       
 STR	            AC      ACACACA
-Calculated thermodynamical parameters for dimer:	dS = -19.8	dH = -5800	dG = 340.97	t = -169.502
+Calculated thermodynamical parameters for dimer:	dS = -16.2	dH = -4200	dG = 824.43	t = -192.934
 SEQ	        T AAAAAAAAAAAAA
 SEQ	         A             
 STR	         T             
@@ -817,12 +472,15 @@ SEQ	TAAAAAAAAAAAAA -------
 SEQ	              A       
 STR	              T       
 STR	     GGGGGGGGG GGGGGGG
+Calculated thermodynamical parameters for hairpin:	dS = -11.14	dH = -800	dG = 2655.07	t = -201.337
+SEQ	/-----\--------
+STR	TAAAAAAAAAAAAAA
 Calculated thermodynamical parameters for dimer:	dS = -16.2	dH = -4200	dG = 824.43	t = -192.934
 SEQ	T AAAAAAAAAAAAA-
 SEQ	 A              
 STR	 T              
 STR	  GGGGGGGGGGGGGG
-Calculated thermodynamical parameters for dimer:	dS = 8.2	dH = 4600	dG = 2056.77	t = -437.68
+Calculated thermodynamical parameters for dimer:	dS = 10.5	dH = 4800	dG = 1543.42	t = -460.222
 SEQ	TAAAAAAAAAAAAA --------------
 SEQ	              A              
 STR	              T              
@@ -832,7 +490,10 @@ SEQ	GGGGGGGGGGGGGG -
 SEQ	              T 
 STR	              A 
 STR	 AAAAAAAAAAAAA T
-Calculated thermodynamical parameters for dimer:	dS = -16.5	dH = -4400	dG = 717.475	t = -189.593
+Calculated thermodynamical parameters for hairpin:	dS = -11.14	dH = -800	dG = 2655.07	t = -201.337
+SEQ	/-----\--------
+STR	TAAAAAAAAAAAAAA
+Calculated thermodynamical parameters for dimer:	dS = -12.9	dH = -2800	dG = 1200.93	t = -216.075
 SEQ	              T AAAAAAAAAAAAA
 SEQ	               A             
 STR	               T             
@@ -842,7 +503,10 @@ SEQ	 TAAAAAAAAAAAAA
 SEQ	               A
 STR	               T
 STR	GGGGGGGGGGGGGGG 
-Calculated thermodynamical parameters for dimer:	dS = -16.5	dH = -4400	dG = 717.475	t = -189.593
+Calculated thermodynamical parameters for hairpin:	dS = -11.14	dH = -800	dG = 2655.07	t = -201.337
+SEQ	/-----\--------
+STR	TAAAAAAAAAAAAAA
+Calculated thermodynamical parameters for dimer:	dS = -12.9	dH = -2800	dG = 1200.93	t = -216.075
 SEQ	       AAAAAAAT AAAAAA
 SEQ	               A      
 STR	               T      
@@ -852,12 +516,15 @@ SEQ	 AAAAAAATAAAAAA
 SEQ	               A
 STR	               T
 STR	GGGGGGGGGGGGGGG 
+Calculated thermodynamical parameters for hairpin:	dS = -17.84	dH = -3400	dG = 2133.08	t = -82.567
+SEQ	-/-----\-------
+STR	AAAAAAATAAAAAAA
 Calculated thermodynamical parameters for dimer:	dS = -16.2	dH = -4200	dG = 824.43	t = -192.934
 SEQ	AAAAAAAT AAAAAA--------
 SEQ	        A              
 STR	        T              
 STR	         GGGGGGGGGGGGGG
-Calculated thermodynamical parameters for dimer:	dS = 8.2	dH = 4600	dG = 2056.77	t = -437.68
+Calculated thermodynamical parameters for dimer:	dS = 10.5	dH = 4800	dG = 1543.42	t = -460.222
 SEQ	AAAAAAATAAAAAA --------------
 SEQ	              A              
 STR	              T              
@@ -867,12 +534,18 @@ SEQ	GGGGGGGGGGGGGG --------
 SEQ	              T        
 STR	              A        
 STR	        AAAAAA TAAAAAAA
+Calculated thermodynamical parameters for hairpin:	dS = -17.84	dH = -3400	dG = 2133.08	t = -82.567
+SEQ	-/-----\-------
+STR	AAAAAAATAAAAAAA
 Calculated thermodynamical parameters for dimer:	dS = -7	dH = -1300	dG = 871.05	t = -243.028
 SEQ	AAAAAAAAAAAAA T-----
 SEQ	             A      
 STR	             T      
 STR	     GGGGGGGG GGGGGG
-Calculated thermodynamical parameters for dimer:	dS = -19.8	dH = -5800	dG = 340.97	t = -169.502
+Calculated thermodynamical parameters for hairpin:	dS = -11.54	dH = -900	dG = 2679.13	t = -195.16
+SEQ	--------/-----\
+STR	AAAAAAAAAAAAAAT
+Calculated thermodynamical parameters for dimer:	dS = -16.2	dH = -4200	dG = 824.43	t = -192.934
 SEQ	       T AAAAAAAAAAAAA
 SEQ	        A             
 STR	        T             
@@ -882,12 +555,525 @@ SEQ	TAAAAAAAAAAAAA ------
 SEQ	              A      
 STR	              T      
 STR	      GGGGGGGG GGGGGG
-Calculated thermodynamical parameters for dimer:	dS = -333.834	dH = -117400	dG = -13861.4	t = 44.1537
+Calculated thermodynamical parameters for hairpin:	dS = -11.14	dH = -800	dG = 2655.07	t = -201.337
+SEQ	/-----\--------
+STR	TAAAAAAAAAAAAAA
+Calculated thermodynamical parameters for dimer:	dS = -207.619	dH = -72000	dG = -7606.83	t = 22.2008
+SEQ	AAAACCCGC         TACG-----
+SEQ	         TTTGCTAGC         
+STR	         AAACGATCG         
+STR	    AAAAA         TTCGCCCAA
+Calculated thermodynamical parameters for dimer:	dS = -53.6024	dH = -18000	dG = -1375.21	t = -72.6173
+SEQ	AAAACCCGCTTTGCTAGCTA  ----
+SEQ	                    CG    
+STR	                    GC    
+STR	   AAAAAAAACGATCGTTC  CCAA
+Calculated thermodynamical parameters for dimer:	dS = -57.2049	dH = -17700	dG = 42.087	t = -83.5681
+SEQ	AACCCGCTTGCTAGCAAAAA   ---------
+SEQ	                    AAA         
+STR	                    TTT         
+STR	          GCATCGATCG   CGCCCAAAA
+Calculated thermodynamical parameters for hairpin:	dS = -77.7449	dH = -24700	dG = -587.432	t = 44.5559
+SEQ	-------///-----\\\----
+STR	AAAACCCGCTTTGCTAGCTACG
+Calculated thermodynamical parameters for hairpin:	dS = -73.6849	dH = -23400	dG = -546.641	t = 44.4186
+SEQ	-----///----\\\--------
+STR	AACCCGCTTGCTAGCAAAAAAAA
+Calculated thermodynamical parameters for dimer:	dS = -108.21	dH = -37100	dG = -3538.76	t = -16.1682
+SEQ	         A     ACACACACACT
+SEQ	          AACAC           
+STR	          TTGTG           
+STR	GGTGTTGGGG     GGGGT------
+Calculated thermodynamical parameters for dimer:	dS = -122.5	dH = -38200	dG = -206.712	t = -32.3809
+SEQ	TGGGGGTGTTGGGGT    - ---------
+SEQ	               TGTG G         
+STR	               ACAC C         
+STR	             TC    A ACACACAAA
+Calculated thermodynamical parameters for dimer:	dS = -44.7024	dH = -14700	dG = -835.541	t = -91.3564
+SEQ	               AA  GATCGTAGCGTTTCAGTCT
+SEQ	                 AC                   
+STR	                 TG                   
+STR	CTCTCTCTCTCTCTCTC  A------------------
+Calculated thermodynamical parameters for dimer:	dS = -42.0024	dH = -12800	dG = 227.054	t = -109.385
+SEQ	AAACGATCGTAGCGTTTCAGT  
+SEQ	                     CT
+STR	                     GA
+STR	   CTCTCTCTCTCTCTCTCT  
+Calculated thermodynamical parameters for dimer:	dS = -40.2024	dH = -12100	dG = 368.784	t = -114.692
+SEQ	AGTCTCTCTCTCTCTCTC  ----
+SEQ	                  TC    
+STR	                  AG    
+STR	 TCTGACTTTGCGATGCT  CAAA
+Calculated thermodynamical parameters for hairpin:	dS = -101.25	dH = -32500	dG = -1097.4	t = 47.8385
+SEQ	/////-------\\\\\------
+STR	AAACGATCGTAGCGTTTCAGTCT
+Calculated thermodynamical parameters for hairpin:	dS = -47.0424	dH = -13000	dG = 1590.21	t = 3.19627
+SEQ	//-----\\-----------
+STR	AGTCTCTCTCTCTCTCTCTC
+Calculated thermodynamical parameters for dimer:	dS = 5.7	dH = 3000	dG = 1232.14	t = -371.645
+SEQ	  CGCCGTTGCGCGCTGCTGCG
+SEQ	 A                    
+STR	 T                    
+STR	A TTTTTTTTTTTTTTTTT---
+Calculated thermodynamical parameters for dimer:	dS = -24.8	dH = -6400	dG = 1291.72	t = -168.161
+SEQ	TTTTTTTTTTTTTTTTTT -----------------
+SEQ	                  A                 
+STR	                  T                 
+STR	               GCG CGTCGCGCGTTGCCGCA
+Calculated thermodynamical parameters for hairpin:	dS = -80.1849	dH = -26800	dG = -1930.67	t = 61.0777
+SEQ	-///----\\\----------
+STR	ACGCCGTTGCGCGCTGCTGCG
+Calculated thermodynamical parameters for hairpin:	dS = -12.17	dH = -1700	dG = 2074.53	t = -133.462
+SEQ	-------------/----\
+STR	TTTTTTTTTTTTTTTTTTA
+Calculated thermodynamical parameters for dimer:	dS = 0.7	dH = 1000	dG = 782.895	t = -301.352
+SEQ	TTTTTTTTTTA TTTTTTTT
+SEQ	           T        
+STR	           A        
+STR	  GGGGGGGGG GGGGGGGG
+Calculated thermodynamical parameters for dimer:	dS = -2.1	dH = 300	dG = 951.315	t = -280.991
+SEQ	TTTTTTTTTTATTTTTTTT --------
+SEQ	                   T        
+STR	                   A        
+STR	          GGGGGGGGG GGGGGGGG
+Calculated thermodynamical parameters for hairpin:	dS = -29.27	dH = -7600	dG = 1478.09	t = -13.4985
+SEQ	----------/----\----
+STR	TTTTTTTTTTATTTTTTTTT
+Calculated thermodynamical parameters for dimer:	dS = -104.407	dH = -37300	dG = -4918.08	t = -7.79384
+SEQ	AA    GTCTTTTTTTAACC-
+SEQ	  CCGG               
+STR	  GGCC               
+STR	      AAAAAAAAATTCCAA
+Calculated thermodynamical parameters for dimer:	dS = -55.6024	dH = -18100	dG = -854.906	t = -75.8983
+SEQ	AACCGGGTCTTTTTTTAA  -----------------
+SEQ	                  CC                 
+STR	                  GG                 
+STR	                    CCAAAAAAAAATTCCAA
+Calculated thermodynamical parameters for dimer:	dS = -104.407	dH = -37300	dG = -4918.08	t = -7.79384
+SEQ	AACCTTAAAAAAAAA    --
+SEQ	               CCGG  
+STR	               GGCC  
+STR	 CCAATTTTTTTCTG    AA
+Calculated thermodynamical parameters for hairpin:	dS = -76.9049	dH = -23000	dG = 852.042	t = 25.9208
+SEQ	-----///---------\\\
+STR	AACCGGGTCTTTTTTTAACC
+Calculated thermodynamical parameters for hairpin:	dS = -65.2024	dH = -18200	dG = 2022.53	t = 5.9807
+SEQ	--//-------------\\
+STR	AACCTTAAAAAAAAACCGG
+Calculated thermodynamical parameters for dimer:	dS = -175.312	dH = -60600	dG = -6226.94	t = 13.4146
+SEQ	  AAA      ATTTT
+SEQ	     CGATCG     
+STR	     GCTAGC     
+STR	CCCCA      AAA--
+Calculated thermodynamical parameters for dimer:	dS = -40.1049	dH = -12100	dG = 338.522	t = -114.489
+SEQ	AAACGATCGAT   
+SEQ	           TTT
+STR	           AAA
+STR	CCCCAGCTAGC   
+Calculated thermodynamical parameters for dimer:	dS = -21.4	dH = -5900	dG = 737.21	t = -170.646
+SEQ	AAACGATCGACCC --------
+SEQ	             C        
+STR	             G        
+STR	        TTTTA CTAGCAAA
+Calculated thermodynamical parameters for hairpin:	dS = -53.08	dH = -15000	dG = 1462.76	t = 9.44231
+SEQ	---/----\-----
+STR	AAACGATCGATTTT
+Calculated thermodynamical parameters for hairpin:	dS = -53.08	dH = -15000	dG = 1462.76	t = 9.44231
+SEQ	---/----\-----
+STR	AAACGATCGACCCC
+Calculated thermodynamical parameters for dimer:	dS = 6.5	dH = 3200	dG = 1184.03	t = -381.045
+SEQ	A AAAAAAAAAAAAAT
+SEQ	 A              
+STR	 T              
+STR	  CCCCCCCCCCCCC-
+Calculated thermodynamical parameters for dimer:	dS = 6.5	dH = 3200	dG = 1184.03	t = -381.045
+SEQ	CCCCCCCCCCCCC -------------
+SEQ	             T             
+STR	             A             
+STR	           TA AAAAAAAAAAAAA
+Calculated thermodynamical parameters for hairpin:	dS = -11.54	dH = -900	dG = 2679.13	t = -195.16
+SEQ	---------/-----\
+STR	AAAAAAAAAAAAAAAT
+Calculated thermodynamical parameters for dimer:	dS = 0.1	dH = 1400	dG = 1368.98	t = -311.976
+SEQ	            A AAAAAAAAAAAAAT
+SEQ	             A              
+STR	             T              
+STR	CCCCCCCCCCCCC --------------
+Calculated thermodynamical parameters for hairpin:	dS = -11.54	dH = -900	dG = 2679.13	t = -195.16
+SEQ	---------/-----\
+STR	AAAAAAAAAAAAAAAT
+Calculated thermodynamical parameters for dimer:	dS = -135.912	dH = -47100	dG = -4946.85	t = 0.574769
+SEQ	A      CACACACA------
+SEQ	 CACACA              
+STR	 GTGTGT              
+STR	       TGTTGTGGTTGTGT
+Calculated thermodynamical parameters for dimer:	dS = -134.712	dH = -46400	dG = -4619.03	t = -1.59957
+SEQ	ACACACACA      --------------
+SEQ	         CACACA              
+STR	         GTGTGT              
+STR	               TGTTGTGGTTGTGT
+Calculated thermodynamical parameters for dimer:	dS = -135.912	dH = -47100	dG = -4946.85	t = 0.574769
+SEQ	TGTGTTGGTGTTGT      -------
+SEQ	              TGTGTG       
+STR	              ACACAC       
+STR	            AC      ACACACA
+Calculated thermodynamical parameters for dimer:	dS = -16.2	dH = -4200	dG = 824.43	t = -192.934
+SEQ	        T AAAAAAAAAAAAA
+SEQ	         A             
+STR	         T             
+STR	GGGGGGGGG GGGGGGG------
+Calculated thermodynamical parameters for dimer:	dS = 2.4	dH = 2200	dG = 1455.64	t = -338.319
+SEQ	TAAAAAAAAAAAAA -------
+SEQ	              A       
+STR	              T       
+STR	     GGGGGGGGG GGGGGGG
+Calculated thermodynamical parameters for hairpin:	dS = -11.14	dH = -800	dG = 2655.07	t = -201.337
+SEQ	/-----\--------
+STR	TAAAAAAAAAAAAAA
+Calculated thermodynamical parameters for dimer:	dS = -16.2	dH = -4200	dG = 824.43	t = -192.934
+SEQ	T AAAAAAAAAAAAA-
+SEQ	 A              
+STR	 T              
+STR	  GGGGGGGGGGGGGG
+Calculated thermodynamical parameters for dimer:	dS = 10.5	dH = 4800	dG = 1543.42	t = -460.222
+SEQ	TAAAAAAAAAAAAA --------------
+SEQ	              A              
+STR	              T              
+STR	               GGGGGGGGGGGGGG
+Calculated thermodynamical parameters for dimer:	dS = -16.2	dH = -4200	dG = 824.43	t = -192.934
+SEQ	GGGGGGGGGGGGGG -
+SEQ	              T 
+STR	              A 
+STR	 AAAAAAAAAAAAA T
+Calculated thermodynamical parameters for hairpin:	dS = -11.14	dH = -800	dG = 2655.07	t = -201.337
+SEQ	/-----\--------
+STR	TAAAAAAAAAAAAAA
+Calculated thermodynamical parameters for dimer:	dS = -12.9	dH = -2800	dG = 1200.93	t = -216.075
+SEQ	              T AAAAAAAAAAAAA
+SEQ	               A             
+STR	               T             
+STR	GGGGGGGGGGGGGGG -------------
+Calculated thermodynamical parameters for dimer:	dS = 2.4	dH = 2200	dG = 1455.64	t = -338.319
+SEQ	 TAAAAAAAAAAAAA 
+SEQ	               A
+STR	               T
+STR	GGGGGGGGGGGGGGG 
+Calculated thermodynamical parameters for hairpin:	dS = -11.14	dH = -800	dG = 2655.07	t = -201.337
+SEQ	/-----\--------
+STR	TAAAAAAAAAAAAAA
+Calculated thermodynamical parameters for dimer:	dS = -12.9	dH = -2800	dG = 1200.93	t = -216.075
+SEQ	       AAAAAAAT AAAAAA
+SEQ	               A      
+STR	               T      
+STR	GGGGGGGGGGGGGGG ------
+Calculated thermodynamical parameters for dimer:	dS = 2.4	dH = 2200	dG = 1455.64	t = -338.319
+SEQ	 AAAAAAATAAAAAA 
+SEQ	               A
+STR	               T
+STR	GGGGGGGGGGGGGGG 
+Calculated thermodynamical parameters for hairpin:	dS = -17.84	dH = -3400	dG = 2133.08	t = -82.567
+SEQ	-/-----\-------
+STR	AAAAAAATAAAAAAA
+Calculated thermodynamical parameters for dimer:	dS = -16.2	dH = -4200	dG = 824.43	t = -192.934
+SEQ	AAAAAAAT AAAAAA--------
+SEQ	        A              
+STR	        T              
+STR	         GGGGGGGGGGGGGG
+Calculated thermodynamical parameters for dimer:	dS = 10.5	dH = 4800	dG = 1543.42	t = -460.222
+SEQ	AAAAAAATAAAAAA --------------
+SEQ	              A              
+STR	              T              
+STR	               GGGGGGGGGGGGGG
+Calculated thermodynamical parameters for dimer:	dS = -16.2	dH = -4200	dG = 824.43	t = -192.934
+SEQ	GGGGGGGGGGGGGG --------
+SEQ	              T        
+STR	              A        
+STR	        AAAAAA TAAAAAAA
+Calculated thermodynamical parameters for hairpin:	dS = -17.84	dH = -3400	dG = 2133.08	t = -82.567
+SEQ	-/-----\-------
+STR	AAAAAAATAAAAAAA
+Calculated thermodynamical parameters for dimer:	dS = -7	dH = -1300	dG = 871.05	t = -243.028
+SEQ	AAAAAAAAAAAAA T-----
+SEQ	             A      
+STR	             T      
+STR	     GGGGGGGG GGGGGG
+Calculated thermodynamical parameters for hairpin:	dS = -11.54	dH = -900	dG = 2679.13	t = -195.16
+SEQ	--------/-----\
+STR	AAAAAAAAAAAAAAT
+Calculated thermodynamical parameters for dimer:	dS = -16.2	dH = -4200	dG = 824.43	t = -192.934
+SEQ	       T AAAAAAAAAAAAA
+SEQ	        A             
+STR	        T             
+STR	GGGGGGGG GGGGGG-------
+Calculated thermodynamical parameters for dimer:	dS = 2.4	dH = 2200	dG = 1455.64	t = -338.319
+SEQ	TAAAAAAAAAAAAA ------
+SEQ	              A      
+STR	              T      
+STR	      GGGGGGGG GGGGGG
+Calculated thermodynamical parameters for hairpin:	dS = -11.14	dH = -800	dG = 2655.07	t = -201.337
+SEQ	/-----\--------
+STR	TAAAAAAAAAAAAAA
+Calculated thermodynamical parameters for dimer:	dS = -207.619	dH = -72000	dG = -7606.83	t = 22.2008
+SEQ	AAAACCCGC         TACG-----
+SEQ	         TTTGCTAGC         
+STR	         AAACGATCG         
+STR	    AAAAA         TTCGCCCAA
+Calculated thermodynamical parameters for dimer:	dS = -53.6024	dH = -18000	dG = -1375.21	t = -72.6173
+SEQ	AAAACCCGCTTTGCTAGCTA  ----
+SEQ	                    CG    
+STR	                    GC    
+STR	   AAAAAAAACGATCGTTC  CCAA
+Calculated thermodynamical parameters for dimer:	dS = -57.2049	dH = -17700	dG = 42.087	t = -83.5681
+SEQ	AACCCGCTTGCTAGCAAAAA   ---------
+SEQ	                    AAA         
+STR	                    TTT         
+STR	          GCATCGATCG   CGCCCAAAA
+Calculated thermodynamical parameters for hairpin:	dS = -77.7449	dH = -24700	dG = -587.432	t = 44.5559
+SEQ	-------///-----\\\----
+STR	AAAACCCGCTTTGCTAGCTACG
+Calculated thermodynamical parameters for hairpin:	dS = -73.6849	dH = -23400	dG = -546.641	t = 44.4186
+SEQ	-----///----\\\--------
+STR	AACCCGCTTGCTAGCAAAAAAAA
+Calculated thermodynamical parameters for dimer:	dS = -108.21	dH = -37100	dG = -3538.76	t = -16.1682
+SEQ	         A     ACACACACACT
+SEQ	          AACAC           
+STR	          TTGTG           
+STR	GGTGTTGGGG     GGGGT------
+Calculated thermodynamical parameters for dimer:	dS = -32.3	dH = -10000	dG = 17.845	t = -127.076
+SEQ	TGGGGGTGTTGGGGTTGTG -------------
+SEQ	                   G             
+STR	                   C             
+STR	                TCA ACACACACACAAA
+Calculated thermodynamical parameters for dimer:	dS = -44.7024	dH = -14700	dG = -835.541	t = -91.3564
+SEQ	               AA  GATCGTAGCGTTTCAGTCT
+SEQ	                 AC                   
+STR	                 TG                   
+STR	CTCTCTCTCTCTCTCTC  A------------------
+Calculated thermodynamical parameters for dimer:	dS = -42.0024	dH = -12800	dG = 227.054	t = -109.385
+SEQ	AAACGATCGTAGCGTTTCAGT  
+SEQ	                     CT
+STR	                     GA
+STR	   CTCTCTCTCTCTCTCTCT  
+Calculated thermodynamical parameters for dimer:	dS = -40.2024	dH = -12100	dG = 368.784	t = -114.692
+SEQ	AGTCTCTCTCTCTCTCTC  ----
+SEQ	                  TC    
+STR	                  AG    
+STR	 TCTGACTTTGCGATGCT  CAAA
+Calculated thermodynamical parameters for hairpin:	dS = -101.25	dH = -32500	dG = -1097.4	t = 47.8385
+SEQ	/////-------\\\\\------
+STR	AAACGATCGTAGCGTTTCAGTCT
+Calculated thermodynamical parameters for hairpin:	dS = -47.0424	dH = -13000	dG = 1590.21	t = 3.19627
+SEQ	//-----\\-----------
+STR	AGTCTCTCTCTCTCTCTCTC
+Calculated thermodynamical parameters for dimer:	dS = 5.7	dH = 3000	dG = 1232.14	t = -371.645
+SEQ	  CGCCGTTGCGCGCTGCTGCG
+SEQ	 A                    
+STR	 T                    
+STR	A TTTTTTTTTTTTTTTTT---
+Calculated thermodynamical parameters for dimer:	dS = -24.8	dH = -6400	dG = 1291.72	t = -168.161
+SEQ	TTTTTTTTTTTTTTTTTT -----------------
+SEQ	                  A                 
+STR	                  T                 
+STR	               GCG CGTCGCGCGTTGCCGCA
+Calculated thermodynamical parameters for hairpin:	dS = -80.1849	dH = -26800	dG = -1930.67	t = 61.0777
+SEQ	-///----\\\----------
+STR	ACGCCGTTGCGCGCTGCTGCG
+Calculated thermodynamical parameters for hairpin:	dS = -12.17	dH = -1700	dG = 2074.53	t = -133.462
+SEQ	-------------/----\
+STR	TTTTTTTTTTTTTTTTTTA
+Calculated thermodynamical parameters for dimer:	dS = 0.7	dH = 1000	dG = 782.895	t = -301.352
+SEQ	TTTTTTTTTTA TTTTTTTT
+SEQ	           T        
+STR	           A        
+STR	  GGGGGGGGG GGGGGGGG
+Calculated thermodynamical parameters for dimer:	dS = -2.1	dH = 300	dG = 951.315	t = -280.991
+SEQ	TTTTTTTTTTATTTTTTTT --------
+SEQ	                   T        
+STR	                   A        
+STR	          GGGGGGGGG GGGGGGGG
+Calculated thermodynamical parameters for hairpin:	dS = -29.27	dH = -7600	dG = 1478.09	t = -13.4985
+SEQ	----------/----\----
+STR	TTTTTTTTTTATTTTTTTTT
+Calculated thermodynamical parameters for dimer:	dS = -104.407	dH = -37300	dG = -4918.08	t = -7.79384
+SEQ	AA    GTCTTTTTTTAACC-
+SEQ	  CCGG               
+STR	  GGCC               
+STR	      AAAAAAAAATTCCAA
+Calculated thermodynamical parameters for dimer:	dS = -55.6024	dH = -18100	dG = -854.906	t = -75.8983
+SEQ	AACCGGGTCTTTTTTTAA  -----------------
+SEQ	                  CC                 
+STR	                  GG                 
+STR	                    CCAAAAAAAAATTCCAA
+Calculated thermodynamical parameters for dimer:	dS = -104.407	dH = -37300	dG = -4918.08	t = -7.79384
+SEQ	AACCTTAAAAAAAAA    --
+SEQ	               CCGG  
+STR	               GGCC  
+STR	 CCAATTTTTTTCTG    AA
+Calculated thermodynamical parameters for hairpin:	dS = -76.9049	dH = -23000	dG = 852.042	t = 25.9208
+SEQ	-----///---------\\\
+STR	AACCGGGTCTTTTTTTAACC
+Calculated thermodynamical parameters for hairpin:	dS = -65.2024	dH = -18200	dG = 2022.53	t = 5.9807
+SEQ	--//-------------\\
+STR	AACCTTAAAAAAAAACCGG
+Calculated thermodynamical parameters for dimer:	dS = -175.312	dH = -60600	dG = -6226.94	t = 13.4146
+SEQ	  AAA      ATTTT
+SEQ	     CGATCG     
+STR	     GCTAGC     
+STR	CCCCA      AAA--
+Calculated thermodynamical parameters for dimer:	dS = -40.1049	dH = -12100	dG = 338.522	t = -114.489
+SEQ	AAACGATCGAT   
+SEQ	           TTT
+STR	           AAA
+STR	CCCCAGCTAGC   
+Calculated thermodynamical parameters for dimer:	dS = -21.4	dH = -5900	dG = 737.21	t = -170.646
+SEQ	AAACGATCGACCC --------
+SEQ	             C        
+STR	             G        
+STR	        TTTTA CTAGCAAA
+Calculated thermodynamical parameters for hairpin:	dS = -53.08	dH = -15000	dG = 1462.76	t = 9.44231
+SEQ	---/----\-----
+STR	AAACGATCGATTTT
+Calculated thermodynamical parameters for hairpin:	dS = -53.08	dH = -15000	dG = 1462.76	t = 9.44231
+SEQ	---/----\-----
+STR	AAACGATCGACCCC
+Calculated thermodynamical parameters for dimer:	dS = 6.5	dH = 3200	dG = 1184.03	t = -381.045
+SEQ	A AAAAAAAAAAAAAT
+SEQ	 A              
+STR	 T              
+STR	  CCCCCCCCCCCCC-
+Calculated thermodynamical parameters for dimer:	dS = 6.5	dH = 3200	dG = 1184.03	t = -381.045
+SEQ	CCCCCCCCCCCCC -------------
+SEQ	             T             
+STR	             A             
+STR	           TA AAAAAAAAAAAAA
+Calculated thermodynamical parameters for hairpin:	dS = -11.54	dH = -900	dG = 2679.13	t = -195.16
+SEQ	---------/-----\
+STR	AAAAAAAAAAAAAAAT
+Calculated thermodynamical parameters for dimer:	dS = 0.1	dH = 1400	dG = 1368.98	t = -311.976
+SEQ	            A AAAAAAAAAAAAAT
+SEQ	             A              
+STR	             T              
+STR	CCCCCCCCCCCCC --------------
+Calculated thermodynamical parameters for hairpin:	dS = -11.54	dH = -900	dG = 2679.13	t = -195.16
+SEQ	---------/-----\
+STR	AAAAAAAAAAAAAAAT
+Calculated thermodynamical parameters for dimer:	dS = -135.912	dH = -47100	dG = -4946.85	t = 0.574769
+SEQ	A      CACACACA------
+SEQ	 CACACA              
+STR	 GTGTGT              
+STR	       TGTTGTGGTTGTGT
+Calculated thermodynamical parameters for dimer:	dS = -134.712	dH = -46400	dG = -4619.03	t = -1.59957
+SEQ	ACACACACA      --------------
+SEQ	         CACACA              
+STR	         GTGTGT              
+STR	               TGTTGTGGTTGTGT
+Calculated thermodynamical parameters for dimer:	dS = -135.912	dH = -47100	dG = -4946.85	t = 0.574769
+SEQ	TGTGTTGGTGTTGT      -------
+SEQ	              TGTGTG       
+STR	              ACACAC       
+STR	            AC      ACACACA
+Calculated thermodynamical parameters for dimer:	dS = -16.2	dH = -4200	dG = 824.43	t = -192.934
+SEQ	        T AAAAAAAAAAAAA
+SEQ	         A             
+STR	         T             
+STR	GGGGGGGGG GGGGGGG------
+Calculated thermodynamical parameters for dimer:	dS = 2.4	dH = 2200	dG = 1455.64	t = -338.319
+SEQ	TAAAAAAAAAAAAA -------
+SEQ	              A       
+STR	              T       
+STR	     GGGGGGGGG GGGGGGG
+Calculated thermodynamical parameters for hairpin:	dS = -11.14	dH = -800	dG = 2655.07	t = -201.337
+SEQ	/-----\--------
+STR	TAAAAAAAAAAAAAA
+Calculated thermodynamical parameters for dimer:	dS = -16.2	dH = -4200	dG = 824.43	t = -192.934
+SEQ	T AAAAAAAAAAAAA-
+SEQ	 A              
+STR	 T              
+STR	  GGGGGGGGGGGGGG
+Calculated thermodynamical parameters for dimer:	dS = 10.5	dH = 4800	dG = 1543.42	t = -460.222
+SEQ	TAAAAAAAAAAAAA --------------
+SEQ	              A              
+STR	              T              
+STR	               GGGGGGGGGGGGGG
+Calculated thermodynamical parameters for dimer:	dS = -16.2	dH = -4200	dG = 824.43	t = -192.934
+SEQ	GGGGGGGGGGGGGG -
+SEQ	              T 
+STR	              A 
+STR	 AAAAAAAAAAAAA T
+Calculated thermodynamical parameters for hairpin:	dS = -11.14	dH = -800	dG = 2655.07	t = -201.337
+SEQ	/-----\--------
+STR	TAAAAAAAAAAAAAA
+Calculated thermodynamical parameters for dimer:	dS = -12.9	dH = -2800	dG = 1200.93	t = -216.075
+SEQ	              T AAAAAAAAAAAAA
+SEQ	               A             
+STR	               T             
+STR	GGGGGGGGGGGGGGG -------------
+Calculated thermodynamical parameters for dimer:	dS = 2.4	dH = 2200	dG = 1455.64	t = -338.319
+SEQ	 TAAAAAAAAAAAAA 
+SEQ	               A
+STR	               T
+STR	GGGGGGGGGGGGGGG 
+Calculated thermodynamical parameters for hairpin:	dS = -11.14	dH = -800	dG = 2655.07	t = -201.337
+SEQ	/-----\--------
+STR	TAAAAAAAAAAAAAA
+Calculated thermodynamical parameters for dimer:	dS = -12.9	dH = -2800	dG = 1200.93	t = -216.075
+SEQ	       AAAAAAAT AAAAAA
+SEQ	               A      
+STR	               T      
+STR	GGGGGGGGGGGGGGG ------
+Calculated thermodynamical parameters for dimer:	dS = 2.4	dH = 2200	dG = 1455.64	t = -338.319
+SEQ	 AAAAAAATAAAAAA 
+SEQ	               A
+STR	               T
+STR	GGGGGGGGGGGGGGG 
+Calculated thermodynamical parameters for hairpin:	dS = -17.84	dH = -3400	dG = 2133.08	t = -82.567
+SEQ	-/-----\-------
+STR	AAAAAAATAAAAAAA
+Calculated thermodynamical parameters for dimer:	dS = -16.2	dH = -4200	dG = 824.43	t = -192.934
+SEQ	AAAAAAAT AAAAAA--------
+SEQ	        A              
+STR	        T              
+STR	         GGGGGGGGGGGGGG
+Calculated thermodynamical parameters for dimer:	dS = 10.5	dH = 4800	dG = 1543.42	t = -460.222
+SEQ	AAAAAAATAAAAAA --------------
+SEQ	              A              
+STR	              T              
+STR	               GGGGGGGGGGGGGG
+Calculated thermodynamical parameters for dimer:	dS = -16.2	dH = -4200	dG = 824.43	t = -192.934
+SEQ	GGGGGGGGGGGGGG --------
+SEQ	              T        
+STR	              A        
+STR	        AAAAAA TAAAAAAA
+Calculated thermodynamical parameters for hairpin:	dS = -17.84	dH = -3400	dG = 2133.08	t = -82.567
+SEQ	-/-----\-------
+STR	AAAAAAATAAAAAAA
+Calculated thermodynamical parameters for dimer:	dS = -7	dH = -1300	dG = 871.05	t = -243.028
+SEQ	AAAAAAAAAAAAA T-----
+SEQ	             A      
+STR	             T      
+STR	     GGGGGGGG GGGGGG
+Calculated thermodynamical parameters for hairpin:	dS = -11.54	dH = -900	dG = 2679.13	t = -195.16
+SEQ	--------/-----\
+STR	AAAAAAAAAAAAAAT
+Calculated thermodynamical parameters for dimer:	dS = -16.2	dH = -4200	dG = 824.43	t = -192.934
+SEQ	       T AAAAAAAAAAAAA
+SEQ	        A             
+STR	        T             
+STR	GGGGGGGG GGGGGG-------
+Calculated thermodynamical parameters for dimer:	dS = 2.4	dH = 2200	dG = 1455.64	t = -338.319
+SEQ	TAAAAAAAAAAAAA ------
+SEQ	              A      
+STR	              T      
+STR	      GGGGGGGG GGGGGG
+Calculated thermodynamical parameters for hairpin:	dS = -11.14	dH = -800	dG = 2655.07	t = -201.337
+SEQ	/-----\--------
+STR	TAAAAAAAAAAAAAA
+Calculated thermodynamical parameters for dimer:	dS = -329.334	dH = -116100	dG = -13957.1	t = 44.5036
 SEQ	 AAGATC               ------------
 SEQ	       AGCTAGCTAGCTAGC            
 STR	       TCGATCGATCGATCG            
 STR	TTTTTTT               ACTAGAATTTTT
-Calculated thermodynamical parameters for dimer:	dS = -333.834	dH = -117400	dG = -13861.4	t = 44.1537
+Calculated thermodynamical parameters for dimer:	dS = -329.334	dH = -116100	dG = -13957.1	t = 44.5036
 SEQ	 AAGATC               ------------
 SEQ	       AGCTAGCTAGCTAGC            
 STR	       TCGATCGATCGATCG            
@@ -897,144 +1083,171 @@ SEQ	TTTTTAAGATCA               TTTTT
 SEQ	            GCTAGCTAGCTAGCT     TT
 STR	            CGATCGATCGATCGA     AA
 STR	                           CTAG-  
-Calculated thermodynamical parameters for hairpin:	dS = -84.9873	dH = -27600	dG = -1241.19	t = 51.6044
-SEQ	------////----\\\\---
+Calculated thermodynamical parameters for hairpin:	dS = -132.69	dH = -43300	dG = -2146.28	t = 53.1752
+SEQ	-------/////----\\\\\
 STR	AAGATCAGCTAGCTAGCTAGC
 Calculated thermodynamical parameters for hairpin:	dS = -127.492	dH = -42300	dG = -2758.31	t = 58.6351
 SEQ	-----------//////----\\\\\\-------
 STR	TTTTTAAGATCAGCTAGCTAGCTAGCTTTTTTTT
-Calculated thermodynamical parameters for dimer:	dS = -156.017	dH = -54800	dG = -6411.33	t = 12.006
+Calculated thermodynamical parameters for dimer:	dS = -147.017	dH = -52200	dG = -6602.68	t = 11.8226
 SEQ	GATC        TTTT------
 SEQ	    AGCTAGCT          
 STR	    TCGATCGA          
 STR	TTTT        CTAGTTTTTT
-Calculated thermodynamical parameters for dimer:	dS = -179.077	dH = -58300	dG = -2759.36	t = -2.28354
+Calculated thermodynamical parameters for dimer:	dS = -174.577	dH = -57000	dG = -2855.03	t = -2.66839
 SEQ	GATC        TTT -------
 SEQ	    AGCTAGCT   T       
 STR	    TCGATCGA   A       
 STR	TTTT        CT- GTTTTTT
-Calculated thermodynamical parameters for dimer:	dS = -179.077	dH = -58300	dG = -2759.36	t = -2.28354
+Calculated thermodynamical parameters for dimer:	dS = -174.577	dH = -57000	dG = -2855.03	t = -2.66839
 SEQ	TTTTTTGATC        TTT -
 SEQ	          AGCTAGCT   T 
 STR	          TCGATCGA   A 
 STR	      TTTT        CT- G
-Calculated thermodynamical parameters for dimer:	dS = -340.236	dH = -120000	dG = -14475.7	t = 45.6641
+Calculated thermodynamical parameters for hairpin:	dS = -46.9824	dH = -13300	dG = 1271.6	t = 9.93455
+SEQ	----//----\\----
+STR	GATCAGCTAGCTTTTT
+Calculated thermodynamical parameters for hairpin:	dS = -46.9824	dH = -13300	dG = 1271.6	t = 9.93455
+SEQ	----------//----\\----
+STR	TTTTTTGATCAGCTAGCTTTTT
+Calculated thermodynamical parameters for dimer:	dS = -331.236	dH = -117400	dG = -14667	t = 46.3971
 SEQ	AAGATC                TTTT-------
 SEQ	      AGCTAGCTAGCTAGCT           
 STR	      TCGATCGATCGATCGA           
 STR	TTTTTT                CTAGCCTTTTT
-Calculated thermodynamical parameters for dimer:	dS = -363.296	dH = -123500	dG = -10823.7	t = 36.0215
+Calculated thermodynamical parameters for dimer:	dS = -358.796	dH = -122200	dG = -10919.4	t = 36.2526
 SEQ	AAGATC                TTT --------
 SEQ	      AGCTAGCTAGCTAGCT   T        
 STR	      TCGATCGATCGATCGA   A        
 STR	TTTTTT                CT- GCCTTTTT
-Calculated thermodynamical parameters for dimer:	dS = -388.244	dH = -130600	dG = -10186.2	t = 34.5769
-SEQ	TTTTTCCGATC                TT T  
-SEQ	           AGCTAGCTAGCTAGCT  T TT
-STR	           TCGATCGATCGATCGA  A AA
-STR	       TTTT                CT G  
+Calculated thermodynamical parameters for dimer:	dS = -384.311	dH = -129800	dG = -10605.8	t = 35.5523
+SEQ	TTTTTCCGATC                TTTT  
+SEQ	           AGCTAGCTAGCTAGCT    TT
+STR	           TCGATCGATCGATCGA    AA
+STR	       TTTT                CTAG  
 Calculated thermodynamical parameters for hairpin:	dS = -127.492	dH = -42300	dG = -2758.31	t = 58.6351
 SEQ	------//////----\\\\\\----
 STR	AAGATCAGCTAGCTAGCTAGCTTTTT
 Calculated thermodynamical parameters for hairpin:	dS = -127.492	dH = -42300	dG = -2758.31	t = 58.6351
 SEQ	-----------//////----\\\\\\------
 STR	TTTTTCCGATCAGCTAGCTAGCTAGCTTTTTTT
-Calculated thermodynamical parameters for dimer:	dS = -120.712	dH = -38600	dG = -1161.13	t = -27.0874
-SEQ	          CG      TTGGTCTATA
-SEQ	            ATATAT          
-STR	            TATATA          
-STR	ATATCTGGCCTT      GC--------
-Calculated thermodynamical parameters for dimer:	dS = -52.9049	dH = -16700	dG = -291.558	t = -85.643
+Calculated thermodynamical parameters for dimer:	dS = -41.7024	dH = -14600	dG = -1665.99	t = -85.6362
+SEQ	                    ATATATTTGGTCTATA
+SEQ	                  CG                
+STR	                  GC                
+STR	ATATCTGGCCTTTATATA  ----------------
+Calculated thermodynamical parameters for dimer:	dS = -63.3049	dH = -19600	dG = 34.002	t = -76.0925
 SEQ	CGATATATTTGGTCT   -----
 SEQ	               ATA     
 STR	               TAT     
 STR	   ATATCTGGCCTT   ATAGC
-Calculated thermodynamical parameters for dimer:	dS = -52.9049	dH = -16700	dG = -291.558	t = -85.643
+Calculated thermodynamical parameters for dimer:	dS = -63.3049	dH = -19600	dG = 34.002	t = -76.0925
 SEQ	CGATATATTTCCGGTCT   -----
 SEQ	                 ATA     
 STR	                 TAT     
 STR	       ATATCTGGTT   ATAGC
-Calculated thermodynamical parameters for dimer:	dS = -115.2	dH = -38600	dG = -2870.72	t = -18.1263
+Calculated thermodynamical parameters for hairpin:	dS = -86.8473	dH = -24600	dG = 2335.69	t = 10.1058
+SEQ	---////-------\\\\
+STR	CGATATATTTGGTCTATA
+Calculated thermodynamical parameters for hairpin:	dS = -67.8024	dH = -19500	dG = 1528.92	t = 14.4503
+SEQ	//---------\\-------
+STR	CGATATATTTCCGGTCTATA
+Calculated thermodynamical parameters for dimer:	dS = -98.8	dH = -33600	dG = -2957.18	t = -24.1846
 SEQ	          CG      TTGGTCTATA
 SEQ	            ATATAT          
 STR	            TATATA          
 STR	ATATCTGGCCTT      GC--------
-Calculated thermodynamical parameters for dimer:	dS = -114.933	dH = -38600	dG = -2953.68	t = -17.6749
+Calculated thermodynamical parameters for dimer:	dS = -98.5325	dH = -33600	dG = -3040.14	t = -23.6902
 SEQ	          CG      TTGGTCTATA
 SEQ	            ATATAT          
 STR	            TATATA          
 STR	ATATCTGGCCTT      GC--------
-Calculated thermodynamical parameters for dimer:	dS = -118.103	dH = -38600	dG = -1970.4	t = -22.9253
+Calculated thermodynamical parameters for dimer:	dS = -101.703	dH = -33600	dG = -2056.86	t = -29.4269
 SEQ	          CG      TTGGTCTATA
 SEQ	            ATATAT          
 STR	            TATATA          
 STR	ATATCTGGCCTT      GC--------
-Calculated thermodynamical parameters for dimer:	dS = -118.103	dH = -38600	dG = -1970.4	t = -22.9253
+Calculated thermodynamical parameters for dimer:	dS = -101.703	dH = -33600	dG = -2056.86	t = -29.4269
 SEQ	          CG      TTGGTCTATA
 SEQ	            ATATAT          
 STR	            TATATA          
 STR	ATATCTGGCCTT      GC--------
-Calculated thermodynamical parameters for dimer:	dS = -120.712	dH = -38600	dG = -1161.13	t = -24.9079
+Calculated thermodynamical parameters for dimer:	dS = -41.7024	dH = -14600	dG = -1665.99	t = -82.2595
+SEQ	                    ATATATTTGGTCTATA
+SEQ	                  CG                
+STR	                  GC                
+STR	ATATCTGGCCTTTATATA  ----------------
+Calculated thermodynamical parameters for dimer:	dS = -41.7024	dH = -14600	dG = -1665.99	t = -70.114
+SEQ	                    ATATATTTGGTCTATA
+SEQ	                  CG                
+STR	                  GC                
+STR	ATATCTGGCCTTTATATA  ----------------
+Calculated thermodynamical parameters for dimer:	dS = -98.8	dH = -33600	dG = -2957.18	t = -12.697
 SEQ	          CG      TTGGTCTATA
 SEQ	            ATATAT          
 STR	            TATATA          
 STR	ATATCTGGCCTT      GC--------
-Calculated thermodynamical parameters for dimer:	dS = -120.712	dH = -38600	dG = -1161.13	t = -17.3822
-SEQ	          CG      TTGGTCTATA
-SEQ	            ATATAT          
-STR	            TATATA          
-STR	ATATCTGGCCTT      GC--------
-Calculated thermodynamical parameters for dimer:	dS = -115.2	dH = -38600	dG = -2870.72	t = -7.68638
-SEQ	          CG      TTGGTCTATA
-SEQ	            ATATAT          
-STR	            TATATA          
-STR	ATATCTGGCCTT      GC--------
-Calculated thermodynamical parameters for dimer:	dS = -120.712	dH = -38600	dG = -4420.36	t = -27.0874
-SEQ	          CG      TTGGTCTATA
-SEQ	            ATATAT          
-STR	            TATATA          
-STR	ATATCTGGCCTT      GC--------
-Calculated thermodynamical parameters for dimer:	dS = -120.712	dH = -38600	dG = -1161.13	t = -27.0874
-SEQ	          CG      TTGGTCTATA
-SEQ	            ATATAT          
-STR	            TATATA          
-STR	ATATCTGGCCTT      GC--------
-Calculated thermodynamical parameters for dimer:	dS = -120.712	dH = -38600	dG = 1011.69	t = -27.0874
-SEQ	          CG      TTGGTCTATA
-SEQ	            ATATAT          
-STR	            TATATA          
-STR	ATATCTGGCCTT      GC--------
-Calculated thermodynamical parameters for dimer:	dS = -120.712	dH = -38600	dG = 6443.74	t = -27.0874
-SEQ	          CG      TTGGTCTATA
-SEQ	            ATATAT          
-STR	            TATATA          
-STR	ATATCTGGCCTT      GC--------
-Calculated thermodynamical parameters for dimer:	dS = -186.417	dH = -64000	dG = -6182.77	t = 14.3929
+Calculated thermodynamical parameters for dimer:	dS = -41.7024	dH = -14600	dG = -2791.96	t = -85.6362
+SEQ	                    ATATATTTGGTCTATA
+SEQ	                  CG                
+STR	                  GC                
+STR	ATATCTGGCCTTTATATA  ----------------
+Calculated thermodynamical parameters for dimer:	dS = -41.7024	dH = -14600	dG = -1665.99	t = -85.6362
+SEQ	                    ATATATTTGGTCTATA
+SEQ	                  CG                
+STR	                  GC                
+STR	ATATCTGGCCTTTATATA  ----------------
+Calculated thermodynamical parameters for dimer:	dS = -41.7024	dH = -14600	dG = -915.348	t = -85.6362
+SEQ	                    ATATATTTGGTCTATA
+SEQ	                  CG                
+STR	                  GC                
+STR	ATATCTGGCCTTTATATA  ----------------
+Calculated thermodynamical parameters for dimer:	dS = -41.7024	dH = -14600	dG = 961.262	t = -85.6362
+SEQ	                    ATATATTTGGTCTATA
+SEQ	                  CG                
+STR	                  GC                
+STR	ATATCTGGCCTTTATATA  ----------------
+Calculated thermodynamical parameters for hairpin:	dS = -83.3795	dH = -24600	dG = 1260.16	t = 21.8865
+SEQ	---////-------\\\\
+STR	CGATATATTTGGTCTATA
+Calculated thermodynamical parameters for hairpin:	dS = -66.7	dH = -19500	dG = 1187	t = 19.2038
+SEQ	//---------\\-------
+STR	CGATATATTTCCGGTCTATA
+Calculated thermodynamical parameters for hairpin:	dS = -66.7	dH = -19500	dG = 1187	t = 19.2038
+SEQ	//---------\\-------
+STR	CGATATATTTCCGGTCTATA
+Calculated thermodynamical parameters for hairpin:	dS = -66.7	dH = -19500	dG = 1187	t = 19.2038
+SEQ	//---------\\-------
+STR	CGATATATTTCCGGTCTATA
+Calculated thermodynamical parameters for hairpin:	dS = -66.6361	dH = -19500	dG = 1167.18	t = 19.4843
+SEQ	//---------\\-------
+STR	CGATATATTTCCGGTCTATA
+Calculated thermodynamical parameters for dimer:	dS = -173.217	dH = -59700	dG = -5976.75	t = 11.9836
 SEQ	GT        
 SEQ	  GTGCAAAA
 STR	  CACGTTTT
 STR	 C        
-Calculated thermodynamical parameters for dimer:	dS = -112.207	dH = -39400	dG = -4598.91	t = -7.59014
+Calculated thermodynamical parameters for dimer:	dS = -108.607	dH = -37800	dG = -4115.45	t = -12.0386
 SEQ	AGTGTAGT    -----
 SEQ	        ACGG     
 STR	        TGCC     
 STR	     CTG    AAAAC
-Calculated thermodynamical parameters for dimer:	dS = -108.9	dH = -39400	dG = -5624.67	t = -1.53546
+Calculated thermodynamical parameters for dimer:	dS = -105.3	dH = -37800	dG = -5141.21	t = -5.93383
 SEQ	AGTGTAGT    -----
 SEQ	        ACGG     
 STR	        TGCC     
 STR	     CTG    AAAAC
-Calculated thermodynamical parameters for dimer:	dS = -112.207	dH = -39400	dG = -4598.91	t = -7.59014
+Calculated thermodynamical parameters for dimer:	dS = -108.607	dH = -37800	dG = -4115.45	t = -12.0386
 SEQ	AGTGTAGT    -----
 SEQ	        ACGG     
 STR	        TGCC     
 STR	     CTG    AAAAC
-Calculated thermodynamical parameters for dimer:	dS = -112.207	dH = -39400	dG = -4598.91	t = -7.59014
+Calculated thermodynamical parameters for dimer:	dS = -108.607	dH = -37800	dG = -4115.45	t = -12.0386
 SEQ	AGTGTAGT    -----
 SEQ	        ACGG     
 STR	        TGCC     
 STR	     CTG    AAAAC
-Calculated thermodynamical parameters for dimer:	dS = -112.207	dH = -39400	dG = -4598.91	t = -7.59014
+Calculated thermodynamical parameters for dimer:	dS = -108.607	dH = -37800	dG = -4115.45	t = -12.0386
 SEQ	AGTGTAGT    -----
 SEQ	        ACGG     
 STR	        TGCC     
@@ -1060,46 +1273,46 @@ SEQ	        G G     GGGGTTGTGG
 SEQ	      TG G GTGTT          
 STR	      AC C CACAA          
 STR	TCACAC  A A     A---------
-Calculated thermodynamical parameters for dimer:	dS = -284.192	dH = -92500	dG = -4357.98	t = 15.5966
-SEQ	A      ----   --     
-SEQ	 CACACA    CAC  ACACA
-STR	 GTGTGT    GTG  TGTGT
-STR	       TGTT   GT     
-Calculated thermodynamical parameters for dimer:	dS = -284.192	dH = -92500	dG = -4357.98	t = 15.5966
-SEQ	     TG   TTGT      -
-SEQ	TGTGT  GTG    TGTGTG 
-STR	ACACA  CAC    ACACAC 
-STR	     --   ----      A
-Calculated thermodynamical parameters for dimer:	dS = -197.919	dH = -69700	dG = -8315.29	t = 24.6141
+Calculated thermodynamical parameters for dimer:	dS = -239.056	dH = -79200	dG = -5056.65	t = 14.6251
+SEQ	A      C--    ACA----
+SEQ	 CACACA   ACAC       
+STR	 GTGTGT   TGTG       
+STR	       TGT    GTTGTGT
+Calculated thermodynamical parameters for dimer:	dS = -239.056	dH = -79200	dG = -5056.65	t = 14.6251
+SEQ	TGTGTTG    TGT      ---
+SEQ	       GTGT   TGTGTG   
+STR	       CACA   ACACAC   
+STR	      A    C--      ACA
+Calculated thermodynamical parameters for dimer:	dS = -197.119	dH = -69100	dG = -7963.41	t = 23.0632
 SEQ	ACTGGAA         ACTGGT---------
 SEQ	       AGAGGAAGG               
 STR	       TCTCCTTCC               
 STR	                ATATCTCTACAGGGT
-Calculated thermodynamical parameters for dimer:	dS = -197.919	dH = -69700	dG = -8315.29	t = 24.6141
+Calculated thermodynamical parameters for dimer:	dS = -197.119	dH = -69100	dG = -7963.41	t = 23.0632
 SEQ	TGGGACATCTCTATA         -------
 SEQ	               CCTTCCTCT       
 STR	               GGAAGGAGA       
 STR	         TGGTCA         AAGGTCA
-Calculated thermodynamical parameters for dimer:	dS = -121.81	dH = -41700	dG = -3920.72	t = -9.17286
+Calculated thermodynamical parameters for dimer:	dS = -120.91	dH = -40800	dG = -3299.85	t = -13.3903
 SEQ	A     CC
 SEQ	 GCTAT  
 STR	 CGATA  
 STR	A     TG
-Calculated thermodynamical parameters for dimer:	dS = -121.81	dH = -41700	dG = -3920.72	t = -9.17286
+Calculated thermodynamical parameters for dimer:	dS = -120.91	dH = -40800	dG = -3299.85	t = -13.3903
 SEQ	GT     A
 SEQ	  ATAGC 
 STR	  TATCG 
 STR	CC     A
-Calculated thermodynamical parameters for dimer:	dS = -39.4024	dH = -12800	dG = -579.336	t = -103.75
-SEQ	AAACGATCGT  CGTTTCAGTCT------
-SEQ	          AG                 
-STR	          TC                 
-STR	         C  TCTCTCTCTCTCTCTGA
-Calculated thermodynamical parameters for dimer:	dS = -39.4024	dH = -12800	dG = -579.336	t = -103.75
-SEQ	        AGT  CTCTCTCTCTCTCTC
-SEQ	           CT               
-STR	           GA               
-STR	TCTGACTTTGC  TGCTAGCAAA-----
+Calculated thermodynamical parameters for dimer:	dS = -44.7024	dH = -14700	dG = -835.541	t = -91.3564
+SEQ	               AA  GATCGTAGCGTTTCAGTCT
+SEQ	                 AC                   
+STR	                 TG                   
+STR	CTCTCTCTCTCTCTCTC  A------------------
+Calculated thermodynamical parameters for dimer:	dS = -44.7024	dH = -14700	dG = -835.541	t = -91.3564
+SEQ	                  A  CTCTCTCTCTCTCTCTC
+SEQ	                   GT                 
+STR	                   CA                 
+STR	TCTGACTTTGCGATGCTAG  AA---------------
 Calculated thermodynamical parameters for dimer:	dS = -120.032	dH = -41800	dG = -4572.1	t = 29.0197
 SEQ	    A    
 SEQ	CAAA AAAG
@@ -1130,7 +1343,7 @@ SEQ	   A    A
 SEQ	CGC AGAG CGG
 STR	GCG TCTC GCC
 STR	   A    A   
-Calculated thermodynamical parameters for dimer:	dS = -384.147	dH = -136000	dG = -16856.7	t = 50.4238
+Calculated thermodynamical parameters for dimer:	dS = -380.547	dH = -134400	dG = -16373.2	t = 49.3795
 SEQ	ATT  G           A       
 SEQ	   AG AACCCACTCCC AGATAAC
 STR	   TC TTGGGTGAGGG TCTATTG
@@ -1141,3 +1354,12 @@ SEQ	      TAAG
 SEQ	CCGCAG    CTGCGG
 STR	GGCGTC    GACGCC
 STR	      GAAT      
+Calculated thermodynamical parameters for hairpin:	dS = -94.1505	dH = -30400	dG = -1199.22	t = 49.7372
+SEQ	///------\\\------------
+STR	CGCTAAATTGCGGATTGGAAAATT
+Calculated thermodynamical parameters for hairpin:	dS = -118.55	dH = -38200	dG = -1431.8	t = 49.0777
+SEQ	/-//-//-----\\-\\-\
+STR	GGCGTCCCTCCTGGTCGGC
+Calculated thermodynamical parameters for hairpin:	dS = -79.5473	dH = -25000	dG = -328.408	t = 41.1285
+SEQ	-////-----\\\\-----
+STR	CTCAAGAGAATTGACGTTT

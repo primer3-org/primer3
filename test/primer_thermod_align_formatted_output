@@ -7,8 +7,8 @@ WARNING: Internal oligo and primers are calculated for different salt conditions
 
 OLIGO            start  len      tm     gc%  any_th  3'_th hairpin seq
 LEFT PRIMER         11   20   59.70   55.00    0.00   0.00    0.00 GACTTCACTTTCCGACCCTG
-RIGHT PRIMER       113   20   59.96   50.00    3.88   0.00    0.00 TGACGGTCATCATGGTGAGT
-INTERNAL OLIGO      45   19   66.15   57.89    4.72   0.00   45.27 ACCCACGAGTGAAGACTCC
+RIGHT PRIMER       113   20   59.96   50.00    3.88   0.00   22.54 TGACGGTCATCATGGTGAGT
+INTERNAL OLIGO      45   19   66.15   57.89    0.00   0.00   45.27 ACCCACGAGTGAAGACTCC
 SEQUENCE SIZE: 178
 INCLUDED REGION SIZE: 178
 
@@ -31,25 +31,25 @@ KEYS (in order of precedence):
 ADDITIONAL OLIGOS
                     start  len      tm     gc%  any_th  3'_th hairpin seq
 
- 1 LEFT PRIMER         10   20   59.70   50.00    0.00   0.00    0.00 TGACTTCACTTTCCGACCCT
-   RIGHT PRIMER       113   20   59.96   50.00    3.88   0.00    0.00 TGACGGTCATCATGGTGAGT
-   INTERNAL OLIGO      45   19   66.15   57.89    4.72   0.00   45.27 ACCCACGAGTGAAGACTCC
+ 1 LEFT PRIMER         10   20   59.70   50.00    0.00   0.00    4.61 TGACTTCACTTTCCGACCCT
+   RIGHT PRIMER       113   20   59.96   50.00    3.88   0.00   22.54 TGACGGTCATCATGGTGAGT
+   INTERNAL OLIGO      45   19   66.15   57.89    0.00   0.00   45.27 ACCCACGAGTGAAGACTCC
    PRODUCT SIZE: 104, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
 
  2 LEFT PRIMER         11   20   59.70   55.00    0.00   0.00    0.00 GACTTCACTTTCCGACCCTG
-   RIGHT PRIMER       114   20   60.11   55.00    3.88   0.00    0.00 CTGACGGTCATCATGGTGAG
-   INTERNAL OLIGO      45   19   66.15   57.89    4.72   0.00   45.27 ACCCACGAGTGAAGACTCC
+   RIGHT PRIMER       114   20   60.11   55.00    7.91   0.00   22.54 CTGACGGTCATCATGGTGAG
+   INTERNAL OLIGO      45   19   66.15   57.89    0.00   0.00   45.27 ACCCACGAGTGAAGACTCC
    PRODUCT SIZE: 104, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
 
- 3 LEFT PRIMER         10   20   59.70   50.00    0.00   0.00    0.00 TGACTTCACTTTCCGACCCT
-   RIGHT PRIMER       114   20   60.11   55.00    3.88   0.00    0.00 CTGACGGTCATCATGGTGAG
-   INTERNAL OLIGO      45   19   66.15   57.89    4.72   0.00   45.27 ACCCACGAGTGAAGACTCC
+ 3 LEFT PRIMER         10   20   59.70   50.00    0.00   0.00    4.61 TGACTTCACTTTCCGACCCT
+   RIGHT PRIMER       114   20   60.11   55.00    7.91   0.00   22.54 CTGACGGTCATCATGGTGAG
+   INTERNAL OLIGO      45   19   66.15   57.89    0.00   0.00   45.27 ACCCACGAGTGAAGACTCC
    PRODUCT SIZE: 105, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
 
- 4 LEFT PRIMER          2   20   59.29   50.00    0.00   0.00    0.00 GCCGAGGATGACTTCACTTT
-   RIGHT PRIMER       113   20   59.96   50.00    3.88   0.00    0.00 TGACGGTCATCATGGTGAGT
-   INTERNAL OLIGO      45   19   66.15   57.89    4.72   0.00   45.27 ACCCACGAGTGAAGACTCC
-   PRODUCT SIZE: 112, PAIR ANY_TH COMPL: 8.12, PAIR 3'_TH COMPL: 0.00
+ 4 LEFT PRIMER          2   20   59.29   50.00    0.00   0.00   20.20 GCCGAGGATGACTTCACTTT
+   RIGHT PRIMER       113   20   59.96   50.00    3.88   0.00   22.54 TGACGGTCATCATGGTGAGT
+   INTERNAL OLIGO      45   19   66.15   57.89    0.00   0.00   45.27 ACCCACGAGTGAAGACTCC
+   PRODUCT SIZE: 112, PAIR ANY_TH COMPL: 0.75, PAIR 3'_TH COMPL: 0.00
 
 Statistics
          con   too    in    in   not          no    tm    tm   high  high  high        high      
@@ -77,9 +77,9 @@ Using 0-based sequence positions
 WARNING: Internal oligo and primers are calculated for different salt conditions; differs from the primer value: PRIMER_INTERNAL_SALT_DIVALENT PRIMER_INTERNAL_DNTP_CONC
 
 OLIGO            start  len      tm     gc%  any_th  3'_th hairpin seq
-LEFT PRIMER         17   20   60.01   50.00    6.21   0.00   42.83 CAAGCAATACGACCTGCTGA
+LEFT PRIMER         17   20   60.01   50.00    0.00   0.00   43.29 CAAGCAATACGACCTGCTGA
 RIGHT PRIMER       168   20   59.98   50.00    0.00   0.00   39.48 ATCGCAAGTGAGGATGAGCT
-INTERNAL OLIGO      79   20   65.82   45.00   18.91   0.00    0.00 AAGACCGTACGATGGAAGAA
+INTERNAL OLIGO      79   20   65.82   45.00   10.61   0.00   28.65 AAGACCGTACGATGGAAGAA
 SEQUENCE SIZE: 404
 INCLUDED REGION SIZE: 404
 
@@ -114,24 +114,24 @@ KEYS (in order of precedence):
 ADDITIONAL OLIGOS
                     start  len      tm     gc%  any_th  3'_th hairpin seq
 
- 1 LEFT PRIMER         17   20   60.01   50.00    6.21   0.00   42.83 CAAGCAATACGACCTGCTGA
+ 1 LEFT PRIMER         17   20   60.01   50.00    0.00   0.00   43.29 CAAGCAATACGACCTGCTGA
    RIGHT PRIMER       191   20   59.94   40.00    5.75   0.00   39.80 CAAAAGATTTTGGCGGGTAA
-   INTERNAL OLIGO      79   20   65.82   45.00   18.91   0.00    0.00 AAGACCGTACGATGGAAGAA
+   INTERNAL OLIGO      79   20   65.82   45.00   10.61   0.00   28.65 AAGACCGTACGATGGAAGAA
    PRODUCT SIZE: 175, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
 
- 2 LEFT PRIMER         17   20   60.01   50.00    6.21   0.00   42.83 CAAGCAATACGACCTGCTGA
-   RIGHT PRIMER       368   20   59.75   60.00    7.43   0.00    0.00 CCGTACGCACTATAGGAGCC
+ 2 LEFT PRIMER         17   20   60.01   50.00    0.00   0.00   43.29 CAAGCAATACGACCTGCTGA
+   RIGHT PRIMER       368   20   59.75   60.00    6.26   0.00   24.01 CCGTACGCACTATAGGAGCC
    INTERNAL OLIGO     240   20   65.85   55.00    0.00   0.00   41.66 GAGCTATTACAGGTCGTGGG
    PRODUCT SIZE: 352, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
 
- 3 LEFT PRIMER        149   20   59.98   50.00    0.00   0.00    0.00 AGCTCATCCTCACTTGCGAT
-   RIGHT PRIMER       368   20   59.75   60.00    7.43   0.00    0.00 CCGTACGCACTATAGGAGCC
+ 3 LEFT PRIMER        149   20   59.98   50.00    0.00   0.00   22.71 AGCTCATCCTCACTTGCGAT
+   RIGHT PRIMER       368   20   59.75   60.00    6.26   0.00   24.01 CCGTACGCACTATAGGAGCC
    INTERNAL OLIGO     240   20   65.85   55.00    0.00   0.00   41.66 GAGCTATTACAGGTCGTGGG
-   PRODUCT SIZE: 220, PAIR ANY_TH COMPL: 9.54, PAIR 3'_TH COMPL: 0.00
+   PRODUCT SIZE: 220, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
 
- 4 LEFT PRIMER         17   20   60.01   50.00    6.21   0.00   42.83 CAAGCAATACGACCTGCTGA
-   RIGHT PRIMER       232   20   59.70   50.00    0.00   0.00    0.00 CACTAAAGCGGGATTTGAGG
-   INTERNAL OLIGO      79   20   65.82   45.00   18.91   0.00    0.00 AAGACCGTACGATGGAAGAA
+ 4 LEFT PRIMER         17   20   60.01   50.00    0.00   0.00   43.29 CAAGCAATACGACCTGCTGA
+   RIGHT PRIMER       232   20   59.70   50.00    0.00   0.00   19.86 CACTAAAGCGGGATTTGAGG
+   INTERNAL OLIGO      79   20   65.82   45.00   10.61   0.00   28.65 AAGACCGTACGATGGAAGAA
    PRODUCT SIZE: 216, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
 
 Statistics
@@ -160,9 +160,9 @@ Using 0-based sequence positions
 WARNING: Internal oligo and primers are calculated for different salt conditions; differs from the primer value: PRIMER_INTERNAL_SALT_DIVALENT PRIMER_INTERNAL_DNTP_CONC; PRIMER_SALT_DIVALENT > 0.0 but PRIMER_DNTP_CONC <= 0.0; use reasonable value for PRIMER_DNTP_CONC
 
 OLIGO            start  len      tm     gc%  any_th  3'_th hairpin seq
-LEFT PRIMER         98   20   60.84   30.00    0.00   0.00    0.00 ATTTTTCTATCTGTACAACG
-RIGHT PRIMER       254   20   59.66   45.00    0.00   0.00    0.00 GACCTGTAATAGCTCACTAC
-INTERNAL OLIGO     121   20   65.94   30.00    1.71   0.00    0.00 GCAAAACATTTTCACAATGA
+LEFT PRIMER         98   20   60.84   30.00    0.00   0.00    3.83 ATTTTTCTATCTGTACAACG
+RIGHT PRIMER       254   20   59.66   45.00    0.00   0.00   30.44 GACCTGTAATAGCTCACTAC
+INTERNAL OLIGO     121   20   65.94   30.00    0.00   0.00   44.82 GCAAAACATTTTCACAATGA
 SEQUENCE SIZE: 404
 INCLUDED REGION SIZE: 404
 
@@ -197,25 +197,25 @@ KEYS (in order of precedence):
 ADDITIONAL OLIGOS
                     start  len      tm     gc%  any_th  3'_th hairpin seq
 
- 1 LEFT PRIMER         98   20   60.84   30.00    0.00   0.00    0.00 ATTTTTCTATCTGTACAACG
-   RIGHT PRIMER       243   20   60.39   45.00    0.00   0.00    0.00 GCTCACTACTACACTAAAGC
-   INTERNAL OLIGO     121   20   65.94   30.00    1.71   0.00    0.00 GCAAAACATTTTCACAATGA
+ 1 LEFT PRIMER         98   20   60.84   30.00    0.00   0.00    3.83 ATTTTTCTATCTGTACAACG
+   RIGHT PRIMER       243   20   60.39   45.00    0.00   0.00   17.30 GCTCACTACTACACTAAAGC
+   INTERNAL OLIGO     121   20   65.94   30.00    0.00   0.00   44.82 GCAAAACATTTTCACAATGA
    PRODUCT SIZE: 146, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
 
- 2 LEFT PRIMER         99   20   61.09   30.00    0.00   0.00    0.00 TTTTTCTATCTGTACAACGT
-   RIGHT PRIMER       254   20   59.66   45.00    0.00   0.00    0.00 GACCTGTAATAGCTCACTAC
-   INTERNAL OLIGO     121   20   65.94   30.00    1.71   0.00    0.00 GCAAAACATTTTCACAATGA
+ 2 LEFT PRIMER        224   20   60.39   45.00    0.00   0.00   18.49 GCTTTAGTGTAGTAGTGAGC
+   RIGHT PRIMER       401   20   61.03   40.00    0.00   0.00   27.27 ATACTGATGTCTATAGTGCG
+   INTERNAL OLIGO     340   20   65.78   45.00    0.00   0.00   24.37 GCAGAAAAAGGCTCCTATAG
+   PRODUCT SIZE: 178, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
+
+ 3 LEFT PRIMER         99   20   61.09   30.00    0.00   0.00    3.83 TTTTTCTATCTGTACAACGT
+   RIGHT PRIMER       254   20   59.66   45.00    0.00   0.00   30.44 GACCTGTAATAGCTCACTAC
+   INTERNAL OLIGO     121   20   65.94   30.00    0.00   0.00   44.82 GCAAAACATTTTCACAATGA
    PRODUCT SIZE: 156, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
 
- 3 LEFT PRIMER        103   19   59.90   42.11    0.00   0.00    0.00 TCTATCTGTACAACGTGTG
-   RIGHT PRIMER       254   20   59.66   45.00    0.00   0.00    0.00 GACCTGTAATAGCTCACTAC
-   INTERNAL OLIGO     145   20   66.47   45.00    0.00   0.00    0.00 AAACAGCTCATCCTCACTTG
+ 4 LEFT PRIMER        103   19   59.90   42.11    0.00   0.00   31.73 TCTATCTGTACAACGTGTG
+   RIGHT PRIMER       254   20   59.66   45.00    0.00   0.00   30.44 GACCTGTAATAGCTCACTAC
+   INTERNAL OLIGO     145   20   66.47   45.00    0.00   0.00    0.97 AAACAGCTCATCCTCACTTG
    PRODUCT SIZE: 152, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
-
- 4 LEFT PRIMER         99   20   61.09   30.00    0.00   0.00    0.00 TTTTTCTATCTGTACAACGT
-   RIGHT PRIMER       243   20   60.39   45.00    0.00   0.00    0.00 GCTCACTACTACACTAAAGC
-   INTERNAL OLIGO     121   20   65.94   30.00    1.71   0.00    0.00 GCAAAACATTTTCACAATGA
-   PRODUCT SIZE: 145, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
 
 Statistics
          con   too    in    in   not          no    tm    tm   high  high  high        high      
@@ -231,7 +231,7 @@ considered 3397, low tm 59, high tm 3137, long poly-x seq 22, ok 179
 Intl Stats:
 considered 3672, low tm 403, high tm 2607, high hairpin stability 10, long poly-x seq 22, ok 630
 Pair Stats:
-considered 18, unacceptable product size 11, high template mispriming score 1, ok 6
+considered 15, unacceptable product size 10, ok 5
 libprimer3 release 2.3.6
 
 
@@ -243,9 +243,9 @@ Using 0-based sequence positions
 WARNING: Internal oligo and primers are calculated for different salt conditions; differs from the primer value: PRIMER_INTERNAL_SALT_DIVALENT PRIMER_INTERNAL_DNTP_CONC; PRIMER_SALT_DIVALENT > 0.0 but PRIMER_DNTP_CONC <= 0.0; use reasonable value for PRIMER_DNTP_CONC
 
 OLIGO            start  len      tm     gc%  any_th  3'_th hairpin seq
-LEFT PRIMER         98   20   60.84   30.00    0.00   0.00    0.00 ATTTTTCTATCTGTACAACG
-RIGHT PRIMER       254   20   59.66   45.00    0.00   0.00    0.00 GACCTGTAATAGCTCACTAC
-INTERNAL OLIGO     121   20   65.94   30.00    1.71   0.00    0.00 GCAAAACATTTTCACAATGA
+LEFT PRIMER         98   20   60.84   30.00    0.00   0.00    3.83 ATTTTTCTATCTGTACAACG
+RIGHT PRIMER       254   20   59.66   45.00    0.00   0.00   30.44 GACCTGTAATAGCTCACTAC
+INTERNAL OLIGO     121   20   65.94   30.00    0.00   0.00   44.82 GCAAAACATTTTCACAATGA
 SEQUENCE SIZE: 404
 INCLUDED REGION SIZE: 404
 
@@ -280,25 +280,25 @@ KEYS (in order of precedence):
 ADDITIONAL OLIGOS
                     start  len      tm     gc%  any_th  3'_th hairpin seq
 
- 1 LEFT PRIMER         98   20   60.84   30.00    0.00   0.00    0.00 ATTTTTCTATCTGTACAACG
-   RIGHT PRIMER       243   20   60.39   45.00    0.00   0.00    0.00 GCTCACTACTACACTAAAGC
-   INTERNAL OLIGO     121   20   65.94   30.00    1.71   0.00    0.00 GCAAAACATTTTCACAATGA
+ 1 LEFT PRIMER         98   20   60.84   30.00    0.00   0.00    3.83 ATTTTTCTATCTGTACAACG
+   RIGHT PRIMER       243   20   60.39   45.00    0.00   0.00   17.30 GCTCACTACTACACTAAAGC
+   INTERNAL OLIGO     121   20   65.94   30.00    0.00   0.00   44.82 GCAAAACATTTTCACAATGA
    PRODUCT SIZE: 146, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
 
- 2 LEFT PRIMER         99   20   61.09   30.00    0.00   0.00    0.00 TTTTTCTATCTGTACAACGT
-   RIGHT PRIMER       254   20   59.66   45.00    0.00   0.00    0.00 GACCTGTAATAGCTCACTAC
-   INTERNAL OLIGO     121   20   65.94   30.00    1.71   0.00    0.00 GCAAAACATTTTCACAATGA
+ 2 LEFT PRIMER        224   20   60.39   45.00    0.00   0.00   18.49 GCTTTAGTGTAGTAGTGAGC
+   RIGHT PRIMER       401   20   61.03   40.00    0.00   0.00   27.27 ATACTGATGTCTATAGTGCG
+   INTERNAL OLIGO     340   20   65.78   45.00    0.00   0.00   24.37 GCAGAAAAAGGCTCCTATAG
+   PRODUCT SIZE: 178, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
+
+ 3 LEFT PRIMER         99   20   61.09   30.00    0.00   0.00    3.83 TTTTTCTATCTGTACAACGT
+   RIGHT PRIMER       254   20   59.66   45.00    0.00   0.00   30.44 GACCTGTAATAGCTCACTAC
+   INTERNAL OLIGO     121   20   65.94   30.00    0.00   0.00   44.82 GCAAAACATTTTCACAATGA
    PRODUCT SIZE: 156, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
 
- 3 LEFT PRIMER        103   19   59.90   42.11    0.00   0.00    0.00 TCTATCTGTACAACGTGTG
-   RIGHT PRIMER       254   20   59.66   45.00    0.00   0.00    0.00 GACCTGTAATAGCTCACTAC
-   INTERNAL OLIGO     145   20   66.47   45.00    0.00   0.00    0.00 AAACAGCTCATCCTCACTTG
+ 4 LEFT PRIMER        103   19   59.90   42.11    0.00   0.00   31.73 TCTATCTGTACAACGTGTG
+   RIGHT PRIMER       254   20   59.66   45.00    0.00   0.00   30.44 GACCTGTAATAGCTCACTAC
+   INTERNAL OLIGO     145   20   66.47   45.00    0.00   0.00    0.97 AAACAGCTCATCCTCACTTG
    PRODUCT SIZE: 152, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
-
- 4 LEFT PRIMER         99   20   61.09   30.00    0.00   0.00    0.00 TTTTTCTATCTGTACAACGT
-   RIGHT PRIMER       243   20   60.39   45.00    0.00   0.00    0.00 GCTCACTACTACACTAAAGC
-   INTERNAL OLIGO     121   20   65.94   30.00    1.71   0.00    0.00 GCAAAACATTTTCACAATGA
-   PRODUCT SIZE: 145, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
 
 Statistics
          con   too    in    in   not          no    tm    tm   high  high  high        high      
@@ -314,7 +314,7 @@ considered 3397, low tm 59, high tm 3137, long poly-x seq 22, ok 179
 Intl Stats:
 considered 3672, low tm 403, high tm 2607, high hairpin stability 10, long poly-x seq 22, ok 630
 Pair Stats:
-considered 20, unacceptable product size 11, high template mispriming score 3, ok 6
+considered 15, unacceptable product size 10, ok 5
 libprimer3 release 2.3.6
 
 
@@ -326,9 +326,9 @@ Using 0-based sequence positions
 WARNING: Internal oligo and primers are calculated for different salt conditions; differs from the primer value: PRIMER_INTERNAL_SALT_DIVALENT PRIMER_INTERNAL_DNTP_CONC; PRIMER_SALT_DIVALENT > 0.0 but PRIMER_DNTP_CONC <= 0.0; use reasonable value for PRIMER_DNTP_CONC
 
 OLIGO            start  len      tm     gc%  any_th  3'_th hairpin seq
-LEFT PRIMER         98   20   60.84   30.00    0.00   0.00    0.00 ATTTTTCTATCTGTACAACG
-RIGHT PRIMER       254   20   59.66   45.00    0.00   0.00    0.00 GACCTGTAATAGCTCACTAC
-INTERNAL OLIGO     121   20   65.94   30.00    1.71   0.00    0.00 GCAAAACATTTTCACAATGA
+LEFT PRIMER         98   20   60.84   30.00    0.00   0.00    3.83 ATTTTTCTATCTGTACAACG
+RIGHT PRIMER       254   20   59.66   45.00    0.00   0.00   30.44 GACCTGTAATAGCTCACTAC
+INTERNAL OLIGO     121   20   65.94   30.00    0.00   0.00   44.82 GCAAAACATTTTCACAATGA
 SEQUENCE SIZE: 404
 INCLUDED REGION SIZE: 404
 
@@ -363,41 +363,41 @@ KEYS (in order of precedence):
 ADDITIONAL OLIGOS
                     start  len      tm     gc%  any_th  3'_th hairpin seq
 
- 1 LEFT PRIMER         98   20   60.84   30.00    0.00   0.00    0.00 ATTTTTCTATCTGTACAACG
-   RIGHT PRIMER       243   20   60.39   45.00    0.00   0.00    0.00 GCTCACTACTACACTAAAGC
-   INTERNAL OLIGO     121   20   65.94   30.00    1.71   0.00    0.00 GCAAAACATTTTCACAATGA
+ 1 LEFT PRIMER         98   20   60.84   30.00    0.00   0.00    3.83 ATTTTTCTATCTGTACAACG
+   RIGHT PRIMER       243   20   60.39   45.00    0.00   0.00   17.30 GCTCACTACTACACTAAAGC
+   INTERNAL OLIGO     121   20   65.94   30.00    0.00   0.00   44.82 GCAAAACATTTTCACAATGA
    PRODUCT SIZE: 146, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
 
- 2 LEFT PRIMER         99   20   61.09   30.00    0.00   0.00    0.00 TTTTTCTATCTGTACAACGT
-   RIGHT PRIMER       254   20   59.66   45.00    0.00   0.00    0.00 GACCTGTAATAGCTCACTAC
-   INTERNAL OLIGO     121   20   65.94   30.00    1.71   0.00    0.00 GCAAAACATTTTCACAATGA
+ 2 LEFT PRIMER        224   20   60.39   45.00    0.00   0.00   18.49 GCTTTAGTGTAGTAGTGAGC
+   RIGHT PRIMER       401   20   61.03   40.00    0.00   0.00   27.27 ATACTGATGTCTATAGTGCG
+   INTERNAL OLIGO     340   20   65.78   45.00    0.00   0.00   24.37 GCAGAAAAAGGCTCCTATAG
+   PRODUCT SIZE: 178, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
+
+ 3 LEFT PRIMER         99   20   61.09   30.00    0.00   0.00    3.83 TTTTTCTATCTGTACAACGT
+   RIGHT PRIMER       254   20   59.66   45.00    0.00   0.00   30.44 GACCTGTAATAGCTCACTAC
+   INTERNAL OLIGO     121   20   65.94   30.00    0.00   0.00   44.82 GCAAAACATTTTCACAATGA
    PRODUCT SIZE: 156, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
 
- 3 LEFT PRIMER        103   19   59.90   42.11    0.00   0.00    0.00 TCTATCTGTACAACGTGTG
-   RIGHT PRIMER       254   20   59.66   45.00    0.00   0.00    0.00 GACCTGTAATAGCTCACTAC
-   INTERNAL OLIGO     145   20   66.47   45.00    0.00   0.00    0.00 AAACAGCTCATCCTCACTTG
+ 4 LEFT PRIMER        103   19   59.90   42.11    0.00   0.00   31.73 TCTATCTGTACAACGTGTG
+   RIGHT PRIMER       254   20   59.66   45.00    0.00   0.00   30.44 GACCTGTAATAGCTCACTAC
+   INTERNAL OLIGO     145   20   66.47   45.00    0.00   0.00    0.97 AAACAGCTCATCCTCACTTG
    PRODUCT SIZE: 152, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
-
- 4 LEFT PRIMER         99   20   61.09   30.00    0.00   0.00    0.00 TTTTTCTATCTGTACAACGT
-   RIGHT PRIMER       243   20   60.39   45.00    0.00   0.00    0.00 GCTCACTACTACACTAAAGC
-   INTERNAL OLIGO     121   20   65.94   30.00    1.71   0.00    0.00 GCAAAACATTTTCACAATGA
-   PRODUCT SIZE: 145, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
 
 Statistics
          con   too    in    in   not          no    tm    tm   high  high  high        high      
          sid  many   tar  excl    ok   bad    GC   too   too any_th 3'_th hair-  poly   end      
         ered    Ns   get   reg   reg   GC% clamp   low  high  compl compl   pin     X  stab    ok
-Left    3146     0     0     0     0     0     0    52  2915     33     0     1    22     0   123
-Right   3209     0     0     0     0     0     0    59  2966     24     0     0    18     0   142
-Intl    3031     0     0     0     0     0     0   403  2125    102     0    10    22     0   369
+Left    3163     0     0     0     0     0     0    52  2926     30     0     1    22     0   132
+Right   3235     0     0     0     0     0     0    59  2992     21     0     0    18     0   145
+Intl    3187     0     0     0     0     0     0   403  2244     72     0    10    22     0   436
 Left Stats:
-considered 3146, low tm 52, high tm 2915, high any compl 33, high hairpin stability 1, long poly-x seq 22, ok 123
+considered 3163, low tm 52, high tm 2926, high any compl 30, high hairpin stability 1, long poly-x seq 22, ok 132
 Right Stats:
-considered 3209, low tm 59, high tm 2966, high any compl 24, long poly-x seq 18, ok 142
+considered 3235, low tm 59, high tm 2992, high any compl 21, long poly-x seq 18, ok 145
 Intl Stats:
-considered 3031, low tm 403, high tm 2125, high any compl 102, high hairpin stability 10, long poly-x seq 22, ok 369
+considered 3187, low tm 403, high tm 2244, high any compl 72, high hairpin stability 10, long poly-x seq 22, ok 436
 Pair Stats:
-considered 23, unacceptable product size 12, high template mispriming score 3, ok 8
+considered 15, unacceptable product size 10, ok 5
 libprimer3 release 2.3.6
 
 
@@ -409,9 +409,9 @@ Using 0-based sequence positions
 WARNING: Internal oligo and primers are calculated for different salt conditions; differs from the primer value: PRIMER_INTERNAL_SALT_DIVALENT PRIMER_INTERNAL_DNTP_CONC; PRIMER_SALT_DIVALENT > 0.0 but PRIMER_DNTP_CONC <= 0.0; use reasonable value for PRIMER_DNTP_CONC
 
 OLIGO            start  len      tm     gc%  any_th  3'_th hairpin seq
-LEFT PRIMER         98   20   60.84   30.00    0.00   0.00    0.00 ATTTTTCTATCTGTACAACG
-RIGHT PRIMER       254   20   59.66   45.00    0.00   0.00    0.00 GACCTGTAATAGCTCACTAC
-INTERNAL OLIGO     145   20   66.47   45.00    0.00   0.00    0.00 AAACAGCTCATCCTCACTTG
+LEFT PRIMER         98   20   60.84   30.00    0.00   0.00    3.83 ATTTTTCTATCTGTACAACG
+RIGHT PRIMER       254   20   59.66   45.00    0.00   0.00   30.44 GACCTGTAATAGCTCACTAC
+INTERNAL OLIGO     121   20   65.94   30.00    0.00   0.00   44.82 GCAAAACATTTTCACAATGA
 SEQUENCE SIZE: 404
 INCLUDED REGION SIZE: 404
 
@@ -424,7 +424,7 @@ PRODUCT SIZE: 157, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
                                             >>>>>>>>>>>>>>>>>>>>  
 
   120 TGCAAAACATTTTCACAATGAGAAAAAACAGCTCATCCTCACTTGCGATGTTTTACCCGC
-                               ^^^^^^^^^^^^^^^^^^^^               
+       ^^^^^^^^^^^^^^^^^^^^                                       
 
   180 CAAAATCTTTTGCACCGAAGGTATGGACGACCGCCTCAAATCCCGCTTTAGTGTAGTAGT
                                                              <<<<<
@@ -446,25 +446,25 @@ KEYS (in order of precedence):
 ADDITIONAL OLIGOS
                     start  len      tm     gc%  any_th  3'_th hairpin seq
 
- 1 LEFT PRIMER         98   20   60.84   30.00    0.00   0.00    0.00 ATTTTTCTATCTGTACAACG
-   RIGHT PRIMER       243   20   60.39   45.00    0.00   0.00    0.00 GCTCACTACTACACTAAAGC
-   INTERNAL OLIGO     145   20   66.47   45.00    0.00   0.00    0.00 AAACAGCTCATCCTCACTTG
+ 1 LEFT PRIMER         98   20   60.84   30.00    0.00   0.00    3.83 ATTTTTCTATCTGTACAACG
+   RIGHT PRIMER       243   20   60.39   45.00    0.00   0.00   17.30 GCTCACTACTACACTAAAGC
+   INTERNAL OLIGO     121   20   65.94   30.00    0.00   0.00   44.82 GCAAAACATTTTCACAATGA
    PRODUCT SIZE: 146, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
 
- 2 LEFT PRIMER         99   20   61.09   30.00    0.00   0.00    0.00 TTTTTCTATCTGTACAACGT
-   RIGHT PRIMER       254   20   59.66   45.00    0.00   0.00    0.00 GACCTGTAATAGCTCACTAC
-   INTERNAL OLIGO     145   20   66.47   45.00    0.00   0.00    0.00 AAACAGCTCATCCTCACTTG
+ 2 LEFT PRIMER        224   20   60.39   45.00    0.00   0.00   18.49 GCTTTAGTGTAGTAGTGAGC
+   RIGHT PRIMER       401   20   61.03   40.00    0.00   0.00   27.27 ATACTGATGTCTATAGTGCG
+   INTERNAL OLIGO     340   20   65.78   45.00    0.00   0.00   24.37 GCAGAAAAAGGCTCCTATAG
+   PRODUCT SIZE: 178, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
+
+ 3 LEFT PRIMER         99   20   61.09   30.00    0.00   0.00    3.83 TTTTTCTATCTGTACAACGT
+   RIGHT PRIMER       254   20   59.66   45.00    0.00   0.00   30.44 GACCTGTAATAGCTCACTAC
+   INTERNAL OLIGO     121   20   65.94   30.00    0.00   0.00   44.82 GCAAAACATTTTCACAATGA
    PRODUCT SIZE: 156, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
 
- 3 LEFT PRIMER        103   19   59.90   42.11    0.00   0.00    0.00 TCTATCTGTACAACGTGTG
-   RIGHT PRIMER       254   20   59.66   45.00    0.00   0.00    0.00 GACCTGTAATAGCTCACTAC
-   INTERNAL OLIGO     145   20   66.47   45.00    0.00   0.00    0.00 AAACAGCTCATCCTCACTTG
+ 4 LEFT PRIMER        103   19   59.90   42.11    0.00   0.00   31.73 TCTATCTGTACAACGTGTG
+   RIGHT PRIMER       254   20   59.66   45.00    0.00   0.00   30.44 GACCTGTAATAGCTCACTAC
+   INTERNAL OLIGO     145   20   66.47   45.00    0.00   0.00    0.97 AAACAGCTCATCCTCACTTG
    PRODUCT SIZE: 152, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
-
- 4 LEFT PRIMER         99   20   61.09   30.00    0.00   0.00    0.00 TTTTTCTATCTGTACAACGT
-   RIGHT PRIMER       243   20   60.39   45.00    0.00   0.00    0.00 GCTCACTACTACACTAAAGC
-   INTERNAL OLIGO     145   20   66.47   45.00    0.00   0.00    0.00 AAACAGCTCATCCTCACTTG
-   PRODUCT SIZE: 145, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
 
 Statistics
          con   too    in    in   not          no    tm    tm   high  high  high        high      
@@ -472,15 +472,15 @@ Statistics
         ered    Ns   get   reg   reg   GC% clamp   low  high  compl compl   pin     X  stab    ok
 Left    3397     0     0     0     0     0     0    52  3139      0     0     1    22     0   183
 Right   3397     0     0     0     0     0     0    59  3137      0     0     0    22     0   179
-Intl    3672     0     0     0     0     0     0   403  2607     16     0    10    22     0   614
+Intl    3672     0     0     0     0     0     0   403  2607     14     0    10    22     0   616
 Left Stats:
 considered 3397, low tm 52, high tm 3139, high hairpin stability 1, long poly-x seq 22, ok 183
 Right Stats:
 considered 3397, low tm 59, high tm 3137, long poly-x seq 22, ok 179
 Intl Stats:
-considered 3672, low tm 403, high tm 2607, high any compl 16, high hairpin stability 10, long poly-x seq 22, ok 614
+considered 3672, low tm 403, high tm 2607, high any compl 14, high hairpin stability 10, long poly-x seq 22, ok 616
 Pair Stats:
-considered 18, unacceptable product size 11, high template mispriming score 1, ok 6
+considered 15, unacceptable product size 10, ok 5
 libprimer3 release 2.3.6
 
 
@@ -492,9 +492,9 @@ Using 0-based sequence positions
 WARNING: Internal oligo and primers are calculated for different salt conditions; differs from the primer value: PRIMER_INTERNAL_SALT_DIVALENT PRIMER_INTERNAL_DNTP_CONC; PRIMER_SALT_DIVALENT > 0.0 but PRIMER_DNTP_CONC <= 0.0; use reasonable value for PRIMER_DNTP_CONC
 
 OLIGO            start  len      tm     gc%  any_th  3'_th hairpin seq
-LEFT PRIMER         98   20   60.84   30.00    0.00   0.00    0.00 ATTTTTCTATCTGTACAACG
-RIGHT PRIMER       254   20   59.66   45.00    0.00   0.00    0.00 GACCTGTAATAGCTCACTAC
-INTERNAL OLIGO     145   20   66.47   45.00    0.00   0.00    0.00 AAACAGCTCATCCTCACTTG
+LEFT PRIMER         98   20   60.84   30.00    0.00   0.00    3.83 ATTTTTCTATCTGTACAACG
+RIGHT PRIMER       254   20   59.66   45.00    0.00   0.00   30.44 GACCTGTAATAGCTCACTAC
+INTERNAL OLIGO     121   20   65.94   30.00    0.00   0.00   44.82 GCAAAACATTTTCACAATGA
 SEQUENCE SIZE: 404
 INCLUDED REGION SIZE: 404
 
@@ -507,7 +507,7 @@ PRODUCT SIZE: 157, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
                                             >>>>>>>>>>>>>>>>>>>>  
 
   120 TGCAAAACATTTTCACAATGAGAAAAAACAGCTCATCCTCACTTGCGATGTTTTACCCGC
-                               ^^^^^^^^^^^^^^^^^^^^               
+       ^^^^^^^^^^^^^^^^^^^^                                       
 
   180 CAAAATCTTTTGCACCGAAGGTATGGACGACCGCCTCAAATCCCGCTTTAGTGTAGTAGT
                                                              <<<<<
@@ -529,25 +529,25 @@ KEYS (in order of precedence):
 ADDITIONAL OLIGOS
                     start  len      tm     gc%  any_th  3'_th hairpin seq
 
- 1 LEFT PRIMER         98   20   60.84   30.00    0.00   0.00    0.00 ATTTTTCTATCTGTACAACG
-   RIGHT PRIMER       243   20   60.39   45.00    0.00   0.00    0.00 GCTCACTACTACACTAAAGC
-   INTERNAL OLIGO     145   20   66.47   45.00    0.00   0.00    0.00 AAACAGCTCATCCTCACTTG
+ 1 LEFT PRIMER         98   20   60.84   30.00    0.00   0.00    3.83 ATTTTTCTATCTGTACAACG
+   RIGHT PRIMER       243   20   60.39   45.00    0.00   0.00   17.30 GCTCACTACTACACTAAAGC
+   INTERNAL OLIGO     121   20   65.94   30.00    0.00   0.00   44.82 GCAAAACATTTTCACAATGA
    PRODUCT SIZE: 146, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
 
- 2 LEFT PRIMER         99   20   61.09   30.00    0.00   0.00    0.00 TTTTTCTATCTGTACAACGT
-   RIGHT PRIMER       254   20   59.66   45.00    0.00   0.00    0.00 GACCTGTAATAGCTCACTAC
-   INTERNAL OLIGO     145   20   66.47   45.00    0.00   0.00    0.00 AAACAGCTCATCCTCACTTG
+ 2 LEFT PRIMER        224   20   60.39   45.00    0.00   0.00   18.49 GCTTTAGTGTAGTAGTGAGC
+   RIGHT PRIMER       401   20   61.03   40.00    0.00   0.00   27.27 ATACTGATGTCTATAGTGCG
+   INTERNAL OLIGO     340   20   65.78   45.00    0.00   0.00   24.37 GCAGAAAAAGGCTCCTATAG
+   PRODUCT SIZE: 178, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
+
+ 3 LEFT PRIMER         99   20   61.09   30.00    0.00   0.00    3.83 TTTTTCTATCTGTACAACGT
+   RIGHT PRIMER       254   20   59.66   45.00    0.00   0.00   30.44 GACCTGTAATAGCTCACTAC
+   INTERNAL OLIGO     121   20   65.94   30.00    0.00   0.00   44.82 GCAAAACATTTTCACAATGA
    PRODUCT SIZE: 156, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
 
- 3 LEFT PRIMER        103   19   59.90   42.11    0.00   0.00    0.00 TCTATCTGTACAACGTGTG
-   RIGHT PRIMER       254   20   59.66   45.00    0.00   0.00    0.00 GACCTGTAATAGCTCACTAC
-   INTERNAL OLIGO     145   20   66.47   45.00    0.00   0.00    0.00 AAACAGCTCATCCTCACTTG
+ 4 LEFT PRIMER        103   19   59.90   42.11    0.00   0.00   31.73 TCTATCTGTACAACGTGTG
+   RIGHT PRIMER       254   20   59.66   45.00    0.00   0.00   30.44 GACCTGTAATAGCTCACTAC
+   INTERNAL OLIGO     145   20   66.47   45.00    0.00   0.00    0.97 AAACAGCTCATCCTCACTTG
    PRODUCT SIZE: 152, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
-
- 4 LEFT PRIMER         99   20   61.09   30.00    0.00   0.00    0.00 TTTTTCTATCTGTACAACGT
-   RIGHT PRIMER       243   20   60.39   45.00    0.00   0.00    0.00 GCTCACTACTACACTAAAGC
-   INTERNAL OLIGO     145   20   66.47   45.00    0.00   0.00    0.00 AAACAGCTCATCCTCACTTG
-   PRODUCT SIZE: 145, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
 
 Statistics
          con   too    in    in   not          no    tm    tm   high  high  high        high      
@@ -555,15 +555,15 @@ Statistics
         ered    Ns   get   reg   reg   GC% clamp   low  high  compl compl   pin     X  stab    ok
 Left    3397     0     0     0     0     0     0    52  3139      0     0     1    22     0   183
 Right   3397     0     0     0     0     0     0    59  3137      0     0     0    22     0   179
-Intl    3672     0     0     0     0     0     0   403  2607     16     0    10    22     0   614
+Intl    3672     0     0     0     0     0     0   403  2607     14     0    10    22     0   616
 Left Stats:
 considered 3397, low tm 52, high tm 3139, high hairpin stability 1, long poly-x seq 22, ok 183
 Right Stats:
 considered 3397, low tm 59, high tm 3137, long poly-x seq 22, ok 179
 Intl Stats:
-considered 3672, low tm 403, high tm 2607, high any compl 16, high hairpin stability 10, long poly-x seq 22, ok 614
+considered 3672, low tm 403, high tm 2607, high any compl 14, high hairpin stability 10, long poly-x seq 22, ok 616
 Pair Stats:
-considered 18, unacceptable product size 11, high template mispriming score 1, ok 6
+considered 15, unacceptable product size 10, ok 5
 libprimer3 release 2.3.6
 
 
@@ -575,9 +575,9 @@ Using 0-based sequence positions
 WARNING: Internal oligo and primers are calculated for different salt conditions; differs from the primer value: PRIMER_INTERNAL_SALT_DIVALENT PRIMER_INTERNAL_DNTP_CONC; PRIMER_SALT_DIVALENT > 0.0 but PRIMER_DNTP_CONC <= 0.0; use reasonable value for PRIMER_DNTP_CONC
 
 OLIGO            start  len      tm     gc%  any_th  3'_th hairpin seq
-LEFT PRIMER         98   20   60.84   30.00    0.00   0.00    0.00 ATTTTTCTATCTGTACAACG
-RIGHT PRIMER       254   20   59.66   45.00    0.00   0.00    0.00 GACCTGTAATAGCTCACTAC
-INTERNAL OLIGO     145   20   66.47   45.00    0.00   0.00    0.00 AAACAGCTCATCCTCACTTG
+LEFT PRIMER         98   20   60.84   30.00    0.00   0.00    3.83 ATTTTTCTATCTGTACAACG
+RIGHT PRIMER       254   20   59.66   45.00    0.00   0.00   30.44 GACCTGTAATAGCTCACTAC
+INTERNAL OLIGO     121   20   65.94   30.00    0.00   0.00   44.82 GCAAAACATTTTCACAATGA
 SEQUENCE SIZE: 404
 INCLUDED REGION SIZE: 404
 
@@ -590,7 +590,7 @@ PRODUCT SIZE: 157, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
                                             >>>>>>>>>>>>>>>>>>>>  
 
   120 TGCAAAACATTTTCACAATGAGAAAAAACAGCTCATCCTCACTTGCGATGTTTTACCCGC
-                               ^^^^^^^^^^^^^^^^^^^^               
+       ^^^^^^^^^^^^^^^^^^^^                                       
 
   180 CAAAATCTTTTGCACCGAAGGTATGGACGACCGCCTCAAATCCCGCTTTAGTGTAGTAGT
                                                              <<<<<
@@ -612,41 +612,41 @@ KEYS (in order of precedence):
 ADDITIONAL OLIGOS
                     start  len      tm     gc%  any_th  3'_th hairpin seq
 
- 1 LEFT PRIMER         98   20   60.84   30.00    0.00   0.00    0.00 ATTTTTCTATCTGTACAACG
-   RIGHT PRIMER       243   20   60.39   45.00    0.00   0.00    0.00 GCTCACTACTACACTAAAGC
-   INTERNAL OLIGO     145   20   66.47   45.00    0.00   0.00    0.00 AAACAGCTCATCCTCACTTG
+ 1 LEFT PRIMER         98   20   60.84   30.00    0.00   0.00    3.83 ATTTTTCTATCTGTACAACG
+   RIGHT PRIMER       243   20   60.39   45.00    0.00   0.00   17.30 GCTCACTACTACACTAAAGC
+   INTERNAL OLIGO     121   20   65.94   30.00    0.00   0.00   44.82 GCAAAACATTTTCACAATGA
    PRODUCT SIZE: 146, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
 
- 2 LEFT PRIMER         99   20   61.09   30.00    0.00   0.00    0.00 TTTTTCTATCTGTACAACGT
-   RIGHT PRIMER       254   20   59.66   45.00    0.00   0.00    0.00 GACCTGTAATAGCTCACTAC
-   INTERNAL OLIGO     145   20   66.47   45.00    0.00   0.00    0.00 AAACAGCTCATCCTCACTTG
+ 2 LEFT PRIMER        224   20   60.39   45.00    0.00   0.00   18.49 GCTTTAGTGTAGTAGTGAGC
+   RIGHT PRIMER       401   20   61.03   40.00    0.00   0.00   27.27 ATACTGATGTCTATAGTGCG
+   INTERNAL OLIGO     340   20   65.78   45.00    0.00   0.00   24.37 GCAGAAAAAGGCTCCTATAG
+   PRODUCT SIZE: 178, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
+
+ 3 LEFT PRIMER         99   20   61.09   30.00    0.00   0.00    3.83 TTTTTCTATCTGTACAACGT
+   RIGHT PRIMER       254   20   59.66   45.00    0.00   0.00   30.44 GACCTGTAATAGCTCACTAC
+   INTERNAL OLIGO     121   20   65.94   30.00    0.00   0.00   44.82 GCAAAACATTTTCACAATGA
    PRODUCT SIZE: 156, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
 
- 3 LEFT PRIMER        103   19   59.90   42.11    0.00   0.00    0.00 TCTATCTGTACAACGTGTG
-   RIGHT PRIMER       254   20   59.66   45.00    0.00   0.00    0.00 GACCTGTAATAGCTCACTAC
-   INTERNAL OLIGO     145   20   66.47   45.00    0.00   0.00    0.00 AAACAGCTCATCCTCACTTG
+ 4 LEFT PRIMER        103   19   59.90   42.11    0.00   0.00   31.73 TCTATCTGTACAACGTGTG
+   RIGHT PRIMER       254   20   59.66   45.00    0.00   0.00   30.44 GACCTGTAATAGCTCACTAC
+   INTERNAL OLIGO     145   20   66.47   45.00    0.00   0.00    0.97 AAACAGCTCATCCTCACTTG
    PRODUCT SIZE: 152, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
-
- 4 LEFT PRIMER         99   20   61.09   30.00    0.00   0.00    0.00 TTTTTCTATCTGTACAACGT
-   RIGHT PRIMER       243   20   60.39   45.00    0.00   0.00    0.00 GCTCACTACTACACTAAAGC
-   INTERNAL OLIGO     145   20   66.47   45.00    0.00   0.00    0.00 AAACAGCTCATCCTCACTTG
-   PRODUCT SIZE: 145, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
 
 Statistics
          con   too    in    in   not          no    tm    tm   high  high  high        high      
          sid  many   tar  excl    ok   bad    GC   too   too any_th 3'_th hair-  poly   end      
         ered    Ns   get   reg   reg   GC% clamp   low  high  compl compl   pin     X  stab    ok
-Left    3089     0     0     0     0     0     0    52  2863     40     0     1    22     0   111
-Right   3209     0     0     0     0     0     0    59  2966     24     0     0    18     0   142
-Intl    2981     0     0     0     0     0     0   403  2084    109     0    10    22     0   353
+Left    3147     0     0     0     0     0     0    52  2912     32     0     1    22     0   128
+Right   3230     0     0     0     0     0     0    59  2989     22     0     0    17     0   143
+Intl    3102     0     0     0     0     0     0   403  2171     85     0    10    22     0   411
 Left Stats:
-considered 3089, low tm 52, high tm 2863, high any compl 40, high hairpin stability 1, long poly-x seq 22, ok 111
+considered 3147, low tm 52, high tm 2912, high any compl 32, high hairpin stability 1, long poly-x seq 22, ok 128
 Right Stats:
-considered 3209, low tm 59, high tm 2966, high any compl 24, long poly-x seq 18, ok 142
+considered 3230, low tm 59, high tm 2989, high any compl 22, long poly-x seq 17, ok 143
 Intl Stats:
-considered 2981, low tm 403, high tm 2084, high any compl 109, high hairpin stability 10, long poly-x seq 22, ok 353
+considered 3102, low tm 403, high tm 2171, high any compl 85, high hairpin stability 10, long poly-x seq 22, ok 411
 Pair Stats:
-considered 23, unacceptable product size 12, high template mispriming score 3, ok 8
+considered 15, unacceptable product size 10, ok 5
 libprimer3 release 2.3.6
 
 
@@ -658,9 +658,9 @@ Using 0-based sequence positions
 WARNING: Internal oligo and primers are calculated for different salt conditions; differs from the primer value: PRIMER_INTERNAL_SALT_DIVALENT PRIMER_INTERNAL_DNTP_CONC; PRIMER_SALT_DIVALENT > 0.0 but PRIMER_DNTP_CONC <= 0.0; use reasonable value for PRIMER_DNTP_CONC
 
 OLIGO            start  len      tm     gc%  any_th  3'_th hairpin seq
-LEFT PRIMER         98   20   60.84   30.00    0.00   0.00    0.00 ATTTTTCTATCTGTACAACG
-RIGHT PRIMER       254   20   59.66   45.00    0.00   0.00    0.00 GACCTGTAATAGCTCACTAC
-INTERNAL OLIGO     145   20   66.47   45.00    0.00   0.00    0.00 AAACAGCTCATCCTCACTTG
+LEFT PRIMER         98   20   60.84   30.00    0.00   0.00    3.83 ATTTTTCTATCTGTACAACG
+RIGHT PRIMER       254   20   59.66   45.00    0.00   0.00   30.44 GACCTGTAATAGCTCACTAC
+INTERNAL OLIGO     121   20   65.94   30.00    0.00   0.00   44.82 GCAAAACATTTTCACAATGA
 SEQUENCE SIZE: 404
 INCLUDED REGION SIZE: 404
 
@@ -673,7 +673,7 @@ PRODUCT SIZE: 157, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
                                             >>>>>>>>>>>>>>>>>>>>  
 
   120 TGCAAAACATTTTCACAATGAGAAAAAACAGCTCATCCTCACTTGCGATGTTTTACCCGC
-                               ^^^^^^^^^^^^^^^^^^^^               
+       ^^^^^^^^^^^^^^^^^^^^                                       
 
   180 CAAAATCTTTTGCACCGAAGGTATGGACGACCGCCTCAAATCCCGCTTTAGTGTAGTAGT
                                                              <<<<<
@@ -695,41 +695,41 @@ KEYS (in order of precedence):
 ADDITIONAL OLIGOS
                     start  len      tm     gc%  any_th  3'_th hairpin seq
 
- 1 LEFT PRIMER         98   20   60.84   30.00    0.00   0.00    0.00 ATTTTTCTATCTGTACAACG
-   RIGHT PRIMER       243   20   60.39   45.00    0.00   0.00    0.00 GCTCACTACTACACTAAAGC
-   INTERNAL OLIGO     145   20   66.47   45.00    0.00   0.00    0.00 AAACAGCTCATCCTCACTTG
+ 1 LEFT PRIMER         98   20   60.84   30.00    0.00   0.00    3.83 ATTTTTCTATCTGTACAACG
+   RIGHT PRIMER       243   20   60.39   45.00    0.00   0.00   17.30 GCTCACTACTACACTAAAGC
+   INTERNAL OLIGO     121   20   65.94   30.00    0.00   0.00   44.82 GCAAAACATTTTCACAATGA
    PRODUCT SIZE: 146, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
 
- 2 LEFT PRIMER         99   20   61.09   30.00    0.00   0.00    0.00 TTTTTCTATCTGTACAACGT
-   RIGHT PRIMER       254   20   59.66   45.00    0.00   0.00    0.00 GACCTGTAATAGCTCACTAC
-   INTERNAL OLIGO     145   20   66.47   45.00    0.00   0.00    0.00 AAACAGCTCATCCTCACTTG
+ 2 LEFT PRIMER        224   20   60.39   45.00    0.00   0.00   18.49 GCTTTAGTGTAGTAGTGAGC
+   RIGHT PRIMER       401   20   61.03   40.00    0.00   0.00   27.27 ATACTGATGTCTATAGTGCG
+   INTERNAL OLIGO     340   20   65.78   45.00    0.00   0.00   24.37 GCAGAAAAAGGCTCCTATAG
+   PRODUCT SIZE: 178, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
+
+ 3 LEFT PRIMER         99   20   61.09   30.00    0.00   0.00    3.83 TTTTTCTATCTGTACAACGT
+   RIGHT PRIMER       254   20   59.66   45.00    0.00   0.00   30.44 GACCTGTAATAGCTCACTAC
+   INTERNAL OLIGO     121   20   65.94   30.00    0.00   0.00   44.82 GCAAAACATTTTCACAATGA
    PRODUCT SIZE: 156, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
 
- 3 LEFT PRIMER        103   19   59.90   42.11    0.00   0.00    0.00 TCTATCTGTACAACGTGTG
-   RIGHT PRIMER       254   20   59.66   45.00    0.00   0.00    0.00 GACCTGTAATAGCTCACTAC
-   INTERNAL OLIGO     145   20   66.47   45.00    0.00   0.00    0.00 AAACAGCTCATCCTCACTTG
-   PRODUCT SIZE: 152, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
-
- 4 LEFT PRIMER         99   20   61.09   30.00    0.00   0.00    0.00 TTTTTCTATCTGTACAACGT
-   RIGHT PRIMER       243   20   60.39   45.00    0.00   0.00    0.00 GCTCACTACTACACTAAAGC
-   INTERNAL OLIGO     145   20   66.47   45.00    0.00   0.00    0.00 AAACAGCTCATCCTCACTTG
+ 4 LEFT PRIMER         99   20   61.09   30.00    0.00   0.00    3.83 TTTTTCTATCTGTACAACGT
+   RIGHT PRIMER       243   20   60.39   45.00    0.00   0.00   17.30 GCTCACTACTACACTAAAGC
+   INTERNAL OLIGO     121   20   65.94   30.00    0.00   0.00   44.82 GCAAAACATTTTCACAATGA
    PRODUCT SIZE: 145, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
 
 Statistics
          con   too    in    in   not          no    tm    tm   high  high  high        high      
          sid  many   tar  excl    ok   bad    GC   too   too any_th 3'_th hair-  poly   end      
         ered    Ns   get   reg   reg   GC% clamp   low  high  compl compl   pin     X  stab    ok
-Left    3089     0     0     0     0     0     0    52  2863     40     0     2    22     0   110
-Right   3209     0     0     0     0     0     0    59  2966     24     0     0    18     0   142
-Intl    2981     0     0     0     0     0     0   403  2084    109     0    29    22     0   334
+Left    3147     0     0     0     0     0     0    52  2912     32     0     2    22     0   127
+Right   3230     0     0     0     0     0     0    59  2989     22     0     0    17     0   143
+Intl    3102     0     0     0     0     0     0   403  2171     85     0    32    22     0   389
 Left Stats:
-considered 3089, low tm 52, high tm 2863, high any compl 40, high hairpin stability 2, long poly-x seq 22, ok 110
+considered 3147, low tm 52, high tm 2912, high any compl 32, high hairpin stability 2, long poly-x seq 22, ok 127
 Right Stats:
-considered 3209, low tm 59, high tm 2966, high any compl 24, long poly-x seq 18, ok 142
+considered 3230, low tm 59, high tm 2989, high any compl 22, long poly-x seq 17, ok 143
 Intl Stats:
-considered 2981, low tm 403, high tm 2084, high any compl 109, high hairpin stability 29, long poly-x seq 22, ok 334
+considered 3102, low tm 403, high tm 2171, high any compl 85, high hairpin stability 32, long poly-x seq 22, ok 389
 Pair Stats:
-considered 23, unacceptable product size 12, high template mispriming score 3, ok 8
+considered 18, unacceptable product size 11, ok 7
 libprimer3 release 2.3.6
 
 
@@ -741,9 +741,9 @@ Using 0-based sequence positions
 WARNING: Internal oligo and primers are calculated for different salt conditions; differs from the primer value: PRIMER_INTERNAL_SALT_DIVALENT PRIMER_INTERNAL_DNTP_CONC; PRIMER_SALT_DIVALENT > 0.0 but PRIMER_DNTP_CONC <= 0.0; use reasonable value for PRIMER_DNTP_CONC
 
 OLIGO            start  len      tm     gc%  any_th  3'_th hairpin seq
-LEFT PRIMER         98   20   60.84   30.00    0.00   0.00    0.00 ATTTTTCTATCTGTACAACG
-RIGHT PRIMER       254   20   59.66   45.00    0.00   0.00    0.00 GACCTGTAATAGCTCACTAC
-INTERNAL OLIGO     145   20   66.47   45.00    0.00   0.00    0.00 AAACAGCTCATCCTCACTTG
+LEFT PRIMER         98   20   60.84   30.00    0.00   0.00    3.83 ATTTTTCTATCTGTACAACG
+RIGHT PRIMER       254   20   59.66   45.00    0.00   0.00   30.44 GACCTGTAATAGCTCACTAC
+INTERNAL OLIGO     145   20   66.47   45.00    0.00   0.00    0.97 AAACAGCTCATCCTCACTTG
 SEQUENCE SIZE: 404
 INCLUDED REGION SIZE: 404
 
@@ -778,41 +778,41 @@ KEYS (in order of precedence):
 ADDITIONAL OLIGOS
                     start  len      tm     gc%  any_th  3'_th hairpin seq
 
- 1 LEFT PRIMER         98   20   60.84   30.00    0.00   0.00    0.00 ATTTTTCTATCTGTACAACG
-   RIGHT PRIMER       243   20   60.39   45.00    0.00   0.00    0.00 GCTCACTACTACACTAAAGC
-   INTERNAL OLIGO     145   20   66.47   45.00    0.00   0.00    0.00 AAACAGCTCATCCTCACTTG
+ 1 LEFT PRIMER         98   20   60.84   30.00    0.00   0.00    3.83 ATTTTTCTATCTGTACAACG
+   RIGHT PRIMER       243   20   60.39   45.00    0.00   0.00   17.30 GCTCACTACTACACTAAAGC
+   INTERNAL OLIGO     145   20   66.47   45.00    0.00   0.00    0.97 AAACAGCTCATCCTCACTTG
    PRODUCT SIZE: 146, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
 
- 2 LEFT PRIMER         99   20   61.09   30.00    0.00   0.00    0.00 TTTTTCTATCTGTACAACGT
-   RIGHT PRIMER       254   20   59.66   45.00    0.00   0.00    0.00 GACCTGTAATAGCTCACTAC
-   INTERNAL OLIGO     145   20   66.47   45.00    0.00   0.00    0.00 AAACAGCTCATCCTCACTTG
+ 2 LEFT PRIMER        224   20   60.39   45.00    0.00   0.00   18.49 GCTTTAGTGTAGTAGTGAGC
+   RIGHT PRIMER       401   20   61.03   40.00    0.00   0.00   27.27 ATACTGATGTCTATAGTGCG
+   INTERNAL OLIGO     340   20   65.78   45.00    0.00   0.00   24.37 GCAGAAAAAGGCTCCTATAG
+   PRODUCT SIZE: 178, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
+
+ 3 LEFT PRIMER         99   20   61.09   30.00    0.00   0.00    3.83 TTTTTCTATCTGTACAACGT
+   RIGHT PRIMER       254   20   59.66   45.00    0.00   0.00   30.44 GACCTGTAATAGCTCACTAC
+   INTERNAL OLIGO     145   20   66.47   45.00    0.00   0.00    0.97 AAACAGCTCATCCTCACTTG
    PRODUCT SIZE: 156, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
 
- 3 LEFT PRIMER        103   19   59.90   42.11    0.00   0.00    0.00 TCTATCTGTACAACGTGTG
-   RIGHT PRIMER       254   20   59.66   45.00    0.00   0.00    0.00 GACCTGTAATAGCTCACTAC
-   INTERNAL OLIGO     145   20   66.47   45.00    0.00   0.00    0.00 AAACAGCTCATCCTCACTTG
+ 4 LEFT PRIMER        103   19   59.90   42.11    0.00   0.00   31.73 TCTATCTGTACAACGTGTG
+   RIGHT PRIMER       254   20   59.66   45.00    0.00   0.00   30.44 GACCTGTAATAGCTCACTAC
+   INTERNAL OLIGO     145   20   66.47   45.00    0.00   0.00    0.97 AAACAGCTCATCCTCACTTG
    PRODUCT SIZE: 152, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
-
- 4 LEFT PRIMER         99   20   61.09   30.00    0.00   0.00    0.00 TTTTTCTATCTGTACAACGT
-   RIGHT PRIMER       243   20   60.39   45.00    0.00   0.00    0.00 GCTCACTACTACACTAAAGC
-   INTERNAL OLIGO     145   20   66.47   45.00    0.00   0.00    0.00 AAACAGCTCATCCTCACTTG
-   PRODUCT SIZE: 145, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
 
 Statistics
          con   too    in    in   not          no    tm    tm   high  high  high        high      
          sid  many   tar  excl    ok   bad    GC   too   too any_th 3'_th hair-  poly   end      
         ered    Ns   get   reg   reg   GC% clamp   low  high  compl compl   pin     X  stab    ok
-Left    3089     0     0     0     0     0     0    52  2863     40     0     1    22     0   111
-Right   3209     0     0     0     0     0     0    59  2966     24     0     0    18     0   142
-Intl    2981     0     0     0     0     0     0   403  2084    109     0    14    22     0   349
+Left    3147     0     0     0     0     0     0    52  2912     32     0     1    22     0   128
+Right   3230     0     0     0     0     0     0    59  2989     22     0     0    17     0   143
+Intl    3102     0     0     0     0     0     0   403  2171     85     0    11    22     0   410
 Left Stats:
-considered 3089, low tm 52, high tm 2863, high any compl 40, high hairpin stability 1, long poly-x seq 22, ok 111
+considered 3147, low tm 52, high tm 2912, high any compl 32, high hairpin stability 1, long poly-x seq 22, ok 128
 Right Stats:
-considered 3209, low tm 59, high tm 2966, high any compl 24, long poly-x seq 18, ok 142
+considered 3230, low tm 59, high tm 2989, high any compl 22, long poly-x seq 17, ok 143
 Intl Stats:
-considered 2981, low tm 403, high tm 2084, high any compl 109, high hairpin stability 14, long poly-x seq 22, ok 349
+considered 3102, low tm 403, high tm 2171, high any compl 85, high hairpin stability 11, long poly-x seq 22, ok 410
 Pair Stats:
-considered 23, unacceptable product size 12, high template mispriming score 3, ok 8
+considered 15, unacceptable product size 10, ok 5
 libprimer3 release 2.3.6
 
 
@@ -824,28 +824,28 @@ Using 0-based sequence positions
 WARNING: Internal oligo and primers are calculated for different salt conditions; differs from the primer value: PRIMER_INTERNAL_SALT_DIVALENT PRIMER_INTERNAL_DNTP_CONC; PRIMER_SALT_DIVALENT > 0.0 but PRIMER_DNTP_CONC <= 0.0; use reasonable value for PRIMER_DNTP_CONC
 
 OLIGO            start  len      tm     gc%  any_th  3'_th hairpin seq
-LEFT PRIMER         98   20   60.84   30.00    0.00   0.00    0.00 ATTTTTCTATCTGTACAACG
-RIGHT PRIMER       254   20   59.66   45.00    0.00   0.00    0.00 GACCTGTAATAGCTCACTAC
-INTERNAL OLIGO     145   20   66.47   45.00    0.00   0.00    0.00 AAACAGCTCATCCTCACTTG
+LEFT PRIMER          7   18   60.28   27.78    0.00   0.00    0.00 TCATTCAATACAAGCAAT
+RIGHT PRIMER       102   18   61.18   33.33    0.00   0.00    0.00 AAAATTCTTCCATCGTAC
+INTERNAL OLIGO      55   20   66.28   40.00    0.00   0.00   24.53 TCATCAAAGGAAAGTGAGCT
 SEQUENCE SIZE: 404
 INCLUDED REGION SIZE: 404
 
-PRODUCT SIZE: 157, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
+PRODUCT SIZE: 96, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
 
     0 AGTGAGCTCATTCAATACAAGCAATACGACCTGCTGATTATCGACGATATTCAGTTCATC
-                                                                  
+             >>>>>>>>>>>>>>>>>>                              ^^^^^
 
    60 AAAGGAAAGTGAGCTCATTAAGACCGTACGATGGAAGAATTTTTCTATCTGTACAACGTG
-                                            >>>>>>>>>>>>>>>>>>>>  
+      ^^^^^^^^^^^^^^^          <<<<<<<<<<<<<<<<<<                 
 
   120 TGCAAAACATTTTCACAATGAGAAAAAACAGCTCATCCTCACTTGCGATGTTTTACCCGC
-                               ^^^^^^^^^^^^^^^^^^^^               
+                                                                  
 
   180 CAAAATCTTTTGCACCGAAGGTATGGACGACCGCCTCAAATCCCGCTTTAGTGTAGTAGT
-                                                             <<<<<
+                                                                  
 
   240 GAGCTATTACAGGTCGTGGGGGCTGACCGCAGTAAGCTGCGGCTTTGGAACTCGAGCCGC
-      <<<<<<<<<<<<<<<                                             
+                                                                  
 
   300 CCGAATTGGAAATGCGCAAAACCGTGTCTATCGCCATTTTGCAGAAAAAGGCTCCTATAG
                                                                   
@@ -861,41 +861,41 @@ KEYS (in order of precedence):
 ADDITIONAL OLIGOS
                     start  len      tm     gc%  any_th  3'_th hairpin seq
 
- 1 LEFT PRIMER         98   20   60.84   30.00    0.00   0.00    0.00 ATTTTTCTATCTGTACAACG
-   RIGHT PRIMER       243   20   60.39   45.00    0.00   0.00    0.00 GCTCACTACTACACTAAAGC
-   INTERNAL OLIGO     145   20   66.47   45.00    0.00   0.00    0.00 AAACAGCTCATCCTCACTTG
-   PRODUCT SIZE: 146, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
+ 1 LEFT PRIMER          6   18   60.89   33.33    0.00   0.00    0.00 CTCATTCAATACAAGCAA
+   RIGHT PRIMER       102   18   61.18   33.33    0.00   0.00    0.00 AAAATTCTTCCATCGTAC
+   INTERNAL OLIGO      55   20   66.28   40.00    0.00   0.00   24.53 TCATCAAAGGAAAGTGAGCT
+   PRODUCT SIZE: 97, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
 
- 2 LEFT PRIMER         99   20   61.09   30.00    0.00   0.00    0.00 TTTTTCTATCTGTACAACGT
-   RIGHT PRIMER       254   20   59.66   45.00    0.00   0.00    0.00 GACCTGTAATAGCTCACTAC
-   INTERNAL OLIGO     145   20   66.47   45.00    0.00   0.00    0.00 AAACAGCTCATCCTCACTTG
-   PRODUCT SIZE: 156, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
+ 2 LEFT PRIMER          6   19   61.98   31.58    0.00   0.00    0.00 CTCATTCAATACAAGCAAT
+   RIGHT PRIMER       102   18   61.18   33.33    0.00   0.00    0.00 AAAATTCTTCCATCGTAC
+   INTERNAL OLIGO      55   20   66.28   40.00    0.00   0.00   24.53 TCATCAAAGGAAAGTGAGCT
+   PRODUCT SIZE: 97, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
 
- 3 LEFT PRIMER        103   19   59.90   42.11    0.00   0.00    0.00 TCTATCTGTACAACGTGTG
-   RIGHT PRIMER       254   20   59.66   45.00    0.00   0.00    0.00 GACCTGTAATAGCTCACTAC
-   INTERNAL OLIGO     145   20   66.47   45.00    0.00   0.00    0.00 AAACAGCTCATCCTCACTTG
-   PRODUCT SIZE: 152, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
+ 3 LEFT PRIMER          7   18   60.28   27.78    0.00   0.00    0.00 TCATTCAATACAAGCAAT
+   RIGHT PRIMER       103   18   62.06   27.78    0.00   0.00    0.00 AAAAATTCTTCCATCGTA
+   INTERNAL OLIGO      55   20   66.28   40.00    0.00   0.00   24.53 TCATCAAAGGAAAGTGAGCT
+   PRODUCT SIZE: 97, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
 
- 4 LEFT PRIMER         99   20   61.09   30.00    0.00   0.00    0.00 TTTTTCTATCTGTACAACGT
-   RIGHT PRIMER       243   20   60.39   45.00    0.00   0.00    0.00 GCTCACTACTACACTAAAGC
-   INTERNAL OLIGO     145   20   66.47   45.00    0.00   0.00    0.00 AAACAGCTCATCCTCACTTG
-   PRODUCT SIZE: 145, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
+ 4 LEFT PRIMER          6   18   60.89   33.33    0.00   0.00    0.00 CTCATTCAATACAAGCAA
+   RIGHT PRIMER       103   18   62.06   27.78    0.00   0.00    0.00 AAAAATTCTTCCATCGTA
+   INTERNAL OLIGO      55   20   66.28   40.00    0.00   0.00   24.53 TCATCAAAGGAAAGTGAGCT
+   PRODUCT SIZE: 98, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
 
 Statistics
          con   too    in    in   not          no    tm    tm   high  high  high        high      
          sid  many   tar  excl    ok   bad    GC   too   too any_th 3'_th hair-  poly   end      
         ered    Ns   get   reg   reg   GC% clamp   low  high  compl compl   pin     X  stab    ok
-Left    3089     0     0     0     0     0     0    52  2863     40     0     1    22     0   111
-Right   3209     0     0     0     0     0     0    59  2966     24     0     0    18     0   142
-Intl    2981     0     0     0     0     0     0   403  2084    109     0    29    22     0   334
+Left    3147     0     0     0     0     0     0    52  2912     32     0    41    22     0    88
+Right   3230     0     0     0     0     0     0    59  2989     22     0   123    17     0    20
+Intl    3102     0     0     0     0     0     0   403  2171     85     0    36    22     0   385
 Left Stats:
-considered 3089, low tm 52, high tm 2863, high any compl 40, high hairpin stability 1, long poly-x seq 22, ok 111
+considered 3147, low tm 52, high tm 2912, high any compl 32, high hairpin stability 41, long poly-x seq 22, ok 88
 Right Stats:
-considered 3209, low tm 59, high tm 2966, high any compl 24, long poly-x seq 18, ok 142
+considered 3230, low tm 59, high tm 2989, high any compl 22, high hairpin stability 123, long poly-x seq 17, ok 20
 Intl Stats:
-considered 2981, low tm 403, high tm 2084, high any compl 109, high hairpin stability 29, long poly-x seq 22, ok 334
+considered 3102, low tm 403, high tm 2171, high any compl 85, high hairpin stability 36, long poly-x seq 22, ok 385
 Pair Stats:
-considered 23, unacceptable product size 12, high template mispriming score 3, ok 8
+considered 469, unacceptable product size 410, no internal oligo 54, ok 5
 libprimer3 release 2.3.6
 
 
@@ -907,28 +907,28 @@ Using 0-based sequence positions
 WARNING: Internal oligo and primers are calculated for different salt conditions; differs from the primer value: PRIMER_INTERNAL_SALT_DIVALENT PRIMER_INTERNAL_DNTP_CONC; PRIMER_SALT_DIVALENT > 0.0 but PRIMER_DNTP_CONC <= 0.0; use reasonable value for PRIMER_DNTP_CONC
 
 OLIGO            start  len      tm     gc%  any_th  3'_th hairpin seq
-LEFT PRIMER         98   20   60.84   30.00    0.00   0.00    0.00 ATTTTTCTATCTGTACAACG
-RIGHT PRIMER       254   20   59.66   45.00    0.00   0.00    0.00 GACCTGTAATAGCTCACTAC
-INTERNAL OLIGO     145   20   66.47   45.00    0.00   0.00    0.00 AAACAGCTCATCCTCACTTG
+LEFT PRIMER          7   18   60.28   27.78    0.00   0.00    0.00 TCATTCAATACAAGCAAT
+RIGHT PRIMER       102   18   61.18   33.33    0.00   0.00    0.00 AAAATTCTTCCATCGTAC
+INTERNAL OLIGO      55   20   66.28   40.00    0.00   0.00   24.53 TCATCAAAGGAAAGTGAGCT
 SEQUENCE SIZE: 404
 INCLUDED REGION SIZE: 404
 
-PRODUCT SIZE: 157, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
+PRODUCT SIZE: 96, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
 
     0 AGTGAGCTCATTCAATACAAGCAATACGACCTGCTGATTATCGACGATATTCAGTTCATC
-                                                                  
+             >>>>>>>>>>>>>>>>>>                              ^^^^^
 
    60 AAAGGAAAGTGAGCTCATTAAGACCGTACGATGGAAGAATTTTTCTATCTGTACAACGTG
-                                            >>>>>>>>>>>>>>>>>>>>  
+      ^^^^^^^^^^^^^^^          <<<<<<<<<<<<<<<<<<                 
 
   120 TGCAAAACATTTTCACAATGAGAAAAAACAGCTCATCCTCACTTGCGATGTTTTACCCGC
-                               ^^^^^^^^^^^^^^^^^^^^               
+                                                                  
 
   180 CAAAATCTTTTGCACCGAAGGTATGGACGACCGCCTCAAATCCCGCTTTAGTGTAGTAGT
-                                                             <<<<<
+                                                                  
 
   240 GAGCTATTACAGGTCGTGGGGGCTGACCGCAGTAAGCTGCGGCTTTGGAACTCGAGCCGC
-      <<<<<<<<<<<<<<<                                             
+                                                                  
 
   300 CCGAATTGGAAATGCGCAAAACCGTGTCTATCGCCATTTTGCAGAAAAAGGCTCCTATAG
                                                                   
@@ -944,41 +944,41 @@ KEYS (in order of precedence):
 ADDITIONAL OLIGOS
                     start  len      tm     gc%  any_th  3'_th hairpin seq
 
- 1 LEFT PRIMER         98   20   60.84   30.00    0.00   0.00    0.00 ATTTTTCTATCTGTACAACG
-   RIGHT PRIMER       243   20   60.39   45.00    0.00   0.00    0.00 GCTCACTACTACACTAAAGC
-   INTERNAL OLIGO     145   20   66.47   45.00    0.00   0.00    0.00 AAACAGCTCATCCTCACTTG
-   PRODUCT SIZE: 146, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
+ 1 LEFT PRIMER          6   18   60.89   33.33    0.00   0.00    0.00 CTCATTCAATACAAGCAA
+   RIGHT PRIMER       102   18   61.18   33.33    0.00   0.00    0.00 AAAATTCTTCCATCGTAC
+   INTERNAL OLIGO      55   20   66.28   40.00    0.00   0.00   24.53 TCATCAAAGGAAAGTGAGCT
+   PRODUCT SIZE: 97, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
 
- 2 LEFT PRIMER         99   20   61.09   30.00    0.00   0.00    0.00 TTTTTCTATCTGTACAACGT
-   RIGHT PRIMER       254   20   59.66   45.00    0.00   0.00    0.00 GACCTGTAATAGCTCACTAC
-   INTERNAL OLIGO     145   20   66.47   45.00    0.00   0.00    0.00 AAACAGCTCATCCTCACTTG
-   PRODUCT SIZE: 156, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
+ 2 LEFT PRIMER          6   19   61.98   31.58    0.00   0.00    0.00 CTCATTCAATACAAGCAAT
+   RIGHT PRIMER       102   18   61.18   33.33    0.00   0.00    0.00 AAAATTCTTCCATCGTAC
+   INTERNAL OLIGO      55   20   66.28   40.00    0.00   0.00   24.53 TCATCAAAGGAAAGTGAGCT
+   PRODUCT SIZE: 97, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
 
- 3 LEFT PRIMER        103   19   59.90   42.11    0.00   0.00    0.00 TCTATCTGTACAACGTGTG
-   RIGHT PRIMER       254   20   59.66   45.00    0.00   0.00    0.00 GACCTGTAATAGCTCACTAC
-   INTERNAL OLIGO     145   20   66.47   45.00    0.00   0.00    0.00 AAACAGCTCATCCTCACTTG
-   PRODUCT SIZE: 152, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
+ 3 LEFT PRIMER          7   18   60.28   27.78    0.00   0.00    0.00 TCATTCAATACAAGCAAT
+   RIGHT PRIMER       103   18   62.06   27.78    0.00   0.00    0.00 AAAAATTCTTCCATCGTA
+   INTERNAL OLIGO      55   20   66.28   40.00    0.00   0.00   24.53 TCATCAAAGGAAAGTGAGCT
+   PRODUCT SIZE: 97, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
 
- 4 LEFT PRIMER         99   20   61.09   30.00    0.00   0.00    0.00 TTTTTCTATCTGTACAACGT
-   RIGHT PRIMER       243   20   60.39   45.00    0.00   0.00    0.00 GCTCACTACTACACTAAAGC
-   INTERNAL OLIGO     145   20   66.47   45.00    0.00   0.00    0.00 AAACAGCTCATCCTCACTTG
-   PRODUCT SIZE: 145, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
+ 4 LEFT PRIMER          6   18   60.89   33.33    0.00   0.00    0.00 CTCATTCAATACAAGCAA
+   RIGHT PRIMER       103   18   62.06   27.78    0.00   0.00    0.00 AAAAATTCTTCCATCGTA
+   INTERNAL OLIGO      55   20   66.28   40.00    0.00   0.00   24.53 TCATCAAAGGAAAGTGAGCT
+   PRODUCT SIZE: 98, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
 
 Statistics
          con   too    in    in   not          no    tm    tm   high  high  high        high      
          sid  many   tar  excl    ok   bad    GC   too   too any_th 3'_th hair-  poly   end      
         ered    Ns   get   reg   reg   GC% clamp   low  high  compl compl   pin     X  stab    ok
-Left    3089     0     0     0     0     0     0    52  2863     40     0     1    22     0   111
-Right   3209     0     0     0     0     0     0    59  2966     24     0     0    18     0   142
-Intl    2981     0     0     0     0     0     0   403  2084    109     0    29    22     0   334
+Left    3147     0     0     0     0     0     0    52  2912     32     0    41    22     0    88
+Right   3230     0     0     0     0     0     0    59  2989     22     0   122    17     0    21
+Intl    3102     0     0     0     0     0     0   403  2171     85     0    36    22     0   385
 Left Stats:
-considered 3089, low tm 52, high tm 2863, high any compl 40, high hairpin stability 1, long poly-x seq 22, ok 111
+considered 3147, low tm 52, high tm 2912, high any compl 32, high hairpin stability 41, long poly-x seq 22, ok 88
 Right Stats:
-considered 3209, low tm 59, high tm 2966, high any compl 24, long poly-x seq 18, ok 142
+considered 3230, low tm 59, high tm 2989, high any compl 22, high hairpin stability 122, long poly-x seq 17, ok 21
 Intl Stats:
-considered 2981, low tm 403, high tm 2084, high any compl 109, high hairpin stability 29, long poly-x seq 22, ok 334
+considered 3102, low tm 403, high tm 2171, high any compl 85, high hairpin stability 36, long poly-x seq 22, ok 385
 Pair Stats:
-considered 20, unacceptable product size 11, high template mispriming score 1, ok 8
+considered 469, unacceptable product size 410, no internal oligo 54, ok 5
 libprimer3 release 2.3.6
 
 
@@ -990,28 +990,28 @@ Using 0-based sequence positions
 WARNING: Internal oligo and primers are calculated for different salt conditions; differs from the primer value: PRIMER_INTERNAL_SALT_DIVALENT PRIMER_INTERNAL_DNTP_CONC; PRIMER_SALT_DIVALENT > 0.0 but PRIMER_DNTP_CONC <= 0.0; use reasonable value for PRIMER_DNTP_CONC
 
 OLIGO            start  len      tm     gc%  any_th  3'_th hairpin seq
-LEFT PRIMER         98   20   60.84   30.00    0.00   0.00    0.00 ATTTTTCTATCTGTACAACG
-RIGHT PRIMER       254   20   59.66   45.00    0.00   0.00    0.00 GACCTGTAATAGCTCACTAC
-INTERNAL OLIGO     145   20   66.47   45.00    0.00   0.00    0.00 AAACAGCTCATCCTCACTTG
+LEFT PRIMER          7   18   60.28   27.78    0.00   0.00    0.00 TCATTCAATACAAGCAAT
+RIGHT PRIMER       102   18   61.18   33.33    0.00   0.00    0.00 AAAATTCTTCCATCGTAC
+INTERNAL OLIGO      55   20   66.28   40.00    0.00   0.00   24.53 TCATCAAAGGAAAGTGAGCT
 SEQUENCE SIZE: 404
 INCLUDED REGION SIZE: 404
 
-PRODUCT SIZE: 157, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
+PRODUCT SIZE: 96, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
 
     0 AGTGAGCTCATTCAATACAAGCAATACGACCTGCTGATTATCGACGATATTCAGTTCATC
-                                                                  
+             >>>>>>>>>>>>>>>>>>                              ^^^^^
 
    60 AAAGGAAAGTGAGCTCATTAAGACCGTACGATGGAAGAATTTTTCTATCTGTACAACGTG
-                                            >>>>>>>>>>>>>>>>>>>>  
+      ^^^^^^^^^^^^^^^          <<<<<<<<<<<<<<<<<<                 
 
   120 TGCAAAACATTTTCACAATGAGAAAAAACAGCTCATCCTCACTTGCGATGTTTTACCCGC
-                               ^^^^^^^^^^^^^^^^^^^^               
+                                                                  
 
   180 CAAAATCTTTTGCACCGAAGGTATGGACGACCGCCTCAAATCCCGCTTTAGTGTAGTAGT
-                                                             <<<<<
+                                                                  
 
   240 GAGCTATTACAGGTCGTGGGGGCTGACCGCAGTAAGCTGCGGCTTTGGAACTCGAGCCGC
-      <<<<<<<<<<<<<<<                                             
+                                                                  
 
   300 CCGAATTGGAAATGCGCAAAACCGTGTCTATCGCCATTTTGCAGAAAAAGGCTCCTATAG
                                                                   
@@ -1027,41 +1027,41 @@ KEYS (in order of precedence):
 ADDITIONAL OLIGOS
                     start  len      tm     gc%  any_th  3'_th hairpin seq
 
- 1 LEFT PRIMER         98   20   60.84   30.00    0.00   0.00    0.00 ATTTTTCTATCTGTACAACG
-   RIGHT PRIMER       243   20   60.39   45.00    0.00   0.00    0.00 GCTCACTACTACACTAAAGC
-   INTERNAL OLIGO     145   20   66.47   45.00    0.00   0.00    0.00 AAACAGCTCATCCTCACTTG
-   PRODUCT SIZE: 146, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
+ 1 LEFT PRIMER          6   18   60.89   33.33    0.00   0.00    0.00 CTCATTCAATACAAGCAA
+   RIGHT PRIMER       102   18   61.18   33.33    0.00   0.00    0.00 AAAATTCTTCCATCGTAC
+   INTERNAL OLIGO      55   20   66.28   40.00    0.00   0.00   24.53 TCATCAAAGGAAAGTGAGCT
+   PRODUCT SIZE: 97, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
 
- 2 LEFT PRIMER         99   20   61.09   30.00    0.00   0.00    0.00 TTTTTCTATCTGTACAACGT
-   RIGHT PRIMER       254   20   59.66   45.00    0.00   0.00    0.00 GACCTGTAATAGCTCACTAC
-   INTERNAL OLIGO     145   20   66.47   45.00    0.00   0.00    0.00 AAACAGCTCATCCTCACTTG
-   PRODUCT SIZE: 156, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
+ 2 LEFT PRIMER          6   19   61.98   31.58    0.00   0.00    0.00 CTCATTCAATACAAGCAAT
+   RIGHT PRIMER       102   18   61.18   33.33    0.00   0.00    0.00 AAAATTCTTCCATCGTAC
+   INTERNAL OLIGO      55   20   66.28   40.00    0.00   0.00   24.53 TCATCAAAGGAAAGTGAGCT
+   PRODUCT SIZE: 97, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
 
- 3 LEFT PRIMER        103   19   59.90   42.11    0.00   0.00    0.00 TCTATCTGTACAACGTGTG
-   RIGHT PRIMER       254   20   59.66   45.00    0.00   0.00    0.00 GACCTGTAATAGCTCACTAC
-   INTERNAL OLIGO     145   20   66.47   45.00    0.00   0.00    0.00 AAACAGCTCATCCTCACTTG
-   PRODUCT SIZE: 152, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
+ 3 LEFT PRIMER          7   18   60.28   27.78    0.00   0.00    0.00 TCATTCAATACAAGCAAT
+   RIGHT PRIMER       103   18   62.06   27.78    0.00   0.00    0.00 AAAAATTCTTCCATCGTA
+   INTERNAL OLIGO      55   20   66.28   40.00    0.00   0.00   24.53 TCATCAAAGGAAAGTGAGCT
+   PRODUCT SIZE: 97, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
 
- 4 LEFT PRIMER         99   20   61.09   30.00    0.00   0.00    0.00 TTTTTCTATCTGTACAACGT
-   RIGHT PRIMER       243   20   60.39   45.00    0.00   0.00    0.00 GCTCACTACTACACTAAAGC
-   INTERNAL OLIGO     145   20   66.47   45.00    0.00   0.00    0.00 AAACAGCTCATCCTCACTTG
-   PRODUCT SIZE: 145, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
+ 4 LEFT PRIMER          6   18   60.89   33.33    0.00   0.00    0.00 CTCATTCAATACAAGCAA
+   RIGHT PRIMER       103   18   62.06   27.78    0.00   0.00    0.00 AAAAATTCTTCCATCGTA
+   INTERNAL OLIGO      55   20   66.28   40.00    0.00   0.00   24.53 TCATCAAAGGAAAGTGAGCT
+   PRODUCT SIZE: 98, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
 
 Statistics
          con   too    in    in   not          no    tm    tm   high  high  high        high      
          sid  many   tar  excl    ok   bad    GC   too   too any_th 3'_th hair-  poly   end      
         ered    Ns   get   reg   reg   GC% clamp   low  high  compl compl   pin     X  stab    ok
-Left    3089     0     0     0     0     0     0    52  2863     40     0     1    22     0   111
-Right   3209     0     0     0     0     0     0    59  2966     24     0     0    18     0   142
-Intl    2981     0     0     0     0     0     0   403  2084    109     0    29    22     0   334
+Left    3147     0     0     0     0     0     0    52  2912     32     0    41    22     0    88
+Right   3230     0     0     0     0     0     0    59  2989     22     0   124    17     0    19
+Intl    3102     0     0     0     0     0     0   403  2171     85     0    36    22     0   385
 Left Stats:
-considered 3089, low tm 52, high tm 2863, high any compl 40, high hairpin stability 1, long poly-x seq 22, ok 111
+considered 3147, low tm 52, high tm 2912, high any compl 32, high hairpin stability 41, long poly-x seq 22, ok 88
 Right Stats:
-considered 3209, low tm 59, high tm 2966, high any compl 24, long poly-x seq 18, ok 142
+considered 3230, low tm 59, high tm 2989, high any compl 22, high hairpin stability 124, long poly-x seq 17, ok 19
 Intl Stats:
-considered 2981, low tm 403, high tm 2084, high any compl 109, high hairpin stability 29, long poly-x seq 22, ok 334
+considered 3102, low tm 403, high tm 2171, high any compl 85, high hairpin stability 36, long poly-x seq 22, ok 385
 Pair Stats:
-considered 23, unacceptable product size 12, ok 11
+considered 470, unacceptable product size 411, no internal oligo 54, ok 5
 libprimer3 release 2.3.6
 
 
@@ -1073,28 +1073,28 @@ Using 0-based sequence positions
 WARNING: Internal oligo and primers are calculated for different salt conditions; differs from the primer value: PRIMER_INTERNAL_SALT_DIVALENT PRIMER_INTERNAL_DNTP_CONC; PRIMER_SALT_DIVALENT > 0.0 but PRIMER_DNTP_CONC <= 0.0; use reasonable value for PRIMER_DNTP_CONC
 
 OLIGO            start  len      tm     gc%  any_th  3'_th hairpin   rep seq
-LEFT PRIMER         98   20   60.84   30.00    0.00   0.00    0.00 12.00 ATTTTTCTATCTGTACAACG
-RIGHT PRIMER       254   20   59.66   45.00    0.00   0.00    0.00 11.00 GACCTGTAATAGCTCACTAC
-INTERNAL OLIGO     145   20   66.47   45.00    0.00   0.00    0.00       AAACAGCTCATCCTCACTTG
+LEFT PRIMER          7   18   60.28   27.78    0.00   0.00    0.00 12.00 TCATTCAATACAAGCAAT
+RIGHT PRIMER       102   18   61.18   33.33    0.00   0.00    0.00 10.00 AAAATTCTTCCATCGTAC
+INTERNAL OLIGO      55   20   66.28   40.00    0.00   0.00   24.53       TCATCAAAGGAAAGTGAGCT
 SEQUENCE SIZE: 404
 INCLUDED REGION SIZE: 404
 
-PRODUCT SIZE: 157, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
+PRODUCT SIZE: 96, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
 
     0 AGTGAGCTCATTCAATACAAGCAATACGACCTGCTGATTATCGACGATATTCAGTTCATC
-                                                                  
+             >>>>>>>>>>>>>>>>>>                              ^^^^^
 
    60 AAAGGAAAGTGAGCTCATTAAGACCGTACGATGGAAGAATTTTTCTATCTGTACAACGTG
-                                            >>>>>>>>>>>>>>>>>>>>  
+      ^^^^^^^^^^^^^^^          <<<<<<<<<<<<<<<<<<                 
 
   120 TGCAAAACATTTTCACAATGAGAAAAAACAGCTCATCCTCACTTGCGATGTTTTACCCGC
-                               ^^^^^^^^^^^^^^^^^^^^               
+                                                                  
 
   180 CAAAATCTTTTGCACCGAAGGTATGGACGACCGCCTCAAATCCCGCTTTAGTGTAGTAGT
-                                                             <<<<<
+                                                                  
 
   240 GAGCTATTACAGGTCGTGGGGGCTGACCGCAGTAAGCTGCGGCTTTGGAACTCGAGCCGC
-      <<<<<<<<<<<<<<<                                             
+                                                                  
 
   300 CCGAATTGGAAATGCGCAAAACCGTGTCTATCGCCATTTTGCAGAAAAAGGCTCCTATAG
                                                                   
@@ -1110,41 +1110,36 @@ KEYS (in order of precedence):
 ADDITIONAL OLIGOS
                     start  len      tm     gc%  any_th  3'_th hairpin   rep seq
 
- 1 LEFT PRIMER         98   20   60.84   30.00    0.00   0.00    0.00 12.00 ATTTTTCTATCTGTACAACG
-   RIGHT PRIMER       243   20   60.39   45.00    0.00   0.00    0.00  9.00 GCTCACTACTACACTAAAGC
-   INTERNAL OLIGO     145   20   66.47   45.00    0.00   0.00    0.00       AAACAGCTCATCCTCACTTG
-   PRODUCT SIZE: 146, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
+ 1 LEFT PRIMER          6   18   60.89   33.33    0.00   0.00    0.00 12.00 CTCATTCAATACAAGCAA
+   RIGHT PRIMER       102   18   61.18   33.33    0.00   0.00    0.00 10.00 AAAATTCTTCCATCGTAC
+   INTERNAL OLIGO      55   20   66.28   40.00    0.00   0.00   24.53       TCATCAAAGGAAAGTGAGCT
+   PRODUCT SIZE: 97, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
 
- 2 LEFT PRIMER         99   20   61.09   30.00    0.00   0.00    0.00 11.00 TTTTTCTATCTGTACAACGT
-   RIGHT PRIMER       254   20   59.66   45.00    0.00   0.00    0.00 11.00 GACCTGTAATAGCTCACTAC
-   INTERNAL OLIGO     145   20   66.47   45.00    0.00   0.00    0.00       AAACAGCTCATCCTCACTTG
-   PRODUCT SIZE: 156, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
+ 2 LEFT PRIMER          7   18   60.28   27.78    0.00   0.00    0.00 12.00 TCATTCAATACAAGCAAT
+   RIGHT PRIMER       103   18   62.06   27.78    0.00   0.00    0.00 10.00 AAAAATTCTTCCATCGTA
+   INTERNAL OLIGO      55   20   66.28   40.00    0.00   0.00   24.53       TCATCAAAGGAAAGTGAGCT
+   PRODUCT SIZE: 97, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
 
- 3 LEFT PRIMER        103   19   59.90   42.11    0.00   0.00    0.00 11.00 TCTATCTGTACAACGTGTG
-   RIGHT PRIMER       254   20   59.66   45.00    0.00   0.00    0.00 11.00 GACCTGTAATAGCTCACTAC
-   INTERNAL OLIGO     145   20   66.47   45.00    0.00   0.00    0.00       AAACAGCTCATCCTCACTTG
-   PRODUCT SIZE: 152, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
-
- 4 LEFT PRIMER         99   20   61.09   30.00    0.00   0.00    0.00 11.00 TTTTTCTATCTGTACAACGT
-   RIGHT PRIMER       243   20   60.39   45.00    0.00   0.00    0.00  9.00 GCTCACTACTACACTAAAGC
-   INTERNAL OLIGO     145   20   66.47   45.00    0.00   0.00    0.00       AAACAGCTCATCCTCACTTG
-   PRODUCT SIZE: 145, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
+ 3 LEFT PRIMER          6   18   60.89   33.33    0.00   0.00    0.00 12.00 CTCATTCAATACAAGCAA
+   RIGHT PRIMER       103   18   62.06   27.78    0.00   0.00    0.00 10.00 AAAAATTCTTCCATCGTA
+   INTERNAL OLIGO      55   20   66.28   40.00    0.00   0.00   24.53       TCATCAAAGGAAAGTGAGCT
+   PRODUCT SIZE: 98, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
 
 Statistics
          con   too    in    in   not          no    tm    tm   high  high  high  high        high      
          sid  many   tar  excl    ok   bad    GC   too   too any_th 3'_th hair-   lib  poly   end      
         ered    Ns   get   reg   reg   GC% clamp   low  high  compl compl   pin   sim     X  stab    ok
-Left    3089     0     0     0     0     0     0    52  2863     40     0     1     0    22     0   111
-Right   3209     0     0     0     0     0     0    59  2966     24     0     0     0    18     0   142
-Intl    2981     0     0     0     0     0     0   403  2084    109     0    29     0    22     0   334
+Left    3147     0     0     0     0     0     0    52  2912     32     0    41     1    22     0    87
+Right   3230     0     0     0     0     0     0    59  2989     22     0   138     0    17     0     5
+Intl    3102     0     0     0     0     0     0   403  2171     85     0    36     0    22     0   385
 Left Stats:
-considered 3089, low tm 52, high tm 2863, high any compl 40, high hairpin stability 1, long poly-x seq 22, ok 111
+considered 3147, low tm 52, high tm 2912, high any compl 32, high hairpin stability 41, high repeat similarity 1, long poly-x seq 22, ok 87
 Right Stats:
-considered 3209, low tm 59, high tm 2966, high any compl 24, long poly-x seq 18, ok 142
+considered 3230, low tm 59, high tm 2989, high any compl 22, high hairpin stability 138, long poly-x seq 17, ok 5
 Intl Stats:
-considered 2981, low tm 403, high tm 2084, high any compl 109, high hairpin stability 29, long poly-x seq 22, ok 334
+considered 3102, low tm 403, high tm 2171, high any compl 85, high hairpin stability 36, long poly-x seq 22, ok 385
 Pair Stats:
-considered 23, unacceptable product size 12, ok 11
+considered 618, unacceptable product size 549, no internal oligo 65, ok 4
 libprimer3 release 2.3.6
 
 
@@ -1156,22 +1151,22 @@ Using 0-based sequence positions
 WARNING: Internal oligo and primers are calculated for different salt conditions; differs from the primer value: PRIMER_INTERNAL_SALT_DIVALENT PRIMER_INTERNAL_DNTP_CONC; PRIMER_SALT_DIVALENT > 0.0 but PRIMER_DNTP_CONC <= 0.0; use reasonable value for PRIMER_DNTP_CONC
 
 OLIGO            start  len      tm     gc%  any_th  3'_th hairpin   rep seq
-LEFT PRIMER         11   18   61.57   33.33    0.00   0.00    0.00 11.00 TCAATACAAGCAATACGA
-RIGHT PRIMER       122   18   61.01   44.44    0.00   0.00    0.00 10.00 GCACACGTTGTACAGATA
-INTERNAL OLIGO      55   20   66.28   40.00    0.00   0.00    0.00       TCATCAAAGGAAAGTGAGCT
+LEFT PRIMER          7   18   60.28   27.78    0.00   0.00    0.00 12.00 TCATTCAATACAAGCAAT
+RIGHT PRIMER       102   18   61.18   33.33    0.00   0.00    0.00 10.00 AAAATTCTTCCATCGTAC
+INTERNAL OLIGO      55   20   66.28   40.00    0.00   0.00   24.53       TCATCAAAGGAAAGTGAGCT
 SEQUENCE SIZE: 404
 INCLUDED REGION SIZE: 404
 
-PRODUCT SIZE: 112, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
+PRODUCT SIZE: 96, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
 
     0 AGTGAGCTCATTCAATACAAGCAATACGACCTGCTGATTATCGACGATATTCAGTTCATC
-                 >>>>>>>>>>>>>>>>>>                          ^^^^^
+             >>>>>>>>>>>>>>>>>>                              ^^^^^
 
    60 AAAGGAAAGTGAGCTCATTAAGACCGTACGATGGAAGAATTTTTCTATCTGTACAACGTG
-      ^^^^^^^^^^^^^^^                              <<<<<<<<<<<<<<<
+      ^^^^^^^^^^^^^^^          <<<<<<<<<<<<<<<<<<                 
 
   120 TGCAAAACATTTTCACAATGAGAAAAAACAGCTCATCCTCACTTGCGATGTTTTACCCGC
-      <<<                                                         
+                                                                  
 
   180 CAAAATCTTTTGCACCGAAGGTATGGACGACCGCCTCAAATCCCGCTTTAGTGTAGTAGT
                                                                   
@@ -1193,41 +1188,36 @@ KEYS (in order of precedence):
 ADDITIONAL OLIGOS
                     start  len      tm     gc%  any_th  3'_th hairpin   rep seq
 
- 1 LEFT PRIMER        103   19   59.90   42.11    0.00   0.00    0.00 11.00 TCTATCTGTACAACGTGTG
-   RIGHT PRIMER       243   20   60.39   45.00    0.00   0.00    0.00  9.00 GCTCACTACTACACTAAAGC
-   INTERNAL OLIGO     145   20   66.47   45.00    0.00   0.00    0.00       AAACAGCTCATCCTCACTTG
-   PRODUCT SIZE: 141, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
+ 1 LEFT PRIMER          6   18   60.89   33.33    0.00   0.00    0.00 12.00 CTCATTCAATACAAGCAA
+   RIGHT PRIMER       102   18   61.18   33.33    0.00   0.00    0.00 10.00 AAAATTCTTCCATCGTAC
+   INTERNAL OLIGO      55   20   66.28   40.00    0.00   0.00   24.53       TCATCAAAGGAAAGTGAGCT
+   PRODUCT SIZE: 97, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
 
- 2 LEFT PRIMER          8   19   59.84   31.58    0.00   0.00    0.00 12.00 CATTCAATACAAGCAATAC
-   RIGHT PRIMER       243   20   60.39   45.00    0.00   0.00    0.00  9.00 GCTCACTACTACACTAAAGC
-   INTERNAL OLIGO     106   20   66.00   40.00    0.00   0.00   42.18       ATCTGTACAACGTGTGCAAA
-   PRODUCT SIZE: 236, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
+ 2 LEFT PRIMER          7   18   60.28   27.78    0.00   0.00    0.00 12.00 TCATTCAATACAAGCAAT
+   RIGHT PRIMER       103   18   62.06   27.78    0.00   0.00    0.00 10.00 AAAAATTCTTCCATCGTA
+   INTERNAL OLIGO      55   20   66.28   40.00    0.00   0.00   24.53       TCATCAAAGGAAAGTGAGCT
+   PRODUCT SIZE: 97, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
 
- 3 LEFT PRIMER         46   19   60.82   31.58    0.00   0.00    0.00 10.00 ATATTCAGTTCATCAAAGG
-   RIGHT PRIMER       243   20   60.39   45.00    0.00   0.00    0.00  9.00 GCTCACTACTACACTAAAGC
-   INTERNAL OLIGO     106   20   66.00   40.00    0.00   0.00   42.18       ATCTGTACAACGTGTGCAAA
-   PRODUCT SIZE: 198, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
-
- 4 LEFT PRIMER        103   19   59.90   42.11    0.00   0.00    0.00 11.00 TCTATCTGTACAACGTGTG
-   RIGHT PRIMER       241   19   59.75   42.11    0.00   0.00    0.00 10.00 TCACTACTACACTAAAGCG
-   INTERNAL OLIGO     145   20   66.47   45.00    0.00   0.00    0.00       AAACAGCTCATCCTCACTTG
-   PRODUCT SIZE: 139, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
+ 3 LEFT PRIMER          6   18   60.89   33.33    0.00   0.00    0.00 12.00 CTCATTCAATACAAGCAA
+   RIGHT PRIMER       103   18   62.06   27.78    0.00   0.00    0.00 10.00 AAAAATTCTTCCATCGTA
+   INTERNAL OLIGO      55   20   66.28   40.00    0.00   0.00   24.53       TCATCAAAGGAAAGTGAGCT
+   PRODUCT SIZE: 98, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
 
 Statistics
          con   too    in    in   not          no    tm    tm   high  high  high  high        high      
          sid  many   tar  excl    ok   bad    GC   too   too any_th 3'_th hair-   lib  poly   end      
         ered    Ns   get   reg   reg   GC% clamp   low  high  compl compl   pin   sim     X  stab    ok
-Left    3089     0     0     0     0     0     0    52  2863     40     0    25     3    22     0    84
-Right   3209     0     0     0     0     0     0    59  2966     24     0    38     0    18     0   104
-Intl    2981     0     0     0     0     0     0   403  2084    109     0    29     0    22     0   334
+Left    3147     0     0     0     0     0     0    52  2912     32     0    41     1    22     0    87
+Right   3230     0     0     0     0     0     0    59  2989     22     0   138     0    17     0     5
+Intl    3102     0     0     0     0     0     0   403  2171     85     0    36     0    22     0   385
 Left Stats:
-considered 3089, low tm 52, high tm 2863, high any compl 40, high hairpin stability 25, high repeat similarity 3, long poly-x seq 22, ok 84
+considered 3147, low tm 52, high tm 2912, high any compl 32, high hairpin stability 41, high repeat similarity 1, long poly-x seq 22, ok 87
 Right Stats:
-considered 3209, low tm 59, high tm 2966, high any compl 24, high hairpin stability 38, long poly-x seq 18, ok 104
+considered 3230, low tm 59, high tm 2989, high any compl 22, high hairpin stability 138, long poly-x seq 17, ok 5
 Intl Stats:
-considered 2981, low tm 403, high tm 2084, high any compl 109, high hairpin stability 29, long poly-x seq 22, ok 334
+considered 3102, low tm 403, high tm 2171, high any compl 85, high hairpin stability 36, long poly-x seq 22, ok 385
 Pair Stats:
-considered 8972, unacceptable product size 3851, high any compl 38, no internal oligo 645, high template mispriming score 135, ok 4303
+considered 618, unacceptable product size 549, no internal oligo 65, ok 4
 libprimer3 release 2.3.6
 
 

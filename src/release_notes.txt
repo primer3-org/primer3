@@ -141,6 +141,32 @@ an older release and loaded with PRIMER_THERMODYNAMIC_PARAMETERS_PATH
 or ntthal -path still contain the wrong values; replace their 
 tetraloop.ds.
 
+The hairpin calculation of thal was changed. Changes 1 to 3 fix errors
+that were in all releases since 2.2.0, 4 and 5 are design decisions:
+1. Alternatives for the inner part of a stem are compared by their dG
+   at 37 C and no longer by dH / dS.
+2. The hairpin value is the melting temperature of the most stable
+   single hairpin; two consecutive hairpins are no longer combined.
+3. The terminal mismatch is not used for complementary bases.
+4. The salt correction is part of the search for the structure: the
+   hairpin with the highest melting temperature at the given salt
+   concentrations is reported.
+5. A hairpin no longer has to be stable at 37 C, so nearly every oligo
+   has a hairpin value and a structure.
+Hairpin values change and different primers and pairs can be picked.
+
+The dimer calculation of thal was changed (PRIMER_*_SELF_ANY_TH,
+PRIMER_*_SELF_END_TH, PRIMER_PAIR_*_COMPL_*_TH, thermodynamic template
+mispriming, ntthal). Changes 1 and 2 are design decisions, 3 fixes an
+error that was in all releases since 2.2.0:
+1. The salt correction is part of the search for the structure: the
+   structure with the lowest dG at 37 C at the given salt
+   concentrations is reported.
+2. A helix end gets at most one end term, the terminal mismatch or one
+   dangling end, and no longer both dangling ends.
+3. The end term is chosen by its dG at 37 C and no longer by dH / dS.
+Dimer values change and different primers and pairs can be picked.
+
 Minor fixes:
 1. Compiler complains were fixed.
 
