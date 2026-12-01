@@ -471,10 +471,16 @@ main(int argc, char *argv[])
          p3_print_oligo_lists. This function only works on retval as
          returned when there were no errors. */
       if (read_boulder_record_res.file_flag) {
-        /* Create files with left, right, and internal oligos. */
-        p3_print_oligo_lists(retval, sarg, global_pa,
-                             &retval->per_sequence_err,
-                             sarg->sequence_name);
+        /* Create files with left, right, and internal oligos. A file
+           that cannot be opened or written is reported in
+           per_sequence_err; an error without a message is out of
+           memory. */
+        if (p3_print_oligo_lists(retval, sarg, global_pa,
+                                 &retval->per_sequence_err,
+                                 sarg->sequence_name)
+            && pr_is_empty(&retval->per_sequence_err)) {
+          exit(P3_EXIT_OUT_OF_MEMORY); /* Out of memory. */
+        }
       }
     }
 

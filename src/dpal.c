@@ -224,6 +224,28 @@ dpal_set_ambiguity_code_matrix(dpal_args *a)
   return 1;
 }
 
+/* The argument a must be a DNA scoring matrix.
+   Modify a so that each ambiguity code other than N
+   (B, D, H, V, R, Y, K, M, S, W) is scored like N, that is
+   as an unknown base and not as a consensus (compare
+   dpal_set_ambiguity_code_matrix()). */
+void
+dpal_set_ambiguity_codes_like_n(dpal_args *a)
+{
+  const unsigned char *amb_codes = (const unsigned char *) "BDHVRYKMSW";
+  const unsigned char *bases_and_n = (const unsigned char *) "ACGTN";
+  const unsigned char *c1, *c2, *b;
+  for (c1 = amb_codes; *c1; c1++) {
+    for (c2 = amb_codes; *c2; c2++) {
+      a->ssm[*c1][*c2] = a->ssm['N']['N'];
+    }
+    for (b = bases_and_n; *b; b++) {
+      a->ssm[*c1][*b] = a->ssm['N'][*b];
+      a->ssm[*b][*c1] = a->ssm[*b]['N'];
+    }
+  }
+}
+
 static const unsigned char *
 xlate_ambiguity_code(char c)
 {

@@ -158,7 +158,8 @@ static void _optimize_ok_regions_list(const p3_global_settings *pa,
                                       seq_args *sa,
                                       pr_append_str *warning);
 
-static int any_5_prime_ol_extension_has_problem(const primer_rec *);
+static int any_5_prime_ol_extension_has_problem(const primer_rec *,
+                                                const p3_global_settings *);
 
 static int p3_ol_is_uninitialized(const primer_rec *);
 
@@ -1019,16 +1020,23 @@ create_dpal_arg_holder ()
   dpal_arg_holder *h
     = (dpal_arg_holder *) pr_safe_malloc(sizeof(dpal_arg_holder));
 
+  /* Library sequences and the template (upcased_seq) keep their
+     ambiguity codes.  Without PRIMER_LIB_AMBIGUITY_CODES_CONSENSUS
+     such a code is an unknown base, so score it like N; set_dpal_args()
+     alone leaves INT_MIN there, which no alignment can pass. */
   h->local = (dpal_args *) pr_safe_malloc(sizeof(*h->local));
   set_dpal_args(h->local);
+  dpal_set_ambiguity_codes_like_n(h->local);
   h->local->flag = DPAL_LOCAL;
 
   h->end = (dpal_args *) pr_safe_malloc(sizeof(*h->end));
   set_dpal_args(h->end);
+  dpal_set_ambiguity_codes_like_n(h->end);
   h->end->flag = DPAL_GLOBAL_END;
 
   h->local_end = (dpal_args *) pr_safe_malloc(sizeof(*h->local_end));
   set_dpal_args(h->local_end);
+  dpal_set_ambiguity_codes_like_n(h->local_end);
   h->local_end->flag = DPAL_LOCAL_END;
 
   h->local_ambig  = (dpal_args *) pr_safe_malloc(sizeof(*h->local_ambig));
@@ -2980,7 +2988,7 @@ pick_only_best_primer(const int start,
       else {
         /* Free memory used by this primer. */
         free_primer_repeat_sim_score(&h);
-        if (any_5_prime_ol_extension_has_problem(&h)) {
+        if (any_5_prime_ol_extension_has_problem(&h, pa)) {
           /* Break from the inner for loop, because there is no
              legal longer oligo with the same 3' sequence. */
           break;
@@ -3140,7 +3148,7 @@ pick_primer_range(const int start, const int length, int *extreme,
       } else {
         /* Free memory used by this primer. */
         free_primer_repeat_sim_score(&h);
-        if (any_5_prime_ol_extension_has_problem(&h)) {
+        if (any_5_prime_ol_extension_has_problem(&h, pa)) {
           /* Break from the inner for loop, because there is no
              legal longer oligo with the same 3' sequence. */
           break;
@@ -3578,8 +3586,11 @@ calc_and_check_oligo_features(const p3_global_settings *pa,
 
   /* edited by T. Koressaar and M. Lepamets for lowercase masking */
   /* Template masking marks masked bases by lowercase, so it uses the
-     lowercase check without changing the user setting */
-  if (pa->lowercase_masking == 1 || pa->mask_template == 1) {
+     lowercase check without changing the user setting. It masks only
+     for the primers: internal oligos are checked only with
+     PRIMER_LOWERCASE_MASKING=1 */
+  if (pa->lowercase_masking == 1
+      || (pa->mask_template == 1 && l != OT_INTL)) {
     char *sequence_check = sa->trimmed_orig_seq;
     if (pa->mask_template == 1) {
        if (l == OT_LEFT) sequence_check = sa->trimmed_masked_seq;
@@ -5111,15 +5122,21 @@ obj_fn(const p3_global_settings *pa, primer_pair *h)
     sum += pa->pr_pair_weights.product_tm_gt *
       (h->product_tm - pa->product_opt_tm);
 
-  if(pa->pr_pair_weights.product_size_lt &&
-     h->product_size < pa->product_opt_size)
-    sum += pa->pr_pair_weights.product_size_lt *
-      (pa->product_opt_size - h->product_size);
+  /* A PRIMER_PRODUCT_OPT_SIZE of 0 or below means that there is no
+     optimum product size: the size weights are not used then. */
+  if (pa->product_opt_size > 0) {
+    if (pa->pr_pair_weights.product_size_lt &&
+        h->product_size < pa->product_opt_size) {
+      sum += pa->pr_pair_weights.product_size_lt *
+        (pa->product_opt_size - h->product_size);
+    }
 
-  if(pa->pr_pair_weights.product_size_gt &&
-     h->product_size > pa->product_opt_size)
-    sum += pa->pr_pair_weights.product_size_gt *
-      (h->product_size - pa->product_opt_size);
+    if (pa->pr_pair_weights.product_size_gt &&
+        h->product_size > pa->product_opt_size) {
+      sum += pa->pr_pair_weights.product_size_gt *
+        (h->product_size - pa->product_opt_size);
+    }
+  }
 
   if(pa->pr_pair_weights.repeat_sim)
     sum += pa->pr_pair_weights.repeat_sim * h->repeat_sim;
@@ -7251,7 +7268,20 @@ _adjust_seq_args(const p3_global_settings *pa,
        if (pa->pick_right_primer == 0) mp.mdir = fwd;
        else if (pa->pick_left_primer == 0) mp.mdir = rev;
 
-       input_seq = create_input_sequence_from_string (sa->trimmed_orig_seq, nonfatal_err);
+       /* The masker leaves lowercase bases of its input lowercase, and
+          lowercase means masked. Bases that are lowercase in the
+          template count as masked only with PRIMER_LOWERCASE_MASKING=1,
+          so without it the masker gets an upper-case copy. */
+       char *seq_to_mask = sa->trimmed_orig_seq;
+       char *upcased_copy = NULL;
+       if (pa->lowercase_masking != 1) {
+          upcased_copy = (char *) pr_safe_malloc(sa->incl_l + 1);
+          for (int n = 0; n <= sa->incl_l; n++) {
+             upcased_copy[n] = (char) toupper((unsigned char) sa->trimmed_orig_seq[n]);
+          }
+          seq_to_mask = upcased_copy;
+       }
+       input_seq = create_input_sequence_from_string (seq_to_mask, nonfatal_err);
        output_seq =  create_output_sequence ((unsigned long long) sa->incl_l, mp.mdir, nonfatal_err);
 
        read_and_mask_sequence (input_seq, output_seq, &mp, nonfatal_err, 0);
@@ -7285,6 +7315,7 @@ _adjust_seq_args(const p3_global_settings *pa,
        }
        delete_input_sequence (input_seq);
        delete_output_sequence (output_seq);
+       free(upcased_copy);
     }
 #endif
                                                                                                            
@@ -7435,7 +7466,9 @@ _optimize_ok_regions_list(const p3_global_settings *pa,
             pmin, pmax, omin, omax);
     */
 
-    if ((pmax > rs - le) && (pmin < re - ls + 1)) {
+    /* The largest possible product, from ls to re, has re - ls + 1
+       bases; it must be at least pmin long */
+    if ((pmax > rs - le) && (pmin <= re - ls + 1)) {
       sa->ok_regions.left_pairs[i][0] = ls;
       sa->ok_regions.left_pairs[i][1] = le - ls + 1;
       sa->ok_regions.right_pairs[i][0] = rs;
@@ -8884,8 +8917,9 @@ _check_and_adjust_1_interval(const char *tag_name,
    a table of reverse primers, and one a table of internal
    hybridization oligos, depending on what the caller to
    choose_primers() requested (in the 'pa' argument).  Returns 0 on
-   success, 1 on error.  On error, check errno for ENOMEM. Used to
-   implement P3_FILE_FLAG=1.
+   success, 1 on error.  If a file cannot be opened or written, a
+   message is appended to err; an error without a message is out of
+   memory (errno is ENOMEM). Used to implement P3_FILE_FLAG=1.
  */
 int
 p3_print_oligo_lists(const p3retval *retval,
@@ -8930,8 +8964,17 @@ p3_print_oligo_lists(const p3retval *retval,
                               retval->fwd.oligo, OT_LEFT,
                               first_base_index, NULL != pa->p_args.repeat_lib, 
                               fh,pa->thermodynamic_oligo_alignment);
-    fclose(fh);
-    if (ret) return 1;
+    /* A short list can fail only when the buffer is written in fclose() */
+    if (fclose(fh) != 0) {
+      ret = 1;
+    }
+    if (ret) {
+      if (!pr_append_new_chunk_external(err, "Unable to write file ")) {
+        pr_append_external(err, file);
+      }
+      free(file);
+      return 1;
+    }
   }
 
   /* Check if the right primers have to be printed */
@@ -8951,8 +8994,17 @@ p3_print_oligo_lists(const p3retval *retval,
                                   first_base_index, NULL != pa->p_args.repeat_lib, 
                                   fh, pa->thermodynamic_oligo_alignment);
 
-    fclose(fh);
-    if (ret) return 1;
+    /* A short list can fail only when the buffer is written in fclose() */
+    if (fclose(fh) != 0) {
+      ret = 1;
+    }
+    if (ret) {
+      if (!pr_append_new_chunk_external(err, "Unable to write file ")) {
+        pr_append_external(err, file);
+      }
+      free(file);
+      return 1;
+    }
   }
 
   /* Check if the internal oligos have to be printed */
@@ -8974,8 +9026,17 @@ p3_print_oligo_lists(const p3retval *retval,
                                   first_base_index, 
                                   NULL != pa->o_args.repeat_lib, 
                                   fh, pa->thermodynamic_oligo_alignment);
-    fclose(fh);
-    if (ret) return 1;
+    /* A short list can fail only when the buffer is written in fclose() */
+    if (fclose(fh) != 0) {
+      ret = 1;
+    }
+    if (ret) {
+      if (!pr_append_new_chunk_external(err, "Unable to write file ")) {
+        pr_append_external(err, file);
+      }
+      free(file);
+      return 1;
+    }
   }
   free(file);
   return 0;
@@ -10470,8 +10531,17 @@ p3_ol_has_any_problem(const primer_rec *oligo) {
 }
 
 static int
-any_5_prime_ol_extension_has_problem(const primer_rec *oligo) {
-  return (oligo->problems.prob & five_prime_problem) != 0;
+any_5_prime_ol_extension_has_problem(const primer_rec *oligo,
+                                     const p3_global_settings *pa) {
+  unsigned long int mask = five_prime_problem;
+  if (pa->thermodynamic_oligo_alignment == 1) {
+    /* The Tm of a self dimer is not monotone in the oligo length, and
+       with PRIMER_INTERNAL_REV_COMP_G_RICH a longer internal oligo may
+       be printed in the other orientation. So a longer oligo with the
+       same 3' sequence can be legal. */
+    mask &= ~OP_HIGH_SELF_ANY;
+  }
+  return (oligo->problems.prob & mask) != 0;
 }
 
 /*  

@@ -57,6 +57,8 @@ main(int argc, char **argv)
     "where amplicon is a DNA sequence of at least 20 bases.\n"
     "Characters other than A, C, G and T (also N and IUPAC codes)\n"
     "are removed from the sequence before the calculation.\n"
+    "With -mf 1 the melting curve is calculated from 60 to 100 C and\n"
+    "melting points are searched in this range.\n"
     "\n"
     "and\n"
     "\n"
@@ -328,7 +330,7 @@ main(int argc, char **argv)
       fprintf(stderr, "%s ERROR: input is corrupted. Sodium equivalent concentration must be at least 0.01M.\n", argv[0]);
       return P3_EXIT_USAGE;
   } else if (ret.error == 3) {
-      fprintf(stderr, "%s ERROR: no melting temperature found between 60 and 95 C.\n", argv[0]);
+      fprintf(stderr, "%s ERROR: no melting temperature found between 60 and 100 C.\n", argv[0]);
       return P3_EXIT_INPUT_ERROR;
   } else if (ret.error == 4) {
       fprintf(stderr, "%s ERROR: -sc 2 salt_corrections==owczarzy is not supported.\n", argv[0]);
@@ -438,7 +440,7 @@ main(int argc, char **argv)
 
   free_amplicon_result(&ret);
   if (no_melt_point == 1) {
-      fprintf(stderr, "%s ERROR: no melting temperature found between 60 and 95 C.\n", argv[0]);
+      fprintf(stderr, "%s ERROR: no melting temperature found between 60 and 100 C.\n", argv[0]);
       return P3_EXIT_INPUT_ERROR;
   }
   if (fflush(stdout) == EOF || ferror(stdout)) {

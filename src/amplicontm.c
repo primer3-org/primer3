@@ -244,7 +244,7 @@ amplicon_result amplicontm(const  char *inseq,
         }
     }
 
-    ret.temp_len = 950 - 600 + 1;  // Max Temp, Min Temp, incl. last
+    ret.temp_len = 1000 - 600 + 1;  // Max Temp, Min Temp, incl. last
     ret.temp = (double *) malloc(sizeof(double) * ret.temp_len);
     if ((ret.seq == NULL) || (ret.temp == NULL)) {
         ret.error = 1;
@@ -710,7 +710,9 @@ amplicon_result amplicontm(const  char *inseq,
         }
 
         // Find the peaks
-        last_min = *ret.deriv;
+        /* The scan starts at the highest temperature, so the first peak
+           has to rise above the derivative at that end */
+        last_min = *(ret.deriv + ret.temp_len - 1);
         for (k = ret.temp_len - 2; k > 0; k--) {
             if ((*(ret.deriv + k) - *(ret.deriv + k - 1) < 0.0000000001) &&
                 (*(ret.deriv + k) - *(ret.deriv + k + 1) < 0.0000000001)) {
@@ -725,7 +727,7 @@ amplicon_result amplicontm(const  char *inseq,
                 }
             }
         }
-        /* No peak in the calculated range (60 - 95 C) */
+        /* No peak in the calculated range (60 - 100 C) */
         if (ret.melt_len == 0) {
             ret.error = 3;
         }

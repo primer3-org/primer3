@@ -1,4 +1,4 @@
-release 2.7.0 2026-XX-XX  ===============================================
+release 3.0.0 2026-XX-XX  ===============================================
 This release adds new features to primer3_core and related C code.
 
 The thal part was optimized by Doug Townsend which resulted in a huge 
@@ -418,6 +418,27 @@ Minor fixes:
     PRIMER_LEFT/RIGHT/INTERNAL_EXPLAIN. The statistics table has no
     columns for some of them (for example PRIMER_MAX_END_GC, the
     PRIMER_MUST_MATCH tags and template mispriming).
+
+40. Ambiguity codes other than N in a mispriming or mishyb library
+    (with PRIMER_LIB_AMBIGUITY_CODES_CONSENSUS=0) and in the template
+    (with PRIMER_THERMODYNAMIC_TEMPLATE_ALIGNMENT=0) are now scored like
+    N. PRIMER_*_LIBRARY_MISPRIMING, PRIMER_INTERNAL_n_LIBRARY_MISHYB and
+    PRIMER_*_TEMPLATE_MISPRIMING can be higher.
+
+41. PRIMER_MASK_TEMPLATE=1 no longer treats lowercase letters of the
+    template as masked, for primers and for internal oligos. Set
+    PRIMER_LOWERCASE_MASKING=1 in addition to reject oligos with a
+    lowercase base at the 3' end as before.
+
+42. PRIMER_PRODUCT_OPT_SIZE: 0 and negative values now mean that there
+    is no optimum product size; PRIMER_PAIR_WT_PRODUCT_SIZE_LT and _GT
+    are not used then. Before, such a value was used as optimum.
+
+43. amplicon3_core: the melting curve is now calculated from 60 to 100 C
+    (before: 95 C). AMPLICON_TEMPERATURES, AMPLICON_MELT_CURVE,
+    AMPLICON_DERIVATIVE_CURVE and the helicity table have 401 instead of
+    351 values, and curve values change slightly. A melting point is no
+    longer reported at the upper end for amplicons that melt above it.
 
 
 release 2.6.1 2022-01-26  ===============================================

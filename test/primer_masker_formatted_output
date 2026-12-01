@@ -7954,3 +7954,139 @@ considered 338, unacceptable product size 331, high any compl 1, ok 6
 libprimer3 release 2.6.1
 
 
+PRIMER PICKING RESULTS FOR masker_lowercase_template_lc1
+
+No mispriming library specified
+No internal oligo mishyb library specified
+Using 0-based sequence positions
+OLIGO            start  len      tm     gc%   any    3' seq
+LEFT PRIMER        177   20   60.01   55.00  3.00  1.00 CTTAGCCTCCCAAAGTGCTG
+RIGHT PRIMER       294   20   60.07   55.00  3.00  1.00 TGGGCAATAGAGTGAGACCC
+INTERNAL OLIGO     219   20   59.71   45.00  3.00  0.00 TGCCCAGCCTATTTTTCTGT
+SEQUENCE SIZE: 600
+INCLUDED REGION SIZE: 600
+
+PRODUCT SIZE: 118, PAIR ANY COMPL: 4.00, PAIR 3' COMPL: 1.00
+
+    0 TACTGCAACCTCCACCTCCCGGGTTCAAGCGATTCTCCTGCCTCAGCCTCCTAAGTAGCT
+                                                                  
+
+   60 GGGACTACAAGCGCCCGCCACCACACCCGGCTAATTTTTTGTATTTTTAGCAGAGACGGG
+                                                                  
+
+  120 GTTTAACCATGTTGGCCAGGCTGGTCTCAAACTCCTGACCTCAGGTGATTCACTCGCCTT
+                                                               >>>
+
+  180 AGCCTCCCAAAGTGCTGGGATTACAGGCTTGAGCCACCGTGCCCAGCCTATTTTTCTGTC
+      >>>>>>>>>>>>>>>>>                      ^^^^^^^^^^^^^^^^^^^^ 
+
+  240 TTTCTTTTCTTTTTTTTTTTTTTTTTTTTGAGACAGGGTCTCACTCTATTGCCCAGGCTG
+                                         <<<<<<<<<<<<<<<<<<<<     
+
+  300 GAGTGCAGTGACACTACCATGGCTCACTGCAGCCTCCAACTCCTGGGCTCAAGCCATCCT
+                                                                  
+
+  360 CCCACCTCAGCCCCCCTAGGAGCTGGGACTACAGGTACATgccaccacgcctggctactt
+                                                                  
+
+  420 tttgtattttttgtagagatggggtctcaccatatttctcaggctggtctctaactcctg
+                                                                  
+
+  480 gctcaagtgatctgcctgtcTTGGCCTCCCAAAGTGCTGGGATGACAGGCGTGAGCCACC
+                                                                  
+
+  540 ACACCTGGCCTGGGAGTTTAGCTATACATTGTTTAGCTGAGTGACTTTTAACACTATGGG
+                                                                  
+
+KEYS (in order of precedence):
+>>>>>> left primer
+<<<<<< right primer
+^^^^^^ internal oligo
+
+
+Statistics
+         con   too    in    in   not          no    tm    tm  high  high        high lower      
+         sid  many   tar  excl    ok   bad    GC   too   too   any    3'  poly   end  case      
+        ered    Ns   get   reg   reg   GC% clamp   low  high compl compl     X  stab   end  ok  
+Left    5101     0     0     0     0   126     0   456  2628     0     1    65     0  1080   745
+Right   5129     0     0     0     0   141     0   705  2379     0     0    58     0  1100   746
+Intl    5376     0     0     0     0   206     0   696  2628     0     0    65     0  1000   781
+Left Stats:
+considered 5101, GC content failed 126, low tm 456, high tm 2628, high end compl 1, long poly-x seq 65, lowercase masking of 3' end 1080, ok 745
+Right Stats:
+considered 5129, GC content failed 141, low tm 705, high tm 2379, long poly-x seq 58, lowercase masking of 3' end 1100, ok 746
+Intl Stats:
+considered 5376, GC content failed 206, low tm 696, high tm 2628, long poly-x seq 65, lowercase masking of 3' end 1000, ok 781
+Pair Stats:
+considered 18, unacceptable product size 16, ok 2
+libprimer3 release 2.6.1
+
+
+PRIMER PICKING RESULTS FOR masker_lowercase_template_lc0
+
+No mispriming library specified
+No internal oligo mishyb library specified
+Using 0-based sequence positions
+OLIGO            start  len      tm     gc%   any    3' seq
+LEFT PRIMER        177   20   60.01   55.00  3.00  1.00 CTTAGCCTCCCAAAGTGCTG
+RIGHT PRIMER       294   20   60.07   55.00  3.00  1.00 TGGGCAATAGAGTGAGACCC
+INTERNAL OLIGO     219   20   59.71   45.00  3.00  0.00 TGCCCAGCCTATTTTTCTGT
+SEQUENCE SIZE: 600
+INCLUDED REGION SIZE: 600
+
+PRODUCT SIZE: 118, PAIR ANY COMPL: 4.00, PAIR 3' COMPL: 1.00
+
+    0 TACTGCAACCTCCACCTCCCGGGTTCAAGCGATTCTCCTGCCTCAGCCTCCTAAGTAGCT
+                                                                  
+
+   60 GGGACTACAAGCGCCCGCCACCACACCCGGCTAATTTTTTGTATTTTTAGCAGAGACGGG
+                                                                  
+
+  120 GTTTAACCATGTTGGCCAGGCTGGTCTCAAACTCCTGACCTCAGGTGATTCACTCGCCTT
+                                                               >>>
+
+  180 AGCCTCCCAAAGTGCTGGGATTACAGGCTTGAGCCACCGTGCCCAGCCTATTTTTCTGTC
+      >>>>>>>>>>>>>>>>>                      ^^^^^^^^^^^^^^^^^^^^ 
+
+  240 TTTCTTTTCTTTTTTTTTTTTTTTTTTTTGAGACAGGGTCTCACTCTATTGCCCAGGCTG
+                                         <<<<<<<<<<<<<<<<<<<<     
+
+  300 GAGTGCAGTGACACTACCATGGCTCACTGCAGCCTCCAACTCCTGGGCTCAAGCCATCCT
+                                                                  
+
+  360 CCCACCTCAGCCCCCCTAGGAGCTGGGACTACAGGTACATgccaccacgcctggctactt
+                                                                  
+
+  420 tttgtattttttgtagagatggggtctcaccatatttctcaggctggtctctaactcctg
+                                                                  
+
+  480 gctcaagtgatctgcctgtcTTGGCCTCCCAAAGTGCTGGGATGACAGGCGTGAGCCACC
+                                                                  
+
+  540 ACACCTGGCCTGGGAGTTTAGCTATACATTGTTTAGCTGAGTGACTTTTAACACTATGGG
+                                                                  
+
+KEYS (in order of precedence):
+>>>>>> left primer
+<<<<<< right primer
+^^^^^^ internal oligo
+
+
+Statistics
+         con   too    in    in   not          no    tm    tm  high  high        high lower      
+         sid  many   tar  excl    ok   bad    GC   too   too   any    3'  poly   end  case      
+        ered    Ns   get   reg   reg   GC% clamp   low  high compl compl     X  stab   end  ok  
+Left    4959     0     0     0     0   137     0   670  3003     0     1    87     0    80   981
+Right   4988     0     0     0     0   153     0   907  2765     0     0    80     0   100   983
+Intl    5234     0     0     0     0   217     0   910  3003     0     0    87     0     0  1017
+Left Stats:
+considered 4959, GC content failed 137, low tm 670, high tm 3003, high end compl 1, long poly-x seq 87, lowercase masking of 3' end 80, ok 981
+Right Stats:
+considered 4988, GC content failed 153, low tm 907, high tm 2765, long poly-x seq 80, lowercase masking of 3' end 100, ok 983
+Intl Stats:
+considered 5234, GC content failed 217, low tm 910, high tm 3003, long poly-x seq 87, ok 1017
+Pair Stats:
+considered 18, unacceptable product size 16, ok 2
+libprimer3 release 2.6.1
+
+

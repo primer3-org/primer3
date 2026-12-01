@@ -149,6 +149,12 @@ void dpal_set_h_nt_matrix(dpal_args *a);
 */
 int dpal_set_ambiguity_code_matrix(dpal_args *);
 
+/* The argument, a, must be a DNA scoring matrix.  Modifies a so that
+   each ambiguity code other than N (B, D, H, V, R, Y, K, M, S, W) is
+   scored like N, that is as an unknown base and not as a consensus.
+*/
+void dpal_set_ambiguity_codes_like_n(dpal_args *);
+
 /* 
  * Align the first 2 arguments, using the scoring
  * matix and other arguments supplied in the dpal_args

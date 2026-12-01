@@ -1364,8 +1364,10 @@ const char *p3_get_ol_problem_string(const primer_rec *oligo);
    argument 'file'.  One file is a table of forward primers, one a table
    of reverse primers, and one a table of internal hybridization
    oligos, depending on what the caller to choose_primers() requested
-   (in the 'pa' argument).  Returns 0 on success, 1 on error.  On
-   error, check errno for ENOMEM. Used to implement P3_FILE_FLAG=1.
+   (in the 'pa' argument).  Returns 0 on success, 1 on error.  If a
+   file cannot be opened or written, a message is appended to err; an
+   error without a message is out of memory (errno is ENOMEM). Used to
+   implement P3_FILE_FLAG=1.
  */
 int    p3_print_oligo_lists(const p3retval*, 
                             const seq_args *, 

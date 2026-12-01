@@ -387,15 +387,15 @@ Statistics
          con   too    in    in   not          no    tm    tm   high  high  high        high      
          sid  many   tar  excl    ok   bad    GC   too   too any_th 3'_th hair-  poly   end      
         ered    Ns   get   reg   reg   GC% clamp   low  high  compl compl   pin     X  stab    ok
-Left    3163     0     0     0     0     0     0    52  2926     30     0     1    22     0   132
-Right   3235     0     0     0     0     0     0    59  2992     21     0     0    18     0   145
-Intl    3187     0     0     0     0     0     0   403  2244     72     0    10    22     0   436
+Left    3397     0     0     0     0     0     0    52  3139     51     0     1    22     0   132
+Right   3397     0     0     0     0     0     0    59  3137     34     0     0    22     0   145
+Intl    3672     0     0     0     0     0     0   403  2607    194     0    10    22     0   436
 Left Stats:
-considered 3163, low tm 52, high tm 2926, high any compl 30, high hairpin stability 1, long poly-x seq 22, ok 132
+considered 3397, low tm 52, high tm 3139, high any compl 51, high hairpin stability 1, long poly-x seq 22, ok 132
 Right Stats:
-considered 3235, low tm 59, high tm 2992, high any compl 21, long poly-x seq 18, ok 145
+considered 3397, low tm 59, high tm 3137, high any compl 34, long poly-x seq 22, ok 145
 Intl Stats:
-considered 3187, low tm 403, high tm 2244, high any compl 72, high hairpin stability 10, long poly-x seq 22, ok 436
+considered 3672, low tm 403, high tm 2607, high any compl 194, high hairpin stability 10, long poly-x seq 22, ok 436
 Pair Stats:
 considered 15, unacceptable product size 10, ok 5
 libprimer3 release 2.3.6
@@ -636,15 +636,15 @@ Statistics
          con   too    in    in   not          no    tm    tm   high  high  high        high      
          sid  many   tar  excl    ok   bad    GC   too   too any_th 3'_th hair-  poly   end      
         ered    Ns   get   reg   reg   GC% clamp   low  high  compl compl   pin     X  stab    ok
-Left    3147     0     0     0     0     0     0    52  2912     32     0     1    22     0   128
-Right   3230     0     0     0     0     0     0    59  2989     22     0     0    17     0   143
-Intl    3102     0     0     0     0     0     0   403  2171     85     0    10    22     0   411
+Left    3397     0     0     0     0     0     0    52  3139     55     0     1    22     0   128
+Right   3397     0     0     0     0     0     0    59  3137     36     0     0    22     0   143
+Intl    3672     0     0     0     0     0     0   403  2607    219     0    10    22     0   411
 Left Stats:
-considered 3147, low tm 52, high tm 2912, high any compl 32, high hairpin stability 1, long poly-x seq 22, ok 128
+considered 3397, low tm 52, high tm 3139, high any compl 55, high hairpin stability 1, long poly-x seq 22, ok 128
 Right Stats:
-considered 3230, low tm 59, high tm 2989, high any compl 22, long poly-x seq 17, ok 143
+considered 3397, low tm 59, high tm 3137, high any compl 36, long poly-x seq 22, ok 143
 Intl Stats:
-considered 3102, low tm 403, high tm 2171, high any compl 85, high hairpin stability 10, long poly-x seq 22, ok 411
+considered 3672, low tm 403, high tm 2607, high any compl 219, high hairpin stability 10, long poly-x seq 22, ok 411
 Pair Stats:
 considered 15, unacceptable product size 10, ok 5
 libprimer3 release 2.3.6
@@ -719,15 +719,15 @@ Statistics
          con   too    in    in   not          no    tm    tm   high  high  high        high      
          sid  many   tar  excl    ok   bad    GC   too   too any_th 3'_th hair-  poly   end      
         ered    Ns   get   reg   reg   GC% clamp   low  high  compl compl   pin     X  stab    ok
-Left    3147     0     0     0     0     0     0    52  2912     32     0     2    22     0   127
-Right   3230     0     0     0     0     0     0    59  2989     22     0     0    17     0   143
-Intl    3102     0     0     0     0     0     0   403  2171     85     0    32    22     0   389
+Left    3397     0     0     0     0     0     0    52  3139     55     0     2    22     0   127
+Right   3397     0     0     0     0     0     0    59  3137     36     0     0    22     0   143
+Intl    3672     0     0     0     0     0     0   403  2607    219     0    32    22     0   389
 Left Stats:
-considered 3147, low tm 52, high tm 2912, high any compl 32, high hairpin stability 2, long poly-x seq 22, ok 127
+considered 3397, low tm 52, high tm 3139, high any compl 55, high hairpin stability 2, long poly-x seq 22, ok 127
 Right Stats:
-considered 3230, low tm 59, high tm 2989, high any compl 22, long poly-x seq 17, ok 143
+considered 3397, low tm 59, high tm 3137, high any compl 36, long poly-x seq 22, ok 143
 Intl Stats:
-considered 3102, low tm 403, high tm 2171, high any compl 85, high hairpin stability 32, long poly-x seq 22, ok 389
+considered 3672, low tm 403, high tm 2607, high any compl 219, high hairpin stability 32, long poly-x seq 22, ok 389
 Pair Stats:
 considered 18, unacceptable product size 11, ok 7
 libprimer3 release 2.3.6
@@ -802,15 +802,15 @@ Statistics
          con   too    in    in   not          no    tm    tm   high  high  high        high      
          sid  many   tar  excl    ok   bad    GC   too   too any_th 3'_th hair-  poly   end      
         ered    Ns   get   reg   reg   GC% clamp   low  high  compl compl   pin     X  stab    ok
-Left    3147     0     0     0     0     0     0    52  2912     32     0     1    22     0   128
-Right   3230     0     0     0     0     0     0    59  2989     22     0     0    17     0   143
-Intl    3102     0     0     0     0     0     0   403  2171     85     0    11    22     0   410
+Left    3397     0     0     0     0     0     0    52  3139     55     0     1    22     0   128
+Right   3397     0     0     0     0     0     0    59  3137     36     0     0    22     0   143
+Intl    3672     0     0     0     0     0     0   403  2607    219     0    11    22     0   410
 Left Stats:
-considered 3147, low tm 52, high tm 2912, high any compl 32, high hairpin stability 1, long poly-x seq 22, ok 128
+considered 3397, low tm 52, high tm 3139, high any compl 55, high hairpin stability 1, long poly-x seq 22, ok 128
 Right Stats:
-considered 3230, low tm 59, high tm 2989, high any compl 22, long poly-x seq 17, ok 143
+considered 3397, low tm 59, high tm 3137, high any compl 36, long poly-x seq 22, ok 143
 Intl Stats:
-considered 3102, low tm 403, high tm 2171, high any compl 85, high hairpin stability 11, long poly-x seq 22, ok 410
+considered 3672, low tm 403, high tm 2607, high any compl 219, high hairpin stability 11, long poly-x seq 22, ok 410
 Pair Stats:
 considered 15, unacceptable product size 10, ok 5
 libprimer3 release 2.3.6
@@ -885,15 +885,15 @@ Statistics
          con   too    in    in   not          no    tm    tm   high  high  high        high      
          sid  many   tar  excl    ok   bad    GC   too   too any_th 3'_th hair-  poly   end      
         ered    Ns   get   reg   reg   GC% clamp   low  high  compl compl   pin     X  stab    ok
-Left    3147     0     0     0     0     0     0    52  2912     32     0    41    22     0    88
-Right   3230     0     0     0     0     0     0    59  2989     22     0   123    17     0    20
-Intl    3102     0     0     0     0     0     0   403  2171     85     0    36    22     0   385
+Left    3397     0     0     0     0     0     0    52  3139     55     0    41    22     0    88
+Right   3397     0     0     0     0     0     0    59  3137     36     0   123    22     0    20
+Intl    3672     0     0     0     0     0     0   403  2607    219     0    36    22     0   385
 Left Stats:
-considered 3147, low tm 52, high tm 2912, high any compl 32, high hairpin stability 41, long poly-x seq 22, ok 88
+considered 3397, low tm 52, high tm 3139, high any compl 55, high hairpin stability 41, long poly-x seq 22, ok 88
 Right Stats:
-considered 3230, low tm 59, high tm 2989, high any compl 22, high hairpin stability 123, long poly-x seq 17, ok 20
+considered 3397, low tm 59, high tm 3137, high any compl 36, high hairpin stability 123, long poly-x seq 22, ok 20
 Intl Stats:
-considered 3102, low tm 403, high tm 2171, high any compl 85, high hairpin stability 36, long poly-x seq 22, ok 385
+considered 3672, low tm 403, high tm 2607, high any compl 219, high hairpin stability 36, long poly-x seq 22, ok 385
 Pair Stats:
 considered 469, unacceptable product size 410, no internal oligo 54, ok 5
 libprimer3 release 2.3.6
@@ -968,15 +968,15 @@ Statistics
          con   too    in    in   not          no    tm    tm   high  high  high        high      
          sid  many   tar  excl    ok   bad    GC   too   too any_th 3'_th hair-  poly   end      
         ered    Ns   get   reg   reg   GC% clamp   low  high  compl compl   pin     X  stab    ok
-Left    3147     0     0     0     0     0     0    52  2912     32     0    41    22     0    88
-Right   3230     0     0     0     0     0     0    59  2989     22     0   122    17     0    21
-Intl    3102     0     0     0     0     0     0   403  2171     85     0    36    22     0   385
+Left    3397     0     0     0     0     0     0    52  3139     55     0    41    22     0    88
+Right   3397     0     0     0     0     0     0    59  3137     36     0   122    22     0    21
+Intl    3672     0     0     0     0     0     0   403  2607    219     0    36    22     0   385
 Left Stats:
-considered 3147, low tm 52, high tm 2912, high any compl 32, high hairpin stability 41, long poly-x seq 22, ok 88
+considered 3397, low tm 52, high tm 3139, high any compl 55, high hairpin stability 41, long poly-x seq 22, ok 88
 Right Stats:
-considered 3230, low tm 59, high tm 2989, high any compl 22, high hairpin stability 122, long poly-x seq 17, ok 21
+considered 3397, low tm 59, high tm 3137, high any compl 36, high hairpin stability 122, long poly-x seq 22, ok 21
 Intl Stats:
-considered 3102, low tm 403, high tm 2171, high any compl 85, high hairpin stability 36, long poly-x seq 22, ok 385
+considered 3672, low tm 403, high tm 2607, high any compl 219, high hairpin stability 36, long poly-x seq 22, ok 385
 Pair Stats:
 considered 469, unacceptable product size 410, no internal oligo 54, ok 5
 libprimer3 release 2.3.6
@@ -1051,15 +1051,15 @@ Statistics
          con   too    in    in   not          no    tm    tm   high  high  high        high      
          sid  many   tar  excl    ok   bad    GC   too   too any_th 3'_th hair-  poly   end      
         ered    Ns   get   reg   reg   GC% clamp   low  high  compl compl   pin     X  stab    ok
-Left    3147     0     0     0     0     0     0    52  2912     32     0    41    22     0    88
-Right   3230     0     0     0     0     0     0    59  2989     22     0   124    17     0    19
-Intl    3102     0     0     0     0     0     0   403  2171     85     0    36    22     0   385
+Left    3397     0     0     0     0     0     0    52  3139     55     0    41    22     0    88
+Right   3397     0     0     0     0     0     0    59  3137     36     0   124    22     0    19
+Intl    3672     0     0     0     0     0     0   403  2607    219     0    36    22     0   385
 Left Stats:
-considered 3147, low tm 52, high tm 2912, high any compl 32, high hairpin stability 41, long poly-x seq 22, ok 88
+considered 3397, low tm 52, high tm 3139, high any compl 55, high hairpin stability 41, long poly-x seq 22, ok 88
 Right Stats:
-considered 3230, low tm 59, high tm 2989, high any compl 22, high hairpin stability 124, long poly-x seq 17, ok 19
+considered 3397, low tm 59, high tm 3137, high any compl 36, high hairpin stability 124, long poly-x seq 22, ok 19
 Intl Stats:
-considered 3102, low tm 403, high tm 2171, high any compl 85, high hairpin stability 36, long poly-x seq 22, ok 385
+considered 3672, low tm 403, high tm 2607, high any compl 219, high hairpin stability 36, long poly-x seq 22, ok 385
 Pair Stats:
 considered 470, unacceptable product size 411, no internal oligo 54, ok 5
 libprimer3 release 2.3.6
@@ -1074,7 +1074,7 @@ WARNING: Internal oligo and primers are calculated for different salt conditions
 
 OLIGO            start  len      tm     gc%  any_th  3'_th hairpin   rep seq
 LEFT PRIMER          7   18   60.28   27.78    0.00   0.00    0.00 12.00 TCATTCAATACAAGCAAT
-RIGHT PRIMER       102   18   61.18   33.33    0.00   0.00    0.00 10.00 AAAATTCTTCCATCGTAC
+RIGHT PRIMER       102   18   61.18   33.33    0.00   0.00    0.00 10.25 AAAATTCTTCCATCGTAC
 INTERNAL OLIGO      55   20   66.28   40.00    0.00   0.00   24.53       TCATCAAAGGAAAGTGAGCT
 SEQUENCE SIZE: 404
 INCLUDED REGION SIZE: 404
@@ -1111,17 +1111,17 @@ ADDITIONAL OLIGOS
                     start  len      tm     gc%  any_th  3'_th hairpin   rep seq
 
  1 LEFT PRIMER          6   18   60.89   33.33    0.00   0.00    0.00 12.00 CTCATTCAATACAAGCAA
-   RIGHT PRIMER       102   18   61.18   33.33    0.00   0.00    0.00 10.00 AAAATTCTTCCATCGTAC
+   RIGHT PRIMER       102   18   61.18   33.33    0.00   0.00    0.00 10.25 AAAATTCTTCCATCGTAC
    INTERNAL OLIGO      55   20   66.28   40.00    0.00   0.00   24.53       TCATCAAAGGAAAGTGAGCT
    PRODUCT SIZE: 97, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
 
  2 LEFT PRIMER          7   18   60.28   27.78    0.00   0.00    0.00 12.00 TCATTCAATACAAGCAAT
-   RIGHT PRIMER       103   18   62.06   27.78    0.00   0.00    0.00 10.00 AAAAATTCTTCCATCGTA
+   RIGHT PRIMER       103   18   62.06   27.78    0.00   0.00    0.00 10.25 AAAAATTCTTCCATCGTA
    INTERNAL OLIGO      55   20   66.28   40.00    0.00   0.00   24.53       TCATCAAAGGAAAGTGAGCT
    PRODUCT SIZE: 97, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
 
  3 LEFT PRIMER          6   18   60.89   33.33    0.00   0.00    0.00 12.00 CTCATTCAATACAAGCAA
-   RIGHT PRIMER       103   18   62.06   27.78    0.00   0.00    0.00 10.00 AAAAATTCTTCCATCGTA
+   RIGHT PRIMER       103   18   62.06   27.78    0.00   0.00    0.00 10.25 AAAAATTCTTCCATCGTA
    INTERNAL OLIGO      55   20   66.28   40.00    0.00   0.00   24.53       TCATCAAAGGAAAGTGAGCT
    PRODUCT SIZE: 98, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
 
@@ -1129,15 +1129,15 @@ Statistics
          con   too    in    in   not          no    tm    tm   high  high  high  high        high      
          sid  many   tar  excl    ok   bad    GC   too   too any_th 3'_th hair-   lib  poly   end      
         ered    Ns   get   reg   reg   GC% clamp   low  high  compl compl   pin   sim     X  stab    ok
-Left    3147     0     0     0     0     0     0    52  2912     32     0    41     1    22     0    87
-Right   3230     0     0     0     0     0     0    59  2989     22     0   138     0    17     0     5
-Intl    3102     0     0     0     0     0     0   403  2171     85     0    36     0    22     0   385
+Left    3397     0     0     0     0     0     0    52  3139     55     0    41     1    22     0    87
+Right   3397     0     0     0     0     0     0    59  3137     36     0   138     0    22     0     5
+Intl    3672     0     0     0     0     0     0   403  2607    219     0    36     0    22     0   385
 Left Stats:
-considered 3147, low tm 52, high tm 2912, high any compl 32, high hairpin stability 41, high repeat similarity 1, long poly-x seq 22, ok 87
+considered 3397, low tm 52, high tm 3139, high any compl 55, high hairpin stability 41, high repeat similarity 1, long poly-x seq 22, ok 87
 Right Stats:
-considered 3230, low tm 59, high tm 2989, high any compl 22, high hairpin stability 138, long poly-x seq 17, ok 5
+considered 3397, low tm 59, high tm 3137, high any compl 36, high hairpin stability 138, long poly-x seq 22, ok 5
 Intl Stats:
-considered 3102, low tm 403, high tm 2171, high any compl 85, high hairpin stability 36, long poly-x seq 22, ok 385
+considered 3672, low tm 403, high tm 2607, high any compl 219, high hairpin stability 36, long poly-x seq 22, ok 385
 Pair Stats:
 considered 618, unacceptable product size 549, no internal oligo 65, ok 4
 libprimer3 release 2.3.6
@@ -1152,7 +1152,7 @@ WARNING: Internal oligo and primers are calculated for different salt conditions
 
 OLIGO            start  len      tm     gc%  any_th  3'_th hairpin   rep seq
 LEFT PRIMER          7   18   60.28   27.78    0.00   0.00    0.00 12.00 TCATTCAATACAAGCAAT
-RIGHT PRIMER       102   18   61.18   33.33    0.00   0.00    0.00 10.00 AAAATTCTTCCATCGTAC
+RIGHT PRIMER       102   18   61.18   33.33    0.00   0.00    0.00 10.25 AAAATTCTTCCATCGTAC
 INTERNAL OLIGO      55   20   66.28   40.00    0.00   0.00   24.53       TCATCAAAGGAAAGTGAGCT
 SEQUENCE SIZE: 404
 INCLUDED REGION SIZE: 404
@@ -1189,17 +1189,17 @@ ADDITIONAL OLIGOS
                     start  len      tm     gc%  any_th  3'_th hairpin   rep seq
 
  1 LEFT PRIMER          6   18   60.89   33.33    0.00   0.00    0.00 12.00 CTCATTCAATACAAGCAA
-   RIGHT PRIMER       102   18   61.18   33.33    0.00   0.00    0.00 10.00 AAAATTCTTCCATCGTAC
+   RIGHT PRIMER       102   18   61.18   33.33    0.00   0.00    0.00 10.25 AAAATTCTTCCATCGTAC
    INTERNAL OLIGO      55   20   66.28   40.00    0.00   0.00   24.53       TCATCAAAGGAAAGTGAGCT
    PRODUCT SIZE: 97, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
 
  2 LEFT PRIMER          7   18   60.28   27.78    0.00   0.00    0.00 12.00 TCATTCAATACAAGCAAT
-   RIGHT PRIMER       103   18   62.06   27.78    0.00   0.00    0.00 10.00 AAAAATTCTTCCATCGTA
+   RIGHT PRIMER       103   18   62.06   27.78    0.00   0.00    0.00 10.25 AAAAATTCTTCCATCGTA
    INTERNAL OLIGO      55   20   66.28   40.00    0.00   0.00   24.53       TCATCAAAGGAAAGTGAGCT
    PRODUCT SIZE: 97, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
 
  3 LEFT PRIMER          6   18   60.89   33.33    0.00   0.00    0.00 12.00 CTCATTCAATACAAGCAA
-   RIGHT PRIMER       103   18   62.06   27.78    0.00   0.00    0.00 10.00 AAAAATTCTTCCATCGTA
+   RIGHT PRIMER       103   18   62.06   27.78    0.00   0.00    0.00 10.25 AAAAATTCTTCCATCGTA
    INTERNAL OLIGO      55   20   66.28   40.00    0.00   0.00   24.53       TCATCAAAGGAAAGTGAGCT
    PRODUCT SIZE: 98, PAIR ANY_TH COMPL: 0.00, PAIR 3'_TH COMPL: 0.00
 
@@ -1207,15 +1207,15 @@ Statistics
          con   too    in    in   not          no    tm    tm   high  high  high  high        high      
          sid  many   tar  excl    ok   bad    GC   too   too any_th 3'_th hair-   lib  poly   end      
         ered    Ns   get   reg   reg   GC% clamp   low  high  compl compl   pin   sim     X  stab    ok
-Left    3147     0     0     0     0     0     0    52  2912     32     0    41     1    22     0    87
-Right   3230     0     0     0     0     0     0    59  2989     22     0   138     0    17     0     5
-Intl    3102     0     0     0     0     0     0   403  2171     85     0    36     0    22     0   385
+Left    3397     0     0     0     0     0     0    52  3139     55     0    41     1    22     0    87
+Right   3397     0     0     0     0     0     0    59  3137     36     0   138     0    22     0     5
+Intl    3672     0     0     0     0     0     0   403  2607    219     0    36     0    22     0   385
 Left Stats:
-considered 3147, low tm 52, high tm 2912, high any compl 32, high hairpin stability 41, high repeat similarity 1, long poly-x seq 22, ok 87
+considered 3397, low tm 52, high tm 3139, high any compl 55, high hairpin stability 41, high repeat similarity 1, long poly-x seq 22, ok 87
 Right Stats:
-considered 3230, low tm 59, high tm 2989, high any compl 22, high hairpin stability 138, long poly-x seq 17, ok 5
+considered 3397, low tm 59, high tm 3137, high any compl 36, high hairpin stability 138, long poly-x seq 22, ok 5
 Intl Stats:
-considered 3102, low tm 403, high tm 2171, high any compl 85, high hairpin stability 36, long poly-x seq 22, ok 385
+considered 3672, low tm 403, high tm 2607, high any compl 219, high hairpin stability 36, long poly-x seq 22, ok 385
 Pair Stats:
 considered 618, unacceptable product size 549, no internal oligo 65, ok 4
 libprimer3 release 2.3.6

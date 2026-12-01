@@ -416,6 +416,12 @@ read_boulder_record(FILE *file_input,
       COMPARE_INT("PRIMER_MAX_NS_ACCEPTED", pa->p_args.num_ns_accepted);
       if (COMPARE("PRIMER_PRODUCT_OPT_SIZE")) {
         parse_int("PRIMER_PRODUCT_OPT_SIZE", datum, &pa->product_opt_size, parse_err);
+        /* 0 and negative values mean that there is no optimum. Store 0:
+           the most negative int is the marker for "tag not given",
+           which is an error together with a product size weight. */
+        if (pa->product_opt_size < 0) {
+          pa->product_opt_size = 0;
+        }
         if (pa->product_opt_size > PR_MAX_PRODUCT_SIZE) {
           pr_append_new_chunk(glob_err, "Value too large at tag PRIMER_PRODUCT_OPT_SIZE (maximum "
                               MACRO_VALUE_AS_STRING(PR_MAX_PRODUCT_SIZE) ")");
