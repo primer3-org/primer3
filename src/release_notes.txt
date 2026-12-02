@@ -440,6 +440,14 @@ Minor fixes:
     351 values, and curve values change slightly. A melting point is no
     longer reported at the upper end for amplicons that melt above it.
 
+44. PRIMER_*_BOUND (with PRIMER_ANNEALING_TEMP > 0) is now calculated
+    for a fixed total concentration of primer and template. It is still
+    50% at the melting temperature, higher below it (97.0 becomes 97.8)
+    and lower above it. PRIMER_MIN_BOUND, PRIMER_OPT_BOUND,
+    PRIMER_MAX_BOUND and PRIMER_WT_BOUND_* can select different oligos.
+    See "GENERAL THOUGHTS ON PRIMER BINDING" in primer3_manual.htm for
+    the calculation.
+
 
 release 2.6.1 2022-01-26  ===============================================
 This release fixes a small memory bug.

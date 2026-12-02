@@ -790,14 +790,18 @@ can be useful for debugging systems that incorporate Primer3.<br>
 <br>
 Except for tags with the type "interval list" each tag should only
 appear ONCE in any given input record.  This restriction is
-checked only for tags with a sequence or string value
-(<a href="#SEQUENCE_ID">SEQUENCE_ID</a>, <a href="#SEQUENCE_TEMPLATE">SEQUENCE_TEMPLATE</a>,
+checked only for some tags with a sequence or string value: a
+second occurrence of <a href="#SEQUENCE_ID">SEQUENCE_ID</a>, <a href="#SEQUENCE_TEMPLATE">SEQUENCE_TEMPLATE</a>,
 <a href="#SEQUENCE_PRIMER">SEQUENCE_PRIMER</a>, <a href="#SEQUENCE_PRIMER_REVCOMP">SEQUENCE_PRIMER_REVCOMP</a>,
 <a href="#SEQUENCE_INTERNAL_OLIGO">SEQUENCE_INTERNAL_OLIGO</a>, <a href="#SEQUENCE_OVERHANG_LEFT">SEQUENCE_OVERHANG_LEFT</a>,
-<a href="#SEQUENCE_OVERHANG_RIGHT">SEQUENCE_OVERHANG_RIGHT</a>, <a href="#PRIMER_TASK">PRIMER_TASK</a> and the
-..._MUST_MATCH_... tags): a second occurrence of one of these tags
-is reported as the error "Duplicate tag". For all other tags the
-new value silently over-writes the previous value.
+<a href="#SEQUENCE_OVERHANG_RIGHT">SEQUENCE_OVERHANG_RIGHT</a>, <a href="#SEQUENCE_START_CODON_SEQUENCE">SEQUENCE_START_CODON_SEQUENCE</a>
+or <a href="#PRIMER_TASK">PRIMER_TASK</a> is reported as the error "Duplicate tag",
+and a second <a href="#PRIMER_MISPRIMING_LIBRARY">PRIMER_MISPRIMING_LIBRARY</a> or
+<a href="#PRIMER_INTERNAL_MISHYB_LIBRARY">PRIMER_INTERNAL_MISHYB_LIBRARY</a> in the same record is a
+fatal error. For all other tags, including the ..._MUST_MATCH_...
+tags, the new value silently over-writes the previous value. Values
+of the "interval list" tags are added to the values given before in
+the same record.
 </p>
 <h2><a id="example">14. AN EXAMPLE</a></h2>
 <p>One might be interested in performing PCR on an STS with a CA
@@ -1257,11 +1261,15 @@ make Target regions excluded regions for internal oligos.</p>
 <h3><a id="SEQUENCE_PRIMER">SEQUENCE_PRIMER (nucleotide sequence; default empty)</a></h3>
 <p>The sequence of a left primer to check and around which to design
 right primers and optional internal oligos.  Must be a substring
-of <a href="#SEQUENCE_TEMPLATE">SEQUENCE_TEMPLATE</a>.</p>
+of <a href="#SEQUENCE_TEMPLATE">SEQUENCE_TEMPLATE</a>.  The primer must have at least 6 and
+at most 36 bases; otherwise the record ends with
+<a href="#PRIMER_ERROR">PRIMER_ERROR</a>.  For a primer with an overhang see the length
+limit at <a href="#SEQUENCE_OVERHANG_LEFT">SEQUENCE_OVERHANG_LEFT</a>.</p>
 <h3><a id="SEQUENCE_INTERNAL_OLIGO">SEQUENCE_INTERNAL_OLIGO (nucleotide sequence; default empty)</a></h3>
 <p>The sequence of an internal oligo to check and around which to
 design left and right primers.  Must be a substring of
-<a href="#SEQUENCE_TEMPLATE">SEQUENCE_TEMPLATE</a>. If
+<a href="#SEQUENCE_TEMPLATE">SEQUENCE_TEMPLATE</a> and have at least 6 and at most 36 bases;
+otherwise the record ends with <a href="#PRIMER_ERROR">PRIMER_ERROR</a>. If
 <a href="#PRIMER_INTERNAL_REV_COMP_G_RICH">PRIMER_INTERNAL_REV_COMP_G_RICH</a>=1, the reverse complement of
 a substring is also accepted, so that an oligo printed with
 <a href="#PRIMER_INTERNAL_4_REVERSE_COMPLEMENTED">PRIMER_INTERNAL_4_REVERSE_COMPLEMENTED</a>=1 can be checked
@@ -1271,18 +1279,37 @@ as the reverse complement,
 <h3><a id="SEQUENCE_PRIMER_REVCOMP">SEQUENCE_PRIMER_REVCOMP (nucleotide sequence; default empty)</a></h3>
 <p>The sequence of a right primer to check and around which to
 design left primers and optional internal oligos.  Must be a
-substring of the reverse strand of <a href="#SEQUENCE_TEMPLATE">SEQUENCE_TEMPLATE</a>.</p>
+substring of the reverse strand of <a href="#SEQUENCE_TEMPLATE">SEQUENCE_TEMPLATE</a>.  The
+primer must have at least 6 and at most 36 bases; otherwise the record
+ends with <a href="#PRIMER_ERROR">PRIMER_ERROR</a>.  For a primer with an overhang see
+the length limit at <a href="#SEQUENCE_OVERHANG_LEFT">SEQUENCE_OVERHANG_LEFT</a>.</p>
 <h3><a id="SEQUENCE_OVERHANG_LEFT">SEQUENCE_OVERHANG_LEFT (string; default empty)</a></h3>
 <p>The provided sequence is added to the 5' end of the left
 primer. The overhang sequences are utilized in calculating SELF_ANY,
 SELF_END, HAIRPIN, COMPL_ANY, COMPL_END, plus the _TH and _STRUCT
 versions of those outputs, as well as PRODUCT_SIZE. Internal oligos
-may not have an overhang.<br>
+may not have an overhang. If the two overhangs are complementary to
+each other (overlapping primers), COMPL_ANY of every primer pair is
+high. If it exceeds <a href="#PRIMER_PAIR_MAX_COMPL_ANY_TH">PRIMER_PAIR_MAX_COMPL_ANY_TH</a> (or
+<a href="#PRIMER_PAIR_MAX_COMPL_ANY">PRIMER_PAIR_MAX_COMPL_ANY</a>), no pair is returned, and
+Primer3 evaluates all possible pairs before it reports this, which
+can take minutes (see the note on running time in the chapter on
+penalty calculation). Raise <a href="#PRIMER_PAIR_MAX_COMPL_ANY_TH">PRIMER_PAIR_MAX_COMPL_ANY_TH</a>
+and, if needed, <a href="#PRIMER_PAIR_MAX_COMPL_END_TH">PRIMER_PAIR_MAX_COMPL_END_TH</a> in such a case
+(or the limits without _TH).<br>
 <br>
-The length of SEQUENCE_OVERHANG_LEFT and SEQUENCE_OVERHANG_RIGHT do
-not add to the binding product size of
-<a href="#PRIMER_PRODUCT_SIZE_RANGE">PRIMER_PRODUCT_SIZE_RANGE</a> or
-<a href="#PRIMER_PRODUCT_OPT_SIZE">PRIMER_PRODUCT_OPT_SIZE</a>.<br>
+The length of <a href="#SEQUENCE_OVERHANG_LEFT">SEQUENCE_OVERHANG_LEFT</a> and
+<a href="#SEQUENCE_OVERHANG_RIGHT">SEQUENCE_OVERHANG_RIGHT</a> do not add to the binding product
+size of <a href="#PRIMER_PRODUCT_SIZE_RANGE">PRIMER_PRODUCT_SIZE_RANGE</a> or
+<a href="#PRIMER_PRODUCT_OPT_SIZE">PRIMER_PRODUCT_OPT_SIZE</a>. An overhang may only contain the
+letters A, C, G, T and N (upper or lower case).
+<a href="#PRIMER_MAX_SIZE">PRIMER_MAX_SIZE</a> plus the length of the overhang may be at
+most 60 bases. The same limit holds for the overhang plus a primer
+that is longer than <a href="#PRIMER_MAX_SIZE">PRIMER_MAX_SIZE</a> and given with
+<a href="#SEQUENCE_PRIMER">SEQUENCE_PRIMER</a> or <a href="#SEQUENCE_PRIMER_REVCOMP">SEQUENCE_PRIMER_REVCOMP</a> or by
+two forced positions (<a href="#SEQUENCE_FORCE_LEFT_START">SEQUENCE_FORCE_LEFT_START</a> and
+<a href="#SEQUENCE_FORCE_LEFT_END">SEQUENCE_FORCE_LEFT_END</a>, or the RIGHT tags). Otherwise the
+record ends with <a href="#PRIMER_ERROR">PRIMER_ERROR</a>.<br>
 <br>
 The TM anG GC_PERCENT calculations will only be based on the 3'
 portion of the oligo that binds to the template.<br>
@@ -1343,24 +1370,56 @@ if you are using a base calling program that provides
 quality information (for example phred).</p>
 <h3><a id="SEQUENCE_FORCE_LEFT_START">SEQUENCE_FORCE_LEFT_START (int; default -1000000)</a></h3>
 <p>Forces the 5' end of the left primer to be at the indicated
-position. Primers are also picked if they violate certain
-constraints. The default value indicates that the start of the left primer
-can be anywhere.</p>
+position. The position must be inside
+<a href="#SEQUENCE_INCLUDED_REGION">SEQUENCE_INCLUDED_REGION</a>. Primers that violate constraints
+are only picked with <a href="#PRIMER_PICK_ANYWAY">PRIMER_PICK_ANYWAY</a>=1. If
+<a href="#SEQUENCE_FORCE_LEFT_END">SEQUENCE_FORCE_LEFT_END</a> is also set, the two positions
+define the primer; it must have at least 6 and at most 36 bases,
+otherwise the record ends with <a href="#PRIMER_ERROR">PRIMER_ERROR</a> (with an
+overhang see also the length limit at
+<a href="#SEQUENCE_OVERHANG_LEFT">SEQUENCE_OVERHANG_LEFT</a>). A length outside of
+<a href="#PRIMER_MIN_SIZE">PRIMER_MIN_SIZE</a> to <a href="#PRIMER_MAX_SIZE">PRIMER_MAX_SIZE</a> counts as a
+violated constraint. The default value indicates that the start of
+the left primer can be anywhere.</p>
 <h3><a id="SEQUENCE_FORCE_LEFT_END">SEQUENCE_FORCE_LEFT_END (int; default -1000000)</a></h3>
 <p>Forces the 3' end of the left primer to be at the indicated
-position. Primers are also picked if they violate certain
-constraints. The default value indicates that the end of the left primer
-can be anywhere.</p>
+position. The position must be inside
+<a href="#SEQUENCE_INCLUDED_REGION">SEQUENCE_INCLUDED_REGION</a>. Primers that violate constraints
+are only picked with <a href="#PRIMER_PICK_ANYWAY">PRIMER_PICK_ANYWAY</a>=1. If
+<a href="#SEQUENCE_FORCE_LEFT_START">SEQUENCE_FORCE_LEFT_START</a> is also set, the two positions
+define the primer; it must have at least 6 and at most 36 bases,
+otherwise the record ends with <a href="#PRIMER_ERROR">PRIMER_ERROR</a> (with an
+overhang see also the length limit at
+<a href="#SEQUENCE_OVERHANG_LEFT">SEQUENCE_OVERHANG_LEFT</a>). A length outside of
+<a href="#PRIMER_MIN_SIZE">PRIMER_MIN_SIZE</a> to <a href="#PRIMER_MAX_SIZE">PRIMER_MAX_SIZE</a> counts as a
+violated constraint. The default value indicates that the end of
+the left primer can be anywhere.</p>
 <h3><a id="SEQUENCE_FORCE_RIGHT_START">SEQUENCE_FORCE_RIGHT_START (int; default -1000000)</a></h3>
 <p>Forces the 5' end of the right primer to be at the indicated
-position. Primers are also picked if they violate certain
-constraints. The default value indicates that the start of the right primer
-can be anywhere.</p>
+position. The position must be inside
+<a href="#SEQUENCE_INCLUDED_REGION">SEQUENCE_INCLUDED_REGION</a>. Primers that violate constraints
+are only picked with <a href="#PRIMER_PICK_ANYWAY">PRIMER_PICK_ANYWAY</a>=1. If
+<a href="#SEQUENCE_FORCE_RIGHT_END">SEQUENCE_FORCE_RIGHT_END</a> is also set, the two positions
+define the primer; it must have at least 6 and at most 36 bases,
+otherwise the record ends with <a href="#PRIMER_ERROR">PRIMER_ERROR</a> (with an
+overhang see also the length limit at
+<a href="#SEQUENCE_OVERHANG_LEFT">SEQUENCE_OVERHANG_LEFT</a>). A length outside of
+<a href="#PRIMER_MIN_SIZE">PRIMER_MIN_SIZE</a> to <a href="#PRIMER_MAX_SIZE">PRIMER_MAX_SIZE</a> counts as a
+violated constraint. The default value indicates that the start of
+the right primer can be anywhere.</p>
 <h3><a id="SEQUENCE_FORCE_RIGHT_END">SEQUENCE_FORCE_RIGHT_END (int; default -1000000)</a></h3>
 <p>Forces the 3' end of the right primer to be at the indicated
-position. Primers are also picked if they violate certain
-constraints. The default value indicates that the end of the right primer
-can be anywhere.</p>
+position. The position must be inside
+<a href="#SEQUENCE_INCLUDED_REGION">SEQUENCE_INCLUDED_REGION</a>. Primers that violate constraints
+are only picked with <a href="#PRIMER_PICK_ANYWAY">PRIMER_PICK_ANYWAY</a>=1. If
+<a href="#SEQUENCE_FORCE_RIGHT_START">SEQUENCE_FORCE_RIGHT_START</a> is also set, the two positions
+define the primer; it must have at least 6 and at most 36 bases,
+otherwise the record ends with <a href="#PRIMER_ERROR">PRIMER_ERROR</a> (with an
+overhang see also the length limit at
+<a href="#SEQUENCE_OVERHANG_LEFT">SEQUENCE_OVERHANG_LEFT</a>). A length outside of
+<a href="#PRIMER_MIN_SIZE">PRIMER_MIN_SIZE</a> to <a href="#PRIMER_MAX_SIZE">PRIMER_MAX_SIZE</a> counts as a
+violated constraint. The default value indicates that the end of
+the right primer can be anywhere.</p>
 <h2><a id="globalTags">17. "GLOBAL" INPUT TAGS</a></h2>
 <p>"Global" input tags start with PRIMER_... and describe the
 general parameters that Primer3 should use in its searches.
@@ -1369,12 +1428,18 @@ records until or unless they are explicitly reset. Errors
 in "Global" input tags are fatal because they invalidate
 the basic conditions under which primers are being picked.<br>
 <br>
-Because the laboratory detection step using internal oligos is
-independent of the PCR amplification procedure, internal oligo
-tags have defaults that are independent of the parameters that
-govern the selection of PCR primers. For example, the melting
-temperature of an oligo used for hybridization might be
-considerably lower than that used as a PCR primer.
+Internal oligos (hybridization probes) have their own tags
+(PRIMER_INTERNAL_...), so that they can be designed for conditions
+that differ from those of the PCR primers. By default they are
+treated as part of the same reaction as the primers: the salt, dNTP
+and DNA concentrations have the same defaults as for the primers, and
+the default melting temperature window lies above the one of the
+primers (see <a href="#PRIMER_INTERNAL_OPT_TM">PRIMER_INTERNAL_OPT_TM</a>). With
+--default_version=1 the old defaults are used: primers and internal
+oligos both without divalent cations and dNTPs and with the same
+melting temperature window. If internal oligos are picked together
+with primers, Primer3 prints a warning if the salt, DMSO or formamide
+settings of the internal oligos differ from those of the primers.
 <br></p>
 <table class="p3p_tab_help_table" style="text-align: left; width: 800px; border: 1px;">
 	  <tr>
@@ -1703,6 +1768,17 @@ Legal values are:<br>
    provided in <a href="#SEQUENCE_PRIMER">SEQUENCE_PRIMER</a>, <a href="#SEQUENCE_INTERNAL_OLIGO">SEQUENCE_INTERNAL_OLIGO</a> and
    <a href="#SEQUENCE_PRIMER_REVCOMP">SEQUENCE_PRIMER_REVCOMP</a>. It is the only task that does not
    require a sequence. However, if <a href="#SEQUENCE_TEMPLATE">SEQUENCE_TEMPLATE</a> is provided, it is used.
+   A primer that violates a constraint for single oligos (for example
+   <a href="#PRIMER_MAX_TM">PRIMER_MAX_TM</a> or <a href="#PRIMER_MAX_SELF_ANY_TH">PRIMER_MAX_SELF_ANY_TH</a>) is not
+   returned, and no pair is returned; <a href="#PRIMER_LEFT_EXPLAIN">PRIMER_LEFT_EXPLAIN</a>
+   counts the reason. Set <a href="#PRIMER_PICK_ANYWAY">PRIMER_PICK_ANYWAY</a>=1 to get such a
+   primer with all its values and the violated constraints in
+   <a href="#PRIMER_LEFT_4_PROBLEMS">PRIMER_LEFT_4_PROBLEMS</a>. Constraints for the pair (product
+   size, target, <a href="#PRIMER_PAIR_MAX_COMPL_ANY_TH">PRIMER_PAIR_MAX_COMPL_ANY_TH</a> and so on) do
+   not prevent the output of the given pair;
+   <a href="#PRIMER_PAIR_EXPLAIN">PRIMER_PAIR_EXPLAIN</a> counts them. Only if the two primers
+   cannot form a product, because the left primer lies to the right of
+   the right primer, nothing is returned.
    <br>
 <br>
    <a class="p3_prop"><i>pick_primer_list</i></a><br>
@@ -1721,7 +1797,9 @@ Legal values are:<br>
 <br>
    Pick primers suited to sequence a region. <a href="#SEQUENCE_TARGET">SEQUENCE_TARGET</a> can be
    used to indicate several targets. The position of each primer is
-   calculated for optimal sequencing results.<br>
+   calculated for optimal sequencing results.
+   <a href="#SEQUENCE_INCLUDED_REGION">SEQUENCE_INCLUDED_REGION</a> cannot be used with this task; a
+   record that sets it ends with <a href="#PRIMER_ERROR">PRIMER_ERROR</a>.<br>
 <br>
    <a class="p3_prop"><i>pick_cloning_primers</i></a><br>
 <br>
@@ -1866,7 +1944,8 @@ The match sequence must be 5 nucletides long and can contain the following lette
     V   Not T (A or G or C)
 </pre>
 <p>Any primer which will not match the entire match sequence at the 5' end will
-be discarded and not evaluated. Setting strict requirements here will result
+be discarded and not evaluated. An unknown base (N) in the primer matches
+every letter of the match sequence. Setting strict requirements here will result
 in low quality primers due to the high numbers of primers discarded at this
 step.<br>
 <br>
@@ -1926,7 +2005,8 @@ The match sequence must be 5 nucletides long and can contain the following lette
     V   Not T (A or G or C)
 </pre>
 <p>Any primer which will not match the entire match sequence at the 3' end will
-be discarded and not evaluated. Setting strict requirements here will result
+be discarded and not evaluated. An unknown base (N) in the primer matches
+every letter of the match sequence. Setting strict requirements here will result
 in low quality primers due to the high numbers of primers discarded at this
 step.<br>
 <br>
@@ -1978,12 +2058,13 @@ PRIMER_PRODUCT_SIZE_RANGE or
 <a href="#PRIMER_PRODUCT_OPT_SIZE">PRIMER_PRODUCT_OPT_SIZE</a>.</p>
 <h3><a id="PRIMER_PRODUCT_OPT_SIZE">PRIMER_PRODUCT_OPT_SIZE (int; default not set)</a></h3>
 <p>The optimum size for the PCR product.  By default there is
-no optimum product size; the value 0 has no special meaning.
-This parameter influences primer pair
-selection only if <a href="#PRIMER_PAIR_WT_PRODUCT_SIZE_GT">PRIMER_PAIR_WT_PRODUCT_SIZE_GT</a> or
-<a href="#PRIMER_PAIR_WT_PRODUCT_SIZE_LT">PRIMER_PAIR_WT_PRODUCT_SIZE_LT</a> is non-0.
-It must be set if one of these weights is non-0; otherwise Primer3
-stops with an error.<br>
+no optimum product size. A value of 0 or below also means that there
+is no optimum product size. This parameter influences primer pair
+selection only if it is greater than 0 and
+<a href="#PRIMER_PAIR_WT_PRODUCT_SIZE_GT">PRIMER_PAIR_WT_PRODUCT_SIZE_GT</a> or
+<a href="#PRIMER_PAIR_WT_PRODUCT_SIZE_LT">PRIMER_PAIR_WT_PRODUCT_SIZE_LT</a> is non-0. With a value of 0
+or below these weights are not used. The tag must be given if one of
+these weights is non-0; otherwise Primer3 stops with an error.<br>
 Using an optimum product size will likely increase calculation time, so set this only if
 a product size near a specific value is truly important.<br>
 <br>
@@ -1998,8 +2079,9 @@ PRIMER_PRODUCT_OPT_SIZE.</p>
 <h3><a id="PRIMER_PAIR_WT_PRODUCT_SIZE_GT">PRIMER_PAIR_WT_PRODUCT_SIZE_GT (float; default 0.0)</a></h3>
 <p>Penalty weight for products longer than <a href="#PRIMER_PRODUCT_OPT_SIZE">PRIMER_PRODUCT_OPT_SIZE</a>.</p>
 <h3><a id="PRIMER_MIN_SIZE">PRIMER_MIN_SIZE (int; default 18)</a></h3>
-<p>Minimum acceptable length of a primer.  Must be greater than 0
-and less than or equal to <a href="#PRIMER_MAX_SIZE">PRIMER_MAX_SIZE</a>.</p>
+<p>Minimum acceptable length of a primer.  Must be at least 6
+and less than or equal to <a href="#PRIMER_MAX_SIZE">PRIMER_MAX_SIZE</a>; a smaller value
+is a fatal error.</p>
 <h3><a id="PRIMER_INTERNAL_MIN_SIZE">PRIMER_INTERNAL_MIN_SIZE (int; default 18)</a></h3>
 <p>Equivalent parameter of <a href="#PRIMER_MIN_SIZE">PRIMER_MIN_SIZE</a> for the internal oligo.</p>
 <h3><a id="PRIMER_OPT_SIZE">PRIMER_OPT_SIZE (int; default 20)</a></h3>
@@ -2068,8 +2150,19 @@ Checks that depend on the direction of the oligo use the oligo as it
 is printed: <a href="#PRIMER_INTERNAL_MUST_MATCH_FIVE_PRIME">PRIMER_INTERNAL_MUST_MATCH_FIVE_PRIME</a>,
 <a href="#PRIMER_INTERNAL_MUST_MATCH_THREE_PRIME">PRIMER_INTERNAL_MUST_MATCH_THREE_PRIME</a>, the 3' end in
 <a href="#PRIMER_LOWERCASE_MASKING">PRIMER_LOWERCASE_MASKING</a>,
-<a href="#PRIMER_INTERNAL_MAX_SELF_END">PRIMER_INTERNAL_MAX_SELF_END</a> and
-<a href="#PRIMER_INTERNAL_MAX_HAIRPIN_TH">PRIMER_INTERNAL_MAX_HAIRPIN_TH</a>.
+<a href="#PRIMER_INTERNAL_MAX_SELF_END">PRIMER_INTERNAL_MAX_SELF_END</a> and, with the thermodynamic
+approach, <a href="#PRIMER_INTERNAL_MAX_SELF_ANY_TH">PRIMER_INTERNAL_MAX_SELF_ANY_TH</a>,
+<a href="#PRIMER_INTERNAL_MAX_SELF_END_TH">PRIMER_INTERNAL_MAX_SELF_END_TH</a> and
+<a href="#PRIMER_INTERNAL_MAX_HAIRPIN_TH">PRIMER_INTERNAL_MAX_HAIRPIN_TH</a>. The self dimer and the
+hairpin of an oligo and of its reverse complement differ in
+stability, so these values belong to the printed oligo.
+The overlap of a junction
+(<a href="#SEQUENCE_INTERNAL_OVERLAP_JUNCTION_LIST">SEQUENCE_INTERNAL_OVERLAP_JUNCTION_LIST</a>) is always checked
+in template direction: for an oligo that is printed as reverse
+complement, <a href="#PRIMER_INTERNAL_MIN_5_PRIME_OVERLAP_OF_JUNCTION">PRIMER_INTERNAL_MIN_5_PRIME_OVERLAP_OF_JUNCTION</a>
+applies to the left end on the template, which is the 3' end of the
+printed oligo, and <a href="#PRIMER_INTERNAL_MIN_3_PRIME_OVERLAP_OF_JUNCTION">PRIMER_INTERNAL_MIN_3_PRIME_OVERLAP_OF_JUNCTION</a>
+to the right end.
 An oligo given in <a href="#SEQUENCE_INTERNAL_OLIGO">SEQUENCE_INTERNAL_OLIGO</a> is not reversed
 by this rule; it is reported as it was given.</p>
 <h3><a id="PRIMER_INTERNAL_NO_5_PRIME_G">PRIMER_INTERNAL_NO_5_PRIME_G (boolean; default 0)</a></h3>
@@ -2489,6 +2582,16 @@ The hairpin above is printed by Primer3 as:</p>
 <pre>
 PRIMER_RIGHT_0_HAIRPIN_STRUCT=Tm: 38.3&amp;deg;C  dG: -93 cal/mol  dH: -22500 cal/mol  dS: -72 cal/mol*K\n5' CGCAAAGCACGCTU+2510\n            ||  U+2502\n        3' AGCCCU+2518\n
 </pre>
+<p>If the stem of a hairpin has a bulge or an asymmetric internal
+loop, the side with fewer unpaired bases is filled with -, as in the
+drawings of dimers, so that paired bases stand one above the other.
+For example (after the replacements):</p>
+<pre>
+Tm: 46.2&deg;C  dG: -1259 cal/mol  dH: -43900 cal/mol  dS: -137 cal/mol*K
+5' TGGGCCATTCGAT&#x2510;
+   ||||    |||  &#x2502;
+3' ACCC----AGCCC&#x2518;
+</pre>
 <h3><a id="PRIMER_THERMODYNAMIC_PARAMETERS_PATH">PRIMER_THERMODYNAMIC_PARAMETERS_PATH (string; default empty)</a></h3>
 <p>This tag specifies the path to a directory that contains all the
 parameter files used by the thermodynamic approach (the *.ds and *.dh
@@ -2753,7 +2856,8 @@ or
                3' AGCGCTCCGGGTATCGGA 5'
 </pre>
 <p>The scoring system is as for the Maximum Complementarity
-argument. In the examples above the scores are 7.00 and 6.00
+argument. In the examples above the scores are 7.00
+(8bp bind 8x +1.0, 1bp not binding  1x -1.0 = 7.0) and 6.00
 respectively. Scores are non-negative, and a score of 0.00
 indicates that there is no reasonable 3'-anchored global
 alignment between two oligos.  In order to estimate 3'-anchored
@@ -2861,7 +2965,8 @@ last five 3' bases of a left or right primer.</p>
 <h3><a id="PRIMER_MAX_POLY_X">PRIMER_MAX_POLY_X (int; default 5)</a></h3>
 <p>The maximum allowable length of a mononucleotide repeat,
 for example AAAAAA, 'GGGNNN' violates MAX_POLY_X=5. It is based on
-the worst possible case (all 3 Ns could be Gs).</p>
+the worst possible case (all 3 Ns could be Gs). With a value below 1
+the check is switched off.</p>
 <h3><a id="PRIMER_INTERNAL_MAX_POLY_X">PRIMER_INTERNAL_MAX_POLY_X (int; default 5)</a></h3>
 <p>Equivalent parameter of <a href="#PRIMER_MAX_POLY_X">PRIMER_MAX_POLY_X</a> for the internal oligo.</p>
 <h3><a id="PRIMER_MIN_LEFT_THREE_PRIME_DISTANCE">PRIMER_MIN_LEFT_THREE_PRIME_DISTANCE (int; default -1)</a></h3>
@@ -2894,7 +2999,12 @@ NOT(3' end of left primer closer than <i>n</i> to the 3' end of a previously
 used left primer)<br></p>
 <h3><a id="PRIMER_INTERNAL_MIN_THREE_PRIME_DISTANCE">PRIMER_INTERNAL_MIN_THREE_PRIME_DISTANCE (int; default -1)</a></h3>
 <p>Analogous to <a href="#PRIMER_MIN_LEFT_THREE_PRIME_DISTANCE">PRIMER_MIN_LEFT_THREE_PRIME_DISTANCE</a>,
-but for internal primer / probe.<br></p>
+but for the internal oligo / probe. The value is only used in records
+with a <a href="#SEQUENCE_INTERNAL_OVERLAP_JUNCTION_LIST">SEQUENCE_INTERNAL_OVERLAP_JUNCTION_LIST</a>; without a
+junction list the same internal oligo can be part of several returned
+triples. The distance is measured between the rightmost bases of the
+internal oligos on the template, also for oligos that are printed as
+reverse complement (see <a href="#PRIMER_INTERNAL_REV_COMP_G_RICH">PRIMER_INTERNAL_REV_COMP_G_RICH</a>).<br></p>
 <h3><a id="PRIMER_MIN_RIGHT_THREE_PRIME_DISTANCE">PRIMER_MIN_RIGHT_THREE_PRIME_DISTANCE (int; default -1)</a></h3>
 <p>Analogous to <a href="#PRIMER_MIN_LEFT_THREE_PRIME_DISTANCE">PRIMER_MIN_LEFT_THREE_PRIME_DISTANCE</a>,
 but for right primers.<br></p>
@@ -2927,15 +3037,25 @@ in the same input record.</p>
 <h3><a id="PRIMER_PICK_ANYWAY">PRIMER_PICK_ANYWAY (boolean; default 0)</a></h3>
 <p>If true use primer provided in <a href="#SEQUENCE_PRIMER">SEQUENCE_PRIMER</a>, <a href="#SEQUENCE_PRIMER_REVCOMP">SEQUENCE_PRIMER_REVCOMP</a>,
 or <a href="#SEQUENCE_INTERNAL_OLIGO">SEQUENCE_INTERNAL_OLIGO</a> even if it violates specific
-constraints.</p>
-<h3><a id="PRIMER_LOWERCASE_MASKING">PRIMER_LOWERCASE_MASKING (int; default 0)</a></h3>
+constraints; the violated constraints are listed in
+<a href="#PRIMER_LEFT_4_PROBLEMS">PRIMER_LEFT_4_PROBLEMS</a>, <a href="#PRIMER_RIGHT_4_PROBLEMS">PRIMER_RIGHT_4_PROBLEMS</a> and
+<a href="#PRIMER_INTERNAL_4_PROBLEMS">PRIMER_INTERNAL_4_PROBLEMS</a>. If false, a provided primer that
+violates a constraint is not used, also with
+<a href="#PRIMER_TASK">PRIMER_TASK</a>=check_primers.</p>
+<h3><a id="PRIMER_LOWERCASE_MASKING">PRIMER_LOWERCASE_MASKING (boolean; default 0)</a></h3>
 <p>This option allows for intelligent design of primers in sequence in
 which masked regions (for example repeat-masked regions) are
 lower-cased.  (New in v. 1.1.0, added by Maido Remm and Triinu
 Koressaar)<br>
 <br>
-A value of 1 directs Primer3 to reject primers overlapping
-lowercase a base exactly at the 3' end.<br>
+A value of 1 directs Primer3 to reject primers and internal oligos
+overlapping a lowercase base (a, c, g or t) exactly at the 3' end. For
+an internal oligo that is printed as reverse complement
+(<a href="#PRIMER_INTERNAL_REV_COMP_G_RICH">PRIMER_INTERNAL_REV_COMP_G_RICH</a>) the 3' end is its leftmost
+base on the template. Rejected oligos are counted as "lowercase masking
+of 3' end" in <a href="#PRIMER_LEFT_EXPLAIN">PRIMER_LEFT_EXPLAIN</a>,
+<a href="#PRIMER_RIGHT_EXPLAIN">PRIMER_RIGHT_EXPLAIN</a> and
+<a href="#PRIMER_INTERNAL_EXPLAIN">PRIMER_INTERNAL_EXPLAIN</a>.<br>
 <br>
 This property relies on the assumption that masked features
 (e.g. repeats) can partly overlap primer, but they cannot overlap
@@ -2985,13 +3105,16 @@ that used in GenBank and to which many users are accustomed) set
 this parameter to 1.  For input and output using 0-based indexing
 set this parameter to 0.  (This parameter also affects the
 indexes in the contents of the files produced when the primer
-file flag is set.)</p>
+file flag is set.) The value must be between -1000000 and 1073741823;
+other values are a fatal error. Large values are possible on purpose,
+for example to work with chromosome coordinates.</p>
 <h3><a id="PRIMER_MAX_TEMPLATE_MISPRIMING">PRIMER_MAX_TEMPLATE_MISPRIMING (decimal, 9999.99; default -100.00)</a></h3>
 <p>The maximum allowed similarity to ectopic sites in the
 template.  A negative value means do not check.  The scoring
 system is the same as used for <a href="#PRIMER_MAX_LIBRARY_MISPRIMING">PRIMER_MAX_LIBRARY_MISPRIMING</a>, except
 that an ambiguity code in the template is never treated as a
-consensus (see <a href="#PRIMER_LIB_AMBIGUITY_CODES_CONSENSUS">PRIMER_LIB_AMBIGUITY_CODES_CONSENSUS</a>).</p>
+consensus (see <a href="#PRIMER_LIB_AMBIGUITY_CODES_CONSENSUS">PRIMER_LIB_AMBIGUITY_CODES_CONSENSUS</a>): it is
+scored like an N.</p>
 <h3><a id="PRIMER_MAX_TEMPLATE_MISPRIMING_TH">PRIMER_MAX_TEMPLATE_MISPRIMING_TH (decimal, 9999.99; default -100.00)</a></h3>
 <p>Similar to <a href="#PRIMER_MAX_TEMPLATE_MISPRIMING">PRIMER_MAX_TEMPLATE_MISPRIMING</a> but
 assesses alternative binding sites in the template using thermodynamic models
@@ -3096,7 +3219,8 @@ in this library rather than priming from them.</p>
 <h3><a id="PRIMER_LIB_AMBIGUITY_CODES_CONSENSUS">PRIMER_LIB_AMBIGUITY_CODES_CONSENSUS (boolean; default 0)</a></h3>
 <p>If set to 1, treat ambiguity codes as if they were consensus
 codes when matching oligos to mispriming or mishyb
-libraries. For example, if this flag is set, then a C in an
+libraries. If set to 0, every ambiguity code in a library sequence is
+scored like an N, that is with -0.25 against any base. For example, if this flag is set, then a C in an
 oligo will be scored as a perfect match to an S in a library
 sequence, as will a G in the oligo. More importantly,
 though, any base in an oligo will be scored as a perfect
@@ -3130,22 +3254,34 @@ in <a href="#PRIMER_MISPRIMING_LIBRARY">PRIMER_MISPRIMING_LIBRARY</a>.</p>
 <h3><a id="PRIMER_MASK_TEMPLATE">PRIMER_MASK_TEMPLATE (boolean; default 0)</a></h3>
 <p>This feature helps to prevent designing primers to template
 regions that are repetitive. Primers with more binding
-sites tend to have higher failure rates. The masking is
+sites tend to have higher failure rates. Primers with a masked base at
+the 3' end are rejected and counted as "lowercase masking of 3' end" in
+<a href="#PRIMER_LEFT_EXPLAIN">PRIMER_LEFT_EXPLAIN</a> and <a href="#PRIMER_RIGHT_EXPLAIN">PRIMER_RIGHT_EXPLAIN</a>.
+Internal oligos are not masked. Lowercase letters in the template are
+not treated as masked; set <a href="#PRIMER_LOWERCASE_MASKING">PRIMER_LOWERCASE_MASKING</a>=1 in
+addition to reject oligos with a lowercase base at the 3' end. The masking is
 based on statistical model, which calculates the
 probability of failure P<sub>f</sub> as follows:</p>
 <pre>P<sub>f</sub>= e<sup>m</sup> / (1 + e<sup>m</sup>),</pre>
-<p>where m = 0.1772 * K11 + 0.239 * K16 - 4.336 <br>
-and K11 and K16 are frequencies of 11-mers and 16-mers
-in given genome. The frequencies are stored in
+<p>where m = 0.1772 * ln(K11) + 0.239 * ln(K16) - 4.336 <br>
+and K11 and K16 are the frequencies of the 11-mer and the 16-mer at
+the 3' end of the primer in the given genome. A k-mer and its reverse
+complement are counted together; a k-mer that is not in the list
+counts as 1. The frequencies are stored in
 species-specific k-mer list files. Users can build their
 own k-mer lists for species of interest. GenomeTester4
 software for making properly formatted k-mer lists can be
 downloaded from GitHub:
 <a href="https://github.com/bioinfo-ut/GenomeTester4">https://github.com/bioinfo-ut/GenomeTester4</a>.</p>
 <h3><a id="PRIMER_MASK_FAILURE_RATE">PRIMER_MASK_FAILURE_RATE (float; default 0.1)</a></h3>
-<p>Cutoff value of accepted failure rate for masking
-algorithm. Higher value gives lower stringency, meaning
-that fewer nucleotides in target sequence is masked.</p>
+<p>Cutoff value of the accepted failure rate for the masking
+algorithm. A higher value gives lower stringency, meaning that fewer
+nucleotides in the target sequence are masked. The value must be
+greater than 0 and at most 1. Positions whose 11-mer and 16-mer both
+count as 1 (not in the k-mer lists, or listed with the frequency 1)
+are never masked. With the default model the lowest failure rate of
+all other positions is 0.0146, so all values below 0.0146 give the
+same mask.</p>
 <h3><a id="PRIMER_WT_MASK_FAILURE_RATE">PRIMER_WT_MASK_FAILURE_RATE (float; default 0.0)</a></h3>
 <p>Penalty weight for the primer failure rate.</p>
 <h3><a id="PRIMER_MASK_5P_DIRECTION">PRIMER_MASK_5P_DIRECTION (int; default 1)</a></h3>
@@ -3156,13 +3292,18 @@ Larger values are rejected: values above 32 when the tag is read,
 values above the longest k-mer length with a PRIMER_ERROR for each
 record that uses template masking.</p>
 <h3><a id="PRIMER_MASK_3P_DIRECTION">PRIMER_MASK_3P_DIRECTION (int; default 0)</a></h3>
-<p>The number of nucleotides masking algorithm should mask
-from 3' direction.</p>
+<p>The number of nucleotides the masking algorithm should mask in
+3' direction. The value must be between 0 and 4967.</p>
 <h3><a id="PRIMER_MASK_KMERLIST_PATH">PRIMER_MASK_KMERLIST_PATH (string; default ../kmer_lists/)</a></h3>
 <p>This tag specifies the path to the directory that
-contains k-mer list files for masking algorithm. Required
-for command-line execution. On web interface the species
-is selected from drop-down menu</p>
+contains the k-mer list files for the masking algorithm (see
+<a href="#PRIMER_MASK_TEMPLATE">PRIMER_MASK_TEMPLATE</a>). If the tag is not given,
+primer3_core looks for the directory ../kmer_lists/ (relative to the
+working directory) and then for /opt/kmer_lists/. If template masking
+is switched on and no directory is found, primer3_core stops with an
+error. The directory must contain the files &lt;prefix&gt;_11.list and
+&lt;prefix&gt;_16.list, see <a href="#PRIMER_MASK_KMERLIST_PREFIX">PRIMER_MASK_KMERLIST_PREFIX</a>. On
+the web interface the species is selected from a drop-down menu.</p>
 <h3><a id="PRIMER_MASK_KMERLIST_PREFIX">PRIMER_MASK_KMERLIST_PREFIX (string; default homo_sapiens)</a></h3>
 <p>This tag specifies the species whose k-mer lists are used for
 pre-masking.</p>
@@ -3208,8 +3349,12 @@ the penalties of the individual oligos).
 <p>Non-default values are valid only for sequences with 0 or 1
 target regions.  If the primer is part of a pair that spans a
 target and overlaps the target, then multiply this value times
-the number of nucleotide positions by which the primer overlaps
-the (unique) target to get the 'position penalty'.  The effect of
+the number of nucleotide positions from the edge of the (unique)
+target to the 3' end of the primer, counting both, to get the
+'position penalty'. For a primer that starts outside of the target
+this is the number of positions by which it overlaps the target; for
+a primer that lies completely inside a long target it is larger than
+the primer length.  The effect of
 this parameter is to allow Primer3 to include overlap with the
 target as a term in the objective function.</p>
 <h3><a id="PRIMER_OUTSIDE_PENALTY">PRIMER_OUTSIDE_PENALTY (float; default 0.0)</a></h3>
@@ -3760,6 +3905,19 @@ PRIMER_INTERNAL_EXPLAIN=considered 87, too many Ns 39, overlap excluded region 4
 </pre>
 <p>
 All the categories are exclusive, except the 'considered' category.
+There is one exception: with <a href="#PRIMER_PICK_ANYWAY">PRIMER_PICK_ANYWAY</a>=1, oligos at
+a forced position (<a href="#SEQUENCE_FORCE_LEFT_START">SEQUENCE_FORCE_LEFT_START</a>,
+<a href="#SEQUENCE_FORCE_LEFT_END">SEQUENCE_FORCE_LEFT_END</a>, <a href="#SEQUENCE_FORCE_RIGHT_START">SEQUENCE_FORCE_RIGHT_START</a>,
+<a href="#SEQUENCE_FORCE_RIGHT_END">SEQUENCE_FORCE_RIGHT_END</a>, and the tasks pick_cloning_primers
+and pick_discriminative_primers) are used even if they violate
+constraints. For them every violated constraint is counted, and the
+oligo is counted as ok as well, for example 'considered 3, too many
+Ns 3, low tm 3, ok 3'.
+If <a href="#PRIMER_INSIDE_PENALTY">PRIMER_INSIDE_PENALTY</a> or <a href="#PRIMER_OUTSIDE_PENALTY">PRIMER_OUTSIDE_PENALTY</a>
+is set to a non-default value, 'overlap target' also counts primers on
+the far side of the target (left primers whose 3' end is right of the
+target, right primers whose 3' end is left of it). Such primers cannot
+be part of a pair that spans the target; they need not overlap it.
 In some cases the ok count may be higher than the actual number
 of ok oligos. This is because a primer can be considered as part of
 pair before all of the primer's characteristics have been
@@ -3868,6 +4026,14 @@ more details.</p>
 <h3><a id="PRIMER_PAIR_4_PRODUCT_TM">PRIMER_PAIR_4_PRODUCT_TM=f</a></h3>
 <p>f is the melting temperature of the product, calculated with
 the formula given in the documentation of <a href="#PRIMER_PRODUCT_MAX_TM">PRIMER_PRODUCT_MAX_TM</a>.
+It is calculated for the template sequence from the 5' end of the
+binding part of the left primer to the 5' end of the binding part of
+the right primer. Overhangs (<a href="#SEQUENCE_OVERHANG_LEFT">SEQUENCE_OVERHANG_LEFT</a>,
+<a href="#SEQUENCE_OVERHANG_RIGHT">SEQUENCE_OVERHANG_RIGHT</a>) are not included, although
+<a href="#PRIMER_PAIR_4_PRODUCT_SIZE">PRIMER_PAIR_4_PRODUCT_SIZE</a> counts them. The same holds for
+<a href="#PRIMER_PAIR_4_PRODUCT_TM_OLIGO_TM_DIFF">PRIMER_PAIR_4_PRODUCT_TM_OLIGO_TM_DIFF</a>,
+<a href="#PRIMER_PAIR_4_T_OPT_A">PRIMER_PAIR_4_T_OPT_A</a>, <a href="#PRIMER_PRODUCT_MIN_TM">PRIMER_PRODUCT_MIN_TM</a> and
+<a href="#PRIMER_PRODUCT_MAX_TM">PRIMER_PRODUCT_MAX_TM</a>.
 This tag is always printed for a primer pair. It has one decimal
 place by default and four decimal places if a non-default value of
 <a href="#PRIMER_PRODUCT_MAX_TM">PRIMER_PRODUCT_MAX_TM</a> or
@@ -3945,7 +4111,12 @@ notes on the necessary reformating of the string.
 <h3><a id="PRIMER_INTERNAL_4_HAIRPIN_TH">PRIMER_INTERNAL_4_HAIRPIN_TH=f</a></h3>
 <h3><a id="PRIMER_RIGHT_4_HAIRPIN_TH">PRIMER_RIGHT_4_HAIRPIN_TH=f</a></h3>
 <p>The calculated value of melting temperature of hairpin
-structure of primer. For details see <a href="#PRIMER_MAX_HAIRPIN_TH">PRIMER_MAX_HAIRPIN_TH</a></p>
+structure of primer. It is the melting temperature of the most stable
+hairpin the primer can form under the given salt conditions, however
+low it is. Most primers therefore have a value above 0, often far
+below the reaction temperature. The value is 0.00 if the primer cannot
+form a hairpin or if the melting temperature is negative. For details
+see <a href="#PRIMER_MAX_HAIRPIN_TH">PRIMER_MAX_HAIRPIN_TH</a></p>
 <h3><a id="PRIMER_LEFT_4_HAIRPIN_STRUCT">PRIMER_LEFT_4_HAIRPIN_STRUCT=s</a></h3>
 <h3><a id="PRIMER_INTERNAL_4_HAIRPIN_STRUCT">PRIMER_INTERNAL_4_HAIRPIN_STRUCT=s</a></h3>
 <h3><a id="PRIMER_RIGHT_4_HAIRPIN_STRUCT">PRIMER_RIGHT_4_HAIRPIN_STRUCT=s</a></h3>
@@ -4131,13 +4302,18 @@ details):</p>
 dG = dH - T * dS
 K = e^[-dG / ( R * T )]
 K = e^[( dS / R ) - ( dH / ( R * T ) ) ]
-fract = ( 1 / ( 1 + sqrt( 1 / ( ( <a href="#PRIMER_DNA_CONC">PRIMER_DNA_CONC</a> / 4000000000.0 ) * K)))) * 100
+x = ( <a href="#PRIMER_DNA_CONC">PRIMER_DNA_CONC</a> / 4000000000.0 ) * K
+fract = ( 4 * x / ( 4 * x + 1 + sqrt( 8 * x + 1 ) ) ) * 100
 </pre>
-<p>T is the annealing temperature in Kelvin. If <a href="#PRIMER_DMSO_CONC">PRIMER_DMSO_CONC</a>
-or <a href="#PRIMER_FORMAMIDE_CONC">PRIMER_FORMAMIDE_CONC</a> is set, T is shifted by the same
-DMSO and formamide correction that lowers the melting temperature (in
-the opposite direction), so that 50% of the primers are bound at the
-melting temperature also in this case.</p>
+<p>T is the annealing temperature in Kelvin. With
+<a href="#PRIMER_SALT_CORRECTIONS">PRIMER_SALT_CORRECTIONS</a>=1, dS is the salt corrected value.
+With <a href="#PRIMER_SALT_CORRECTIONS">PRIMER_SALT_CORRECTIONS</a>=0, the salt correction is
+added to the melting temperature and dS is not corrected; T is then
+shifted by this salt correction in the opposite direction. If
+<a href="#PRIMER_DMSO_CONC">PRIMER_DMSO_CONC</a> or <a href="#PRIMER_FORMAMIDE_CONC">PRIMER_FORMAMIDE_CONC</a> is
+set, T is shifted in the same way by the DMSO and formamide
+correction that lowers the melting temperature. So 50% of the primers
+are bound at the melting temperature in all these cases.</p>
 <p>Unfortunately, the effect of dH on the fraction of bound primers is
 depending on the temperature, while the effect of dS is not.
 Therefore, primers which do have the same melting temperature and
@@ -4210,58 +4386,186 @@ melting temperature has to be switched off.</p>
 <a href="#PRIMER_ANNEALING_TEMP">PRIMER_ANNEALING_TEMP</a> can be calculated for the situation
 where the primer and template would be at equal concentration.<br>
 <br>
-The thermodynamic parameter dG of the primer are used to calculate
-the equilibrium constant:</p>
+The binding of the primer to the template is described by its
+enthalpy dH and its entropy dS. Primer3 calculates both from the
+sequence with the nearest-neighbor parameters selected by
+<a href="#PRIMER_TM_FORMULA">PRIMER_TM_FORMULA</a>, as for the melting temperature. Both are
+negative: binding releases heat, and the bound strands are less free
+to move. dH and dS are assumed not to depend on the temperature. From
+them follows the free energy of binding dG at the temperature T, and
+from dG the equilibrium constant K:</p>
 <pre>
-   R = 1.9872
+   R = 1.987
    T = (<a href="#PRIMER_ANNEALING_TEMP">PRIMER_ANNEALING_TEMP</a>) + 273.15
    dG = dH - T * dS
    K = e^[-dG / ( R * T )]
+</pre>
+<p>R is the gas constant in cal/(mol K), T is the temperature in Kelvin,
+dH is in cal/mol and dS in cal/(mol K). The equation for dG is the
+definition of the free energy. The equation for K is the relation
+dG = -R * T * ln K between free energy and equilibrium constant,
+solved for K. K is in l/mol.<br>
+<br>
+To calculate K directly from dH and dS, dG is inserted into the
+exponent. The minus sign is applied to both terms in the bracket, the
+fraction is split into two fractions, and T cancels in the second
+one:</p>
+<pre>
+   -dG / ( R * T ) = -( dH - T * dS ) / ( R * T )
+                   = ( -dH + T * dS ) / ( R * T )
+                   = -dH / ( R * T ) + ( T * dS ) / ( R * T )
+                   = ( dS / R ) - ( dH / ( R * T ) )
    K = e^[( dS / R ) - ( dH / ( R * T ) ) ]
 </pre>
 <p>The equilibrium constant for the reaction is based on the
-concentration of primer [A], template[B] and primer bound to template
-[AB]:</p>
+concentration of free primer [A], free template [B] and primer bound
+to template [AB]:</p>
 <pre>
    A + B <==> AB
    K = c[AB] / ( c[A] * c[B] )
 </pre>
-<p>c[AB] of this equation is the "empirically determined", the molar
-concentration of each annealing oligo over the course the PCR. It is
-provided in PRIMER_DNA_CONC.<br>
-c[A] is the molar concentration of oligos in the initial reaction
-mix.<br>
-c[B] is the molar concentration of template in the initial reaction
-mix.<br>
+<p>c[A] is the molar concentration of the primer that is not bound.<br>
+c[B] is the molar concentration of the template that is not bound.<br>
+c[AB] is the molar concentration of the primer bound to the template.<br>
+<br>
+These three concentrations are not known in advance, they are the
+result of the calculation. What is given is the amount of DNA: C is
+the molar concentration of primer and template together, bound or
+not. As for the melting temperature, the "empirically determined"
+concentration provided in <a href="#PRIMER_DNA_CONC">PRIMER_DNA_CONC</a> is used for C.<br>
 <br>
 The molar concentration of template in a PCR reaction is usually not
 known and low. The molar concentration of oligos is high. Therefore
 the fraction of primers bound is calculated for a situation, where
-primer and template are at an equal concentration. This simplifies
-the equation:</p>
+primer and template are at an equal concentration, C / 2 each. Every
+primer and every template is either free or bound, so for each of
+them the free and the bound concentration add up to C / 2:</p>
+<pre>
+   c[A] + c[AB] = C / 2
+   c[B] + c[AB] = C / 2
+</pre>
+<p>Both equations have the same right side and the same c[AB], so
+c[A] and c[B] are equal: there is as much free primer as free
+template. In the equation for K, c[B] can therefore be replaced by
+c[A]:</p>
 <pre>
    c[A] = c[B]
    K = c[AB] / ( c[A] * c[A] )
 </pre>
-<p>The faction of primers bound to a template can be calculated:</p>
+<p>The fraction of primers bound to a template is the bound primer
+divided by all primer, free and bound. By the first of the two
+equations above, all primer together is C / 2:</p>
 <pre>
    frac = c[AB] / ( c[A] + c[AB] )
-   c[A] = ( 1 / frac - 1 ) * c[AB]
-   K = c[AB] / ( c[A] * c[A] )
-   K = c[AB] / [ ( 1 / frac - 1 ) * c[AB] * ( 1 / frac - 1 ) * c[AB] ]
-   K = 1 / [ ( 1 / frac - 1 ) ^ 2 * c[AB] ]
-   ( 1 / frac - 1 ) ^ 2 = 1 / ( K * c[AB] )
-   1 / frac - 1 = sqrt[ 1 / ( K * c[AB] ) ]
-   frac = 1 / ( 1 + sqrt[ 1 / ( K * c[AB] ) ] )
+   frac = c[AB] / ( C / 2 )
 </pre>
-<p>As the fraction should be in percent and the PRIMER_DNA_CONC is in
-nanomolar, the final calculation is for symmetrical oligos:</p>
+<p>The aim is an equation in which frac is the only unknown. For this,
+both concentrations in the equation for K are written with frac.
+Solving the last line for c[AB] gives the bound primer, and the free
+primer is the rest of C / 2:</p>
 <pre>
-   fract = ( 1 / ( 1 + sqrt( 1 / ( ( PRIMER_DNA_CONC / 1000000000.0 ) * K)))) * 100
+   c[AB] = frac * C / 2
+   c[A] = C / 2 - c[AB] = ( 1 - frac ) * C / 2
 </pre>
-<p>and for unsymmetrical oligos:</p>
+<p>Both are inserted into the equation for K:</p>
 <pre>
-   fract = ( 1 / ( 1 + sqrt( 1 / ( ( PRIMER_DNA_CONC / 4000000000.0 ) * K)))) * 100
+   K = c[AB] / ( c[A] * c[A] )                                                        | insert c[AB] and c[A]
+   K = ( frac * C / 2 )   / [   ( 1 - frac ) * C / 2   *   ( 1 - frac ) * C / 2   ]   | multiply out the denominator
+   K = ( frac * C / 2 )   / [   ( 1 - frac ) ^ 2   *   (C ^ 2) / 4   ]                | numerator and denominator * 4
+   K = ( 2 * frac * C )   / [   ( 1 - frac ) ^ 2   *   C ^ 2   ]                      | cancel C
+   K = ( 2 * frac)        / [   ( 1 - frac ) ^ 2   *   C ]                            | * ( 1 - frac ) ^ 2 / K
+   ( 1 - frac ) ^ 2 = 2 * frac / ( K * C )
+</pre>
+<p>K and C only appear as the product K * C. To keep the next steps
+short, x = K * C / 4 is used, so K * C = 4 * x:</p>
+<pre>
+   ( 1 - frac ) ^ 2 = 2 * frac / ( 4 * x )                    | cancel 2
+   ( 1 - frac ) ^ 2 = frac / ( 2 * x )                        | * 2 * x
+   2 * x * ( 1 - frac ) ^ 2 = frac                            | ( 1 - frac ) ^ 2 = 1 - 2 * frac + frac ^ 2
+   2 * x * ( 1 - 2 * frac + frac ^ 2 ) = frac                 | - frac
+   2 * x * ( 1 - 2 * frac + frac ^ 2 ) - frac = 0             | multiply out
+   2 * x  -  4 * x * frac  +  2 * x * frac ^ 2  -  frac = 0   | sort by powers of frac
+   2 * x * frac ^ 2 - ( 4 * x + 1 ) * frac + 2 * x = 0
+</pre>
+<p>The formula for the solutions of a quadratic equation has the term
+( 4 * x + 1 ) ^ 2 - 4 * 2 * x * 2 * x = 8 * x + 1 under the square
+root. This gives two solutions:</p>
+<pre>
+   frac = [ 4 * x + 1 + sqrt( 8 * x + 1 ) ] / ( 4 * x )
+   frac = [ 4 * x + 1 - sqrt( 8 * x + 1 ) ] / ( 4 * x )
+</pre>
+<p>The first solution is always larger than 1 and cannot be a fraction.
+The second one is between 0 and 1, because sqrt( 8 * x + 1 ) is
+larger than 1 and smaller than 4 * x + 1. It is the fraction bound.<br>
+<br>
+For very small x, 4 * x + 1 and sqrt( 8 * x + 1 ) are almost equal,
+and the difference of two almost equal numbers loses precision in a
+computer. The calculation therefore uses a form without this
+difference, with m = 4 * x + 1 + sqrt( 8 * x + 1 ):</p>
+<pre>
+   frac = [ 4 * x + 1 - sqrt( 8 * x + 1 ) ] / ( 4 * x )           | numerator and denominator * m
+   frac = [ 4 * x + 1 - sqrt( 8 * x + 1 ) ] * m / ( 4 * x * m )   | ( a - b ) * ( a + b ) = a ^ 2 - b ^ 2
+   frac = [ ( 4 * x + 1 ) ^ 2 - ( 8 * x + 1 ) ] / ( 4 * x * m )   | multiply out the numerator
+   frac = 16 * x ^ 2 / ( 4 * x * m )                              | cancel 4 * x
+   frac = 4 * x / m                                               | insert m
+   frac = 4 * x / [ 4 * x + 1 + sqrt( 8 * x + 1 ) ]
+</pre>
+<p>At the melting temperature half of the primers are bound. With
+frac = 0.5 the equation ( 1 - frac ) ^ 2 = frac / ( 2 * x ) becomes
+0.25 = 0.25 / x, so x = 1 and K = 4 / C. Inserting K from above,
+taking the logarithm and solving for T gives the formula for the
+melting temperature at the beginning of this chapter:</p>
+<pre>
+   e^[( dS / R ) - ( dH / ( R * T ) ) ] = 4 / C
+   ( dS / R ) - ( dH / ( R * T ) ) = ln ( 4 / C ) = - ln ( C / 4 )
+   dH / T = dS + R * ln ( C / 4 )
+   Tm = dH / ( dS + R * ln ( C / 4 ) )
+</pre>
+<p>So 50% of the primers are bound at the melting temperature. Below
+it K is larger, because dH is negative, and more primers are bound;
+above it fewer.<br>
+<br>
+As the fraction should be in percent and the PRIMER_DNA_CONC is in
+nanomolar (C = PRIMER_DNA_CONC / 1000000000.0 in mol/l and
+x = K * C / 4), the final calculation is for unsymmetrical oligos:</p>
+<pre>
+   x = ( PRIMER_DNA_CONC / 4000000000.0 ) * K
+   fract = ( 4 * x / ( 4 * x + 1 + sqrt( 8 * x + 1 ) ) ) * 100
+</pre>
+<p>Symmetrical oligos are self-complementary: the oligo is identical to
+its reverse complement, so two copies of the same oligo form the
+duplex [AA]. Such oligos are irrelevant for PCR, as they form
+catastrophic secondary structures. The calculation is shown here for
+completeness. There is only one kind of strand, C is its molar
+concentration, and every duplex contains two strands:</p>
+<pre>
+   A + A <==> AA
+   K = c[AA] / ( c[A] * c[A] )
+   c[A] + 2 * c[AA] = C
+</pre>
+<p>The fraction bound is the share of the strands that are in a duplex.
+As above, it is solved for c[AA], and the free strands are the rest
+of C:</p>
+<pre>
+   frac = 2 * c[AA] / C
+   c[AA] = frac * C / 2
+   c[A] = C - 2 * c[AA] = ( 1 - frac ) * C
+</pre>
+<p>Inserted into the equation for K, the denominator is
+( 1 - frac ) ^ 2 * C ^ 2, and one factor C cancels against the
+numerator. Then the equation is solved for ( 1 - frac ) ^ 2 as
+above:</p>
+<pre>
+   K = ( frac * C / 2 ) / [ ( 1 - frac ) * C * ( 1 - frac ) * C ]
+   K = frac / [ 2 * ( 1 - frac ) ^ 2 * C ]
+   ( 1 - frac ) ^ 2 = frac / ( 2 * K * C )
+</pre>
+<p>This is the equation ( 1 - frac ) ^ 2 = frac / ( 2 * x ) from above,
+only with x = K * C instead of x = K * C / 4. It has the same
+solution, so the final calculation for symmetrical oligos is:</p>
+<pre>
+   x = ( PRIMER_DNA_CONC / 1000000000.0 ) * K
+   fract = ( 4 * x / ( 4 * x + 1 + sqrt( 8 * x + 1 ) ) ) * 100
 </pre>
 <p>with</p>
 <pre>

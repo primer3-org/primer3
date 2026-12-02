@@ -156,6 +156,16 @@ static const int SantaLucia_2004_dS[5][5] =  {
 /* dG *-0.001 cal/mol */
 /* unmodified to SantaLucia_1998_dG */
 
+/* Return the fraction bound in percent for x = K * C / 4, or K * C
+   for a symmetrical oligo, in the form with z = 1 / x from "GENERAL
+   THOUGHTS ON PRIMER BINDING" in the manual. */
+static double
+fraction_bound(double x)
+{
+  double z = 1.0 / x;
+  return 4.0 / (4.0 + z + sqrt(z) * sqrt(z + 8.0)) * 100.0;
+}
+
 /* Calculate the melting temperature of oligo s.  See
    oligotm.h for documentation of arguments.
 */
@@ -340,7 +350,7 @@ oligotm(const  char *s,
     if (annealing_temp > 0.0) {
       ddG = delta_H - (annealing_temp - correction - t_shift + t_kelvin) * delta_S;
       ka = exp(-ddG / (1.987 * (annealing_temp - correction - t_shift + t_kelvin)));
-      ret.bound = (1 / (1 + sqrt(1/((DNA_nM/4000000000.0) * ka)))) * 100;
+      ret.bound = fraction_bound((DNA_nM/4000000000.0) * ka);
     }
   } else if (salt_corrections == santalucia) {
     K_mM = K_mM + divalent_to_monovalent(divalent_conc, dntp_conc);
@@ -353,7 +363,7 @@ oligotm(const  char *s,
       if (annealing_temp > 0.0) {
         ddG = delta_H - (annealing_temp - t_shift + t_kelvin) * delta_S;
         ka = exp(-ddG / (1.987 * (annealing_temp - t_shift + t_kelvin)));
-        ret.bound = (1 / (1 + sqrt(1/((DNA_nM/1000000000.0) * ka)))) * 100;
+        ret.bound = fraction_bound((DNA_nM/1000000000.0) * ka);
       }
     } else {
       /* Equation B */
@@ -363,7 +373,7 @@ oligotm(const  char *s,
       if (annealing_temp > 0.0) {
         ddG = delta_H - (annealing_temp - t_shift + t_kelvin) * delta_S;
         ka = exp(-ddG / (1.987 * (annealing_temp - t_shift + t_kelvin)));
-        ret.bound = (1 / (1 + sqrt(1/((DNA_nM/4000000000.0) * ka)))) * 100;
+        ret.bound = fraction_bound((DNA_nM/4000000000.0) * ka);
       }
     }
   } else if (salt_corrections == owczarzy) {

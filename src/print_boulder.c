@@ -300,7 +300,7 @@ print_boulder(int io_version,
     if (go_int == 1)
       printf("PRIMER_%s%s_TM=%.3f\n", int_oligo, suffix, intl->temp);
 
-    /* Print fraction bound at melting temperature */
+    /* Print fraction bound at the annealing temperature */
     if ((pa->annealing_temp > 0.0) && (pa->salt_corrections != 2)) {
       if ((go_fwd == 1) && (fwd->bound > 0.0))
         printf("PRIMER_LEFT%s_BOUND=%.3f\n", suffix, fwd->bound);

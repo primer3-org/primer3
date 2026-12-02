@@ -4,7 +4,7 @@ This document explains how Primer3 works: what the program computes, how the sou
 
 It describes the principle, not every special rule. The reference for the individual input and output tags is the manual (`src/primer3_manual.htm`); rules and pitfalls for changing the code are in `CLAUDE.md` in the root directory.
 
-As of commit `fa5d8cd` (November 2026). All numbers in the examples come from runs of the programs at that commit and can be reproduced with the commands shown.
+As of commit `5e09e6f` (December 2026). All numbers in the examples come from runs of the programs at that commit and can be reproduced with the commands shown.
 
 **Contents**
 
@@ -127,9 +127,9 @@ PRIMER_RIGHT_0=108,20
 PRIMER_LEFT_0_TM=59.678
 PRIMER_RIGHT_0_TM=60.250
 PRIMER_LEFT_0_SELF_ANY_TH=0.00
-PRIMER_RIGHT_0_SELF_ANY_TH=18.06
+PRIMER_RIGHT_0_SELF_ANY_TH=12.58
 PRIMER_LEFT_0_HAIRPIN_TH=30.14
-PRIMER_RIGHT_0_HAIRPIN_TH=0.00
+PRIMER_RIGHT_0_HAIRPIN_TH=2.19
 PRIMER_PAIR_0_COMPL_ANY_TH=0.00
 PRIMER_PAIR_0_PRODUCT_SIZE=104
 PRIMER_PAIR_0_PRODUCT_TM=84.0
@@ -510,7 +510,7 @@ Three additions:
 
 - **Salt corrections.** `PRIMER_SALT_CORRECTIONS` selects one of three formulas (Schildkraut, SantaLucia, Owczarzy). The third one does not change ΔS but corrects the reciprocal of the Tm.
 - **Additives.** DMSO and formamide lower the Tm. Both enter as simple subtractions.
-- **Fraction bound.** If `PRIMER_ANNEALING_TEMP` is set, `oligotm()` also computes what fraction of the primers sits on the template at that temperature (`bound`, in percent). At the Tm it is 50% by definition. For the left primer of the example it is 47.2% at 60 °C.
+- **Fraction bound.** If `PRIMER_ANNEALING_TEMP` is set, `oligotm()` also computes what fraction of the primers sits on the template at that temperature (`bound`, in percent). At the Tm it is 50% by definition. For the left primer of the example it is 46.2% at 60 °C.
 
 ---
 
@@ -618,18 +618,18 @@ A hairpin has only one sequence, and the table takes on a different meaning: `dp
 2. **Stack.** The pair `(i+1, j−1)` lies directly inside. Its value plus the table value for stacking.
 3. **Loop in the stem.** A pair `(ii, jj)` lies further inside, with unpaired bases in between. `calc_bulge_internal_monomer()` supplies the value of the bulge or internal loop.
 
-The table is filled in an order in which each cell needs only cells that lie further inside and have already been computed. Comparisons here are mostly made by melting temperature, `ΔH / ΔS`.
+The table is filled in an order in which each cell needs only cells that lie further inside and have already been computed. As for dimers, the possibilities are compared by their free energy at 37 °C.
 
-**Several stems** (`calc_terminal_bp()`). A sequence can form more than one stem side by side. For this there is a second, one-dimensional pair of tables: `hend5[i]` and `send5[i]` hold the best structure of the first `i` bases. For each `i` the function checks: does base `i` stay free, or does a stem end here? In the second case the value of the stem from `dpt` is added to the best structure of the bases before it. A possibility counts only if its ΔG is negative. The last entry applies to the whole sequence.
+**Choosing the hairpin** (`calc_terminal_bp()`). A sequence can form stems in several places. A second, one-dimensional pair of tables decides between them: `hend5[i]` and `send5[i]` hold the best single hairpin within the first `i` bases, that is, the one with the highest melting temperature. For each `i` the function checks: does base `i` stay free, or does a stem end here? A stem can end with or without a dangling end or a mismatch next to it; `end5_candidate()` supplies the values of these four variants. The stem replaces the best one so far if it melts at a higher temperature. Two hairpins side by side are not added up, and the hairpin does not have to be stable at 37 °C, so nearly every oligo has a hairpin value. The last entry applies to the whole sequence.
 
 **Traceback** (`traceback_monomer()`). It works with an explicit stack instead of recursion and fills an array `bp` that names the partner of each base.
 
 ### 5.5 From the result to the temperature
 
-In the end there are the ΔH and ΔS of the structure found. From them `thal()` computes the same quantities as `oligotm()`:
+In the end there are the ΔH and ΔS of the structure found. ΔS already contains the salt correction: while the table is filled, every base pair after the first one adds `0.368 · ln([Na⁺])`. So the structure is chosen for the given salt concentrations. In sum this is the same correction as in `oligotm()`, and the temperature follows in the same way:
 
 ```
-Salt:      ΔS = ΔS + 0.368 · (number of base pairs − 1) · ln([Na⁺])
+Salt:      ΔS contains 0.368 · (number of base pairs − 1) · ln([Na⁺])
 
 Dimer:     Tm = ΔH / (ΔS + R · ln(C / 4)) − 273.15
 Hairpin:   Tm = ΔH / ΔS − 273.15
@@ -681,14 +681,14 @@ The dimer of the right primer with itself:
 
 ```
 $ ./ntthal -a ANY -dv 1.5 -n 0.6 -s1 CTCTGTCGACTTTGCCACCA -s2 CTCTGTCGACTTTGCCACCA
-Calculated thermodynamical parameters for dimer:  dS = -182.928  dH = -63800  dG = -7064.79  t = 18.0588
+Calculated thermodynamical parameters for dimer:  dS = -159.128  dH = -55800  dG = -6446.36  t = 12.5836
 SEQ	      CTCT      TTTGCCACCA
 SEQ	          GTCGAC
 STR	          CAGCTG
 STR	ACCACCGTTT      TCTC------
 ```
 
-The first sequence is in the upper two lines, the second one, reversed, in the lower two. Paired bases are in the middle lines, free ones on the outside. The primer contains `GTCGAC`, which is its own reverse complement; two molecules can bind to each other there. The structure melts at 18 °C and is harmless.
+The first sequence is in the upper two lines, the second one, reversed, in the lower two. Paired bases are in the middle lines, free ones on the outside. The primer contains `GTCGAC`, which is its own reverse complement; two molecules can bind to each other there. The structure melts at 13 °C and is harmless.
 
 ### 5.8 Parameters
 
@@ -741,6 +741,8 @@ Mispriming in the template has one subtlety: at its own site the primer of cours
 | Different base | −1 |
 | N against any base | −0.25 |
 | Gap | −2, at most one base long |
+
+In `primer3_core` the other ambiguity codes (R, Y and so on) score like N. They can occur in a library and in the template. Only with `PRIMER_LIB_AMBIGUITY_CODES_CONSENSUS=1` does a code in a library match every base it stands for.
 
 Internally `dpal` works with one hundred times these values as integers; `align()` in `libprimer3.cc` divides the result by 100 again. So `PRIMER_MAX_SELF_ANY=8` means: more than 8 matching bases, after subtracting the mismatches, is too much.
 
@@ -828,11 +830,11 @@ The direction (`masking_direction`) determines which strands are scored: forward
 With `PRIMER_MASK_TEMPLATE=1` the masker runs as part of the primer search:
 
 1. `main()` loads the lists with `create_default_formula_parameters()`, for the first record and whenever path or prefix change.
-2. `_adjust_seq_args()` calls `read_and_mask_sequence()` for the included region, with lower-case letters as the mark and a separate output per strand. The result is in `sa->trimmed_masked_seq` (for left primers) and `sa->trimmed_masked_seq_r` (for right primers).
+2. `_adjust_seq_args()` calls `read_and_mask_sequence()` for the included region, with lower-case letters as the mark and a separate output per strand. The result is in `sa->trimmed_masked_seq` (for left primers) and `sa->trimmed_masked_seq_r` (for right primers). The masker leaves letters that are already lower case as they are. Without `PRIMER_LOWERCASE_MASKING=1` it therefore gets an upper-case copy of the region, so that lower-case letters of the input do not count as masked.
 3. `calc_and_check_oligo_features()` uses `is_lowercase_masked()` to check the base at the 3' end of each candidate in the matching version. If it is lower case, the candidate is dropped.
 4. In addition, the same function computes for each candidate the failure rate of its last 16 bases (`h->failure_rate`). With `PRIMER_WT_MASK_FAILURE_RATE` it enters the penalty.
 
-The check in step 3 is the same as with `PRIMER_LOWERCASE_MASKING=1`. There the user supplies a template in which another program has already written regions in lower case.
+The check in step 3 is the same as with `PRIMER_LOWERCASE_MASKING=1`. There the user supplies a template in which another program has already written regions in lower case. Both settings can be combined: the masker then gets the region in its original case, and the lower-case letters of the input count in addition to the masked ones. Probes are not masked by the masker; for them only `PRIMER_LOWERCASE_MASKING=1` has an effect.
 
 The masker is not built in on Windows.
 
@@ -891,7 +893,7 @@ The difference from the masker: the library is a short list of known problem seq
 
 `amplicon3_core` is a program of its own and not part of the primer search. It computes how a whole PCR product melts. This matters for measurement methods that tell products apart by their melting curve.
 
-A long piece of DNA does not melt all at once but in sections: regions with a lot of A and T open earlier. `amplicontm()` therefore computes, for every temperature from 60 to 95 °C in steps of 0.1 °C and for every position, the probability that the position is still paired. This gives the melting curve and its derivative. The peaks of the derivative are the melting points. `ampliconfindsalt()` does the reverse and searches for the salt concentration at which a desired melting point comes out.
+A long piece of DNA does not melt all at once but in sections: regions with a lot of A and T open earlier. `amplicontm()` therefore computes, for every temperature from 60 to 100 °C in steps of 0.1 °C and for every position, the probability that the position is still paired. This gives the melting curve and its derivative. The peaks of the derivative are the melting points. `ampliconfindsalt()` does the reverse and searches for the salt concentration at which a desired melting point comes out.
 
 The code comes from the DECIPHER package and is therefore under GPL 3, while the rest of Primer3 is under GPL 2 or later.
 
