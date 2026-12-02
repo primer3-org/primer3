@@ -348,6 +348,7 @@ int main(int argc, char** argv)
      size_t buffer_size = 16384;
      char *oligo_str = (char*)malloc(sizeof(char)*buffer_size);
      if (oligo_str == NULL) {
+       fprintf(stderr, "Error: out of memory\n");
        exit(P3_EXIT_OUT_OF_MEMORY);
      }
 

@@ -470,7 +470,9 @@ print_help (int exit_value)
   fprintf (out, "    -a, --absolute_value_cutoff  - masking cutoff based on k-mer count; requires a single list name, defined with -l\n");
   fprintf (out, "    -l, --list                   - add a term to the masking formula, may be repeated:\n");
   fprintf (out, "                                   -l LIST [COEFFICIENT [MISMATCHES [sq]]], MISMATCHES 0, 1 or 2,\n");
-  fprintf (out, "                                   or -l INTERCEPT for the constant term\n");
+  fprintf (out, "                                   or -l INTERCEPT for the constant term;\n");
+  fprintf (out, "                                   MISMATCHES 2 counts only k-mers whose two mismatches are of\n");
+  fprintf (out, "                                   the same kind: A<->C/G<->T, A<->G/C<->T or A<->T/C<->G\n");
   fprintf (out, "    -lf, --lists_file            - file with the formula terms, one -l value list per line\n\n");
   fprintf (out, "    -m5, --mask_5p               - nucleotides to mask in 5' direction (default: 1, at most the longest k-mer length)\n");
   fprintf (out, "    -m3, --mask_3p               - nucleotides to mask in 3' direction (default: 0)\n");
@@ -478,5 +480,10 @@ print_help (int exit_value)
   fprintf (out, "    -s, --soft_mask              - use soft masking (default: false)\n");
   fprintf (out, "    -d, --masking_direction      - a strand to mask (fwd, rev, both) (default: both)\n");
   fprintf (out, "    -D                           - print the parameters and debug information to stderr; repeat for more\n\n");
+  /* With -h the usage text is the output: report a failed write */
+  if (exit_value == P3_EXIT_OK && fflush (stdout) == EOF) {
+    perror ("fflush(stdout) failed");
+    exit (P3_EXIT_OUTPUT_ERROR);
+  }
   exit (exit_value);
 }

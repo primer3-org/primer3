@@ -683,7 +683,7 @@ amplicon_result amplicontm(const  char *inseq,
         // cubic spline interpolation
         double a_11, a_12, a_22, a_23, a_33;
         double b_1, b_2, b_3;
-        double k1, temp;
+        double k1, temp = 0.0;
         for (k = 1; k < ret.temp_len - 1; k++) {
             a_12 = 1/(t[k] - t[k - 1]);
             a_11 = 2*a_12;

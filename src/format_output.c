@@ -107,16 +107,21 @@ print_format_output(FILE *f,
 
   combined_retval_err = create_pr_append_str();
   if (NULL == combined_retval_err) {
+    fprintf(stderr, "primer3: out of memory\n");
     exit(P3_EXIT_OUT_OF_MEMORY); /* Out of memory */
   }
 
   if (pr_append_new_chunk_external(combined_retval_err, 
-                                   retval->glob_err.data))
+                                   retval->glob_err.data)) {
+    fprintf(stderr, "primer3: out of memory\n");
     exit(P3_EXIT_OUT_OF_MEMORY);
+  }
 
   if (pr_append_new_chunk_external(combined_retval_err, 
-                                   retval->per_sequence_err.data)) 
+                                   retval->per_sequence_err.data)) {
+    fprintf(stderr, "primer3: out of memory\n");
     exit(P3_EXIT_OUT_OF_MEMORY);
+  }
 
   /* Print as primer pairs */
   if (retval->output_type == primer_pairs) {
@@ -196,6 +201,7 @@ format_pairs(FILE *f,
 
   /* Print nicely out the sequence with the best pair */
   if (print_seq(f, pa, sa, retval, NULL, NULL, NULL, best_pairs, 0)) {
+    fprintf(stderr, "primer3: out of memory\n");
     exit(P3_EXIT_OUT_OF_MEMORY); /* ENOMEM */
   }
   
@@ -285,16 +291,12 @@ print_oligo(FILE *f,
     /* The primers with their overhangs, as in the Boulder-IO output */
     if (dir == FORWARD) {
       seq = pr_oligo_overhang_sequence(sa, o);
-    }
-    if (dir == REVERSE) {
+    } else if (dir == REVERSE) {
       seq = pr_oligo_rev_c_overhang_sequence(sa, o);
-    }
-    if (dir == INTERNAL) {
-      if (o->rev_comp > 0) {
-        seq = pr_internal_rev_c_sequence(sa, o);
-      } else {
-        seq = pr_oligo_sequence(sa, o);
-      }
+    } else if (o->rev_comp > 0) {
+      seq = pr_internal_rev_c_sequence(sa, o);
+    } else {
+      seq = pr_oligo_sequence(sa, o);
     }
     if(pa->thermodynamic_oligo_alignment==1) {
       format1 = "%-16s %5d %4d %7.2f %7.2f   %5.2f  %5.2f ";
@@ -813,8 +815,12 @@ format_error(FILE *f, const char* seq_name, const char *err)
 {
   if (NULL != seq_name)
     fprintf(f, "PRIMER PICKING RESULTS FOR %s\n\n", seq_name);
-  if (err != NULL) 
+  if (err != NULL)
     fprintf(f, "INPUT PROBLEM: %s\n\n", err);
+  if (fflush(f) == EOF) {
+    perror("fflush(f) failed");
+    exit(P3_EXIT_OUTPUT_ERROR);
+  }
 }
 
 void
@@ -986,6 +992,7 @@ format_oligos(FILE *f,
   if (pa->primer_task != pick_primer_list ) {
     if (print_seq(f, pa, sa, retval, best_left, best_intl, best_right,
                   best_pairs, 0)) {
+      fprintf(stderr, "primer3: out of memory\n");
       exit(P3_EXIT_OUT_OF_MEMORY); /* ENOMEM */
     }
   }

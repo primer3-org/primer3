@@ -77,6 +77,21 @@ th_read_str_line(char **str, jmp_buf _jmp_buf, thal_results *o)
    }
 }
 
+/* Read the whole token as a finite number. Returns 0 if it is not one. */
+static int
+read_number(const char *p, double *v)
+{
+   char *end;
+   *v = strtod(p, &end);
+   while (isspace((unsigned char) *end)) {
+      end++;
+   }
+   if (end == p || *end != '\0' || !isfinite(*v)) {
+      return 0;
+   }
+   return 1;
+}
+
 /* Read one number from *str. The number may be "inf" (mapped to _INFINITY).
    "inf" is handled here rather than via sscanf to keep Windows happy. */
 static double
@@ -98,7 +113,7 @@ readDouble(char **str, jmp_buf _jmp_buf, thal_results *o)
       free(line);
       return _INFINITY;
    }
-   if (sscanf(p, "%lf", &result) != 1) {
+   if (!read_number(p, &result)) {
       snprintf(o->msg, 255, "Illegal value in thermodynamic parameter file: %.200s", p);
       free(line);
       longjmp(_jmp_buf, 1);
@@ -133,7 +148,7 @@ readLoop(char **str, double *v1, double *v2, double *v3, jmp_buf _jmp_buf, thal_
    *q = '\0'; q++;
    if (!strcmp(p, "inf")) {
       *v1 = _INFINITY;
-   } else if (sscanf(p, "%lf", v1) != 1) {
+   } else if (!read_number(p, v1)) {
       snprintf(o->msg, 255, "Illegal value in thermodynamic loop parameter file: %.200s", p);
       free(line);
       longjmp(_jmp_buf, 1);
@@ -149,7 +164,7 @@ readLoop(char **str, double *v1, double *v2, double *v3, jmp_buf _jmp_buf, thal_
    *p = '\0'; p++;
    if (!strcmp(q, "inf")) {
       *v2 = _INFINITY;
-   } else if (sscanf(q, "%lf", v2) != 1) {
+   } else if (!read_number(q, v2)) {
       snprintf(o->msg, 255, "Illegal value in thermodynamic loop parameter file: %.200s", q);
       free(line);
       longjmp(_jmp_buf, 1);
@@ -160,7 +175,7 @@ readLoop(char **str, double *v1, double *v2, double *v3, jmp_buf _jmp_buf, thal_
    *q = '\0';
    if (!strcmp(p, "inf")) {
       *v3 = _INFINITY;
-   } else if (sscanf(p, "%lf", v3) != 1) {
+   } else if (!read_number(p, v3)) {
       snprintf(o->msg, 255, "Illegal value in thermodynamic loop parameter file: %.200s", p);
       free(line);
       longjmp(_jmp_buf, 1);
@@ -187,6 +202,19 @@ readTLoop(char **str, char *s, double *v, int triloop, jmp_buf _jmp_buf, thal_re
       free(line);
       longjmp(_jmp_buf, 1);
    }
+   /* A loop with its closing pair has 5 (triloop) or 6 (tetraloop)
+      bases; strncpy() below would cut a longer key or pad a shorter one */
+   {
+      int key_len = 6;
+      if (triloop) {
+         key_len = 5;
+      }
+      if (q - p != key_len) {
+         snprintf(o->msg, 255, "Illegal loop length in triloop/tetraloop parameter file: %.190s", p);
+         free(line);
+         longjmp(_jmp_buf, 1);
+      }
+   }
    *q = '\0'; q++;
    if (triloop) {
       strncpy(s, p, 5);
@@ -199,7 +227,7 @@ readTLoop(char **str, char *s, double *v, int triloop, jmp_buf _jmp_buf, thal_re
    *p = '\0';
    if (!strcmp(q, "inf")) {
       *v = _INFINITY;
-   } else if (sscanf(q, "%lg", v) != 1) {
+   } else if (!read_number(q, v)) {
       snprintf(o->msg, 255, "Illegal value in triloop/tetraloop parameter file: %.200s", q);
       free(line);
       longjmp(_jmp_buf, 1);
@@ -311,15 +339,10 @@ readParamFile(const char *dirname, const char *fname, jmp_buf _jmp_buf, thal_res
    size_t n = strlen(dirname);
    paramdir = (char *) safe_malloc(n + strlen(fname) + 2, _jmp_buf, o);
    strcpy(paramdir, dirname);
-#ifdef OS_WIN
-   if (n > 0 && paramdir[n - 1] != '\\') {
-      strcat(paramdir, "\\\0");
-   }
-#else
+   /* '/' also works as separator on Windows */
    if (n > 0 && paramdir[n - 1] != '/') {
       strcat(paramdir, "/\0");
    }
-#endif
    strcat(paramdir, fname);
    if (!(file = fopen(paramdir, "r"))) {
       snprintf(o->msg, 255, "Unable to open file %s", paramdir);

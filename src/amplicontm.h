@@ -113,14 +113,14 @@ typedef enum amp_salt_correction_type {
    the method and the table that primer3 used up to and including
    version 1.0.1. amplicontm() does not support it (error 5).
 
-   If salt_corrections==schildkraut_amp, then formula for
+   If salt_corrections==schildkraut_amps, then formula for
    salt correction in the paper [Schildkraut, C, and Lifson, S (1965)
    "Dependence of the melting temperature of DNA on salt
    concentration", Biopolymers 3:195-208 (not available on-line)] is
    used.  This is the formula that primer3 used up to and including
    version 1.0.1.
 
-   If salt_corrections==santalucia_amp, then formula for
+   If salt_corrections==santalucia_amps, then formula for
    salt correction suggested by the paper [SantaLucia JR (1998) "A
    unified view of polymer, dumbbell and oligonucleotide DNA
    nearest-neighbor thermodynamics", Proc Natl Acad Sci 95:1460-65
@@ -128,7 +128,7 @@ typedef enum amp_salt_correction_type {
 
    *THIS IS THE RECOMMENDED VALUE*.
 
-   The salt_corrections==owczarzy_amp, according to formula for
+   The salt_corrections==owczarzy_amps, according to formula for
    salt correction in the paper [Owczarzy, R., Moreira, B.G., You, Y.,
    Behlke, M.A., and Walder, J.A. (2008) "Predicting stability of DNA
    duplexes in solutions containing magnesium and monovalent cations",

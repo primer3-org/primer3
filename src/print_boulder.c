@@ -111,16 +111,21 @@ print_boulder(int io_version,
 
   combined_retval_err = create_pr_append_str();
   if (NULL == combined_retval_err) {
+    fprintf(stderr, "primer3: out of memory\n");
     exit(P3_EXIT_OUT_OF_MEMORY); /* Out of memory */
   }
 
   if (pr_append_new_chunk_external(combined_retval_err, 
-                                   retval->glob_err.data))
+                                   retval->glob_err.data)) {
+    fprintf(stderr, "primer3: out of memory\n");
     exit(P3_EXIT_OUT_OF_MEMORY);
+  }
 
   if (pr_append_new_chunk_external(combined_retval_err, 
-                                   retval->per_sequence_err.data)) 
+                                   retval->per_sequence_err.data)) {
+    fprintf(stderr, "primer3: out of memory\n");
     exit(P3_EXIT_OUT_OF_MEMORY);
+  }
 
   /* Check if there are errors, print and return */
   if (!pr_is_empty(combined_retval_err)) {
@@ -470,12 +475,6 @@ print_boulder(int io_version,
       printf("PRIMER_RIGHT%s_TEMPLATE_MISPRIMING_STRUCT=%s\n", suffix, 
              oligo_max_template_mispriming_struct(rev));
 
-#if 0
-       printf("DEBUG_PRIMER_RIGHT%s_TEMPLATE_MISPRIMING_TOP_TH=%.4f\n", suffix,
-              rev->template_mispriming);
-       printf("DEBUG_PRIMER_RIGHT%s_TEMPLATE_MISPRIMING_R_TH=%.4f\n", suffix,
-              rev->template_mispriming_r);
-#endif
      /************************************************************************************/
      /* Print the pair parameters*/
     if (retval->output_type == primer_pairs) {

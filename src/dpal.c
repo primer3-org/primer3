@@ -582,6 +582,13 @@ _dpal_generic(const unsigned char *X,
         out->path[k-1][1] = P[out->path[k][0]][out->path[k][1]][2];
         k--;
     }
+    /* A cell in row 0 or column 0 with score 0 is not part of a local
+       alignment either */
+    if ((in->flag == DPAL_LOCAL || in->flag == DPAL_LOCAL_END)
+        && k < saved_k
+        && S[out->path[k][0]][out->path[k][1]] == 0) {
+        k++;
+    }
     if (k>0) {
         for (i=0;i<=saved_k-k;i++) {
             out->path[i][0] = out->path[i+k][0];

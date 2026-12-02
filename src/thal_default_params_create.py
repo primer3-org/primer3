@@ -100,6 +100,23 @@ triloop_ds_values = sortLoops(triloop_ds_values, "triloop.ds")
 triloop_dh_values = sortLoops(triloop_dh_values, "triloop.dh")
 tetraloop_ds_values = sortLoops(tetraloop_ds_values, "tetraloop.ds")
 tetraloop_dh_values = sortLoops(tetraloop_dh_values, "tetraloop.dh")
+# A loop with its closing pair has 5 (triloop) or 6 (tetraloop) bases,
+# as readTLoop() in thal_params.c checks; a shorter key would be padded
+# with 0, which is A, in the C initializer
+for values, key_len, fname in ((triloop_ds_values, 5, "triloop.ds"),
+                               (triloop_dh_values, 5, "triloop.dh"),
+                               (tetraloop_ds_values, 6, "tetraloop.ds"),
+                               (tetraloop_dh_values, 6, "tetraloop.dh")):
+    for l in values:
+        if len(l.split()[0]) != key_len:
+            sys.exit(f"Illegal loop length in {fname}: {l}")
+# calc_hairpin() searches the .ds and the .dh table of a loop type with
+# the same count, so both must have the same loops (compared after
+# sorting, the lines may be in any order)
+for ds, dh, name in ((triloop_ds_values, triloop_dh_values, "triloop"),
+                     (tetraloop_ds_values, tetraloop_dh_values, "tetraloop")):
+    if [l.split()[0] for l in ds] != [l.split()[0] for l in dh]:
+        sys.exit(f"{name}.ds and {name}.dh must have the same loops")
 
 
 stack_ds = np.zeros((5,5,5,5), dtype=float)

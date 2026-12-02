@@ -103,9 +103,6 @@ typedef struct {
                               * The maximum allowable size for a gap,
                               * 0 for no gaps. Must not be negative.
                               */
-    int score_max;           /* If greater than 0 stop search as soon as
-                              * score > score_max.
-                              */
     dpal_ssm ssm;            /* The scoring system matrix. */
 } dpal_args;
 

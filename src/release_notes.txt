@@ -448,6 +448,11 @@ Minor fixes:
     See "GENERAL THOUGHTS ON PRIMER BINDING" in primer3_manual.htm for
     the calculation.
 
+45. PRIMER_MAX_POLY_X and PRIMER_INTERNAL_MAX_POLY_X: an N now counts
+    as any base wherever it stands, also before a run and on both sides
+    of it. Oligos with two or more Ns can be rejected that were accepted
+    before.
+
 
 release 2.6.1 2022-01-26  ===============================================
 This release fixes a small memory bug.

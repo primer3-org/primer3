@@ -56,6 +56,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 /* Some function prototypes */
 static void   print_usage();
+static void   out_of_memory_exit(void);
 #if !defined(OS_WIN)
 static void   validate_kmer_lists_path();
 #endif
@@ -133,7 +134,7 @@ main(int argc, char *argv[])
       /* A repeated option replaces the earlier value */
       pr_set_empty(&p3_settings_path);
       if (pr_append_external(&p3_settings_path, optarg)) {
-        exit(P3_EXIT_OUT_OF_MEMORY); /* Out of memory. */
+        out_of_memory_exit();
       }
       break;
     case 'i':
@@ -163,14 +164,14 @@ main(int argc, char *argv[])
     case 'o':
       pr_set_empty(&output_path);
       if (pr_append_external(&output_path, optarg)) {
-        exit(P3_EXIT_OUT_OF_MEMORY); /* Out of memory. */
+        out_of_memory_exit();
       }
 
       break;
     case 'e':
       pr_set_empty(&error_path);
       if (pr_append_external(&error_path, optarg)) {
-        exit(P3_EXIT_OUT_OF_MEMORY); /* Out of memory. */
+        out_of_memory_exit();
       }
 
       break;
@@ -252,14 +253,14 @@ main(int argc, char *argv[])
   }
 
   if (!global_pa) {
-    exit(P3_EXIT_OUT_OF_MEMORY); /* Out of memory. */
+    out_of_memory_exit();
   }
   global_pa->dump = dump_args ;
 
   /* Settings files have to be read in just below, and
      the functions need a temporary sarg */
   if (!(sarg = create_seq_arg())) {
-    exit(P3_EXIT_OUT_OF_MEMORY);
+    out_of_memory_exit();
   }
 
   /* Read data from the settings file until a "=" line occurs.  Assign
@@ -320,7 +321,7 @@ main(int argc, char *argv[])
      * initialized here because Values are _not_ retained across different
      * input records. */
     if (!(sarg = create_seq_arg())) {
-      exit(P3_EXIT_OUT_OF_MEMORY);
+      out_of_memory_exit();
     }
 
     /* Reset all errors handlers and the return structure */
@@ -354,7 +355,7 @@ main(int argc, char *argv[])
     if (global_pa->mask_template == 1 && kmer_lists_path == NULL){
         if (pr_append_new_chunk_external(&fatal_parse_err,
                                          "masking template chosen, but path to kmer lists not specified")) {
-          exit(P3_EXIT_OUT_OF_MEMORY); /* Out of memory */
+          out_of_memory_exit();
         }
     }
     /* Set up some masking parameters */
@@ -371,10 +372,6 @@ main(int argc, char *argv[])
     }
 #endif
     input_found = 1;
-    if ((global_pa->primer_task == generic)
-        && (global_pa->pick_internal_oligo == 1)){
-      PR_ASSERT(global_pa->pick_internal_oligo);
-    }
 
     /* If there are fatal errors, write the proper message and exit */
     if (fatal_parse_err.data != NULL) {
@@ -408,7 +405,7 @@ main(int argc, char *argv[])
       if (!pr_is_empty(&warnings)
           && pr_append_new_chunk_external(&settings_warnings,
                                           warnings.data)) {
-        exit(P3_EXIT_OUT_OF_MEMORY); /* Out of memory */
+        out_of_memory_exit();
       }
       destroy_pr_append_str_data(&warnings);
       warnings = settings_warnings;
@@ -440,7 +437,7 @@ main(int argc, char *argv[])
     p3_set_gs_primer_file_flag(global_pa, read_boulder_record_res.file_flag);
     retval = choose_primers(global_pa, sarg);
     if (NULL == retval) {
-      exit(P3_EXIT_OUT_OF_MEMORY); /* Out of memory. */
+      out_of_memory_exit();
     }
     /* One PRIMER_WARNING line per record: the warnings from parsing
        come first */
@@ -448,7 +445,7 @@ main(int argc, char *argv[])
       if (!pr_is_empty(&retval->warnings)
           && pr_append_new_chunk_external(&warnings,
                                           retval->warnings.data)) {
-        exit(P3_EXIT_OUT_OF_MEMORY); /* Out of memory */
+        out_of_memory_exit();
       }
       destroy_pr_append_str_data(&retval->warnings);
       retval->warnings = warnings;
@@ -462,19 +459,19 @@ main(int argc, char *argv[])
       if (sarg->left_input) {
         if (add_must_use_warnings(&retval->warnings,
                                   "Left primer", &retval->fwd.expl)) {
-          exit(P3_EXIT_OUT_OF_MEMORY); /* Out of memory. */
+          out_of_memory_exit();
         }
       }
       if (sarg->right_input) {
         if (add_must_use_warnings(&retval->warnings,
                                   "Right primer", &retval->rev.expl)) {
-          exit(P3_EXIT_OUT_OF_MEMORY); /* Out of memory. */
+          out_of_memory_exit();
         }
       }
       if (sarg->internal_input) {
         if (add_must_use_warnings(&retval->warnings,
                                   "Hybridization probe", &retval->intl.expl)) {
-          exit(P3_EXIT_OUT_OF_MEMORY); /* Out of memory. */
+          out_of_memory_exit();
         }
       }
     }
@@ -493,7 +490,7 @@ main(int argc, char *argv[])
                                  &retval->per_sequence_err,
                                  sarg->sequence_name)
             && pr_is_empty(&retval->per_sequence_err)) {
-          exit(P3_EXIT_OUT_OF_MEMORY); /* Out of memory. */
+          out_of_memory_exit();
         }
       }
     }
@@ -560,26 +557,6 @@ main(int argc, char *argv[])
   return 0;
 }
 
-#if 0
-/* in windows check for ..\\kmer_lists */
-static void validate_kmer_lists_path(){
-   if (kmer_lists_path == NULL) {
-      struct stat st;
-      if ((stat("..\\kmer_lists", &st) == 0) && S_ISDIR(st.st_mode)) {
-         kmer_lists_path =
-           (char*) malloc(strlen("..\\kmer_lists\\") * sizeof(char) + 1);
-         if (NULL == kmer_lists_path) {
-           exit(P3_EXIT_OUT_OF_MEMORY); /* Out of memory */
-         }
-         strcpy(kmer_lists_path, "..\\kmer_lists\\");
-      } else {
-         /* no default directory found */
-         return;
-      }
-   } 
-}
-#endif
-
 #if !defined(OS_WIN)
 /* in linux, check for ../kmer_lists and /opt/kmer_lists */
 static void validate_kmer_lists_path(){
@@ -589,14 +566,14 @@ static void validate_kmer_lists_path(){
          kmer_lists_path =
            (char*) malloc(strlen("../kmer_lists/") * sizeof(char) + 1);
          if (NULL == kmer_lists_path) {
-           exit(P3_EXIT_OUT_OF_MEMORY); /* Out of memory */
+           out_of_memory_exit();
          }
          strcpy(kmer_lists_path, "../kmer_lists/");
       } else if ((stat("/opt/kmer_lists", &st) == 0)  && S_ISDIR(st.st_mode)) {
          kmer_lists_path =
            (char*) malloc(strlen("/opt/kmer_lists/") * sizeof(char) + 1);
          if (NULL == kmer_lists_path) {
-           exit(P3_EXIT_OUT_OF_MEMORY); /* Out of memory */
+           out_of_memory_exit();
          }
          strcpy(kmer_lists_path, "/opt/kmer_lists/");
       } else {
@@ -608,6 +585,14 @@ static void validate_kmer_lists_path(){
 #endif
       
    
+/* Out of memory: end with a message, as for every other error */
+static void
+out_of_memory_exit(void)
+{
+  fprintf(stderr, "%s: out of memory\n", pr_program_name);
+  exit(P3_EXIT_OUT_OF_MEMORY);
+}
+
 /* Print out copyright and a short usage message*/
 static void
 print_usage()

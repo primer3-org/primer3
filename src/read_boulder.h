@@ -72,7 +72,9 @@ int read_boulder_record(FILE *file_input,
                         pr_append_str *warnings,
                         read_boulder_record_results *);
 
-/* Return null on error. */
+/* Read the header lines and the first record of file_name. Return 1
+   if a record was read, otherwise 0. Errors are reported in fatal_err
+   and nonfatal_err. */
 /* pr_append_str is an append-only string ADT. */
 int read_p3_file(const char *file_name,
                  const p3_file_type file_type,

@@ -57,7 +57,6 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #define PR_MAX_LIBRARY_WT 100.0
 
 char *thermodynamic_params_path = NULL;
-int   thermodynamic_path_changed = 1;
 
 char *kmer_lists_path = NULL;
 
@@ -100,7 +99,7 @@ static void   pr_append_new_chunk(pr_append_str *x, const char *s);
 static void   tag_syntax_error(const char *, const char *,  pr_append_str *);
 static int    parse_seq_quality(char *, seq_args *);
 
-static const char *pr_program_name = "TMP";
+static const char *pr_program_name = "Program name is probably primer3_core";
 
 /* check_primers derives the picking flags from the oligos of each
    record. The flags the user set are kept here and restored at the
@@ -280,7 +279,7 @@ read_boulder_record(FILE *file_input,
           pr_append(parse_err, "SEQUENCE_TEMPLATE"); 
         } else {
           if (p3_set_sa_sequence(sa, datum)) {
-            exit(P3_EXIT_OUT_OF_MEMORY);
+            out_of_memory_error();
           }
         }
         continue;
@@ -453,7 +452,9 @@ read_boulder_record(FILE *file_input,
       COMPARE_INT_0_OR_1("PRIMER_LIBERAL_BASE", pa->liberal_base);
       if (COMPARE("PRIMER_FIRST_BASE_INDEX")) {
         parse_int("PRIMER_FIRST_BASE_INDEX", datum, &pa->first_base_index, parse_err);
-        if (pa->first_base_index < PR_NULL_FORCE_POSITION) {
+        /* PR_NULL_FORCE_POSITION marks an unset forced position, so it
+           must not be a valid position */
+        if (pa->first_base_index <= PR_NULL_FORCE_POSITION) {
           pr_append_new_chunk(glob_err, "Value too small at tag PRIMER_FIRST_BASE_INDEX");
         } else if (pa->first_base_index > PR_MAX_FIRST_BASE_INDEX) {
           pr_append_new_chunk(glob_err, "Value too large at tag PRIMER_FIRST_BASE_INDEX");
@@ -1245,7 +1246,9 @@ parse_interval_list(const char *tag_name,
  * character after the forth integer and after the separator sep2, and
  * place the integers in out1, out2, out3 and out4. On incorrect input,
  * return NULL; If any of the 4 integers is not specified, the
- * corresponding output value will be -1.
+ * corresponding output value will be -1. A pair (start and length)
+ * is given completely or left empty completely; with a negative
+ * PRIMER_FIRST_BASE_INDEX, -1 is a valid start.
  */
 static char *
 parse_2_int_pair(const char    *tag_name, char *datum,
@@ -1257,11 +1260,13 @@ parse_2_int_pair(const char    *tag_name, char *datum,
 {
     char *nptr, *tmp;
     long tlong;
+    int empty1 = 0, empty2 = 0, empty3 = 0, empty4 = 0;
 
     nptr = datum;
 
     if (*nptr == sep) {
       *out1 = -1;
+      empty1 = 1;
     } else {
       errno = 0;
       tlong = strtol(datum, &nptr, 10);
@@ -1286,6 +1291,7 @@ parse_2_int_pair(const char    *tag_name, char *datum,
     tmp = nptr;
     if (*nptr == sep) {
       *out2 = -1;
+      empty2 = 1;
     } else {
       errno = 0;
       tlong = strtol(tmp, &nptr, 10);
@@ -1300,6 +1306,11 @@ parse_2_int_pair(const char    *tag_name, char *datum,
         return NULL;
       }
     }
+    /* Only one value of the pair is empty */
+    if (empty1 != empty2) {
+      tag_syntax_error(tag_name, datum, err);
+      return NULL;
+    }
     while (' ' == *nptr || '\t' == *nptr) nptr++;
     if (sep != *nptr) {
         tag_syntax_error(tag_name, datum, err);
@@ -1310,6 +1321,7 @@ parse_2_int_pair(const char    *tag_name, char *datum,
     tmp = nptr;
     if (*nptr == sep) {
       *out3 = -1;
+      empty3 = 1;
     } else {
       errno = 0;
       tlong = strtol(tmp, &nptr, 10);
@@ -1334,6 +1346,7 @@ parse_2_int_pair(const char    *tag_name, char *datum,
     tmp = nptr;
     if ((*nptr == '\n') || (*nptr == '\0') || (*nptr == sep2)) {
       *out4 = -1;
+      empty4 = 1;
     } else {
       errno = 0;
       tlong = strtol(tmp, &nptr, 10);
@@ -1347,6 +1360,11 @@ parse_2_int_pair(const char    *tag_name, char *datum,
         tag_syntax_error(tag_name, datum, err);
         return NULL;
       }
+    }
+    /* Only one value of the pair is empty */
+    if (empty3 != empty4) {
+      tag_syntax_error(tag_name, datum, err);
+      return NULL;
     }
     while (' ' == *nptr || '\t' == *nptr) nptr++;
     /* Should have reached an interval separator or end of line/string */
