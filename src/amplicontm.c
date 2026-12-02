@@ -811,14 +811,21 @@ amplicon_result ampliconfindsalt(const  char *inseq,
         mv_min -= 1.0;
         ret = amplicontm(inseq, mv_min, 0.0, 0.0, dmso, dmso_fact, formamid,
                          tm_parameters, salt_corrections, tm_formula, 1);
+        if (ret.error == 3) {
+            /* No melting point any more: the plateau ends here */
+            mv_min += 1.0;
+            free_amplicon_result(&ret);
+            break;
+        }
         if (ret.error > 0) {
             free_amplicon_result(&ret);
             return ret;
         }
         if (ret.melt_len == 0) {
-            ret.error = 3;
+            /* No melting point any more: the plateau ends here */
+            mv_min += 1.0;
             free_amplicon_result(&ret);
-            return ret;
+            break;
         }
 
         if (fabs(ret.melt_points[0] - fs_temp) > 0.01) {
@@ -833,14 +840,21 @@ amplicon_result ampliconfindsalt(const  char *inseq,
         mv_max += 1.0;
         ret = amplicontm(inseq, mv_max, 0.0, 0.0, dmso, dmso_fact, formamid,
                          tm_parameters, salt_corrections, tm_formula, 1);
+        if (ret.error == 3) {
+            /* No melting point any more: the plateau ends here */
+            mv_max -= 1.0;
+            free_amplicon_result(&ret);
+            break;
+        }
         if (ret.error > 0) {
             free_amplicon_result(&ret);
             return ret;
         }
         if (ret.melt_len == 0) {
-            ret.error = 3;
+            /* No melting point any more: the plateau ends here */
+            mv_max -= 1.0;
             free_amplicon_result(&ret);
-            return ret;
+            break;
         }
 
         if (fabs(ret.melt_points[0] - fs_temp) > 0.01) {

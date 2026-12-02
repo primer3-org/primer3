@@ -261,7 +261,8 @@ read_and_create_seq_lib(const char * filename, const char *errfrag) {
           seq_storage_size *= 2;
           seq = (char*) p3sl_safe_realloc(seq, seq_storage_size);
         }
-        strcat(seq, p);
+        /* seq_len is the length of seq: append without scanning seq */
+        strcpy(seq + seq_len, p);
         seq_len += strlen(p);
       }
     }

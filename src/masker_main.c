@@ -39,6 +39,7 @@
 #include <string.h>
 #include <stdio.h>
 #include <limits.h>
+#include <math.h>
 
 #include "libprimer3.h"
 
@@ -205,7 +206,8 @@ main (int argc, const char *argv[])
         break;
       }
       mp.failure_rate = 0.0;
-      if (!parse_count (argv[idx + 1], (double) UINT_MAX, &mp.abs_cutoff)) {
+      if (!parse_count (argv[idx + 1], (double) UINT_MAX, &mp.abs_cutoff)
+          || mp.abs_cutoff == 0) {
         pr_append_new_chunk_external (&parse_err, "Invalid absolute cutoff value: ");
         pr_append_external (&parse_err, argv[idx + 1]);
         print_error_and_help (&parse_err);
@@ -329,7 +331,7 @@ main (int argc, const char *argv[])
           neg = -1.0;
         }
         ic = strtod (values[0], &end);
-        if (*end == 0) {
+        if (end != values[0] && *end == 0 && isfinite (ic)) {
           mp.formula_intercept = ic * neg;
           continue;
         }
@@ -452,23 +454,29 @@ parse_count (const char *s, double max, unsigned int *value)
 static void
 print_help (int exit_value)
 {
-  fprintf (stdout, "Usage: ./primer3_masker [OPTIONS] [INPUTFILE]\n");
-  fprintf (stdout, "Reads FASTA from INPUTFILE, or from stdin if no INPUTFILE is given (needs at least one option).\n");
-  fprintf (stdout, "Options:\n");
-  fprintf (stdout, "    -h, --help                   - print this usage screen and exit\n\n");
-  fprintf (stdout, "    -p, --probability_cutoff     - masking cutoff, greater than 0 and at most 1 (default: 0.1)\n");
-  fprintf (stdout, "    -lh, --kmer_lists_path       - path to the kmer list files (default: ../kmer_lists/)\n");
-  fprintf (stdout, "    -lp, --list_prefix           - prefix of the k-mer lists to use with default model (default: homo_sapiens)\n\n");
-  fprintf (stdout, "    -a, --absolute_value_cutoff  - masking cutoff based on k-mer count; requires a single list name, defined with -l\n");
-  fprintf (stdout, "    -l, --list                   - add a term to the masking formula, may be repeated:\n");
-  fprintf (stdout, "                                   -l LIST [COEFFICIENT [MISMATCHES [sq]]], MISMATCHES 0, 1 or 2,\n");
-  fprintf (stdout, "                                   or -l INTERCEPT for the constant term\n");
-  fprintf (stdout, "    -lf, --lists_file            - file with the formula terms, one -l value list per line\n\n");
-  fprintf (stdout, "    -m5, --mask_5p               - nucleotides to mask in 5' direction (default: 1, at most the longest k-mer length)\n");
-  fprintf (stdout, "    -m3, --mask_3p               - nucleotides to mask in 3' direction (default: 0)\n");
-  fprintf (stdout, "    -c, --masking_char           - character used for masking (default: N)\n");
-  fprintf (stdout, "    -s, --soft_mask              - use soft masking (default: false)\n");
-  fprintf (stdout, "    -d, --masking_direction      - a strand to mask (fwd, rev, both) (default: both)\n");
-  fprintf (stdout, "    -D                           - print the parameters and debug information to stderr; repeat for more\n\n");
+  /* After an error the usage text goes to stderr; stdout carries the
+     masked sequence */
+  FILE *out = stdout;
+  if (exit_value != P3_EXIT_OK) {
+    out = stderr;
+  }
+  fprintf (out, "Usage: ./primer3_masker [OPTIONS] [INPUTFILE]\n");
+  fprintf (out, "Reads FASTA from INPUTFILE, or from stdin if no INPUTFILE is given (needs at least one option).\n");
+  fprintf (out, "Options:\n");
+  fprintf (out, "    -h, --help                   - print this usage screen and exit\n\n");
+  fprintf (out, "    -p, --probability_cutoff     - masking cutoff, greater than 0 and at most 1 (default: 0.1)\n");
+  fprintf (out, "    -lh, --kmer_lists_path       - path to the kmer list files (default: ../kmer_lists/)\n");
+  fprintf (out, "    -lp, --list_prefix           - prefix of the k-mer lists to use with default model (default: homo_sapiens)\n\n");
+  fprintf (out, "    -a, --absolute_value_cutoff  - masking cutoff based on k-mer count; requires a single list name, defined with -l\n");
+  fprintf (out, "    -l, --list                   - add a term to the masking formula, may be repeated:\n");
+  fprintf (out, "                                   -l LIST [COEFFICIENT [MISMATCHES [sq]]], MISMATCHES 0, 1 or 2,\n");
+  fprintf (out, "                                   or -l INTERCEPT for the constant term\n");
+  fprintf (out, "    -lf, --lists_file            - file with the formula terms, one -l value list per line\n\n");
+  fprintf (out, "    -m5, --mask_5p               - nucleotides to mask in 5' direction (default: 1, at most the longest k-mer length)\n");
+  fprintf (out, "    -m3, --mask_3p               - nucleotides to mask in 3' direction (default: 0)\n");
+  fprintf (out, "    -c, --masking_char           - character used for masking (default: N)\n");
+  fprintf (out, "    -s, --soft_mask              - use soft masking (default: false)\n");
+  fprintf (out, "    -d, --masking_direction      - a strand to mask (fwd, rev, both) (default: both)\n");
+  fprintf (out, "    -D                           - print the parameters and debug information to stderr; repeat for more\n\n");
   exit (exit_value);
 }

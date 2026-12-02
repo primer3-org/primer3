@@ -127,14 +127,14 @@ all: $(EXES) $(LIBRARIES)
 
 clean_src:
 ifeq ($(TESTOPTS),--windows)
-	del /Q /F *.o *.d $(EXES) *~ $(LIBRARIES) $(example_files) core ../*~
+	-del /Q /F *.o *.d $(EXES) *~ $(LIBRARIES) $(example_files) core ..\*~
 else
 	-rm -f *.o *.d $(EXES) *~ $(LIBRARIES) $(example_files) core ../*~
 endif
 
 clean: clean_src
 ifeq ($(TESTOPTS),--windows)
-	cd ../test & $(WINMAKE) clean TESTOPTS=$(TESTOPTS)
+	$(MAKE) -C ../test clean TESTOPTS=$(TESTOPTS)
 else
 	cd ../test/; make clean
 endif
@@ -176,13 +176,13 @@ $(NTTHAL_EXE): thal_main.o thal.o thal_trace.o thal_draw.o thal_params.o thal_ut
 	$(CC) $(LDFLAGS) -o $@ thal_main.o thal.o thal_trace.o thal_draw.o thal_params.o thal_util.o $(LIBOPTS) $(LDLIBS)
 
 $(OLIGOTM_EXE): oligotm_main.o $(LIBOLIGOTM)
-	$(CC) $(CFLAGS) -o $@ oligotm_main.o $(LIBOLIGOTM) $(LIBOPTS) $(LDLIBS)
+	$(CC) $(LDFLAGS) -o $@ oligotm_main.o $(LIBOLIGOTM) $(LIBOPTS) $(LDLIBS)
 
 $(AMPLICONTM_EXE): amplicontm_main.o $(LIBAMPTM)
-	$(CC) $(CFLAGS) -o $@ amplicontm_main.o $(LIBAMPTM) $(LIBOPTS) $(LDLIBS)
+	$(CC) $(LDFLAGS) -o $@ amplicontm_main.o $(LIBAMPTM) $(LIBOPTS) $(LDLIBS)
 
 $(MASKER_EXE): masker_main.o $(LIBRARIES)
-	$(CXX) $(CXXFLAGS) -lstdc++ -o $@ masker_main.o $(LIBRARIES) $(LIBOPTS) $(LDLIBS)
+	$(CXX) $(CXXFLAGS) -lstdc++ $(LDFLAGS) -o $@ masker_main.o $(LIBRARIES) $(LIBOPTS) $(LDLIBS)
 
 read_boulder.o: read_boulder.c
 	$(CC) -c $(CFLAGS) $(P_DEFINES) -o $@ read_boulder.c
@@ -267,7 +267,7 @@ primer_test: test
 
 test: $(PRIMER_EXE) $(NTDPAL_EXE) $(NTTHAL_EXE)
 ifeq ($(TESTOPTS),--windows)
-	cd ../test & $(WINMAKE) TESTOPTS=$(TESTOPTS)
+	$(MAKE) -C ../test TESTOPTS=$(TESTOPTS)
 else
 	cd ../test; make test
 endif

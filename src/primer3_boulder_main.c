@@ -212,13 +212,17 @@ main(int argc, char *argv[])
     destroy_pr_append_str_data(&output_path);
   }
   /* We do any printing after redirecting stdout and stderr */
-  if (about == 1) {
-    printf("%s\n", pr_release);
-    exit(0);
-  }
   if ((io_version == -1) || (invalid_flag == 1) || (default_version == -1)) {
     print_usage();
     exit(P3_EXIT_USAGE);
+  }
+  if (about == 1) {
+    printf("%s\n", pr_release);
+    if (fflush(stdout) == EOF) {
+      perror("fflush(stdout) failed");
+      exit(P3_EXIT_OUTPUT_ERROR);
+    }
+    exit(P3_EXIT_OK);
   }
   if (compat == 1) {
     printf("PRIMER_ERROR=flag -2x_compat is no longer supported\n=\n");
@@ -412,13 +416,8 @@ main(int argc, char *argv[])
     }
 
     /* Print any warnings and continue processing */
-    if (!pr_is_empty(&warnings)) {
-      if (format_output) {
-        format_warning(stdout, sarg->sequence_name,
-                       warnings.data);
-      } else {
-        print_boulder_warning(warnings.data);
-      }
+    if (!pr_is_empty(&warnings) && format_output) {
+      format_warning(stdout, sarg->sequence_name, warnings.data);
     }
 
     if (read_boulder_record_res.file_flag && sarg->sequence_name == NULL) {
@@ -428,6 +427,9 @@ main(int argc, char *argv[])
         format_error(stdout, NULL,
                      "Need SEQUENCE_ID if P3_FILE_FLAG is not 0");
       } else {
+        if (!pr_is_empty(&warnings)) {
+          print_boulder_warning(warnings.data);
+        }
         print_boulder_error("Need SEQUENCE_ID if P3_FILE_FLAG is not 0");
       }
       goto loop_wrap_up;
@@ -439,6 +441,18 @@ main(int argc, char *argv[])
     retval = choose_primers(global_pa, sarg);
     if (NULL == retval) {
       exit(P3_EXIT_OUT_OF_MEMORY); /* Out of memory. */
+    }
+    /* One PRIMER_WARNING line per record: the warnings from parsing
+       come first */
+    if (!format_output && !pr_is_empty(&warnings)) {
+      if (!pr_is_empty(&retval->warnings)
+          && pr_append_new_chunk_external(&warnings,
+                                          retval->warnings.data)) {
+        exit(P3_EXIT_OUT_OF_MEMORY); /* Out of memory */
+      }
+      destroy_pr_append_str_data(&retval->warnings);
+      retval->warnings = warnings;
+      init_pr_append_str(&warnings);
     }
 
     /* If it was necessary to use a left_input, right_input,

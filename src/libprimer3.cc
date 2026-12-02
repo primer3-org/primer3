@@ -1637,14 +1637,18 @@ choose_pair_or_triple(p3retval *retval,
   primer_pair *pp, *best_pp = NULL;
   int pair_found = 0;
 
+  /* One element more than needed: with an empty list of right primers
+     the size would be 0, and calloc() and malloc() may return NULL for
+     size 0, which would be taken for out of memory. */
   pairs =
     (std::unordered_map<int, primer_pair*>**) 
-    calloc (retval->rev.num_elem, 
+    calloc (retval->rev.num_elem + 1,
             sizeof(std::unordered_map<int, primer_pair*>*));
   if (!pairs) longjmp(_jmp_buf, 1);
   
   memset(&the_best_pair, 0, sizeof(the_best_pair));
-  max_j_seen = (int *) malloc(sizeof(int) * retval->rev.num_elem);
+  /* One element more, as for pairs */
+  max_j_seen = (int *) malloc(sizeof(int) * (retval->rev.num_elem + 1));
   if (!max_j_seen) longjmp(_jmp_buf, 1);
   for (i = 0; i < retval->rev.num_elem; i++) max_j_seen[i] = -1;
 
@@ -3581,7 +3585,9 @@ calc_and_check_oligo_features(const p3_global_settings *pa,
               && h->start + sa->incl_s >= retval->stop_codon_pos))) {
     stats->no_orf++;
     op_set_does_not_amplify_orf(h);
-    if (!pa->pick_anyway) return;
+    if (!must_use) {
+      return;
+    }
   }
 
   /* edited by T. Koressaar and M. Lepamets for lowercase masking */
@@ -3610,8 +3616,8 @@ calc_and_check_oligo_features(const p3_global_settings *pa,
     if (primer_must_match(pa, h, stats, oligo_seq,
                           po_args->must_match_three_prime,
                           po_args->must_match_five_prime)) {
+      op_set_must_match_err(h);
       if (!must_use) {
-        op_set_must_match_err(h);
         return;
       }
     }
@@ -7283,6 +7289,12 @@ _adjust_seq_args(const p3_global_settings *pa,
        }
        input_seq = create_input_sequence_from_string (seq_to_mask, nonfatal_err);
        output_seq =  create_output_sequence ((unsigned long long) sa->incl_l, mp.mdir, nonfatal_err);
+       if (input_seq == NULL || output_seq == NULL) {
+         delete_input_sequence (input_seq);
+         delete_output_sequence (output_seq);
+         free(upcased_copy);
+         longjmp(_jmp_buf, 1);   /* out of memory, as in pr_safe_malloc() */
+       }
 
        read_and_mask_sequence (input_seq, output_seq, &mp, nonfatal_err, 0);
        const char *masked_fwd = NULL, *masked_rev = NULL;
@@ -7405,8 +7417,8 @@ _optimize_ok_regions_list(const p3_global_settings *pa,
     if (pa->pr_min[i] < pmin) { pmin = pa->pr_min[i]; }
     if (pa->pr_max[i] > pmax) { pmax = pa->pr_max[i]; }
   }
-  /* A negative size is reported by _pr_data_control() */
-  if (pmin < 0) {
+  /* No range or a negative size is reported by _pr_data_control() */
+  if (pa->num_intervals < 1 || pmin < 0) {
     return;
   }
 
@@ -7807,19 +7819,20 @@ _pr_data_control(const p3_global_settings *pa,
 
   if (pa->o_args.max_size > MAX_PRIMER_LENGTH) {
     pr_append_new_chunk(glob_err,
-                        "PRIMER_INTERNAL_MAX_SIZE exceeds built-in maximum");
+                        "PRIMER_INTERNAL_MAX_SIZE exceeds built-in maximum of ");
+    pr_append(glob_err, MACRO_VALUE_AS_STRING(MAX_PRIMER_LENGTH));
     return 1;
   }
 
   if (pa->o_args.opt_size > pa->o_args.max_size) {
     pr_append_new_chunk(glob_err,
-                        "PRIMER_INTERNAL_{OPT,DEFAULT}_SIZE > MAX_SIZE");
+                        "PRIMER_INTERNAL_OPT_SIZE > PRIMER_INTERNAL_MAX_SIZE");
     return 1;
   }
 
   if (pa->o_args.opt_size < pa->o_args.min_size) {
     pr_append_new_chunk(glob_err,
-                        "PRIMER_INTERNAL_{OPT,DEFAULT}_SIZE < MIN_SIZE");
+                        "PRIMER_INTERNAL_OPT_SIZE < PRIMER_INTERNAL_MIN_SIZE");
     return 1;
   }
 

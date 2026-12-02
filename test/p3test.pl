@@ -648,8 +648,8 @@ sub perldiff($$) {
 
         # Edit executable name
         if ($exe ne $def_executable && ($l1 =~ /$quoteexe/ || $l2  =~ /$quoteexe/)) {
-            $l1 =~ s/$regex//g;
-            $l2 =~ s/$regex//g;
+            $l1 =~ s/$regex//;
+            $l2 =~ s/$regex//;
             if ($verbose) {
                 print "removing <executable>: from\n",
                 "$l1_orig\n$l2_orig\n";

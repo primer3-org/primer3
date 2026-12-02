@@ -639,16 +639,13 @@ int symmetry(const char* seq) {
     i++;
     s=*seq;
     e=*seq_end;
-    if ((s=='A' && e!='T')
-        || (s=='T' && e!='A')
-        || (e=='A' && s!='T')
-        || (e=='T' && s!='A')) {
-      return 0;
-    }
-    if ((s=='C' && e!='G')
-        || (s=='G' && e!='C')
-        || (e=='C' && s!='G')
-        || (e=='G' && s!='C')) {
+    /* Only Watson-Crick pairs count; an N may be any base, so the
+       sequence is not known to be symmetric (as symmetry_thermo() in
+       thal.c) */
+    if (!((s=='A' && e=='T')
+          || (s=='T' && e=='A')
+          || (s=='C' && e=='G')
+          || (s=='G' && e=='C'))) {
       return 0;
     }
     seq++;

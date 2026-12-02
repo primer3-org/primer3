@@ -249,8 +249,9 @@ sub main() {
         open X, 'thal.tmp';         # Get the test output
         my @foo = <X>;              # Snarf it
         close X;
-        # Check the output.....
-        if ($foo[0] eq "Error: Both sequences longer than 60 for thermodynamic alignment\n") {
+        # Check the exit code and the output.....
+        if ($r == 4 && defined $foo[0]
+            && $foo[0] eq "Error: Both sequences longer than 60 for thermodynamic alignment\n") {
             print "1................................... [OK]\n"
         } else {
             print "$foo[0]\n1.................................. [FAILED]\n";
@@ -305,14 +306,17 @@ sub main() {
         my $r = system "grep ERROR ntthal.*.*valg* | grep -v 'ERROR SUMMARY: 0 errors'";
         if (!$r) { # !$r because grep returns 0 if something is found,
             # and if something is found, we have a problem.
+            print "\nValgrind errors found [FAILED]\n";
             $exit_status = -1;
         }
         $r = system "grep 'definitely lost' ntthal.*.*valg* | grep -v ' 0 bytes'";
         if (!$r) {
+            print "\nValgrind leaks (definitely lost) found [FAILED]\n";
             $exit_status = -1;
         }
         $r = system "grep 'possibly lost' ntthal.*.*valg*  | grep -v ' 0 bytes'";
         if (!$r) {
+            print "\nValgrind leaks (possibly lost) found [FAILED]\n";
             $exit_status = -1;
         }
     }

@@ -168,7 +168,10 @@ void set_thal_oligo_default_args(thal_args *a);
    from the parameter files in the directory 'path' into 'a'.
    get_thermodynamic_values() then stores them in the process-wide
    tables that thal() uses. Both return 0 on success and -1 on error,
-   with the reason in o->msg. Example (as in thal_main.c): */
+   with the reason in o->msg. After -1 from get_thermodynamic_values()
+   the tables are undefined (some may already hold the new values):
+   call thal() only after a successful load. Example (as in
+   thal_main.c): */
 #if 0
   thal_parameters tp;
   thal_results o;

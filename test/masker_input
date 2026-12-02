@@ -6,7 +6,10 @@
 -p 1.1 ../test/masker.fna
 -p 100 ../test/masker.fna
 -a 5 -l ../kmer_lists/homo_sapiens_11.list ../test/masker.fna
+-a 4294967295 -l ../kmer_lists/homo_sapiens_11.list ../test/masker.fna
 -a 0 -l ../kmer_lists/homo_sapiens_11.list ../test/masker.fna
+-l ../kmer_lists/homo_sapiens_11.list nan ../test/masker.fna
+-l ../kmer_lists/homo_sapiens_11.list "" ../test/masker.fna
 -m3 10 -l ../kmer_lists/homo_sapiens_16.list ../test/masker.fna
 -m3 1 -l ../kmer_lists/homo_sapiens_16.list ../test/masker.fna
 -m3 1000 -l ../kmer_lists/homo_sapiens_16.list ../test/masker.fna
@@ -21,6 +24,7 @@
 -c \. -l ../kmer_lists/homo_sapiens_16.list ../test/masker.fna
 -c \, -l ../kmer_lists/homo_sapiens_16.list ../test/masker.fna
 -lf ../test/masker_lists.txt ../test/masker.fna
+-lf ../test/masker_lists_crlf.txt ../test/masker.fna
 -lf ../test/masker_lists_too_many.txt ../test/masker.fna
 -l ../test/masker_short.list ../test/masker.fna
 -lf ../test/masker_lists_bad_value.txt -l ../kmer_lists/homo_sapiens_16.list ../test/masker.fna

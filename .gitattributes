@@ -1,0 +1,3 @@
+# The masker test reads this lists file with Windows line ends (CRLF);
+# git must not convert them
+test/masker_lists_crlf.txt -text

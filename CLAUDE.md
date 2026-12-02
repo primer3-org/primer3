@@ -214,6 +214,7 @@ Don't "fix" these:
 - dpal's global modes (`g`, `G` in `ntdpal`) are semi-global, not Needleman-Wunsch: unaligned ends cost nothing.
 - In `test/masker_lists.txt` the first path starts with `../test/` twelve times on purpose: it tests a bug with long paths in lists files.
 - The gas constant R has three values on purpose: 1.987 in `oligotm()` (Schildkraut and SantaLucia salt corrections, and the fraction bound) and in thal, 1.9872 in the Owczarzy branch of `oligotm()` (`PRIMER_SALT_CORRECTIONS=2`), and 1.9871 in `amplicontm.c`, the value of DECIPHER, against which Amplicon3 is compared (`test/a3_diff_decipher.pl`). Aligning them would shift Tm values in the third decimal and change golden files.
+- The files in `settings_files/` keep their values, also where they differ from the current defaults. `p3_th_settings.txt`, `primer3web_v3_0_0_default_settings.txt` and `primer3web_v4_0_0_default_settings.txt` set `PRIMER_INTERNAL_DNTP_CONC=0.0` while `PRIMER_DNTP_CONC=0.6`, so picking internal oligos with them prints a `PRIMER_WARNING` that internal oligos and primers are calculated for different salt conditions. The warning is intended; don't change these values or the warning.
 
 ### Settings files
 

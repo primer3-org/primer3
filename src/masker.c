@@ -271,8 +271,14 @@ add_variable_to_formula_parameters (char **list_values, unsigned int nvalues, pa
     double coef = DEFAULT_COEF;
     char *end = NULL;
     if (nvalues > 1) {
-      coef = (list_values[1][0] == '-') ? strtod (list_values[1] + 1, &end) * (-1.0) : strtod (list_values[1], &end);
-      if (*end != 0) {
+      const char *s = list_values[1];
+      double sign = 1.0;
+      if (s[0] == '-') {
+        s += 1;
+        sign = -1.0;
+      }
+      coef = strtod (s, &end) * sign;
+      if (end == s || *end != 0 || !isfinite (coef)) {
         pr_append_new_chunk_external (parse_err, "Invalid coefficient value: ");
         pr_append_external (parse_err, list_values[1]);
         return 2;
@@ -280,7 +286,7 @@ add_variable_to_formula_parameters (char **list_values, unsigned int nvalues, pa
     }
     if (nvalues > 2) {
       mm = strtol (list_values[2], &end, 10);
-      if (*end != 0 || mm > 2) {
+      if (end == list_values[2] || *end != 0 || mm > 2) {
         pr_append_new_chunk_external (parse_err, "Invalid mismatches value specified: ");
         pr_append_external (parse_err, list_values[2]);
         pr_append_external (parse_err, ". Must be 0, 1 or 2.");
@@ -358,6 +364,12 @@ read_formula_parameters_from_file (const char *lists_file_name, unsigned int *nl
     
     strip_string(line);
     if (line[0] == '\0') continue;
+    /* Tabs separate the values like spaces */
+    for (char *c = line; *c != '\0'; c++) {
+      if (*c == '\t') {
+        *c = ' ';
+      }
+    }
     values = split_string(line, ' ', &nvalues);
     if (!values) {
       if (nvalues > MAX_SPLITS) {
@@ -383,7 +395,7 @@ read_formula_parameters_from_file (const char *lists_file_name, unsigned int *nl
         neg = -1.0;
       }
       ic = strtod (s, &end);
-      if (*end == 0) {
+      if (end != s && *end == 0 && isfinite (ic)) {
         *intercept = ic * neg;
         free_split_string(values, nvalues);
         continue;
@@ -445,6 +457,7 @@ create_output_sequence (unsigned long long seq_len, masking_direction mdir, pr_a
     output_seq->sequence_fwd = (char *) malloc (seq_len + 1);
     if (output_seq->sequence_fwd == NULL) {
       pr_append_new_chunk_external (parse_err, "Memory allocation for output sequence failed!");
+      free (output_seq);
       return NULL;
     }
     memset (output_seq->sequence_fwd, 0, seq_len + 1);
@@ -452,6 +465,7 @@ create_output_sequence (unsigned long long seq_len, masking_direction mdir, pr_a
     if (output_seq->sequence_rev == NULL) {
       if (output_seq->sequence_fwd) free ((void *) output_seq->sequence_fwd);
       pr_append_new_chunk_external (parse_err, "Memory allocation for output sequence failed!");
+      free (output_seq);
       return NULL;
     }
     memset (output_seq->sequence_rev, 0, seq_len + 1);
@@ -461,6 +475,7 @@ create_output_sequence (unsigned long long seq_len, masking_direction mdir, pr_a
       if (output_seq->sequence_fwd) free ((void *) output_seq->sequence_fwd);
       if (output_seq->sequence_rev) free ((void *) output_seq->sequence_rev);
       pr_append_new_chunk_external (parse_err, "Memory allocation for output sequence failed!");
+      free (output_seq);
       return NULL;
     }
     memset (output_seq->sequence, 0, seq_len + 1);
@@ -565,12 +580,15 @@ add_char_to_buffer (char c, masking_buffer *mbuffer, int char_type)
   mbuffer->non_nucleotide_positions[mbuffer->wi] = 0;
   
   if (char_type != WHITESPACE) {
+    /* A masked character counts as masked on both strands, also while
+       the 3' extension of a forward mask is running */
+    if (char_type == MASKED_CHAR) {
+      mbuffer->mask_positions_rev[mbuffer->wi] = 1;
+      mbuffer->mask_positions_fwd[mbuffer->wi] = 1;
+    }
     if (mbuffer->mi > 0) {
       mbuffer->mask_positions_fwd[mbuffer->wi] = 1;
       mbuffer->mi -= 1;
-    } else if (char_type == MASKED_CHAR) {
-      mbuffer->mask_positions_rev[mbuffer->wi] = 1;
-      mbuffer->mask_positions_fwd[mbuffer->wi] = 1;
     }
     while (mbuffer->non_nucleotide_positions[mbuffer->ei] && !(mbuffer->mask_positions_fwd[mbuffer->ei])) {
       mbuffer->ei = TAKE_STEP_FORWARD(mbuffer->ei);
@@ -889,6 +907,9 @@ read_and_mask_sequence (input_sequence *input_seq, output_sequence *output_seq, 
 
   /* buffer for masking*/
   mbuffer = create_masking_buffer (word_length + mp->nucl_masked_in_3p_direction, parse_err);
+  if (mbuffer == NULL) {
+    return;
+  }
   
   while (1) {
     oligo_pair h = {0};
@@ -990,6 +1011,9 @@ read_and_mask_sequence (input_sequence *input_seq, output_sequence *output_seq, 
     empty_buffer (output_seq, mp, mbuffer, FLUSH_FULL_BUFFER, parse_err);
   } else {
     empty_buffer (output_seq, mp, mbuffer, FLUSH_ALL, parse_err);
+  }
+  if (is_header && header_len > 0) {
+    write_header_to_output (output_seq, header, mp, parse_err);
   }
   delete_masking_buffer (mbuffer);
   free (header);
@@ -1158,7 +1182,13 @@ void
 strip_string (char string[])
 {
   size_t l = strlen(string);
-  if (l > 0 && string[l - 1] == '\n') string[l - 1] = '\0';
+  if (l > 0 && string[l - 1] == '\n') {
+    string[l - 1] = '\0';
+    l -= 1;
+  }
+  if (l > 0 && string[l - 1] == '\r') {
+    string[l - 1] = '\0';
+  }
   return;
   
 }

@@ -271,6 +271,8 @@ sub failure_description {
 
 sub fmt_time {
     my ($s) = @_;
+    # Round first: 59.96 s is 1:00.0, not 0:60.0
+    $s = sprintf("%.1f", $s);
     my $m = int($s / 60);
     return sprintf("%d:%04.1f", $m, $s - 60 * $m);
 }

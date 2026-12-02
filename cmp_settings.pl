@@ -64,7 +64,7 @@ sub read_file($$)
     # skip empty lines and comments
     if ($line =~ /^\s*$/) { next; }
     if ($line =~ "^#") { next; }
-    unless ($line =~ /(\S*)=(.*)/) { print STDERR "wrong line format: $line\n"; next; }
+    unless ($line =~ /^([^=]*)=(.*)/) { print STDERR "wrong line format: $line\n"; next; }
     my $tag = $1;
     my $value = $2;
     $tags->{$tag} = $value;
@@ -100,7 +100,7 @@ foreach my $tag (@only1) {
 }
 
 print "Tags that exist only in $file2:\n";
-foreach my $tag (keys %tags2) {
+foreach my $tag (sort (keys %tags2)) {
     if (!defined($tags1{$tag})) {
     print "\t$tag=$tags2{$tag}\n";
     }

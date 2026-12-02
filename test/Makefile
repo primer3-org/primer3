@@ -130,7 +130,7 @@ endif
 
 makeexes:
 ifeq ($(TESTOPTS),--windows)
-	cd ../src & $(WINMAKE) TESTOPTS=$(TESTOPTS)
+	$(MAKE) -C ../src TESTOPTS=$(TESTOPTS)
 else
 	cd ../src; make
 endif
@@ -138,20 +138,20 @@ endif
 clean:
 ifeq ($(TESTOPTS),--windows)
 	echo 'CLEAN UP TEST DIRECTORIES'
-	del /Q /F primer1_list_tmp/*
-	del /Q /F primer1_th_list_tmp/*
-	del /Q /F primer_list_tmp/*
-	del /Q /F th-w-other-tasks_list_tmp/*
-	del /Q /F primer_global_err/*.tmp primer_global_err/*.tmp2 primer_global_err/*.bak
-	del /Q /F amplicon3/*.tmp amplicon3/*.jpg amplicon3/decipher*
-	del /Q /F *.tmp *.bak *.tmp.err *~
-	del /Q /F hyb_probe_only.for hyb_probe_only.int
-	del /Q /F right_only.for right_only.rev left_only.for
-	del /Q /F pcr_primers_and_io.int pcr_primers_and_io.rev pcr_primers_and_io.for
-	del /Q /F pcr_primers.rev pcr_primers.for
-	del /Q /F pick_primer_list_and_file_flag_th_*.for pick_primer_list_and_file_flag_th_*.rev
-	del /Q /F pick_primer_list_and_file_flag_th_*.int
-	del /Q /F syntax*.for syntax*.int syntax*.rev
+	-del /Q /F primer1_list_tmp\*
+	-del /Q /F primer1_th_list_tmp\*
+	-del /Q /F primer_list_tmp\*
+	-del /Q /F th-w-other-tasks_list_tmp\*
+	-del /Q /F primer_global_err\*.tmp primer_global_err\*.tmp2 primer_global_err\*.bak
+	-del /Q /F amplicon3\*.tmp amplicon3\*.jpg amplicon3\decipher*
+	-del /Q /F *.tmp *.bak *.tmp.err *~
+	-del /Q /F hyb_probe_only.for hyb_probe_only.int
+	-del /Q /F right_only.for right_only.rev left_only.for
+	-del /Q /F pcr_primers_and_io.int pcr_primers_and_io.rev pcr_primers_and_io.for
+	-del /Q /F pcr_primers.rev pcr_primers.for
+	-del /Q /F pick_primer_list_and_file_flag_th_*.for pick_primer_list_and_file_flag_th_*.rev
+	-del /Q /F pick_primer_list_and_file_flag_th_*.int
+	-del /Q /F syntax*.for syntax*.int syntax*.rev
 else
 	echo; echo; echo 'CLEAN UP TEST DIRECTORIES'; echo; echo;
 	-rm -rf primer_list_tmp/*

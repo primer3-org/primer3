@@ -158,10 +158,6 @@ sub main() {
     # Logs of an earlier run would be checked, too
     unlink glob('masker.*.valg') if $do_valgrind;
 
-    if ($winFlag) {
-        $exe = '..\\src\\masker.exe';
-    }
-
     # Look for the masker executable
     die "Cannot execute $exe" unless -x $exe;
 
@@ -184,38 +180,22 @@ sub main() {
         my $r = system "grep ERROR masker.*.*valg* | grep -v 'ERROR SUMMARY: 0 errors'";
         if (!$r) { # !$r because grep returns 0 if something is found,
             # and if something is found, we have a problem.
+            print "\nValgrind errors found [FAILED]\n";
             $exit_status = -1;
         }
         $r = system "grep 'definitely lost' masker.*.*valg* | grep -v ' 0 bytes'";
         if (!$r) {
+            print "\nValgrind leaks (definitely lost) found [FAILED]\n";
             $exit_status = -1;
         }
         $r = system "grep 'possibly lost' masker.*.*valg*  | grep -v ' 0 bytes'";
         if (!$r) {
+            print "\nValgrind leaks (possibly lost) found [FAILED]\n";
             $exit_status = -1;
         }
     }
 
     exit $exit_status;
-}
-
-sub round_numbers($) 
-{
-    my ($line) = @_;
-    my ($i, $t1, $t2);
-    my $new = "";
-    chomp($line);
-    my @fields = split("\t", $line);
-    for $i (0..$#fields) {
-        if ($fields[$i] =~ /([a-zA-Z0-9]\s*=\s*-*)([0-9.]+)/) {
-            $t1 = $1;
-            $t2 = $2;
-            $t2 = sprintf "%0.*f", 1, $t2;
-            $fields[$i] = $t1.$t2;
-        }
-    }
-    $new = join("\t", @fields);
-    return $new;
 }
 
 # Usage: perldiff("filename1", "filename2")
@@ -245,16 +225,8 @@ sub perldiff($$) {
         my $l1_orig = $l1;
         my $l2_orig = $l2;
 
-        # Check for difference between two edited lines (line by line)
-        # special case for lines with thermodynamical parameters values (round to 1 decimal)
-        if ($l1 =~ /Eimeria zuernii/) {
-            my $new_l1 = round_numbers($l1);
-            my $new_l2 = round_numbers($l2);
-            if ($new_l1 ne $new_l2) {
-                print "Difference found at line $linenumber:\n<  $l1_orig\n>  $l2_orig\n";
-                return 1;
-            }
-        } elsif ($l1 ne $l2) {
+        # Check for difference between the two lines
+        if ($l1 ne $l2) {
             print "Difference found at line $linenumber:\n<  $l1_orig\n>  $l2_orig\n";
             return 1;
         }

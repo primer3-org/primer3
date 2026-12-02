@@ -219,6 +219,11 @@ sub main() {
     $cmd = "$valgrind_prefix$exe --flag --err=cmd_test7_unused.tmp --err=cmd_test7.tmp < $input";
     $exit_stat = -1 if runtest(7, $cmd, 'cmd_test3_output', 1);
 
+    # Test 8 : '--about' with an incorrect flag fails like the flag alone
+    $valgrind_prefix = valgrind_prefix('cmd_test8', '');
+    $cmd = "$valgrind_prefix$exe --about --flag --err=cmd_test8.tmp < $input";
+    $exit_stat = -1 if runtest(8, $cmd, 'cmd_test3_output', 1);
+
     # ================================================== 
     # If we were running under valgrind to look for memory-related
     # errors (reading uninitialized memory, writing off the end of
@@ -231,14 +236,20 @@ sub main() {
         my $r = system "grep ERROR $logs | grep -v 'ERROR SUMMARY: 0 errors'";
         if (!$r) { # !$r because grep returns 0 if something is found,
             # and if something is found, we have a problem.
+            $all_ok = 0;
+            print "\nValgrind errors found [FAILED]\n";
             $exit_stat = -1;
         }
         $r = system "grep 'definitely lost' $logs | grep -v ' 0 bytes'";
         if (!$r) {
+            $all_ok = 0;
+            print "\nValgrind leaks (definitely lost) found [FAILED]\n";
             $exit_stat = -1;
         }
         $r = system "grep 'possibly lost' $logs | grep -v ' 0 bytes'";
         if (!$r) {
+            $all_ok = 0;
+            print "\nValgrind leaks (possibly lost) found [FAILED]\n";
             $exit_stat = -1;
         }
     }
@@ -326,8 +337,8 @@ sub perldiff($$) {
 
         # Edit executable name
         if ($exe ne $def_executable && ($l1 =~ /$quoteexe/ || $l2  =~ /$quoteexe/)) {
-            $l1 =~ s/$regex//g;
-            $l2 =~ s/$regex//g;
+            $l1 =~ s/$regex//;
+            $l2 =~ s/$regex//;
             if ($verbose) {
                 print "removing <executable>: from\n",
                 "$l1_orig\n$l2_orig\n";

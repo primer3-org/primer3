@@ -792,6 +792,9 @@ get_thermodynamic_values(const thal_parameters *tp, thal_results *o)
 {
    jmp_buf _jmp_buf;
    if (setjmp(_jmp_buf) != 0) {
+      /* Don't leave loop tables behind whose sizes do not match the
+         counts; thal() searches them with numTriloops/numTetraloops. */
+      destroy_thal_structures();
       return -1;
    }
    getStack(stackEntropies, stackEnthalpies, tp, _jmp_buf, o);

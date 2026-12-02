@@ -76,7 +76,7 @@ main(int argc, char **argv)
     "\n"
     "-formamid formamid_conc - concentration of formamide in mol/l, by default 0 mol/l\n"
     "\n"
-    "-fs find_salt_conc  - provide a measured Tm (>= 0) and obtain a suitable salt concentration (experimental)\n"
+    "-fs find_salt_conc  - provide a measured Tm (0 to 100) and obtain a suitable salt concentration (experimental)\n"
     "\n"
 
     "-tp [0|1]     - Specifies the table of thermodynamic parameters and\n"
@@ -254,7 +254,7 @@ main(int argc, char **argv)
          fprintf(stderr, msg, argv[0]);
          exit(P3_EXIT_USAGE);
        }
-       if (!parse_finite(argv[i+1], &fs_temp) || fs_temp < 0.0) {
+       if (!parse_finite(argv[i+1], &fs_temp) || fs_temp < 0.0 || fs_temp > 100.0) {
          fprintf(stderr, msg, argv[0]);
          exit(P3_EXIT_USAGE);
        }
@@ -323,37 +323,47 @@ main(int argc, char **argv)
       ret.error = 0;
   }
 
-  if (ret.error == 1) {
+  /* Free the result on every error path before returning; the output
+     below uses it only without an error */
+  int err = ret.error;
+  if (err == 0 && (output != 1) && (tm_formula == 0)) {
+      err = -1;   /* -mf 0 requires -o 1 */
+  }
+  if (err != 0) {
+      free_amplicon_result(&ret);
+  }
+
+  if (err == 1) {
       fprintf(stderr, "%s ERROR: out of memory\n", argv[0]);
       return P3_EXIT_OUT_OF_MEMORY;
-  } else if (ret.error == 2) {
+  } else if (err == 2) {
       fprintf(stderr, "%s ERROR: input is corrupted. Sodium equivalent concentration must be at least 0.01M.\n", argv[0]);
       return P3_EXIT_USAGE;
-  } else if (ret.error == 3) {
+  } else if (err == 3) {
       fprintf(stderr, "%s ERROR: no melting temperature found between 60 and 100 C.\n", argv[0]);
       return P3_EXIT_INPUT_ERROR;
-  } else if (ret.error == 4) {
+  } else if (err == 4) {
       fprintf(stderr, "%s ERROR: -sc 2 salt_corrections==owczarzy is not supported.\n", argv[0]);
       return P3_EXIT_USAGE;
-  } else if (ret.error == 5) {
+  } else if (err == 5) {
       fprintf(stderr, "%s ERROR: -tp 0 breslauer parameters for melting temperature calculation are not supported.\n", argv[0]);
       return P3_EXIT_USAGE;
-  } else if (ret.error == 6) {
+  } else if (err == 6) {
       fprintf(stderr, "%s ERROR: the sequence contains no A, C, G or T.\n", argv[0]);
       return P3_EXIT_INPUT_ERROR;
-  } else if (ret.error == 7) {
+  } else if (err == 7) {
       fprintf(stderr, "%s ERROR: the sequence has fewer than %d A, C, G or T.\n", argv[0], AMP_MIN_LENGTH);
       return P3_EXIT_INPUT_ERROR;
-  } else if (ret.error == 8) {
+  } else if (err == 8) {
       fprintf(stderr, "%s ERROR: unknown parameters for melting temperature calculation or salt correction.\n", argv[0]);
       return P3_EXIT_USAGE;
-  } else if (ret.error == 9) {
+  } else if (err == 9) {
       fprintf(stderr, "%s ERROR: concentrations of salt, divalent cations and dNTPs must not be negative.\n", argv[0]);
       return P3_EXIT_USAGE;
-  } else if (ret.error == 11) {
+  } else if (err == 11) {
       fprintf(stderr, "%s ERROR: the melting temperature is below %.1f C even at the highest sodium concentration of about 1 M.\n", argv[0], fs_temp);
       return P3_EXIT_INPUT_ERROR;
-  } else if (ret.error == 10) {
+  } else if (err == 10) {
       fprintf(stderr, "%s ERROR: the melting temperature is above %.1f C even at the lowest sodium concentration of 10 mM.\n", argv[0], fs_temp);
       return P3_EXIT_INPUT_ERROR;
   } else if ((output != 1) && (tm_formula == 0)) {
