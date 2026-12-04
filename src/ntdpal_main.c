@@ -37,6 +37,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include "dpal.h"
 #include "p3_exit_codes.h"
+#include "p3_version.h"
 #include <string.h>
 
 /* Limits of the options; larger values overflow the scores */
@@ -46,6 +47,17 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
+
+/* End the program after the output of --help or --version */
+static void
+exit_ok_after_output(void)
+{
+    if (fflush(stdout) == EOF || ferror(stdout)) {
+        perror("writing stdout failed");
+        exit(P3_EXIT_OUTPUT_ERROR);
+    }
+    exit(P3_EXIT_OK);
+}
 
 int
 main(int argc, const char**argv)
@@ -92,6 +104,8 @@ main(int argc, const char**argv)
       "       and -1 to a mismatch.)\n\n"
       "-p causes the alignment to be displayed on stderr.\n\n"
       "-s causes _only_ the score to printed.\n\n"
+      "--help prints this help and exits.\n\n"
+      "-v, --version prints the version and exits.\n\n"
       "<mval> is the maximum allowed gap length, from 0 (no gaps) to\n"
       "       " XSTR(DPAL_MAX_ALIGN) " (default is 3).\n\n"
       "<seq1> and <seq2> are the sequences to be aligned.\n\n"
@@ -108,13 +122,15 @@ main(int argc, const char**argv)
       "       ACCCCTTTTTTTTTTTTT AT g aligns only the last two bases\n"
       "       (score 0) instead of A----------------T (score -14).\n\n";
 
-    if (argc < 4) {
-      fprintf(stderr, msg, argv[0]);
-      exit(P3_EXIT_USAGE);
-    }
     dpal_set_default_nt_args(&a);
     for (i=1; i < argc; ++i) {
-        if (!strcmp("-p", argv[i])) {
+        if (!strcmp("--help", argv[i])) {
+            printf(msg, argv[0]);
+            exit_ok_after_output();
+        } else if (!strcmp("-v", argv[i]) || !strcmp("--version", argv[i])) {
+            fputs(P3_VERSION_LINE("ntdpal"), stdout);
+            exit_ok_after_output();
+        } else if (!strcmp("-p", argv[i])) {
             dpal_debug = 1;
         } else if (!strcmp("-l", argv[i])) {
           if (i+1 >= argc) {

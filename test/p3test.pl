@@ -210,29 +210,9 @@ sub main() {
     print "verbose mode\n" if $verbose;
     print "valgrind mode\n" if $do_valgrind;
 
-    # Tests in %default_version2 use --default_version=2.
-    # Others use -default_version=1.
-    my %default_version2 = ('th-w-other-tasks' => 1,
-                            'primer_thermod_align' => 1,
-                            'primer_thermod_align_formatted' => 1,
-                            'primer1_th' => 1,
-                            'primer_mispriming_th' => 1,
-                            'primer_must_use_th' => 1,
-                            'primer_new_tasks_th' => 1,
-                            'primer_task_th' => 1,
-                            'primer_thal_args' => 1,
-
-                            'primer_boundary' => 1, # Put the quickest tests first.
-
-                            'primer3_v1_1_4_default_settings' => 1,
-                            'primer3web_v0_4_0_default_settings' => 1,
-                            'primer3web_v3_0_0_default_settings' => 1,
-                            'primer3web_v4_0_0_default_settings' => 1,
-
-                            'primer_overhang_th' => 1,
-                            'primer_explain_lazy' => 1,
-                            'primer_template_mispriming_struct' => 1,
-                           );
+    # All tests run with the defaults built into primer3_core.  Tests
+    # written for the old defaults (the former --default_version=1)
+    # set them in the first record of their input.
 
     my @TESTS = ( 
                   # New tests that use new melting temperature
@@ -390,13 +370,6 @@ sub main() {
             next;
         }
 
-        my $default_version;
-        if ($default_version2{$test}) {
-            $default_version = '--default_version=2';
-        } else {
-            $default_version = '--default_version=1';
-        }
-
         if ($test eq 'primer_lib_amb_codes') {
             if ($fastFlag) {
                 print "[skipped in fast mode]\n";
@@ -460,12 +433,12 @@ sub main() {
                 if ($test eq 'th-w-other-tasks') {
                     $settings = '--p3_settings ..\\th-w-other-tasks-settings.txt --echo_settings';
                 }
-                $tmpCmd = "..\\$exe $default_version --strict_tags $settings ../$input >../$tmp";
+                $tmpCmd = "..\\$exe --strict_tags $settings ../$input >../$tmp";
                     }  else {
                 if ($test eq 'th-w-other-tasks') {
                     $settings = '--p3_settings ../th-w-other-tasks-settings.txt --echo_settings';
                 }
-                $tmpCmd = "$valgrind_prefix ../$exe $default_version --strict_tags $settings ../$input >../$tmp";
+                $tmpCmd = "$valgrind_prefix ../$exe --strict_tags $settings ../$input >../$tmp";
             }
             $r = _nowarn_system($tmpCmd);
             # back to main directory
@@ -474,19 +447,19 @@ sub main() {
             }
 
         } elsif ($test =~ /settings$/) {
-            my $cmd = "$valgrind_prefix$exe $default_version --strict_tags --p3_settings_file=../settings_files/$test.txt --echo <$input >$tmp";
+            my $cmd = "$valgrind_prefix$exe --strict_tags --p3_settings_file=../settings_files/$test.txt --echo <$input >$tmp";
             $r = _nowarn_system($cmd);
 
         } elsif ($test =~ /formatted$/) {
-            my $cmd = "$valgrind_prefix$exe $default_version --strict_tags --format_output <$input >$tmp";
+            my $cmd = "$valgrind_prefix$exe --strict_tags --format_output <$input >$tmp";
             $r = _nowarn_system($cmd);
 
         } elsif ($test =~ /_load_set/) {
-            my $cmd = "$valgrind_prefix$exe $default_version --strict_tags --p3_settings_file=$set_files$test.set --echo <$input >$tmp";
+            my $cmd = "$valgrind_prefix$exe --strict_tags --p3_settings_file=$set_files$test.set --echo <$input >$tmp";
             $r = _nowarn_system($cmd);
 
         } else {
-            my $cmd = "$valgrind_prefix$exe $default_version --strict_tags <$input >$tmp";
+            my $cmd = "$valgrind_prefix$exe --strict_tags <$input >$tmp";
             $r = _nowarn_system($cmd);
         }
 

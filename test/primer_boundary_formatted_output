@@ -1907,6 +1907,8 @@ No internal oligo mishyb library specified
 Using 0-based sequence positions
 NO PRIMERS FOUND
 
+WARNING: Internal oligo and primers are calculated for different salt conditions; differs from the primer value: PRIMER_INTERNAL_SALT_DIVALENT PRIMER_INTERNAL_DNTP_CONC
+
 SEQUENCE SIZE: 187
 INCLUDED REGION SIZE: 187
 
@@ -1940,10 +1942,12 @@ PRIMER PICKING RESULTS FOR poly_x_2
 No mispriming library specified
 No internal oligo mishyb library specified
 Using 0-based sequence positions
+WARNING: Internal oligo and primers are calculated for different salt conditions; differs from the primer value: PRIMER_INTERNAL_SALT_DIVALENT PRIMER_INTERNAL_DNTP_CONC
+
 OLIGO            start  len      tm     gc%   any    3' seq
 LEFT PRIMER         29   25   67.77   40.00 18.00 18.00 CTTTTTGGGGGAAAAATTTTTCCCC
 RIGHT PRIMER       130   25   67.77   40.00 12.00  3.00 GAAAAATTTTTCCCCCAAAAAGGGG
-INTERNAL OLIGO      87   19   60.50   47.37  5.00  3.00 CCCTTTTTGGGGGAAAAAC
+INTERNAL OLIGO      77   18   66.35   44.44  5.00  5.00 GGGAAAAACCCCCTTTTT
 SEQUENCE SIZE: 180
 INCLUDED REGION SIZE: 180
 
@@ -1953,7 +1957,7 @@ PRODUCT SIZE: 102, PAIR ANY COMPL: 22.00, PAIR 3' COMPL: 14.00
                                    >>>>>>>>>>>>>>>>>>>>>>>>>      
 
    60 AAAAACCCCCTTTTTGGGGGAAAAACCCCCTTTTTGGGGGAAAAACCCCCTTTTTGGGGG
-                                 ^^^^^^^^^^^^^^^^^^^<<<<<<<<<<<<<<
+                       ^^^^^^^^^^^^^^^^^^           <<<<<<<<<<<<<<
 
   120 AAAAATTTTTCCCCCGGGGGAAAAACCCCCTTTTTGGGGGAAAAACCCCCTTTTTGGGGG
       <<<<<<<<<<<                                                 
@@ -1968,22 +1972,22 @@ ADDITIONAL OLIGOS
 
  1 LEFT PRIMER         29   25   67.77   40.00 18.00 18.00 CTTTTTGGGGGAAAAATTTTTCCCC
    RIGHT PRIMER       131   25   67.77   40.00 14.00  1.00 GGAAAAATTTTTCCCCCAAAAAGGG
-   INTERNAL OLIGO      88   19   60.50   47.37  5.00  1.00 CCTTTTTGGGGGAAAAACC
+   INTERNAL OLIGO      77   18   66.35   44.44  5.00  5.00 GGGAAAAACCCCCTTTTT
    PRODUCT SIZE: 103, PAIR ANY COMPL: 23.00, PAIR 3' COMPL: 19.00
 
  2 LEFT PRIMER         29   25   67.77   40.00 18.00 18.00 CTTTTTGGGGGAAAAATTTTTCCCC
    RIGHT PRIMER       132   25   67.77   40.00 16.00  1.00 GGGAAAAATTTTTCCCCCAAAAAGG
-   INTERNAL OLIGO      89   19   60.50   47.37  5.00  1.00 CTTTTTGGGGGAAAAACCC
+   INTERNAL OLIGO      77   18   66.35   44.44  5.00  5.00 GGGAAAAACCCCCTTTTT
    PRODUCT SIZE: 104, PAIR ANY COMPL: 24.00, PAIR 3' COMPL: 22.00
 
  3 LEFT PRIMER         29   25   67.77   40.00 18.00 18.00 CTTTTTGGGGGAAAAATTTTTCCCC
    RIGHT PRIMER       133   25   67.77   40.00 18.00  3.00 GGGGAAAAATTTTTCCCCCAAAAAG
-   INTERNAL OLIGO      89   19   60.50   47.37  5.00  1.00 CTTTTTGGGGGAAAAACCC
+   INTERNAL OLIGO      77   18   66.35   44.44  5.00  5.00 GGGAAAAACCCCCTTTTT
    PRODUCT SIZE: 105, PAIR ANY COMPL: 25.00, PAIR 3' COMPL: 25.00
 
  4 LEFT PRIMER         28   25   67.77   40.00 16.00 16.00 CCTTTTTGGGGGAAAAATTTTTCCC
    RIGHT PRIMER       130   25   67.77   40.00 12.00  3.00 GAAAAATTTTTCCCCCAAAAAGGGG
-   INTERNAL OLIGO      87   19   60.50   47.37  5.00  3.00 CCCTTTTTGGGGGAAAAAC
+   INTERNAL OLIGO      77   18   66.35   44.44  5.00  5.00 GGGAAAAACCCCCTTTTT
    PRODUCT SIZE: 103, PAIR ANY COMPL: 23.00, PAIR 3' COMPL: 19.00
 
 Statistics
@@ -2010,6 +2014,8 @@ No mispriming library specified
 No internal oligo mishyb library specified
 Using 0-based sequence positions
 NO PRIMERS FOUND
+
+WARNING: Internal oligo and primers are calculated for different salt conditions; differs from the primer value: PRIMER_INTERNAL_SALT_DIVALENT PRIMER_INTERNAL_DNTP_CONC
 
 SEQUENCE SIZE: 204
 INCLUDED REGION SIZE: 204

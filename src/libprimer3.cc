@@ -60,6 +60,7 @@ namespace std
 #endif
 
 #include "libprimer3.h"
+#include "p3_version.h"
 
 /* #define's */
 
@@ -145,8 +146,7 @@ static std::unordered_map<int, primer_pair*> **pairs;
 
 /* Function declarations. */
 
-static void  pr_set_default_global_args_1(p3_global_settings *);
-static void  pr_set_default_global_args_2(p3_global_settings *);
+static void  pr_set_default_global_args(p3_global_settings *);
 static void _adjust_seq_args(const p3_global_settings *pa,
                              seq_args *sa,
                              pr_append_str *nonfatal_err,
@@ -597,26 +597,7 @@ p3_create_global_settings()
     return NULL;
   }
 
-  pr_set_default_global_args_2(r);
-  if (NULL == r->mp.list_prefix) {
-    free(r);
-    return NULL;
-  }
-
-  return r;
-}
-
-/* Allocate space for global settings and fill in defaults */
-p3_global_settings *
-p3_create_global_settings_default_version_1() 
-{
-  p3_global_settings *r;
-
-  if (!(r = (p3_global_settings *) malloc(sizeof(*r)))) {
-    return NULL;
-  }
-
-  pr_set_default_global_args_1(r);
+  pr_set_default_global_args(r);
   if (NULL == r->mp.list_prefix) {
     free(r);
     return NULL;
@@ -652,33 +633,9 @@ p3_destroy_global_settings(p3_global_settings *a)
   }
 }
 
+/* Write the default values into the p3_global_settings struct */
 static void
-pr_set_default_global_args_2(p3_global_settings *a) 
-/* Write the default values for default_values=2 into
-   the p3_global_settings struct */
-{
-  pr_set_default_global_args_1(a);
-  a->tm_santalucia                    = santalucia_auto;
-  a->salt_corrections                 = santalucia;
-  a->thermodynamic_oligo_alignment    = 1;
-  a->thermodynamic_template_alignment = 0;
-  a->p_args.divalent_conc             = 1.5;
-  a->p_args.dntp_conc                 = 0.6;
-  /* Internal oligos are in the same reaction as the primers */
-  a->o_args.divalent_conc             = 1.5;
-  a->o_args.dntp_conc                 = 0.6;
-  /* Probes should melt above the primers. 63/66/69 at 1.5 mM Mg
-     picks about the same oligos as 57/60/63 did at 0 mM Mg. */
-  a->o_args.opt_tm                    = 66.0;
-  a->o_args.min_tm                    = 63.0;
-  a->o_args.max_tm                    = 69.0;
-  a->lib_ambiguity_codes_consensus    = 0;
-}
-
-/* Write the default values for default_values=1 into
-   the p3_global_settings struct */
-static void
-pr_set_default_global_args_1(p3_global_settings *a) 
+pr_set_default_global_args(p3_global_settings *a)
 {
   memset(a, 0, sizeof(*a));
 
@@ -699,8 +656,8 @@ pr_set_default_global_args_1(p3_global_settings *a)
   a->p_args.opt_gc_content    = DEFAULT_OPT_GC_PERCENT;
   a->p_args.max_gc            = 80.0;
   a->p_args.salt_conc         = 50.0;
-  a->p_args.divalent_conc     = 0.0;
-  a->p_args.dntp_conc         = 0.0;
+  a->p_args.divalent_conc     = 1.5;
+  a->p_args.dntp_conc         = 0.6;
 
   a->p_args.dna_conc          = 50.0;
   a->p_args.dmso_conc         = 0.0;
@@ -753,14 +710,14 @@ pr_set_default_global_args_1(p3_global_settings *a)
   /* End of arguments for primers =========================== */
 
   a->max_diff_tm         = 100.0;
-  a->tm_santalucia       = breslauer_auto;
-  a->salt_corrections    = schildkraut;
+  a->tm_santalucia       = santalucia_auto;
+  a->salt_corrections    = santalucia;
   a->annealing_temp      = -10.0;
   a->pair_compl_any      = 8.0;
   a->pair_compl_end      = 3.0;
   a->pair_compl_any_th   = 47.0;
   a->pair_compl_end_th   = 47.0;
-  a->thermodynamic_oligo_alignment = 0;
+  a->thermodynamic_oligo_alignment = 1;
   a->thermodynamic_template_alignment = 0;
   thal_set_null_parameters(&a->thermodynamic_parameters);
   a->show_secondary_structure_alignment = 0;
@@ -792,9 +749,11 @@ pr_set_default_global_args_1(p3_global_settings *a)
   a->o_args.opt_size        = 20;
   a->o_args.min_size        = 18;
   a->o_args.max_size        = 27;
-  a->o_args.opt_tm          = 60.0;
-  a->o_args.min_tm          = 57.0;
-  a->o_args.max_tm          = 63.0;
+  /* Probes should melt above the primers. 63/66/69 at 1.5 mM Mg
+     picks about the same oligos as 57/60/63 did at 0 mM Mg. */
+  a->o_args.opt_tm          = 66.0;
+  a->o_args.min_tm          = 63.0;
+  a->o_args.max_tm          = 69.0;
   a->o_args.opt_bound       = 97.0;
   a->o_args.min_bound       = -10.0;
   a->o_args.max_bound       = 110.0;
@@ -803,8 +762,9 @@ pr_set_default_global_args_1(p3_global_settings *a)
   a->o_args.opt_gc_content  = DEFAULT_OPT_GC_PERCENT;
   a->o_args.max_poly_x      = 5;
   a->o_args.salt_conc       = 50.0;
-  a->o_args.divalent_conc   = 0.0;
-  a->o_args.dntp_conc       = 0.0;
+  /* Internal oligos are in the same reaction as the primers */
+  a->o_args.divalent_conc   = 1.5;
+  a->o_args.dntp_conc       = 0.6;
   a->o_args.dna_conc        = 50.0;
   a->o_args.dmso_conc       = 0.0;
   a->o_args.dmso_fact       = 0.6;
@@ -857,10 +817,9 @@ pr_set_default_global_args_1(p3_global_settings *a)
   a->pr_pair_weights.product_size_lt = 0;
   a->pr_pair_weights.product_size_gt = 0;
 
-  a->lib_ambiguity_codes_consensus   = 1;
-  /*  Set to 1 for backward compatibility. This _NOT_ what
-      one normally wants, since many libraries contain
-      strings of N, which then match every oligo (very bad).
+  a->lib_ambiguity_codes_consensus   = 0;
+  /*  1 is _NOT_ what one normally wants, since many libraries
+      contain strings of N, which then match every oligo (very bad).
   */
 
   a->min_left_three_prime_distance     = -1;
@@ -6830,7 +6789,7 @@ p3_get_pair_array_explain_string(const pair_array_t *pair_array)
 const char *
 libprimer3_release(void) 
 {
-  return "libprimer3 release 2.6.1";
+  return "libprimer3 release " P3_RELEASE;
 }
 
 const char *

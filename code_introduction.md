@@ -263,7 +263,7 @@ main()                                     primer3_boulder_main.c
 
 `main()` reads the command line, creates the settings with default values and reads a settings file if `--p3_settings_file` is given. Then, in a loop, it processes one record after another from standard input until the input ends.
 
-There are two sets of defaults. `--default_version=2` is the normal case. Version 1 holds the values of older releases; it differs in a few points (older Tm formula, classic instead of thermodynamic alignment, no magnesium). The values are in `pr_set_default_global_args_1()` and `pr_set_default_global_args_2()`.
+The default values are in `pr_set_default_global_args()`. Older releases had a second set, selected with `--default_version=1`; it differed in a few points (older Tm formula, classic instead of thermodynamic alignment, no magnesium) and was removed. Most tests still use these old values; they set them at the top of the first record of their input. `settings_files/primer3_default_version_1_settings.txt` holds them as a settings file.
 
 Because the settings persist across the loop, a `PRIMER_` tag from the first record also applies to all later ones until a record sets it again. This makes it easy to process many sequences with the same requirements.
 

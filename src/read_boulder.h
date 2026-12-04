@@ -62,7 +62,6 @@ extern char *kmer_lists_path; /* path to kmer lists files */
  */
 int read_boulder_record(FILE *file_input,
                         const int *strict_tags,
-                        const int * io_version,
                         int echo_output,
                         const p3_file_type read_file_type,
                         p3_global_settings *pa, 

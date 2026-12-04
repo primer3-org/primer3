@@ -186,12 +186,12 @@ sub main() {
 
     # Test 1 : check '-output' and 'input_file'
     $valgrind_prefix = valgrind_prefix('cmd_test1', '');
-    $cmd = "$valgrind_prefix$exe --default_version=1 --strict --output=cmd_test1.tmp $input";
+    $cmd = "$valgrind_prefix$exe --strict --output=cmd_test1.tmp $input";
     $exit_stat = -1 if runtest(1, $cmd, $output, 0);
     
     # Test 2 : check '> output' and '< input_file'
     $valgrind_prefix = valgrind_prefix('cmd_test2', '');
-    $cmd = "$valgrind_prefix$exe --default_version=1 --st > cmd_test2.tmp < $input";
+    $cmd = "$valgrind_prefix$exe --st > cmd_test2.tmp < $input";
     $exit_stat = -1 if runtest(2, $cmd, $output, 0);
     
     # Test 3 : check incorrect flag and '-error_file'
@@ -211,7 +211,7 @@ sub main() {
 
     # Test 6 : a repeated '-output' replaces the first value
     $valgrind_prefix = valgrind_prefix('cmd_test6', '');
-    $cmd = "$valgrind_prefix$exe --default_version=1 --strict --output=cmd_test6_unused.tmp --output=cmd_test6.tmp $input";
+    $cmd = "$valgrind_prefix$exe --strict --output=cmd_test6_unused.tmp --output=cmd_test6.tmp $input";
     $exit_stat = -1 if runtest(6, $cmd, $output, 0);
 
     # Test 7 : a repeated '-error_file' replaces the first value
@@ -223,6 +223,16 @@ sub main() {
     $valgrind_prefix = valgrind_prefix('cmd_test8', '');
     $cmd = "$valgrind_prefix$exe --about --flag --err=cmd_test8.tmp < $input";
     $exit_stat = -1 if runtest(8, $cmd, 'cmd_test3_output', 1);
+
+    # Test 9 : check that default_version=1 fails
+    $valgrind_prefix = valgrind_prefix('cmd_test9', '');
+    $cmd = "$valgrind_prefix$exe --default_version=1 2> cmd_test9.tmp";
+    $exit_stat = -1 if runtest(9, $cmd, 'cmd_test5_output', 1);
+
+    # Test 10 : default_version=2 is still accepted
+    $valgrind_prefix = valgrind_prefix('cmd_test10', '');
+    $cmd = "$valgrind_prefix$exe --default_version=2 --strict --output=cmd_test10.tmp $input";
+    $exit_stat = -1 if runtest(10, $cmd, $output, 0);
 
     # ================================================== 
     # If we were running under valgrind to look for memory-related

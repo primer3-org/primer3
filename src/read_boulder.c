@@ -195,7 +195,6 @@ static int saved_pick_left, saved_pick_right, saved_pick_intl;
 int
 read_boulder_record(FILE *file_input,
                     const int *strict_tags,
-                    const int *io_version,
                     int   echo_output, /* should be echo_input */
                     const p3_file_type file_type,
                     p3_global_settings *pa, 
@@ -1008,7 +1007,6 @@ read_p3_file(const char *file_name,
 {
   FILE *file;
   int ret_par = 0;
-  int io_version = 4;
   char *line1;
   char *line2;
   char *line3;
@@ -1098,7 +1096,7 @@ read_p3_file(const char *file_name,
   }
 
   /* read the file */
-  ret_par = read_boulder_record(file, &strict_tags, &io_version, 
+  ret_par = read_boulder_record(file, &strict_tags,
                                 echo_output, expected_file_type,
                                 pa, sa, fatal_err, 
                                 nonfatal_err, warnings, 

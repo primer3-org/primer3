@@ -29,6 +29,7 @@
 #include "amplicontm.h"
 
 #include "p3_exit_codes.h"
+#include "p3_version.h"
 /* Reads the whole string s as a finite number into *out. Returns 1 on
    success, 0 for an empty string, trailing characters, nan or inf. */
 static int
@@ -46,6 +47,17 @@ parse_finite(const char *s, double *out)
 /* This program provides a command line interface to
    the function amplicontm() in amplicontm.c
 */
+/* End the program after the output of --help or --version */
+static void
+exit_ok_after_output(void)
+{
+  if (fflush(stdout) == EOF || ferror(stdout)) {
+    perror("writing stdout failed");
+    exit(P3_EXIT_OUTPUT_ERROR);
+  }
+  exit(P3_EXIT_OK);
+}
+
 int
 main(int argc, char **argv)
 {
@@ -107,6 +119,10 @@ main(int argc, char **argv)
     "                     *This is the default*\n"
     "                  2  A long list of the calculated parameters including \n"
     "                     the melting curve and the derivative curve \n"
+    "\n"
+    "-h, --help     - print this help and exit\n"
+    "\n"
+    "-v, --version  - print the version and exit\n"
     "\n";
 
    const char *copyright = 
@@ -145,7 +161,14 @@ main(int argc, char **argv)
    }
 
    for (i=1; i < argc; ++i) {
-     if (strcmp(argv[i], "-mv") == 0) { /* conc of monovalent cations */
+     if (strcmp(argv[i], "-h") == 0 || strcmp(argv[i], "--help") == 0) {
+       printf(msg, argv[0]);
+       printf("%s", copyright);
+       exit_ok_after_output();
+     } else if (strcmp(argv[i], "-v") == 0 || strcmp(argv[i], "--version") == 0) {
+       fputs(P3_VERSION_LINE("amplicon3_core"), stdout);
+       exit_ok_after_output();
+     } else if (strcmp(argv[i], "-mv") == 0) { /* conc of monovalent cations */
        if (i+1 >= argc) {
          /* Missing value */
          fprintf(stderr, msg, argv[0]);

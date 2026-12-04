@@ -50,6 +50,7 @@
 #include "thal.h"
 
 #include "p3_exit_codes.h"
+#include "p3_version.h"
 /* Check on which OS we compile */
 #if defined(_WIN32) || defined(WIN32) || defined (__WIN32__) || defined(__CYGWIN__) || defined(__MINGW32__)
 #define OS_WIN
@@ -108,6 +109,17 @@ exit_on_thal_error(const thal_results *o)
    exit(P3_EXIT_INPUT_ERROR);
 }
 
+/* End the program after the output of --help or --version */
+static void
+exit_ok_after_output(void)
+{
+   if (fflush(stdout) == EOF || ferror(stdout)) {
+      perror("writing stdout failed");
+      exit(P3_EXIT_OUTPUT_ERROR);
+   }
+   exit(P3_EXIT_OK);
+}
+
 int main(int argc, char** argv) 
 {   
    const char* usage;
@@ -146,6 +158,10 @@ int main(int argc, char** argv)
      "\n"
      "-i                   - run in an interactive mode, each line is an oligo. Pairs oligos to test \n"
      "                       should be provided on one line separated by a comma (dimer only).\n"
+     "\n"
+     "-h, --help           - print this help and exit\n"
+     "\n"
+     "-v, --version        - print the version and exit\n"
      "\n";
    if(argc < 2) {
       fprintf(stderr, usage, argv[0]);
@@ -153,7 +169,13 @@ int main(int argc, char** argv)
    }
    /* BEGIN: READ the INPUT */
    for(i = 1; i < argc; ++i) {
-      if (!strcmp("-mv", argv[i])) { /* conc of monovalent cations */
+      if (!strcmp("-h", argv[i]) || !strcmp("--help", argv[i])) {
+         printf(usage, argv[0]);
+         exit_ok_after_output();
+      } else if (!strcmp("-v", argv[i]) || !strcmp("--version", argv[i])) {
+         fputs(P3_VERSION_LINE("ntthal"), stdout);
+         exit_ok_after_output();
+      } else if (!strcmp("-mv", argv[i])) { /* conc of monovalent cations */
          if(argv[i+1]==NULL) {
             fprintf(stderr, usage, argv[0]);
             exit(P3_EXIT_USAGE);

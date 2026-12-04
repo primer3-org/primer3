@@ -47,7 +47,6 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
 void print_format_output(FILE *f, 
-                         const int *io_version, 
                          const p3_global_settings *pa,
                          const seq_args *sa, 
                          const p3retval *, 

@@ -94,7 +94,6 @@ static void print_summary(FILE *, const p3_global_settings *,
 
 void
 print_format_output(FILE *f,
-                    const int *io_version,
                     const p3_global_settings *pa,
                     const seq_args *sa,
                     const p3retval *retval,

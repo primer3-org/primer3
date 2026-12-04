@@ -388,8 +388,7 @@ typedef struct p3_global_settings {
      Annu Rev Biophys Biomol Struct 33:415-40
      http://dx.doi.org/10.1146/annurev.biophys.32.110601.141800].
 
-     The default is 1 with p3_create_global_settings() (default
-     version 2) and 0 with p3_create_global_settings_default_version_1().
+     The default is 1.
   */
 
   salt_correction_type salt_corrections; 
@@ -413,8 +412,7 @@ typedef struct p3_global_settings {
      duplex oligomers: Improved predictions of melting temperatures",
      Biochemistry 43:3537-54 http://dx.doi.org/10.1021/bi034621r].
 
-     The default is 1 with p3_create_global_settings() (default
-     version 2) and 0 with p3_create_global_settings_default_version_1().
+     The default is 1.
   */
 
   /* ================================================== */
@@ -1068,11 +1066,8 @@ void p3_set_sa_start_codon_pos(seq_args *sargs, int start_codon_pos);
    set slots, get slots */
 /* ============================================================ */
 
-/* Use this for -default_version=2 (up-to-date defaults) */
+/* Allocate the global settings and fill in the defaults */
 p3_global_settings *p3_create_global_settings();
-
-/* Use this for -default_version=1 (old defaults) */
-p3_global_settings *p3_create_global_settings_default_version_1();
 
 void p3_destroy_global_settings(p3_global_settings *);
 

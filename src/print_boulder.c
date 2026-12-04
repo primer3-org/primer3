@@ -44,13 +44,11 @@ static const char *pr_program_name = "Program name is probably primer3_core";
 
 static void   print_all_explain(const p3_global_settings *,
                                 const seq_args *, 
-                                const p3retval *, 
-                                int   io_version);
+                                const p3retval *);
 
 /* Print the data for chosen primer pairs to stdout in "boulderio" format. */
 void
-print_boulder(int io_version,
-              const p3_global_settings *pa,
+print_boulder(const p3_global_settings *pa,
               const seq_args *sa,
               const p3retval *retval,
               int   explain_flag) {
@@ -142,7 +140,9 @@ print_boulder(int io_version,
   num_pair = retval->best_pairs.num_pairs;
 
   /* Prints out statistics about the primers */
-  if (explain_flag) print_all_explain(pa, sa, retval, io_version);
+  if (explain_flag) {
+    print_all_explain(pa, sa, retval);
+  }
     
   /* Print out the stop codon if a reading frame was specified */
   if (!PR_START_CODON_POS_IS_NULL(sa)) {
@@ -188,12 +188,10 @@ print_boulder(int io_version,
     }
   }
 
-  if (io_version == 4) {
-    printf("PRIMER_LEFT_NUM_RETURNED=%d\n", print_fwd);
-    printf("PRIMER_RIGHT_NUM_RETURNED=%d\n",  print_rev);
-    printf("PRIMER_%s_NUM_RETURNED=%d\n", int_oligo, print_int);
-    printf("PRIMER_PAIR_NUM_RETURNED=%d\n", num_pair);
-  }
+  printf("PRIMER_LEFT_NUM_RETURNED=%d\n", print_fwd);
+  printf("PRIMER_RIGHT_NUM_RETURNED=%d\n", print_rev);
+  printf("PRIMER_%s_NUM_RETURNED=%d\n", int_oligo, print_int);
+  printf("PRIMER_PAIR_NUM_RETURNED=%d\n", num_pair);
   
   /* --------------------------------------- */
   /* Start of the loop printing all pairs or primers or oligos */
@@ -259,13 +257,14 @@ print_boulder(int io_version,
       printf("PRIMER_%s%s_PENALTY=%f\n", int_oligo, suffix, intl->quality);
 
     /* Print the oligo_problems */
-    if (io_version == 4) {
-      if (go_fwd == 1 && p3_ol_has_any_problem(fwd))
-        printf("PRIMER_LEFT%s_PROBLEMS=%s\n", suffix, p3_get_ol_problem_string(fwd));
-      if (go_rev == 1 && p3_ol_has_any_problem(rev))
-        printf("PRIMER_RIGHT%s_PROBLEMS=%s\n", suffix, p3_get_ol_problem_string(rev));
-      if (go_int == 1 && p3_ol_has_any_problem(intl))
-        printf("PRIMER_%s%s_PROBLEMS=%s\n", int_oligo, suffix, p3_get_ol_problem_string(intl));
+    if (go_fwd == 1 && p3_ol_has_any_problem(fwd)) {
+      printf("PRIMER_LEFT%s_PROBLEMS=%s\n", suffix, p3_get_ol_problem_string(fwd));
+    }
+    if (go_rev == 1 && p3_ol_has_any_problem(rev)) {
+      printf("PRIMER_RIGHT%s_PROBLEMS=%s\n", suffix, p3_get_ol_problem_string(rev));
+    }
+    if (go_int == 1 && p3_ol_has_any_problem(intl)) {
+      printf("PRIMER_%s%s_PROBLEMS=%s\n", int_oligo, suffix, p3_get_ol_problem_string(intl));
     }
 
     /* Print primer sequences. */
@@ -575,8 +574,7 @@ print_boulder_warning(const char *err)
 static void
 print_all_explain(const p3_global_settings *pa,
                   const seq_args *sa, 
-                  const p3retval *retval,
-                  int io_version)
+                  const p3retval *retval)
 {
   if (pa->pick_left_primer == 1
       && !(pa->pick_anyway && sa->left_input))

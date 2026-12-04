@@ -9,6 +9,7 @@ Primer3 picks PCR primers, hybridization probes ("internal oligos") and sequenci
 - `src/primer3_manual.htm` is the reference for every input and output tag. Output tags are parsed by other tools, so renaming one is a breaking change.
 - The manual is maintained in a separate repository, and the copy here is only updated from there. Edits to `src/primer3_manual.htm` in this repository are proposals that the maintainer carries over to that repository. Still make them, so the proposed manual text sits next to the code change.
 - User-visible changes get an entry at the top of `src/release_notes.txt`, under the unreleased version heading.
+- The release number is set only in `src/p3_version.h` (`P3_RELEASE`). All programs print it with `--version`, and `libprimer3_release()` returns it. The heading in the release notes and the title of the manual are changed by hand.
 
 ## Build
 
@@ -45,13 +46,7 @@ perl p3test.pl --onetest primer_task               # run one primer3_core test
 perl thal_test.pl     # also: dpal_test.pl oligotm_test.pl masker_test.pl cmdline_test.pl a3test.pl
 ```
 
-`make test` runs `test/run_tests.pl`:
-- It runs every suite, also after one fails, and passes `--action` to `p3test.pl` and `a3test.pl`.
-- At the end it prints the run time of each suite, every failed test and a `RESULT:` line, and exits 1 if anything failed. So read the summary instead of searching the output.
-- Options: `--windows` (also skips the masker), `--valgrind`, `--valgrinda`, `--valgrindb`, `--fast` (only for `p3test.pl`) and `--only=SUITE,...` with the suites `cmdline oligotm dpal thal masker a3 p3`.
-- `--valgrinda` and `--valgrindb` split the valgrind run as CI does: `--valgrinda` runs the small suites with `--valgrind` and `a3test.pl` and `p3test.pl` with `--valgrinda`; `--valgrindb` runs only `p3test.pl --valgrindb`.
-- With `GITHUB_ACTIONS=true` it also writes `::error` annotations and a job summary. The workflows call each script in its own step; only the valgrind jobs use it, through `make valgrnda` and `make valgrndb`.
-- `make test_separately` is the old chain of targets, which stops at the first suite that exits non-zero.
+`make test` runs `test/run_tests.pl`. It runs every suite, also after one fails, passes `--action` to `p3test.pl` and `a3test.pl`, and ends with the run time of each suite, every failed test and a `RESULT:` line; it exits 1 if anything failed. Read that summary instead of searching the output. Options: `--only=SUITE,...` (`cmdline oligotm dpal thal masker a3 p3`), `--fast` (only `p3test.pl`), `--windows` (also skips the masker), `--valgrind`, `--valgrinda`, `--valgrindb`.
 
 When you run a single script, search its output for `[FAILED]`:
 - `p3test.pl` and `a3test.pl` exit 0 even when tests fail, unless you pass `--action`.
@@ -81,8 +76,8 @@ The test name selects a variant:
 - `*_settings` loads `../settings_files/X.txt` through `--p3_settings_file`. `*_load_set` loads `X.set`.
 - `primer`, `primer1`, `primer1_th` and `th-w-other-tasks` also write primer list files to `X_list_tmp/`, which are compared with `X_list_last/`.
 
-Flags differ from test to test:
-- Most tests run with `--default_version=1` (the old defaults), but the CLI default is 2. The `%default_version2` hash lists the tests that use 2.
+Further details:
+- Every test runs with the built-in defaults. Tests written for the old defaults (the former `--default_version=1`) set the tags that differ at the top of the first record of their `_input` file (the 11 tags of `settings_files/primer3_default_version_1_settings.txt`); global settings carry over to later records.
 - To reproduce a test by hand, add `--verbose`, which prints the exact command.
 - Without `--onetest`, the driver first runs the fatal-error cases. Each `primer_global_err/*.in` must exit non-zero, and its stdout and stderr are compared with `.out` and `.out2`.
 
@@ -107,23 +102,12 @@ In `thal_test.pl`, the interactive runs (`-i`) use the same input and golden fil
 
 ### primer3_core pipeline
 
-1. `primer3_boulder_main.c` parses the CLI and creates `p3_global_settings`, with defaults from `pr_set_default_global_args_1` or `_2`. It applies an optional settings file. Then it loops over Boulder-IO records on stdin: `TAG=VALUE` lines, with a line holding only `=` ending each record.
-2. `read_boulder.c` parses each record.
-   - Global settings (`p3_global_settings`) carry over between records. Per-sequence data (`seq_args`) is recreated for each record.
-   - Tags are matched by a chain of `COMPARE_INT`, `COMPARE_FLOAT`, `COMPARE_AND_MALLOC` and similar macros. `--strict_tags` makes unknown tags an error.
-3. `choose_primers(pa, sa)` in `libprimer3.cc` is the library entry point. It returns a `p3retval` and runs these steps:
-   1. `_adjust_seq_args`.
-   2. `_pr_data_control`, which validates the input.
-   3. Build the candidate lists, either with `make_detection_primer_lists` and `make_internal_oligo_list`, or through the task-specific paths for `pick_primer_list`, `pick_sequencing_primers` and `check_primers`.
-   4. `choose_pair_or_triple`.
+1. `primer3_boulder_main.c` parses the CLI, creates `p3_global_settings` with the defaults from `pr_set_default_global_args`, applies an optional settings file and loops over the Boulder-IO records on stdin (`TAG=VALUE` lines; a line holding only `=` ends a record).
+2. `read_boulder.c` parses each record with a chain of `COMPARE_INT`, `COMPARE_FLOAT`, `COMPARE_AND_MALLOC` and similar macros. `--strict_tags` makes unknown tags an error.
+3. `choose_primers(pa, sa)` in `libprimer3.cc` is the library entry point and returns a `p3retval`. It runs `_adjust_seq_args`, then `_pr_data_control` (validation), builds the candidate lists (`make_detection_primer_lists` and `make_internal_oligo_list`, or the task-specific paths for `pick_primer_list`, `pick_sequencing_primers` and `check_primers`) and ends with `choose_pair_or_triple`. Out-of-memory errors and thal sequence-length errors exit through `setjmp`/`longjmp`; see the warning comment in `choose_primers`.
+4. `print_boulder.c` writes Boulder-IO output, `format_output.c` the human-readable `--format_output` report. A new output field usually needs changes in both.
 
-   Out-of-memory errors and thal sequence-length errors exit through `setjmp`/`longjmp`. See the warning comment in `choose_primers`.
-4. Output:
-   - `print_boulder.c` writes Boulder-IO output.
-   - `format_output.c` writes the human-readable `--format_output` report.
-   - A new output field usually needs changes in both.
-
-Primer settings are in `pa->p_args` and internal-oligo (probe) settings are in `pa->o_args`. Both are `args_for_one_oligo_or_primer`. Default version 2 is version 1 with a few overrides: SantaLucia Tm and salt correction, thermodynamic oligo alignment, and the divalent and dNTP concentrations.
+Primer settings are in `pa->p_args` and internal-oligo (probe) settings are in `pa->o_args`; both are `args_for_one_oligo_or_primer`. There is one set of defaults, in `pr_set_default_global_args()`.
 
 ### State, coordinates and errors
 
@@ -141,17 +125,7 @@ Primer settings are in `pa->p_args` and internal-oligo (probe) settings are in `
 - **Errors.**
   - In `read_boulder.c`, a bad `SEQUENCE_*` tag is a per-record error: that record prints `PRIMER_ERROR` and the next record runs. A bad global tag is fatal: primer3_core prints the error and exits with 4.
   - In `p3retval`, `glob_err` is fatal, `per_sequence_err` ends only the current record, and `warnings` are printed as `PRIMER_WARNING`.
-- **Exit codes.** All programs end with the codes in `src/p3_exit_codes.h`, and each code means the same in every program. Chapter 28 "EXIT STATUS CODES" of the manual documents them for users.
-
-  | Code | Constant | Meaning |
-  |---|---|---|
-  | 0 | `P3_EXIT_OK` | success |
-  | 1 | `P3_EXIT_USAGE` | invalid command line: unknown option, missing or invalid option value, wrong number of arguments, options that do not fit together |
-  | 2 | `P3_EXIT_OUT_OF_MEMORY` | out of memory |
-  | 3 | `P3_EXIT_EMPTY_INPUT` | no input record (primer3_core) |
-  | 4 | `P3_EXIT_INPUT_ERROR` | input that cannot be read or used: input file, settings, library, parameter or k-mer files, a bad global tag, an invalid sequence, a calculation that fails for the input |
-  | 5 | `P3_EXIT_OUTPUT_ERROR` | output that cannot be written: `--output`/`--error` file, failed `fflush` |
-
+- **Exit codes.** All programs end with the codes in `src/p3_exit_codes.h` (0 success, 1 invalid command line, 2 out of memory, 3 no input record, 4 input that cannot be read or used, 5 output that cannot be written); the header explains each one. Each code means the same in every program. Chapter 28 "EXIT STATUS CODES" of the manual documents them for users.
   - Call `exit()` only with these constants, never with a literal or a negative value. The golden files and `cmdline_test.pl` check the values, and callers depend on them.
   - Library code (`dpal.c`, `thal*.c`, `oligotm.c`, `masker.c`, `libprimer3.cc`) never calls `exit()`. It returns an error, and the `*_main.c` program picks the code.
   - When a program checks the same condition as another one, use the same code. For example, a salt concentration too low for the salt correction is 1 in `oligotm`, `ntthal` and `amplicon3_core`.
@@ -165,7 +139,7 @@ Primer settings are in `pa->p_args` and internal-oligo (probe) settings are in `
 
 Follow the pattern of commit 010c4e8:
 1. Add a field in `libprimer3.h`: to `seq_args` if it applies to one record, to `p3_global_settings` if it should persist.
-2. Set its default in `pr_set_default_global_args_1`.
+2. Set its default in `pr_set_default_global_args`.
 3. Parse it in `read_boulder.c`.
 4. Validate it in `_pr_data_control()`, including the allowed range of enum-like integers.
 5. Implement the logic in `libprimer3.cc`.
@@ -183,12 +157,7 @@ Each library also has a standalone CLI in a `*_main.c` file.
 - `dpal.c` (`ntdpal`): classic dynamic-programming alignment.
   - Always used for repeat-library mispriming.
   - Used for self-complementarity and template mispriming only when thermodynamic alignment is off (`thermodynamic_oligo_alignment` / `thermodynamic_template_alignment`).
-- `thal*.c` (`ntthal`): thermodynamic alignment. `thal_internal.h` is private to these files.
-  - `thal.c`: the DP core.
-  - `thal_params.c`: parameter tables and loading.
-  - `thal_trace.c`: traceback and debug dumps.
-  - `thal_draw.c`: ASCII structure drawing.
-  - `thal_util.c`: allocators.
+- `thal*.c` (`ntthal`): thermodynamic alignment, split into `thal.c` (DP core), `thal_params.c` (parameter tables and loading), `thal_trace.c` (traceback, debug dumps), `thal_draw.c` (ASCII structures) and `thal_util.c` (allocators). `thal_internal.h` is private to these files.
   - `thal()` sets `thal_results.sec_struct`: NULL unless it drew a structure (`THL_STRUCT`), also after an error. The caller frees it.
   - For two sequences, `align_end_2` counts from the 3′ end of the second sequence, which thal reads in reverse: the terminal base pair is at index `strlen(seq2) - align_end_2`.
   - `align_thermod()` in libprimer3.cc reports a negative Tm as 0. Structures are drawn only for values above 0.
@@ -239,7 +208,4 @@ To debug thal:
 
 ## CI
 
-The workflows in `.github/workflows/`:
-- Ubuntu, macOS and Windows run on pushes to `main`, on pull requests and by hand (`workflow_dispatch`). Each test script runs in its own step, with `--action` for `p3test.pl` and `a3test.pl`. Windows leaves out the masker.
-- The "paranoid" workflow runs on pushes to `main` and by hand. Its first job tests at -O2, with AddressSanitizer and UBSan, and at -O3; two more jobs run `make valgrnda` and `make valgrndb` on an -O0 build.
-- After a failed test step the later test steps still run, as long as their build succeeded, and the `src` and `test` folders are always uploaded as artifacts. The job still fails.
+The workflows in `.github/workflows/` build and test on Ubuntu, macOS and Windows (without the masker) for pushes to `main`, pull requests and by hand, each test script in its own step. The "paranoid" workflow (pushes to `main`, by hand) tests at -O2, with AddressSanitizer and UBSan and at -O3, and runs `make valgrnda` and `make valgrndb` on an -O0 build. A failed test step does not stop the later ones, `src` and `test` are always uploaded as artifacts, and the job still fails.

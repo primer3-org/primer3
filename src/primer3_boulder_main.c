@@ -49,13 +49,15 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "print_boulder.h"
 
 #include "p3_exit_codes.h"
+#include "p3_version.h"
 /* Check on which OS we compile */
 #if defined(_WIN32) || defined(WIN32) || defined (__WIN32__) || defined(__CYGWIN__) || defined(__MINGW32__)
 #define OS_WIN
 #endif
 
 /* Some function prototypes */
-static void   print_usage();
+static void   print_usage(FILE *out);
+static void   exit_ok_after_output(void);
 static void   out_of_memory_exit(void);
 #if !defined(OS_WIN)
 static void   validate_kmer_lists_path();
@@ -92,6 +94,8 @@ main(int argc, char *argv[])
   int opt, option_index = 0;
   struct option long_options[] = {
     {"about", no_argument, 0, 'a'},
+    {"help", no_argument, 0, 'h'},
+    {"version", no_argument, 0, 'v'},
     {"format_output", no_argument, &format_output, 1},
     {"strict_tags", no_argument, &strict_tags, 1},
     {"p3_settings_file", required_argument, 0, 'p'},
@@ -105,6 +109,7 @@ main(int argc, char *argv[])
     {0, 0, 0, 0}
   };
   int about = 0, compat = 0, invalid_flag = 0;
+  int help = 0, version = 0;
 
   /* Retval will point to the return value from choose_primers(). */
   p3retval *retval = NULL;
@@ -130,6 +135,12 @@ main(int argc, char *argv[])
     case 'a':
       about = 1;
       break;
+    case 'h':
+      help = 1;
+      break;
+    case 'v':
+      version = 1;
+      break;
     case 'p':
       /* A repeated option replaces the earlier value */
       pr_set_empty(&p3_settings_path);
@@ -137,20 +148,23 @@ main(int argc, char *argv[])
         out_of_memory_exit();
       }
       break;
-    case 'i':
-      if (!strcmp(optarg, "4"))
+    case 'i': /* io_version */
+      /* Only 4 is accepted. The option has no effect and is not in the
+         usage list; it is kept so that old scripts still run. */
+      if (!strcmp(optarg, "4")) {
         io_version = 4;
-      else
+      } else {
         io_version = -1;
+      }
       break;
 
     case 'd': /* default_version */
-      if (!strcmp(optarg, "1"))
-        default_version = 1;
-      else if (!strcmp(optarg, "2"))
+      /* Only 2 is left: the old defaults of version 1 were removed */
+      if (!strcmp(optarg, "2")) {
         default_version = 2;
-      else
+      } else {
         default_version = -1;
+      }
       break;
 
     case 'D':  /* Undocumented flag for testing; causes 
@@ -214,8 +228,16 @@ main(int argc, char *argv[])
   }
   /* We do any printing after redirecting stdout and stderr */
   if ((io_version == -1) || (invalid_flag == 1) || (default_version == -1)) {
-    print_usage();
+    print_usage(stderr);
     exit(P3_EXIT_USAGE);
+  }
+  if (help == 1) {
+    print_usage(stdout);
+    exit_ok_after_output();
+  }
+  if (version == 1) {
+    fputs(P3_VERSION_LINE("primer3_core"), stdout);
+    exit_ok_after_output();
   }
   if (about == 1) {
     printf("%s\n", pr_release);
@@ -233,7 +255,7 @@ main(int argc, char *argv[])
   /* Check if an input file has been specified on the command line. */
   if (optind < argc) {
     if (optind + 1 != argc) {
-      print_usage();
+      print_usage(stderr);
       exit(P3_EXIT_USAGE);
     }
     if (freopen(argv[optind], "r", stdin) == NULL) {
@@ -243,15 +265,7 @@ main(int argc, char *argv[])
   }
 
   /* Allocate the space for global settings and fill in default parameters */
-  if (default_version == 1)
-    global_pa = p3_create_global_settings_default_version_1();
-  else if (default_version == 2) 
-    global_pa = p3_create_global_settings();
-  else {
-    print_usage();
-    exit(P3_EXIT_USAGE);
-  }
-
+  global_pa = p3_create_global_settings();
   if (!global_pa) {
     out_of_memory_exit();
   }
@@ -333,7 +347,6 @@ main(int argc, char *argv[])
     /* See read_boulder.h for documentation on read_boulder_record().*/
     if (!read_boulder_record(stdin,
                              &strict_tags,
-                             &io_version,
                              !format_output,
                              all_parameters,
                              global_pa,
@@ -419,7 +432,6 @@ main(int argc, char *argv[])
 
     if (read_boulder_record_res.file_flag && sarg->sequence_name == NULL) {
       /* We will not have a base name for the files */
-      /* P3_FILE_FLAG and SEQUENCE_ID are the tags with both default versions */
       if (format_output) {
         format_error(stdout, NULL,
                      "Need SEQUENCE_ID if P3_FILE_FLAG is not 0");
@@ -496,12 +508,12 @@ main(int argc, char *argv[])
     }
 
     if (format_output) {
-      print_format_output(stdout, &io_version, global_pa,
+      print_format_output(stdout, global_pa,
                           sarg, retval, pr_release,
                           read_boulder_record_res.explain_flag);
     } else {
       /* Use boulder output */
-      print_boulder(io_version, global_pa, sarg, retval,
+      print_boulder(global_pa, sarg, retval,
                     read_boulder_record_res.explain_flag);
     }
 
@@ -551,7 +563,7 @@ main(int argc, char *argv[])
 #endif
   /* If it could not read input, then complain and die */
   if (0 == input_found) {
-    print_usage();
+    print_usage(stderr);
     exit(P3_EXIT_EMPTY_INPUT);
   }
   return 0;
@@ -595,23 +607,34 @@ out_of_memory_exit(void)
 
 /* Print out copyright and a short usage message*/
 static void
-print_usage()
+print_usage(FILE *out)
 {
-  fprintf(stderr, "%s", primer3_copyright());
+  fprintf(out, "%s", primer3_copyright());
 
-  fprintf(stderr, "\n\nUSAGE: %s %s %s %s %s %s %s %s %s %s\n", pr_program_name,
+  fprintf(out, "\n\nUSAGE: %s %s %s %s %s %s %s %s %s %s\n", pr_program_name,
           "[--format_output]", 
-          "[--default_version=1|--default_version=2]",
-          "[--io_version=4]", 
           "[--p3_settings_file=<file_path>]",
           "[--echo_settings_file]",
           "[--strict_tags]", 
           "[--output=<file_path>]", 
           "[--error=<file_path>]",
+          "[--help]",
+          "[--version]",
           "[input_file]");
-  fprintf(stderr, "This is primer3 (%s)\n", pr_release);
-  fprintf(stderr, "Input can also be provided on standard input.\n");
-  fprintf(stderr, "For example:\n");
-  fprintf(stderr, "$ primer3_core < my_input_file\n");
+  fprintf(out, "This is primer3 (%s)\n", pr_release);
+  fprintf(out, "Input can also be provided on standard input.\n");
+  fprintf(out, "For example:\n");
+  fprintf(out, "$ primer3_core < my_input_file\n");
+}
+
+/* End the program after the output of --help or --version */
+static void
+exit_ok_after_output(void)
+{
+  if (fflush(stdout) == EOF) {
+    perror("fflush(stdout) failed");
+    exit(P3_EXIT_OUTPUT_ERROR);
+  }
+  exit(P3_EXIT_OK);
 }
 

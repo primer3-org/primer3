@@ -65,8 +65,17 @@ Internal oligos should melt above the primers, so with
 --default_version=2 the defaults are now PRIMER_INTERNAL_MIN_TM=63.0,
 PRIMER_INTERNAL_OPT_TM=66.0 and PRIMER_INTERNAL_MAX_TM=69.0 (was 57.0,
 60.0 and 63.0). This picks about the same internal oligos as before
-the salt change. --default_version=1 and settings files or inputs
-that set these tags are not affected.
+the salt change. Settings files or inputs that set these tags are not
+affected.
+
+It is time to let default version 1 go: the old defaults of
+primer3_core (--default_version=1) were removed. --default_version=2 is
+still accepted; --default_version=1 is an invalid command line (exit
+status 1). The library function
+p3_create_global_settings_default_version_1() was removed. To get the
+old defaults, load settings_files/primer3_default_version_1_settings.txt
+with --p3_settings_file, or copy its tags into the input or into your
+own settings file.
 
 PRIMER_WT_END_QUAL had no effect. It now adds PRIMER_WT_END_QUAL *
 (PRIMER_QUALITY_RANGE_MAX - lowest SEQUENCE_QUALITY value of the five
@@ -452,6 +461,12 @@ Minor fixes:
     as any base wherever it stands, also before a run and on both sides
     of it. Oligos with two or more Ns can be rejected that were accepted
     before.
+
+46. All programs accept --help and --version. --help prints the usage
+    message to stdout, --version a line such as
+    "ntthal (primer3 release 2.6.1)"; both end with exit status 0. -h
+    and -v work as well, except -h in ntdpal, where it still selects
+    the other scoring matrix.
 
 
 release 2.6.1 2022-01-26  ===============================================

@@ -44,6 +44,7 @@
 #include "libprimer3.h"
 
 #include "p3_exit_codes.h"
+#include "p3_version.h"
 /* maximum number of variables allowed in the probability formula */
 #define MAX_VARIABLES 100
 
@@ -53,6 +54,7 @@
 
 
 static void print_help (int exit_value);
+static void print_version (void);
 static void print_error_and_help (const pr_append_str *err);
 static int parse_count (const char *s, double max, unsigned int *value);
 void print_parameters (masker_parameters *mp);
@@ -107,6 +109,9 @@ main (int argc, const char *argv[])
 
       if (!strcmp (argv[idx], "-h") || !strcmp (argv[idx], "--help") || !strcmp (argv[idx], "-?") || (argc < 2)) {
       print_help(P3_EXIT_OK);
+
+    } else if (!strcmp (argv[idx], "-v") || !strcmp (argv[idx], "--version")) {
+      print_version();
 
     } else if ((int)idx == argc - 1 && argv[idx][0] != '-') {
       sequence_file_name = argv[idx];
@@ -463,7 +468,8 @@ print_help (int exit_value)
   fprintf (out, "Usage: ./primer3_masker [OPTIONS] [INPUTFILE]\n");
   fprintf (out, "Reads FASTA from INPUTFILE, or from stdin if no INPUTFILE is given (needs at least one option).\n");
   fprintf (out, "Options:\n");
-  fprintf (out, "    -h, --help                   - print this usage screen and exit\n\n");
+  fprintf (out, "    -h, --help                   - print this usage screen and exit\n");
+  fprintf (out, "    -v, --version                - print the version and exit\n\n");
   fprintf (out, "    -p, --probability_cutoff     - masking cutoff, greater than 0 and at most 1 (default: 0.1)\n");
   fprintf (out, "    -lh, --kmer_lists_path       - path to the kmer list files (default: ../kmer_lists/)\n");
   fprintf (out, "    -lp, --list_prefix           - prefix of the k-mer lists to use with default model (default: homo_sapiens)\n\n");
@@ -486,4 +492,16 @@ print_help (int exit_value)
     exit (P3_EXIT_OUTPUT_ERROR);
   }
   exit (exit_value);
+}
+
+/* Print the version for -v and --version and exit */
+static void
+print_version (void)
+{
+  fputs (P3_VERSION_LINE ("primer3_masker"), stdout);
+  if (fflush (stdout) == EOF) {
+    perror ("fflush(stdout) failed");
+    exit (P3_EXIT_OUTPUT_ERROR);
+  }
+  exit (P3_EXIT_OK);
 }
