@@ -128,14 +128,18 @@ static int saved_pick_left, saved_pick_right, saved_pick_intl;
        continue;                                   \
    }
 
-#define OVERWRITE_COMPARE_AND_MALLOC(TAG,T)        \
-   if (COMPARE(TAG)) {                             \
-       if (T) {                                    \
-         free(T);                                   \
-       }                                           \
-       T = (char*) _rb_safe_malloc(datum_len + 1); \
-       strcpy(T, datum);                           \
-       continue;                                   \
+/* An empty value means that the tag is not set (NULL) */
+#define OVERWRITE_COMPARE_AND_MALLOC(TAG,T)          \
+   if (COMPARE(TAG)) {                               \
+       if (T) {                                      \
+         free(T);                                    \
+         T = NULL;                                   \
+       }                                             \
+       if (datum_len > 0) {                          \
+         T = (char*) _rb_safe_malloc(datum_len + 1); \
+         strcpy(T, datum);                           \
+       }                                             \
+       continue;                                     \
    }
 
 #define COMPARE_FLOAT(TAG,T)                      \
@@ -413,13 +417,14 @@ read_boulder_record(FILE *file_input,
       COMPARE_FLOAT("PRIMER_FORMAMIDE_CONC", pa->p_args.formamide_conc);
       COMPARE_INT("PRIMER_MAX_NS_ACCEPTED", pa->p_args.num_ns_accepted);
       if (COMPARE("PRIMER_PRODUCT_OPT_SIZE")) {
-        parse_int("PRIMER_PRODUCT_OPT_SIZE", datum, &pa->product_opt_size, parse_err);
-        /* 0 and negative values mean that there is no optimum. Store 0:
-           the most negative int is the marker for "tag not given",
-           which is an error together with a product size weight. */
-        if (pa->product_opt_size < 0) {
-          pa->product_opt_size = 0;
+        /* An empty value means that the tag is not set, as without it */
+        if (datum_len == 0) {
+          pa->product_opt_size = PR_OPT_NOT_SET;
+          continue;
         }
+        /* 0 and negative values mean that there is no optimum; the
+           product size weights are then ignored. */
+        parse_int("PRIMER_PRODUCT_OPT_SIZE", datum, &pa->product_opt_size, parse_err);
         if (pa->product_opt_size > PR_MAX_PRODUCT_SIZE) {
           pr_append_new_chunk(glob_err, "Value too large at tag PRIMER_PRODUCT_OPT_SIZE (maximum "
                               MACRO_VALUE_AS_STRING(PR_MAX_PRODUCT_SIZE) ")");
@@ -655,9 +660,11 @@ read_boulder_record(FILE *file_input,
       }
       COMPARE_INT_0_OR_1("PRIMER_THERMODYNAMIC_TEMPLATE_ALIGNMENT", pa->thermodynamic_template_alignment);
       if (COMPARE("PRIMER_THERMODYNAMIC_PARAMETERS_PATH")) {
+        /* An empty value means the built-in tables: they replace the
+           tables loaded by an earlier record or the settings file */
         if (datum_len == 0) {
-          pr_append_new_chunk(glob_err,
-                              "Empty value for PRIMER_THERMODYNAMIC_PARAMETERS_PATH");
+          thal_free_parameters(&pa->thermodynamic_parameters);
+          thal_restore_default_values();
           continue;
         }
         /* p3_read_line() has already removed the line end. */
@@ -677,6 +684,16 @@ read_boulder_record(FILE *file_input,
         continue;
       }
       if (COMPARE("PRIMER_MASK_KMERLIST_PATH")) {
+        /* An empty value means the default directories: before the next
+           masking they are searched again and the lists loaded again */
+        if (datum_len == 0) {
+          if (kmer_lists_path != NULL) {
+            free(kmer_lists_path);
+            kmer_lists_path = NULL;
+            pa->masking_parameters_changed = 1;
+          }
+          continue;
+        }
         /* A changed path replaces the old one (or the default directory)
            and the lists are loaded again */
         if (kmer_lists_path == NULL || strcmp(kmer_lists_path, datum)) {

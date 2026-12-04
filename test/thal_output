@@ -1363,3 +1363,42 @@ STR	GGCGTCCCTCCTGGTCGGC
 Calculated thermodynamical parameters for hairpin:	dS = -79.5473	dH = -25000	dG = -328.408	t = 41.1285
 SEQ	-////-----\\\\-----
 STR	CTCAAGAGAATTGACGTTT
+Calculated thermodynamical parameters for hairpin:	dS = -145.908	dH = -50600	dG = -5346.54	t = 73.6432
+SEQ	//////----\\\\\\
+STR	CCGCAGTAAGCTGCGG
+Calculated thermodynamical parameters for dimer:	dS = -266.214	dH = -90200	dG = -7633.77	t = 25.1577
+SEQ	AAAACCCGC         TA-  ----
+SEQ	         TTTGCTAGC   CG    
+STR	         AAACGATCG   GC    
+STR	    AAAAA         TTC  CCAA
+Calculated thermodynamical parameters for dimer:	dS = -204.125	dH = -72000	dG = -8690.55	t = 26.4957
+SEQ	AAAACCCGC         TACG-----
+SEQ	         TTTGCTAGC         
+STR	         AAACGATCG         
+STR	    AAAAA         TTCGCCCAA
+Calculated thermodynamical parameters for dimer:	dS = -187.765	dH = -62200	dG = -3964.6	t = 4.6231
+SEQ	AACCCGCTT       AAAAA  ---------
+SEQ	         GCTAGCA     AA         
+STR	         CGATCGT     TT         
+STR	     GCAT       -----  CGCCCAAAA
+Calculated thermodynamical parameters for hairpin:	dS = -76.8713	dH = -24700	dG = -858.361	t = 48.1662
+SEQ	-------///-----\\\----
+STR	AAAACCCGCTTTGCTAGCTACG
+Calculated thermodynamical parameters for dimer:	dS = -41.5657	dH = -12800	dG = 91.5888	t = -108.465
+SEQ	AAACGATCGTAGCGTTTCAGT  
+SEQ	                     CT
+STR	                     GA
+STR	   CTCTCTCTCTCTCTCTCT  
+Calculated thermodynamical parameters for dimer:	dS = -39.7657	dH = -12100	dG = 233.319	t = -113.78
+SEQ	AGTCTCTCTCTCTCTCTC  ----
+SEQ	                  TC    
+STR	                  AG    
+STR	 TCTGACTTTGCGATGCT  CAAA
+Calculated thermodynamical parameters for dimer:	dS = -44.2657	dH = -14700	dG = -971.006	t = -90.3691
+SEQ	               AA  GATCGTAGCGTTTCAGTCT
+SEQ	                 AC                   
+STR	                 TG                   
+STR	CTCTCTCTCTCTCTCTC  A------------------
+Calculated thermodynamical parameters for hairpin:	dS = -99.5026	dH = -32500	dG = -1639.26	t = 53.4745
+SEQ	/////-------\\\\\------
+STR	AAACGATCGTAGCGTTTCAGTCT

@@ -80,8 +80,10 @@ sub runtest($$$$$$) {
     STDOUT->autoflush(1);
     open STDERR, '>', $errfile or confess "open STDERR '>' $errfile $!";
     while (my $in = <Q>) {
+        # Lines starting with # describe the lines below them
+        next if $in =~ /^\s*#/;
         $test_count++;
-        my $valgrind_prefix 
+        my $valgrind_prefix
             = $do_valgrind ? sprintf($valgrind_format, $test_count) : '';
         my $cmd = "";
         if ($interactive) {
@@ -287,11 +289,12 @@ sub main() {
             "thal_long_temp_output_i.tmp", 1);
     # ==================================================
     # Additional tests using run_batch_test()
+    # -dv 0 -n 0.8 are the salt defaults of ntthal before release 3.0.0
     run_batch_test("Default implementations + alignment (interactive batch inputs)",
-        "", "thal_batch_input", "thal_batch_output",
+        "-dv 0 -n 0.8", "thal_batch_input", "thal_batch_output",
         "thal_batch_output.tmp");
     run_batch_test("Default implementations + alignment + HAIRPIN (interactive batch inputs)",
-        "-a HAIRPIN", "thal_batch_hairpin_input", "thal_batch_hairpin_output",
+        "-a HAIRPIN -dv 0 -n 0.8", "thal_batch_hairpin_input", "thal_batch_hairpin_output",
         "thal_batch_hairpin_output.tmp");
 
 

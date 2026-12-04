@@ -1280,8 +1280,8 @@ set_thal_default_args(thal_args *a)
    a->type = thal_any; /* thal_alignment_type THAL_ANY */
    a->maxLoop = MAX_LOOP;
    a->mv = 50; /* mM */
-   a->dv = 0.0; /* mM */
-   a->dntp = 0.8; /* mM */
+   a->dv = 1.5; /* mM, as in primer3_core and oligotm */
+   a->dntp = 0.6; /* mM */
    a->dna_conc = 50; /* nM */
    a->temp = TEMP_KELVIN; /* Kelvin */
    a->dimer = 1; /* by default dimer structure is calculated */

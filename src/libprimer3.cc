@@ -111,9 +111,6 @@ namespace std
 
 #define OK_OR_MUST_USE(H) (!p3_ol_has_any_problem(H) || (H)->must_use)
 
-#define PR_UNDEFINED_INT_OPT          INT_MIN
-#define PR_UNDEFINED_DBL_OPT          DBL_MIN
-
 /* Undefined value for alignment score (meaning do not check) used for
    maximum template mispriming or mishyb. */
 #define PR_UNDEFINED_ALIGN_OPT        -100.0
@@ -173,6 +170,10 @@ static int    _pr_data_control(const p3_global_settings *,
                                pr_append_str *glob_err,
                                pr_append_str *nonfatal_err,
                                pr_append_str *warning);
+
+static void   end_stability_range(int tm_method,
+                                  double *lowest,
+                                  double *highest);
 
 static int    _pr_need_pair_template_mispriming(const p3_global_settings *pa);
 static int    _pr_need_pair_template_mispriming_thermod(const p3_global_settings *pa);
@@ -574,8 +575,6 @@ static const char *pr_program_name = "probably primer3_core";
 
 static const int use_end_for_th_template_mispriming = 1;
 
-#define DEFAULT_OPT_GC_PERCENT PR_UNDEFINED_INT_OPT
-
 /* Set the program name */
 void
 p3_set_program_name(const char *pname) 
@@ -653,7 +652,7 @@ pr_set_default_global_args(p3_global_settings *a)
   a->p_args.max_bound         = 110.0;
 
   a->p_args.min_gc            = 20.0;
-  a->p_args.opt_gc_content    = DEFAULT_OPT_GC_PERCENT;
+  a->p_args.opt_gc_content    = PR_OPT_NOT_SET;
   a->p_args.max_gc            = 80.0;
   a->p_args.salt_conc         = 50.0;
   a->p_args.divalent_conc     = 1.5;
@@ -673,7 +672,7 @@ pr_set_default_global_args(p3_global_settings *a)
   a->p_args.max_repeat_compl  = 12.0;
   a->p_args.min_quality       = 0;
   a->p_args.min_end_quality   = 0;
-  a->p_args.max_template_mispriming = PR_UNDEFINED_ALIGN_OPT;
+  a->p_args.max_template_mispriming = 12.0;
   a->p_args.max_template_mispriming_th = PR_UNDEFINED_ALIGN_OPT;
   /* The following apply only to primers (and not to internal
      oligos). */
@@ -721,7 +720,8 @@ pr_set_default_global_args(p3_global_settings *a)
   a->thermodynamic_template_alignment = 0;
   thal_set_null_parameters(&a->thermodynamic_parameters);
   a->show_secondary_structure_alignment = 0;
-  a->liberal_base        = 0;
+  a->liberal_base        = 1;
+  a->explain_flag        = 1;
   a->primer_task         = generic;
   a->pick_left_primer    = 1;
   a->pick_right_primer   = 1;
@@ -738,13 +738,15 @@ pr_set_default_global_args(p3_global_settings *a)
   a->quality_range_max   = 100;
   a->outside_penalty     = PR_DEFAULT_OUTSIDE_PENALTY;
   a->inside_penalty      = PR_DEFAULT_INSIDE_PENALTY;
-  a->max_end_stability   = 100.0;
+  /* Rejects every 3' end with 4 or 5 G/C and none with 2 or fewer
+     (SantaLucia table); see the warnings in _pr_data_control(). */
+  a->max_end_stability   = 4.2;
   a->lowercase_masking   = 0;
   a->product_max_tm      = PR_DEFAULT_PRODUCT_MAX_TM;
   a->product_min_tm      = PR_DEFAULT_PRODUCT_MIN_TM;
-  a->product_opt_tm      = PR_UNDEFINED_DBL_OPT;
-  a->product_opt_size    = PR_UNDEFINED_INT_OPT;
-  a->pair_max_template_mispriming = PR_UNDEFINED_ALIGN_OPT;
+  a->product_opt_tm      = PR_OPT_NOT_SET;
+  a->product_opt_size    = PR_OPT_NOT_SET;
+  a->pair_max_template_mispriming = 24.0;
   a->pair_max_template_mispriming_th = PR_UNDEFINED_ALIGN_OPT;
   a->o_args.opt_size        = 20;
   a->o_args.min_size        = 18;
@@ -759,7 +761,7 @@ pr_set_default_global_args(p3_global_settings *a)
   a->o_args.max_bound       = 110.0;
   a->o_args.min_gc          = 20.0;
   a->o_args.max_gc          = 80.0;
-  a->o_args.opt_gc_content  = DEFAULT_OPT_GC_PERCENT;
+  a->o_args.opt_gc_content  = PR_OPT_NOT_SET;
   a->o_args.max_poly_x      = 5;
   a->o_args.salt_conc       = 50.0;
   /* Internal oligos are in the same reaction as the primers */
@@ -822,9 +824,9 @@ pr_set_default_global_args(p3_global_settings *a)
       contain strings of N, which then match every oligo (very bad).
   */
 
-  a->min_left_three_prime_distance     = -1;
+  a->min_left_three_prime_distance     = 3;
   a->min_internal_three_prime_distance = -1;
-  a->min_right_three_prime_distance    = -1;
+  a->min_right_three_prime_distance    = 3;
 
   a->sequencing.lead                 = 50;
   a->sequencing.spacing              = 500;
@@ -4161,12 +4163,18 @@ p_obj_fn(const p3_global_settings *pa,
              sum += pa->p_args.weights.bound_lt * (pa->p_args.opt_bound - h->bound);
       }
 
-      if (pa->p_args.weights.gc_content_gt && h->gc_content > pa->p_args.opt_gc_content)
-           sum += pa->p_args.weights.gc_content_gt
-             * (h->gc_content - pa->p_args.opt_gc_content);
-      if (pa->p_args.weights.gc_content_lt && h->gc_content < pa->p_args.opt_gc_content)
-           sum += pa->p_args.weights.gc_content_lt
-             * (pa->p_args.opt_gc_content - h->gc_content);
+      /* A negative PRIMER_OPT_GC_PERCENT sets no optimum: the GC
+         weights are ignored then. */
+      if (pa->p_args.opt_gc_content >= 0) {
+        if (pa->p_args.weights.gc_content_gt && h->gc_content > pa->p_args.opt_gc_content) {
+          sum += pa->p_args.weights.gc_content_gt
+            * (h->gc_content - pa->p_args.opt_gc_content);
+        }
+        if (pa->p_args.weights.gc_content_lt && h->gc_content < pa->p_args.opt_gc_content) {
+          sum += pa->p_args.weights.gc_content_lt
+            * (pa->p_args.opt_gc_content - h->gc_content);
+        }
+      }
 
       if (pa->p_args.weights.length_lt && h->length < pa->p_args.opt_size)
            sum += pa->p_args.weights.length_lt * (pa->p_args.opt_size - h->length);
@@ -4224,9 +4232,12 @@ p_obj_fn(const p3_global_settings *pa,
      
       if (pa->p_args.weights.num_ns)
            sum += pa->p_args.weights.num_ns * h->num_ns;
-      if(pa->p_args.weights.repeat_sim)
-           sum += pa->p_args.weights.repeat_sim
-             * h->repeat_sim.score[h->repeat_sim.max];
+      /* Without a mispriming library no score is computed
+         (repeat_sim.score stays NULL), and the weight has no effect */
+      if (pa->p_args.weights.repeat_sim && h->repeat_sim.score != NULL) {
+        sum += pa->p_args.weights.repeat_sim
+          * h->repeat_sim.score[h->repeat_sim.max];
+      }
       if (!bf_get_overlaps_target(h)) {
         /* We might be evaluating p_obj_fn with h->target if
            the client supplied 'pick_anyway' and specified
@@ -4283,12 +4294,18 @@ p_obj_fn(const p3_global_settings *pa,
         }
       }
 
-      if(pa->o_args.weights.gc_content_gt && h->gc_content > pa->o_args.opt_gc_content)
-           sum += pa->o_args.weights.gc_content_gt
-             * (h->gc_content - pa->o_args.opt_gc_content);
-      if(pa->o_args.weights.gc_content_lt && h->gc_content < pa->o_args.opt_gc_content)
-           sum += pa->o_args.weights.gc_content_lt
-             * (pa->o_args.opt_gc_content - h->gc_content);
+      /* A negative PRIMER_INTERNAL_OPT_GC_PERCENT sets no optimum:
+         the GC weights are ignored then. */
+      if (pa->o_args.opt_gc_content >= 0) {
+        if (pa->o_args.weights.gc_content_gt && h->gc_content > pa->o_args.opt_gc_content) {
+          sum += pa->o_args.weights.gc_content_gt
+            * (h->gc_content - pa->o_args.opt_gc_content);
+        }
+        if (pa->o_args.weights.gc_content_lt && h->gc_content < pa->o_args.opt_gc_content) {
+          sum += pa->o_args.weights.gc_content_lt
+            * (pa->o_args.opt_gc_content - h->gc_content);
+        }
+      }
 
       if(pa->o_args.weights.length_lt && h->length < pa->o_args.opt_size)
          sum += pa->o_args.weights.length_lt * (pa->o_args.opt_size - h->length);
@@ -4335,9 +4352,12 @@ p_obj_fn(const p3_global_settings *pa,
 
       if(pa->o_args.weights.num_ns)
          sum += pa->o_args.weights.num_ns * h->num_ns;
-      if(pa->o_args.weights.repeat_sim)
-         sum += pa->o_args.weights.repeat_sim
-           * h->repeat_sim.score[h->repeat_sim.max];
+      /* Without a mishyb library no score is computed
+         (repeat_sim.score stays NULL), and the weight has no effect */
+      if (pa->o_args.weights.repeat_sim && h->repeat_sim.score != NULL) {
+        sum += pa->o_args.weights.repeat_sim
+          * h->repeat_sim.score[h->repeat_sim.max];
+      }
 
       /* Internal oligos have no 3' end quality term:
          PRIMER_INTERNAL_WT_END_QUAL has no effect */
@@ -5028,13 +5048,19 @@ obj_fn(const p3_global_settings *pa, primer_pair *ppair)
     /* Programming error */
   }
 
-  if(pa->pr_pair_weights.product_tm_lt && ppair->product_tm < pa->product_opt_tm)
-    sum += pa->pr_pair_weights.product_tm_lt *
-      (pa->product_opt_tm - ppair->product_tm);
+  /* A negative PRIMER_PRODUCT_OPT_TM sets no optimum: the product Tm
+     weights are ignored then. */
+  if (pa->product_opt_tm >= 0) {
+    if (pa->pr_pair_weights.product_tm_lt && ppair->product_tm < pa->product_opt_tm) {
+      sum += pa->pr_pair_weights.product_tm_lt *
+        (pa->product_opt_tm - ppair->product_tm);
+    }
 
-  if(pa->pr_pair_weights.product_tm_gt && ppair->product_tm > pa->product_opt_tm)
-    sum += pa->pr_pair_weights.product_tm_gt *
-      (ppair->product_tm - pa->product_opt_tm);
+    if (pa->pr_pair_weights.product_tm_gt && ppair->product_tm > pa->product_opt_tm) {
+      sum += pa->pr_pair_weights.product_tm_gt *
+        (ppair->product_tm - pa->product_opt_tm);
+    }
+  }
 
   /* A PRIMER_PRODUCT_OPT_SIZE of 0 or below means that there is no
      optimum product size: the size weights are not used then. */
@@ -7448,9 +7474,9 @@ fake_a_sequence(seq_args *sa, const p3_global_settings *pa)
     return 0;
   }
 
-  /* Determine the product size: the optimum if given, otherwise the
-     middle of the first product size range. */
-  if ((pa->product_opt_size < 1) || (pa->product_opt_size == PR_UNDEFINED_INT_OPT)){
+  /* Determine the product size: the optimum if it is above 0,
+     otherwise the middle of the first product size range. */
+  if (pa->product_opt_size < 1) {
     product_size = (pa->pr_min[0] + pa->pr_max[0]) / 2;
   } else {
     product_size = pa->product_opt_size;
@@ -7570,6 +7596,43 @@ check_weights(const p3_global_settings *pa, pr_append_str *glob_err)
  * TO DO -- this would probably be cleaner if it only
  * checked, rather than updated, sa.
  */
+/* Set *lowest and *highest to the lowest and highest value that
+   end_oligodg() gives for the last five bases of a primer of A, C, G
+   and T with the Tm method tm_method (for SantaLucia 0.86 and 6.86, for
+   Breslauer 4.60 and 13.40). The values follow from the
+   nearest-neighbor tables; they are computed once and again only when
+   the method changes. tm_method must be a valid tm_method_type. */
+static void
+end_stability_range(int tm_method, double *lowest, double *highest)
+{
+  static int cached_method = -1;
+  static double low = 0.0;
+  static double high = 0.0;
+  static const char bases[] = "ACGT";
+  char s[6];
+  double dg;
+  int i, k;
+
+  if (tm_method != cached_method) {
+    s[5] = '\0';
+    for (i = 0; i < 1024; i++) {
+      for (k = 0; k < 5; k++) {
+        s[k] = bases[(i >> (2 * (4 - k))) & 3];
+      }
+      dg = end_oligodg(s, 5, tm_method);
+      if (i == 0 || dg < low) {
+        low = dg;
+      }
+      if (i == 0 || dg > high) {
+        high = dg;
+      }
+    }
+    cached_method = tm_method;
+  }
+  *lowest = low;
+  *highest = high;
+}
+
 /* Check if the input in sa and pa makes sense */
 int
 _pr_data_control(const p3_global_settings *pa,
@@ -7909,11 +7972,21 @@ _pr_data_control(const p3_global_settings *pa,
       }
     }
   }
-  else if (pa->p_args.weights.seq_quality || pa->o_args.weights.seq_quality
-           || pa->p_args.weights.end_quality) {
-    pr_append_new_chunk(nonfatal_err,
-                        "Sequence quality is part of objective function but sequence quality is not defined");
-    return 1;
+  else {
+    /* Without SEQUENCE_QUALITY every oligo gets the highest quality
+       (sequence_quality_is_ok()), so the quality weights add nothing */
+    if (pa->p_args.weights.seq_quality) {
+      pr_append_new_chunk(warning,
+                          "PRIMER_WT_SEQ_QUAL has no effect without SEQUENCE_QUALITY");
+    }
+    if (pa->o_args.weights.seq_quality) {
+      pr_append_new_chunk(warning,
+                          "PRIMER_INTERNAL_WT_SEQ_QUAL has no effect without SEQUENCE_QUALITY");
+    }
+    if (pa->p_args.weights.end_quality) {
+      pr_append_new_chunk(warning,
+                          "PRIMER_WT_END_QUAL has no effect without SEQUENCE_QUALITY");
+    }
   }
 
   if ((offending_char = dna_to_upper(sa->trimmed_seq, 0))) {
@@ -8003,6 +8076,26 @@ _pr_data_control(const p3_global_settings *pa,
     pr_append_new_chunk(glob_err,
                         "Illegal value for PRIMER_TM_FORMULA");
     return 1;
+  }
+
+  /* The possible 3' end stabilities depend on the table of
+     PRIMER_TM_FORMULA, so a limit that suits one table can be useless
+     or reject every primer with the other. 100 and more (the old
+     default) turn the check off on purpose and are not reported. */
+  if ((pa->pick_left_primer || pa->pick_right_primer)
+      && pa->max_end_stability < 100.0) {
+    double lowest_end_stability, highest_end_stability;
+    end_stability_range(pa->tm_santalucia, &lowest_end_stability,
+                        &highest_end_stability);
+    if (pa->max_end_stability >= highest_end_stability) {
+      pr_append_new_chunk(warning,
+                          "PRIMER_MAX_END_STABILITY too high for "
+                          "PRIMER_TM_FORMULA, no effect");
+    } else if (pa->max_end_stability < lowest_end_stability) {
+      pr_append_new_chunk(warning,
+                          "PRIMER_MAX_END_STABILITY too low for "
+                          "PRIMER_TM_FORMULA, rejects all primers");
+    }
   }
   if (pa->thermodynamic_oligo_alignment != 0 && pa->thermodynamic_oligo_alignment != 1) {
     pr_append_new_chunk(glob_err,
@@ -8317,64 +8410,31 @@ _pr_data_control(const p3_global_settings *pa,
     }
   }
 
-  if ((pa->pr_pair_weights.product_tm_lt ||
-       pa->pr_pair_weights.product_tm_gt)
-      && pa->product_opt_tm == PR_UNDEFINED_DBL_OPT) {
-    pr_append_new_chunk(glob_err,
-                        "Product temperature is part of objective function while optimum temperature is not defined");
-    return 1;
-  }
-
-  if((pa->pr_pair_weights.product_size_lt ||
-      pa->pr_pair_weights.product_size_gt)
-     && pa->product_opt_size == PR_UNDEFINED_INT_OPT){
-    pr_append_new_chunk(glob_err,
-                        "Product size is part of objective function while optimum size is not defined");
-    return 1;
-  }
-
-  if ((pa->p_args.weights.gc_content_lt ||
-       pa->p_args.weights.gc_content_gt)
-      && pa->p_args.opt_gc_content == DEFAULT_OPT_GC_PERCENT) {
-    pr_append_new_chunk(glob_err,
-                        "Primer GC content is part of objective function while optimum gc_content is not defined");
-    return 1;
-  }
-
-  if ((pa->o_args.weights.gc_content_lt ||
-       pa->o_args.weights.gc_content_gt)
-      && pa->o_args.opt_gc_content == DEFAULT_OPT_GC_PERCENT) {
-    pr_append_new_chunk(glob_err,
-                        "Hyb probe GC content is part of objective function "
-                        "while optimum gc_content is not defined");
-    return 1;
-  }
-
+  /* Weights that cannot have an effect are allowed. A negative
+     PRIMER_OPT_GC_PERCENT, PRIMER_INTERNAL_OPT_GC_PERCENT or
+     PRIMER_PRODUCT_OPT_TM, and a PRIMER_PRODUCT_OPT_SIZE of 0 or
+     below, set no optimum (the default): p_obj_fn() and obj_fn() then
+     ignore their weights without a warning. A weight that needs
+     internal oligos or a library that is missing gives a warning. */
   if ((pa->pick_internal_oligo != 1) &&
       (pa->pr_pair_weights.io_quality)) {
-    pr_append_new_chunk(glob_err,
-                        "Internal oligo quality is part of objective function "
-                        "while internal oligo choice is not required");
-    return 1;
+    pr_append_new_chunk(warning,
+                        "PRIMER_PAIR_WT_IO_PENALTY has no effect when no internal oligo is picked");
   }
 
   if (pa->p_args.weights.repeat_sim && (!seq_lib_num_seq(pa->p_args.repeat_lib))) {
-    pr_append_new_chunk(glob_err,
-                        "Mispriming score is part of objective function, but mispriming library is not defined");
-    return 1;
+    pr_append_new_chunk(warning,
+                        "PRIMER_WT_LIBRARY_MISPRIMING has no effect without PRIMER_MISPRIMING_LIBRARY");
   }
 
   if (pa->o_args.weights.repeat_sim && (!seq_lib_num_seq(pa->o_args.repeat_lib))) {
-    pr_append_new_chunk(glob_err,
-                        "Internal oligo mispriming score is part of objective function while mishyb library is not defined");
-    return 1;
+    pr_append_new_chunk(warning,
+                        "PRIMER_INTERNAL_WT_LIBRARY_MISHYB has no effect without PRIMER_INTERNAL_MISHYB_LIBRARY");
   }
 
   if (pa->pr_pair_weights.repeat_sim && (!(seq_lib_num_seq(pa->p_args.repeat_lib)))) {
-    pr_append_new_chunk(glob_err,
-                        "Mispriming score is part of objective function, "
-                        "but mispriming library is not defined");
-    return 1;
+    pr_append_new_chunk(warning,
+                        "PRIMER_PAIR_WT_LIBRARY_MISPRIMING has no effect without PRIMER_MISPRIMING_LIBRARY");
   }
 
   if (pa->sequencing.lead < 0) {

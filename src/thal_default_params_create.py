@@ -205,6 +205,17 @@ dangle5_dh = dangle5_dh.flatten()
 
 
 
+# Each numeric table is written twice: the table that thal uses, which
+# get_thermodynamic_values() overwrites when a parameter set is loaded,
+# and a constant copy of the built-in values, from which
+# thal_restore_default_values() in thal_params.c restores it.
+def with_defaults(tables):
+    defaults = []
+    for decl, values in tables:
+        name = decl[len("double "):]
+        defaults.append(["static const double default" + name[0].upper() + name[1:], values])
+    return tables + defaults
+
 matricies_5_5_5_5 = []
 matricies_5_5_5_5.append(["double stackEntropies[5][5][5][5]", stack_ds])
 matricies_5_5_5_5.append(["double stackEnthalpies[5][5][5][5]", stack_dh])
@@ -249,7 +260,7 @@ for i in range(5):
         outstr += ","
 outstr += "};\n\n"
 
-for mat in matricies_5_5_5_5:
+for mat in with_defaults(matricies_5_5_5_5):
     outstr += mat[0] + " = {\n\t"
     idx = 0
     for i in range(5):
@@ -277,7 +288,7 @@ for mat in matricies_5_5_5_5:
             outstr += ",\n\n\t"
     outstr += "};\n\n"
 
-for mat in matricies_5_5_5:
+for mat in with_defaults(matricies_5_5_5):
     outstr += mat[0] + " = {\n\t"
     idx = 0
     for i in range(5):
@@ -329,7 +340,7 @@ loops_30.append(["double bulgeLoopEnthalpies[30]", bulge_loop_dh])
 loops_30.append(["double hairpinLoopEntropies[30]", hairpin_loop_ds])
 loops_30.append(["double hairpinLoopEnthalpies[30]", hairpin_loop_dh])
 
-for loop in loops_30:
+for loop in with_defaults(loops_30):
     outstr += loop[0] + " = {"
     for i in range(len(loop[1])):
         if i % 5 == 0:
@@ -443,6 +454,10 @@ struct triloop* triloopEntropies;  ther penalties for given triloop seq-s
 struct triloop* triloopEnthalpies;  ther penalties for given triloop seq-s 
 struct tetraloop* tetraloopEntropies;  ther penalties for given tetraloop seq-s 
 struct tetraloop* tetraloopEnthalpies;  ther penalties for given tetraloop seq-s 
+static const double default...: constant copies of the built-in values of the
+  double tables, from which thal_restore_default_values() restores them
+struct triloop default...[], struct tetraloop default...[]: the built-in loop
+  tables, to which destroy_thal_structures() returns
 */\n\n"""
 
 outfile = open("thal_default_params.h", "w+")

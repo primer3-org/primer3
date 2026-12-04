@@ -72,6 +72,14 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
    in the int range and limits the template check_primers builds. */
 #define PR_MAX_PRODUCT_SIZE           100000
 
+/* Default of PRIMER_OPT_GC_PERCENT, PRIMER_INTERNAL_OPT_GC_PERCENT,
+   PRIMER_PRODUCT_OPT_SIZE and PRIMER_PRODUCT_OPT_TM: the tag is not
+   set, there is no optimum, and the weights of the tag are ignored.
+   Every negative value means the same, for PRIMER_PRODUCT_OPT_SIZE
+   also 0. read_boulder_record() stores an empty
+   PRIMER_PRODUCT_OPT_SIZE as PR_OPT_NOT_SET. */
+#define PR_OPT_NOT_SET                -1
+
 /*  Exposed in the read_boulder input routine.... */
 #define PR_NULL_START_CODON_POS       -1000000
 #define PR_DEFAULT_START_CODON_POS    -2000000

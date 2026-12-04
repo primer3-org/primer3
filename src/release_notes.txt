@@ -73,14 +73,81 @@ primer3_core (--default_version=1) were removed. --default_version=2 is
 still accepted; --default_version=1 is an invalid command line (exit
 status 1). The library function
 p3_create_global_settings_default_version_1() was removed. To get the
-old defaults, load settings_files/primer3_default_version_1_settings.txt
-with --p3_settings_file, or copy its tags into the input or into your
-own settings file.
+old defaults, load settings_files/primer3_v2_6_1_input_v1.txt with
+--p3_settings_file, or copy its tags into the input or into your own
+settings file.
+
+New defaults of primer3_core: PRIMER_MAX_END_STABILITY=4.2 (was 100.0),
+PRIMER_MAX_TEMPLATE_MISPRIMING=12.00 and
+PRIMER_PAIR_MAX_TEMPLATE_MISPRIMING=24.00 (was -100.00, off),
+PRIMER_MIN_LEFT_THREE_PRIME_DISTANCE=3 and
+PRIMER_MIN_RIGHT_THREE_PRIME_DISTANCE=3 (was -1), PRIMER_LIBERAL_BASE=1
+and PRIMER_EXPLAIN_FLAG=1 (was 0). Different primers and pairs are
+picked, the output contains the explain lines and the template
+mispriming values, and an unrecognized base in the template is a
+PRIMER_WARNING instead of a PRIMER_ERROR. Settings files and inputs
+that set these tags are not affected.
+
+A warning is printed if PRIMER_MAX_END_STABILITY has no effect with the
+table selected by PRIMER_TM_FORMULA (6.86 and more with SantaLucia,
+13.40 and more with Breslauer) or rejects every primer (below 0.86 or
+4.60). Values of 100 and more turn the check off without a warning.
+The settings files primer3web_v3_0_0_default_settings.txt,
+primer3web_v4_0_0_default_settings.txt and p3_th_settings.txt set 100.0
+instead of 9.0, which had no effect with their PRIMER_TM_FORMULA=1.
+
+ntthal uses -dv 1.5 and -n 0.6 by default (was 0 and 0.8), the same
+salt as primer3_core. Its Tm and dG values change.
+
+A negative value of PRIMER_OPT_GC_PERCENT,
+PRIMER_INTERNAL_OPT_GC_PERCENT or PRIMER_PRODUCT_OPT_TM now means that
+the tag is not set, as without it (new default -1); it is no longer
+used as optimum.
+
+Penalty weights without effect are no longer an error. If
+PRIMER_OPT_GC_PERCENT, PRIMER_INTERNAL_OPT_GC_PERCENT or
+PRIMER_PRODUCT_OPT_TM is switched off with -1 (the default) or another
+negative value, or PRIMER_PRODUCT_OPT_SIZE with 0 or less, their
+weights are ignored silently. PRIMER_WT_LIBRARY_MISPRIMING and
+PRIMER_PAIR_WT_LIBRARY_MISPRIMING without PRIMER_MISPRIMING_LIBRARY,
+PRIMER_INTERNAL_WT_LIBRARY_MISHYB without
+PRIMER_INTERNAL_MISHYB_LIBRARY, PRIMER_PAIR_WT_IO_PENALTY without
+internal oligos, and PRIMER_WT_SEQ_QUAL, PRIMER_INTERNAL_WT_SEQ_QUAL
+and PRIMER_WT_END_QUAL without SEQUENCE_QUALITY are ignored with a
+PRIMER_WARNING. Before, with a non-0 weight a missing optimum, library
+or internal oligo choice stopped primer3_core with an error, and a
+missing SEQUENCE_QUALITY was an error for the record.
+
+An empty value of PRIMER_MUST_MATCH_FIVE_PRIME,
+PRIMER_MUST_MATCH_THREE_PRIME, PRIMER_INTERNAL_MUST_MATCH_FIVE_PRIME,
+PRIMER_INTERNAL_MUST_MATCH_THREE_PRIME, PRIMER_PRODUCT_OPT_SIZE,
+PRIMER_THERMODYNAMIC_PARAMETERS_PATH and PRIMER_MASK_KMERLIST_PATH now
+means that the tag is not set, as without it, so a later record can
+return to the default: no pattern, no optimum product size, the built-in
+thermodynamic tables and the search for the k-mer lists in
+../kmer_lists/ and /opt/kmer_lists/. Before, an empty value was an
+error (PRIMER_MASK_KMERLIST_PATH searched the current directory). The
+new function thal_restore_default_values() in thal.h restores the
+built-in thermodynamic tables.
+
+The new files settings_files/primer3_v2_6_1_input_v1.txt,
+primer3_v2_6_1_default_settings.txt and
+primer3_v3_0_0_default_settings.txt hold the defaults of release 2.6.1
+with --default_version=1 (release 2.2.3 and before), of releases 2.3.0
+to 2.6.1 and of this release. All
+files in settings_files now list all tags in the same order, so diff
+shows how they differ; a tag that is not set has an empty value, and
+PRIMER_MIN_THREE_PRIME_DISTANCE is replaced by the three tags it sets.
+Tags that a file did not set have the defaults of this release, so it
+sets the same values as before, except that
+primer3_v1_1_4_default_settings.txt now sets
+PRIMER_THERMODYNAMIC_OLIGO_ALIGNMENT=0, as primer3 1.1.4 had no
+thermodynamic alignment.
 
 PRIMER_WT_END_QUAL had no effect. It now adds PRIMER_WT_END_QUAL *
 (PRIMER_QUALITY_RANGE_MAX - lowest SEQUENCE_QUALITY value of the five
 3' bases) to the penalty of left and right primers. Without
-SEQUENCE_QUALITY a non-0 weight is an error for the record. The new
+SEQUENCE_QUALITY it has no effect and prints a warning. The new
 output tags PRIMER_LEFT_n_MIN_END_SEQ_QUALITY and
 PRIMER_RIGHT_n_MIN_END_SEQ_QUALITY print this lowest value; like
 PRIMER_LEFT_n_MIN_SEQ_QUALITY they are only printed with

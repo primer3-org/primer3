@@ -194,6 +194,11 @@ int  get_thermodynamic_values(const thal_parameters *tp, thal_results *o);
 
 void destroy_thal_structures();
 
+/* thal_restore_default_values() puts the built-in values back into the
+   process-wide tables, after get_thermodynamic_values() has stored
+   others (or failed half way), and frees loaded loop tables. */
+void thal_restore_default_values(void);
+
 /* Central method for finding the best alignment.  On error, o->temp
    is set to THAL_ERROR_SCORE and a message is put in o->msg.  If thal
    ran out of memory, o->msg is "Out of memory" and errno is ENOMEM

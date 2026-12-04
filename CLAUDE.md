@@ -77,7 +77,7 @@ The test name selects a variant:
 - `primer`, `primer1`, `primer1_th` and `th-w-other-tasks` also write primer list files to `X_list_tmp/`, which are compared with `X_list_last/`.
 
 Further details:
-- Every test runs with the built-in defaults. Tests written for the old defaults (the former `--default_version=1`) set the tags that differ at the top of the first record of their `_input` file (the 11 tags of `settings_files/primer3_default_version_1_settings.txt`); global settings carry over to later records.
+- Every test runs with the built-in defaults, but most inputs set the old values of changed defaults at the top of their first record (unless the record or the test's settings file sets the tag), so that their expected output stays the same; global settings carry over to later records. `primer_defaults` sets no `PRIMER_` tag, and records whose `SEQUENCE_ID` ends in `_v3` (`primer_human`) return to the current defaults.
 - To reproduce a test by hand, add `--verbose`, which prints the exact command.
 - Without `--onetest`, the driver first runs the fatal-error cases. Each `primer_global_err/*.in` must exit non-zero, and its stdout and stderr are compared with `.out` and `.out2`.
 
@@ -91,12 +91,12 @@ To add a test, add the `_input` and `_output` files and append the name to `@TES
 ### How thal_test.pl, dpal_test.pl and masker_test.pl work
 
 These three drivers share one design:
-- Each line of the input file (`thal_input`, `thal_long_input`, `dpal_input`, `masker_input`) is the argument list for one call of the tool.
+- Each line of the input file (`thal_input`, `thal_long_input`, `dpal_input`, `masker_input`) is the argument list for one call of the tool. In `thal_test.pl`, lines starting with `#` are comments.
 - The stdout of all calls is concatenated into one `.tmp` file and compared with one golden file. stderr is never compared; all three drivers write it to `.tmp.err`.
 - A call that exits non-zero adds a line `EXIT=<code>` at its place in the `.tmp` file. Lines that print nothing and produce an `EXIT` line are deliberate error cases, such as missing or invalid option values. On Windows the code is shifted (`>> 8`) so that it matches Linux.
 - A new input line therefore changes the golden file at that position. Regenerate it by copying the `.tmp` file, and check that every new `EXIT` line is intended.
 
-In `thal_test.pl`, the interactive runs (`-i`) use the same input and golden files as the normal runs. When comparing, it rounds the numbers on `Calculated thermodynamical parameters` lines to one decimal.
+In `thal_test.pl`, the interactive runs (`-i`) use the same input and golden files as the normal runs. When comparing, it rounds the numbers on `Calculated thermodynamical parameters` lines to one decimal. Most lines and the batch tests set `-dv 0 -n 0.8`, the salt defaults of ntthal before 3.0.0; only the last lines of `thal_input` use the current defaults.
 
 ## Architecture
 
@@ -184,10 +184,20 @@ Don't "fix" these:
 - In `test/masker_lists.txt` the first path starts with `../test/` twelve times on purpose: it tests a bug with long paths in lists files.
 - The gas constant R has three values on purpose: 1.987 in `oligotm()` (Schildkraut and SantaLucia salt corrections, and the fraction bound) and in thal, 1.9872 in the Owczarzy branch of `oligotm()` (`PRIMER_SALT_CORRECTIONS=2`), and 1.9871 in `amplicontm.c`, the value of DECIPHER, against which Amplicon3 is compared (`test/a3_diff_decipher.pl`). Aligning them would shift Tm values in the third decimal and change golden files.
 - The files in `settings_files/` keep their values, also where they differ from the current defaults. `p3_th_settings.txt`, `primer3web_v3_0_0_default_settings.txt` and `primer3web_v4_0_0_default_settings.txt` set `PRIMER_INTERNAL_DNTP_CONC=0.0` while `PRIMER_DNTP_CONC=0.6`, so picking internal oligos with them prints a `PRIMER_WARNING` that internal oligos and primers are calculated for different salt conditions. The warning is intended; don't change these values or the warning.
+- Exception: since 3.0.0 `p3_th_settings.txt` and the two primer3web files set `PRIMER_MAX_END_STABILITY=100.0` instead of 9.0, which has no effect with their SantaLucia table and would now print a warning. `primer3web_v0_4_0_default_settings.txt` keeps 9.0 (Breslauer table).
+- A negative `PRIMER_OPT_GC_PERCENT`, `PRIMER_INTERNAL_OPT_GC_PERCENT` or `PRIMER_PRODUCT_OPT_TM` (default -1, `PR_OPT_NOT_SET`) and a `PRIMER_PRODUCT_OPT_SIZE` of 0 or less (Primer3Plus sends 0) mean "no optimum", and their weights are ignored silently. Weights without effect are never an error: a library weight without library, `PRIMER_PAIR_WT_IO_PENALTY` without internal oligos and the quality weights without `SEQUENCE_QUALITY` give a `PRIMER_WARNING`. `_pr_data_control()` and the penalty functions test the same conditions; keep them in step.
+- An empty value means that the tag is not set, so a later record can return to the default: the four `*MUST_MATCH_*` tags, `PRIMER_PRODUCT_OPT_SIZE`, both library tags, `PRIMER_THERMODYNAMIC_PARAMETERS_PATH` (built-in tables) and `PRIMER_MASK_KMERLIST_PATH` (default search).
+- `--default_version=2` and `--io_version=4` are accepted without effect, so that old scripts keep running; other values are an invalid command line (exit status 1). The defaults of releases 2.3.0 to 2.6.1 are in `settings_files/primer3_v2_6_1_default_settings.txt`.
 
 ### Settings files
 
 `settings_files/*.txt` begin with three fixed lines: `Primer3 File - http://primer3.org`, `P3_FILE_TYPE=settings` and an empty line. In a settings file only `PRIMER_*` and `P3_FILE_ID` lines are read; everything else is skipped. They are loaded with `--p3_settings_file`, which the `*_settings` tests in `p3test.pl` exercise.
+
+Every file lists every `PRIMER_` tag in the order of the manual, so `diff` shows how two files differ; a tag that is not set has an empty value. `PRIMER_MIN_THREE_PRIME_DISTANCE` only sets the three single 3' distance tags, is not stored and may not be combined with them in a record or file, so the files set the single tags.
+
+`primer3_v2_6_1_input_v1.txt`, `primer3_v2_6_1_default_settings.txt` and `primer3_v3_0_0_default_settings.txt` hold the defaults of 2.6.1 with `--default_version=1`, of 2.6.1 and of 3.0.0. With the last one, `--Dump_args` prints the same GLOBAL ARGS as without a settings file.
+- A changed default goes only into the file of the current release, and its old value into the test inputs (see Tests). A new tag goes into every file at its place in the manual, with its default value.
+- The `*_settings` tests print the tags they read, so changing a file changes their golden file.
 
 ### Thermodynamic parameters
 
@@ -196,7 +206,7 @@ Don't "fix" these:
 - Exception: in `triloop.*` and `tetraloop.*` each line holds a key and a value, the loop with its closing base pair (5 or 6 bases) and its bonus. `calc_hairpin()` looks the bonus up with `bsearch()`, so the tables must be sorted by key. `getTriloop()`/`getTetraloop()` (loaded files) and the generator (built-in tables) sort them, so the lines may be in any order. A key that appears twice is an error.
 - The tables are compiled in through `src/thal_default_params.h`, which is **generated**. Don't edit it by hand. Edit the config files instead, then run `python3 thal_default_params_create.py` from `src/` (needs numpy).
 - Changing values alters thal and primer3 output, so update the affected golden files in the same commit (see d2844b5).
-- `PRIMER_THERMODYNAMIC_PARAMETERS_PATH` (and `ntthal -path`) load a directory of these files at run time through `thal_load_parameters()` and `get_thermodynamic_values()`. The loaded values replace the process-wide tables for the rest of the run.
+- `PRIMER_THERMODYNAMIC_PARAMETERS_PATH` (and `ntthal -path`) load a directory of these files at run time through `thal_load_parameters()` and `get_thermodynamic_values()`. The loaded values replace the process-wide tables until the end of the run or until an empty path calls `thal_restore_default_values()`, which copies back the `default*` constants that the generator writes into `thal_default_params.h`.
 - `test/primer3_config/` is an older copy in which some values differ (for example `stackmm`). Tests that set `PRIMER_THERMODYNAMIC_PARAMETERS_PATH` load it. It is not the source of truth.
   - It keeps its old values on purpose, including the tstack values corrected in `src/primer3_config/` and the files `tstack.dh` and `tstack_tm_inf.ds`, which were removed there. It tests loading an older parameter set.
   - Don't carry corrections from `src/primer3_config/` over to it. A change to it alters the output of the tests that load it.

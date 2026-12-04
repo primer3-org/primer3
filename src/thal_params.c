@@ -861,3 +861,32 @@ destroy_thal_structures(void)
    numTetraloops = (int) (sizeof(defaultTetraloopEntropies)
                           / sizeof(defaultTetraloopEntropies[0]));
 }
+
+void
+thal_restore_default_values(void)
+{
+   /* The tables that get_thermodynamic_values() overwrites get the
+      built-in values back from their constant copies in
+      thal_default_params.h */
+   memcpy(stackEntropies, defaultStackEntropies, sizeof(stackEntropies));
+   memcpy(stackEnthalpies, defaultStackEnthalpies, sizeof(stackEnthalpies));
+   memcpy(stackint2Entropies, defaultStackint2Entropies, sizeof(stackint2Entropies));
+   memcpy(stackint2Enthalpies, defaultStackint2Enthalpies, sizeof(stackint2Enthalpies));
+   memcpy(tstack2Entropies, defaultTstack2Entropies, sizeof(tstack2Entropies));
+   memcpy(tstack2Enthalpies, defaultTstack2Enthalpies, sizeof(tstack2Enthalpies));
+   memcpy(dangleEntropies3, defaultDangleEntropies3, sizeof(dangleEntropies3));
+   memcpy(dangleEnthalpies3, defaultDangleEnthalpies3, sizeof(dangleEnthalpies3));
+   memcpy(dangleEntropies5, defaultDangleEntropies5, sizeof(dangleEntropies5));
+   memcpy(dangleEnthalpies5, defaultDangleEnthalpies5, sizeof(dangleEnthalpies5));
+   memcpy(interiorLoopEntropies, defaultInteriorLoopEntropies, sizeof(interiorLoopEntropies));
+   memcpy(interiorLoopEnthalpies, defaultInteriorLoopEnthalpies, sizeof(interiorLoopEnthalpies));
+   memcpy(bulgeLoopEntropies, defaultBulgeLoopEntropies, sizeof(bulgeLoopEntropies));
+   memcpy(bulgeLoopEnthalpies, defaultBulgeLoopEnthalpies, sizeof(bulgeLoopEnthalpies));
+   memcpy(hairpinLoopEntropies, defaultHairpinLoopEntropies, sizeof(hairpinLoopEntropies));
+   memcpy(hairpinLoopEnthalpies, defaultHairpinLoopEnthalpies, sizeof(hairpinLoopEnthalpies));
+   /* The built-in AT penalties are the values of tableStartATS/ATH() */
+   tableStartATS(AT_S, atpS);
+   tableStartATH(AT_H, atpH);
+   /* Loaded loop tables are freed, the built-in ones are used again */
+   destroy_thal_structures();
+}

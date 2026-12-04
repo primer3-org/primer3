@@ -230,6 +230,8 @@ sub main() {
                   'test_compl_error',
                   'test_left_to_right_of_right',
                   'dv_conc_vs_dntp_conc',
+                  # Sets no PRIMER_ tag: tests the built-in defaults
+                  'primer_defaults',
                   'primer_boundary',
                   'primer_boundary1',
                   'primer_boundary_formatted',

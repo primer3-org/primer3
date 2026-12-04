@@ -80,7 +80,8 @@ main(int argc, char *argv[])
 
   p3_global_settings *global_pa;
   seq_args *sarg;
-  read_boulder_record_results read_boulder_record_res = {0,0};
+  /* Defaults: PRIMER_EXPLAIN_FLAG=1, P3_FILE_FLAG=0 */
+  read_boulder_record_results read_boulder_record_res = {1,0};
 
   pr_append_str p3_settings_path;
   pr_append_str output_path;
@@ -159,7 +160,10 @@ main(int argc, char *argv[])
       break;
 
     case 'd': /* default_version */
-      /* Only 2 is left: the old defaults of version 1 were removed */
+      /* Only 2 is accepted. The option has no effect and is not in the
+         usage list; it is kept so that old scripts still run. It does not
+         restore the defaults of releases 2.3.0 to 2.6.1, see
+         settings_files/primer3_v2_6_1_default_settings.txt. */
       if (!strcmp(optarg, "2")) {
         default_version = 2;
       } else {

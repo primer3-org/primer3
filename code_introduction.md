@@ -263,7 +263,7 @@ main()                                     primer3_boulder_main.c
 
 `main()` reads the command line, creates the settings with default values and reads a settings file if `--p3_settings_file` is given. Then, in a loop, it processes one record after another from standard input until the input ends.
 
-The default values are in `pr_set_default_global_args()`. Older releases had a second set, selected with `--default_version=1`; it differed in a few points (older Tm formula, classic instead of thermodynamic alignment, no magnesium) and was removed. Most tests still use these old values; they set them at the top of the first record of their input. `settings_files/primer3_default_version_1_settings.txt` holds them as a settings file.
+The default values are in `pr_set_default_global_args()`. Older releases had a second set, selected with `--default_version=1`; it differed in a few points (older Tm formula, classic instead of thermodynamic alignment, no magnesium) and was removed. Release 3.0.0 changed seven more defaults: primer3_core now checks the stability of the 3' end and mispriming within the template, keeps the 3' ends of the returned primers at least 3 bases apart, accepts unknown bases with a warning and prints the explain statistics. Most tests still use the old values; they set them at the top of the first record of their input. `settings_files/primer3_v2_6_1_input_v1.txt`, `primer3_v2_6_1_default_settings.txt` and `primer3_v3_0_0_default_settings.txt` hold the defaults of release 2.2.3 and before, of releases 2.3.0 to 2.6.1 and of release 3.0.0 as settings files. Like all files in `settings_files/`, each lists all tags in the same order, so `diff` shows which defaults changed.
 
 Because the settings persist across the loop, a `PRIMER_` tag from the first record also applies to all later ones until a record sets it again. This makes it easy to process many sequences with the same requirements.
 
@@ -695,8 +695,8 @@ The first sequence is in the upper two lines, the second one, reversed, in the l
 The tables from Section 5.2 exist in three forms:
 
 1. **Source:** the text files in `src/primer3_config/`. Each file states in a comment which publication its values come from. The values are read by their order; the label at the start of each line is for orientation only.
-2. **Built in:** `thal_default_params.h`. The script `thal_default_params_create.py` generates this file from the text files. It is not edited by hand.
-3. **Loaded at run time:** with `PRIMER_THERMODYNAMIC_PARAMETERS_PATH` or `ntthal -path`, `thal_load_parameters()` reads a directory of such files, and `get_thermodynamic_values()` overwrites the tables with them. They then apply for the rest of the program run.
+2. **Built in:** `thal_default_params.h`. The script `thal_default_params_create.py` generates this file from the text files. It is not edited by hand. It holds each table twice: the table that `thal` uses, with the built-in values as initial values, and a constant copy named `default...`.
+3. **Loaded at run time:** with `PRIMER_THERMODYNAMIC_PARAMETERS_PATH` or `ntthal -path`, `thal_load_parameters()` reads a directory of such files, and `get_thermodynamic_values()` overwrites the tables with them. They then apply for the rest of the program run, unless a later record sets `PRIMER_THERMODYNAMIC_PARAMETERS_PATH` to an empty value: then `thal_restore_default_values()` copies the built-in values back from the constant copies.
 
 Every change to the values changes results of `thal` and with them the output of Primer3.
 
@@ -955,11 +955,11 @@ All commands are run in `src/` after `make`:
 THAL_DPT_DUMP_MD=- ./ntthal -a HAIRPIN -s1 GTGAAGCCTCAGGTAGTGCA 2> table.md
 ```
 
-Without options, `ntthal` uses other concentrations than `primer3_core`. With `-dv 1.5 -n 0.6` the values agree.
+Since release 3.0.0, `ntthal` uses the same salt concentrations as `primer3_core` by default (`-dv 1.5 -n 0.6`). With older releases, these options are needed for the values to agree.
 
 Three settings of `primer3_core` help with understanding:
 
-- `PRIMER_EXPLAIN_FLAG=1` shows how many candidates failed at which limit.
+- `PRIMER_EXPLAIN_FLAG=1` (the default since release 3.0.0) shows how many candidates failed at which limit.
 - `PRIMER_SECONDARY_STRUCTURE_ALIGNMENT=1` prints the structures as drawings.
 - `PRIMER_PICK_ANYWAY=1` together with `SEQUENCE_PRIMER=…` scores one specific primer and names its violations.
 
