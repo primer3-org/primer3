@@ -535,6 +535,11 @@ Minor fixes:
     and -v work as well, except -h in ntdpal, where it still selects
     the other scoring matrix.
 
+47. The Makefile now takes CPPFLAGS, CFLAGS, CXXFLAGS and LDFLAGS from
+    the environment or the command line and adds them after its own
+    options. Before, values from the environment were ignored and CFLAGS
+    on the command line replaced all options.
+
 
 release 2.6.1 2022-01-26  ===============================================
 This release fixes a small memory bug.

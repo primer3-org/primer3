@@ -24,11 +24,7 @@ extern const double ABSOLUTE_ZERO;
 extern const double MinEntropy;
 extern const double _INFINITY;
 
-#ifdef INTEGER
-#  define isFinite(x) (x < _INFINITY / 2)
-#else
-#  define isFinite(x) isfinite(x)
-#endif
+#define isFinite(x) isfinite(x)
 
 /* Allocators that longjmp through `_jmp_buf` on OOM after writing an
    error message to `o`. Defined in thal_util.c. */

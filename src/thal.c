@@ -46,10 +46,6 @@
 #include <math.h>
 #include <unistd.h>
 
-#if defined(__sun)
-#include <ieeefp.h>
-#endif
-
 #include "thal.h"
 #include "thal_internal.h"
 /* The thermodynamic parameter tables live in thal_params.c (the sole TU
@@ -1175,16 +1171,9 @@ comp4loop(const void* loop1, const void* loop2)
 static int 
 equal(double a, double b)
 {
-#ifdef INTEGER
-   return a == b;
-#endif
-
    if (!isfinite(a) || !isfinite(b))
      return 0;
    return fabs(a - b) < 1e-5;
-
-   if (a == 0 && b == 0)
-     return 1;
 }
 
 //=====================================================================================

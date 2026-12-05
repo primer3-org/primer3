@@ -40,15 +40,7 @@ struct triloop default...[], struct tetraloop default...[]: the built-in loop
 #include "thal.h"
 
 
-# ifdef INTEGER
-const double _INFINITY = 999999.0;
-# else
-# ifdef INFINITY
 const double _INFINITY = INFINITY;
-# else
-const double _INFINITY = 1.0 / 0.0;
-# endif
-# endif
 
 double atpS[5][5] = {
 	{0.00000000001, 0.00000000001, 0.00000000001, 6.9, 0.00000000001},

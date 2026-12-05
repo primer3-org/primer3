@@ -23,7 +23,8 @@ make clean_src        # cleans src only; `make clean` also deletes test temp fil
 ```
 
 - The build has no warnings under `-Wall`.
-- `make` doesn't notice changed flags. Run `make clean_src` before rebuilding with different `O_OPTS` or `CC_OPTS`.
+- `make` doesn't notice changed flags. Run `make clean_src` before rebuilding with different `O_OPTS`, `CC_OPTS` or other flags.
+- The Makefile doesn't set `CPPFLAGS`, `CFLAGS`, `CXXFLAGS` and `LDFLAGS`, so that distributions can add their flags without a patch. They come from the environment or the command line and follow the Makefile's own options in `ALL_CFLAGS`, `ALL_CXXFLAGS` and `ALL_LDFLAGS`; an `-O` in `CFLAGS` therefore wins over `O_OPTS`. Every rule uses the `ALL_*` variables, and every object needs its own rule, because make's built-in rules use only `CPPFLAGS` and `CFLAGS`.
 - The compiler writes the header dependencies of each object file into `src/*.d` (`DEPFLAGS = -MMD -MP` in `src/Makefile`), so `make` rebuilds every object that includes a changed header. Object rules list only their source file; don't add headers by hand. A program built from a `*_main.c` needs its own object rule, because compiling and linking in one step writes no usable `.d` file.
 - Windows builds use `make TESTOPTS=--windows` (MinGW). That build leaves out the masker.
 
@@ -163,16 +164,12 @@ Each library also has a standalone CLI in a `*_main.c` file.
   - `align_thermod()` in libprimer3.cc reports a negative Tm as 0. Structures are drawn only for values above 0.
 - Template mispriming (thermodynamic): `thermod_template_targets()` gives the oligo, `target` (the strand the primer binds at its own site; its own site is left out, so the 5′ and 3′ parts are aligned separately) and `target_r` (the other strand, aligned whole). The score and the `TEMPLATE_MISPRIMING_STRUCT` structures both use it, so keep them together.
 - `p3_seq_lib.c`: mispriming and repeat libraries (FASTA).
-- `masker.c` (`primer3_masker`): k-mer based template masking. It is compiled out on Windows (`OS_WIN`).
+- `masker.c` (`primer3_masker`): k-mer based template masking. It is compiled out on Windows (`OS_WIN`, defined in `p3_os.h`).
   - The k-mer lists are binary GenomeTester4 files named `<prefix>_<k>.list`, with k = 11 and 16 and the default prefix `homo_sapiens`. They are memory-mapped: a header, then 12-byte records (an 8-byte k-mer and a 4-byte count). `kmer_lists/readme.txt` explains that the checked-in lists are test files and where to get full ones.
   - primer3_core looks for the lists in `PRIMER_MASK_KMERLIST_PATH`, then `../kmer_lists/`, then `/opt/kmer_lists/`. That is why masking tests run from `test/`.
 - `amplicontm.c` (`amplicon3_core`): amplicon melting curves (Amplicon3). It is **GPL-3** because it derives from DECIPHER. The rest of the code is GPL-2+.
 
-Makefile quirk: `dpal.c` and each `thal*.c` are compiled twice.
-- `X.o` is used by the standalone executables.
-- `X_primer.o`, built with `$(P_DEFINES)`, goes into the libraries linked into `primer3_core`.
-
-A new thal source file therefore needs both rules, plus entries in `LIBTHAL` and the `NTTHAL_EXE` link line. There are no shared-library targets.
+A new thal source file needs an object rule, an entry in `LIBTHAL` and one in the `NTTHAL_EXE` link line. There are no shared-library targets.
 
 ### Deliberate behavior
 

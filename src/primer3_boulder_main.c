@@ -50,10 +50,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include "p3_exit_codes.h"
 #include "p3_version.h"
-/* Check on which OS we compile */
-#if defined(_WIN32) || defined(WIN32) || defined (__WIN32__) || defined(__CYGWIN__) || defined(__MINGW32__)
-#define OS_WIN
-#endif
+#include "p3_os.h"
 
 /* Some function prototypes */
 static void   print_usage(FILE *out);

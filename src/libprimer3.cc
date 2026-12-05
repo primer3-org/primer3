@@ -48,17 +48,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <unordered_map>
 #include <new> /* std::bad_alloc */
 
-#ifdef __GLIBCXX__
-namespace std
-{
-  using namespace __gnu_cxx;
-}
-#endif
-
-#if defined(_WIN32) || defined(WIN32) || defined (__WIN32__) || defined(__CYGWIN__) || defined(__MINGW32__)
-#define OS_WIN
-#endif
-
+#include "p3_os.h"
 #include "libprimer3.h"
 #include "p3_version.h"
 

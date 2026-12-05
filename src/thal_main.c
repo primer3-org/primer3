@@ -51,10 +51,6 @@
 
 #include "p3_exit_codes.h"
 #include "p3_version.h"
-/* Check on which OS we compile */
-#if defined(_WIN32) || defined(WIN32) || defined (__WIN32__) || defined(__CYGWIN__) || defined(__MINGW32__)
-#define OS_WIN
-#endif
 
 /* Reads the whole string s as a finite number into *out. Returns 1 on
    success, 0 for an empty string, trailing characters, nan or inf. */

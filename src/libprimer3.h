@@ -42,7 +42,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <setjmp.h>
 #include <stdio.h> /* FILE */
 #include <stdlib.h>
-#include <limits.h> /* SHRT_MIN, ULONG_MAX */
+#include <limits.h> /* INT_MAX */
 #include <float.h> /* DBL_MIN */
 
 #ifdef __cplusplus
@@ -596,10 +596,6 @@ typedef struct rep_sim {
                     * the rep_sim structure is uninitialized.
                     */
 } rep_sim;
-
-#if (ULONG_MAX < 4294967295UL)
-CANNOT COMPILE FOR THIS SYSTEM (< 32 bits in an unsigned long it)
-#endif
 
 typedef struct oligo_problems {
   unsigned long int prob;

@@ -5,7 +5,7 @@ oligos, primer3 does it. C&perl.
 Installing
 ----------
 
-`sudo apt-get install -y build-essential g++ cmake git-all`
+`sudo apt-get install -y build-essential g++ git`
 
 `git clone https://github.com/primer3-org/primer3.git primer3`
 

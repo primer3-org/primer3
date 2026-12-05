@@ -43,20 +43,12 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "dpal.h"
 
 /*
- * We should probably remove the DPAL_FORGET_PATH compile-time option.
- * Efficiency now derives primarily from specialized versions of _dpal* for
- * particular parameter values.
- */
-
-#ifndef DPAL_FORGET_PATH
-/* 
  * Print an alignment on stderr, given the 2 aligned sequences, the "trace"
  * matrix, and the coordinate of the end point of the alignment to print.
  */
 static char *print_align(const unsigned char *, const unsigned char *,
                          int[DPAL_MAX_ALIGN][DPAL_MAX_ALIGN][3], int, int,
                          const dpal_args*, const dpal_mode mode, dpal_results *);
-#endif
 
 /* 
  * Return 1 if there is an illegal character in the first argument, and place
@@ -376,18 +368,14 @@ _dpal_generic(const unsigned char *X,
     /* The "score matrix" (matrix of best scores). */
     static int S[DPAL_MAX_ALIGN][DPAL_MAX_ALIGN];
 
-#ifndef DPAL_FORGET_PATH
     /* The matrix of "trace" pointers */
     static int P[DPAL_MAX_ALIGN][DPAL_MAX_ALIGN][3];
-#endif
 
     register int i, j, k, mg, c;
     register int gap = in->gap, gapl = in->gapl, max_gap = in->max_gap;
 
-#ifndef DPAL_FORGET_PATH
     int i0 = -99, j0 = -99;
     int saved_k;
-#endif 
 
     int I = -99, J = -99; /* Coordinates of the maximum score. */
     int smax;             /* The optimum score. */
@@ -475,15 +463,11 @@ _dpal_generic(const unsigned char *X,
             if (1 == max_gap) {
                 if (i > 1) {
                     b = S[i-2][j-1] + gap;
-#ifndef DPAL_FORGET_PATH
                     i0 = i - 2;
-#endif
                 }
                 if (j > 1) {
                     c = S[i-1][j-2] + gap;
-#ifndef DPAL_FORGET_PATH
                     j0 = j - 2;
-#endif
                 }
             } else if (max_gap > 1) {
                 max=INT_MIN;
@@ -492,9 +476,7 @@ _dpal_generic(const unsigned char *X,
                     c = S[i-k][j-1] + gap + gapl*(k-2);
                     if(c>max){
                         max=c;
-#ifndef DPAL_FORGET_PATH
                         i0 = i-k;
-#endif
                     }
                 }
                 b=max;
@@ -505,9 +487,7 @@ _dpal_generic(const unsigned char *X,
                     c = S[i-1][j-k] + gap + gapl*(k-2);
                     if(c>max){
                         max=c;
-#ifndef DPAL_FORGET_PATH
                         j0 = j-k;
-#endif
                     }
                 }
                 c=max;
@@ -515,22 +495,16 @@ _dpal_generic(const unsigned char *X,
 
             if(a>=b && a>=c) {
                 score = a + in->ssm[X[i]][Y[j]];
-#ifndef DPAL_FORGET_PATH
                 P[i][j][1] = i-1;
                 P[i][j][2] = j-1;
-#endif
             } else if (b > a && b >= c) {
                 score = b + in->ssm[X[i]][Y[j]];
-#ifndef DPAL_FORGET_PATH
                 P[i][j][1] = i0;
                 P[i][j][2] = j-1;
-#endif
             } else if (c > a && c > b) {
                 score = c + in->ssm[X[i]][Y[j]];
-#ifndef DPAL_FORGET_PATH
                 P[i][j][1] = i-1;
                 P[i][j][2] = j0;
-#endif
             }
 
             if (score >= smax)
@@ -568,7 +542,6 @@ _dpal_generic(const unsigned char *X,
     }
     /* I and J now specify the last pair of an optimum alignment. */
 
-#ifndef DPAL_FORGET_PATH    
     k = (I > J) ? I+1 : J+1;
     saved_k=k;
 
@@ -595,7 +568,6 @@ _dpal_generic(const unsigned char *X,
             out->path[i][1] = out->path[i+k][1];
         }
     }
-#endif
 
     if ((DPAL_LOCAL == in->flag 
          || DPAL_LOCAL_END == in->flag)&& S[I][J] <= 0) {
@@ -606,17 +578,11 @@ _dpal_generic(const unsigned char *X,
         out->score = smax;
         out->align_end_1 = I;
         out->align_end_2 = J;
-#ifndef DPAL_FORGET_PATH        
         out->path_length = saved_k - k + 1;
-#else
-        out->path_length = 0;
-#endif
     }
-#ifndef DPAL_FORGET_PATH
     if (mode > 1) { 
       out->sec_struct = print_align(X,Y,P,I,J,in,mode,out);
     }
-#endif
     return;
  FAIL:
     fail_action(out);
@@ -1002,7 +968,6 @@ _dpal_long_nopath_maxgap1_global_end(const unsigned char *X,
 } /* _dpal_long_nopath_maxgap_global_end */
 
 
-#ifndef DPAL_FORGET_PATH
 /* Reconstruct the best path and print the alignment. */
 char *
 print_align(const unsigned char *X,
@@ -1172,7 +1137,6 @@ print_align(const unsigned char *X,
   }
   return NULL;
 }  /* print_align(X,Y,P,I,J, dargs) */
-#endif
 
 static int
 illegal_char(const unsigned char *X,

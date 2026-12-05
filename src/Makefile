@@ -57,15 +57,18 @@ CC         = gcc
 CXX        = g++
 O_OPTS     = -O2
 CC_OPTS    = -g -Wall
-P_DEFINES  =
 
 # The compiler writes the header dependencies of X.o into X.d; they are
 # read by the -include after the object rules below.
 DEPFLAGS   = -MMD -MP
 
-CFLAGS  = $(CC_OPTS) $(O_OPTS) $(DEPFLAGS)
-CXXFLAGS = $(CFLAGS) -std=c++11
-LDFLAGS = -g
+# CPPFLAGS, CFLAGS, CXXFLAGS and LDFLAGS are not set in this file: they
+# come from the environment or the command line and follow the options
+# above, so that distributions can add their flags. Every object has its
+# own rule below, because make's built-in rules use only CPPFLAGS and CFLAGS.
+ALL_CFLAGS   = $(CC_OPTS) $(O_OPTS) $(DEPFLAGS) $(CPPFLAGS) $(CFLAGS)
+ALL_CXXFLAGS = $(CC_OPTS) $(O_OPTS) $(DEPFLAGS) -std=c++11 $(CPPFLAGS) $(CXXFLAGS)
+ALL_LDFLAGS  = -g $(LDFLAGS)
 # Note, for profiling, use
 # make O_OPTS='-pg -O0' LDFLAGS='-g -pg'
 
@@ -147,12 +150,12 @@ $(LIBAMPTM): amplicontm.o
 	$(AR) rv $@ amplicontm.o
 	$(RANLIB) $@
 
-$(LIBDPAL): dpal_primer.o
-	$(AR) rv $@ dpal_primer.o
+$(LIBDPAL): dpal.o
+	$(AR) rv $@ dpal.o
 	$(RANLIB) $@
 
-$(LIBTHAL): thal_primer.o thal_trace_primer.o thal_draw_primer.o thal_params_primer.o thal_util_primer.o
-	$(AR) rv $@ thal_primer.o thal_trace_primer.o thal_draw_primer.o thal_params_primer.o thal_util_primer.o
+$(LIBTHAL): thal.o thal_trace.o thal_draw.o thal_params.o thal_util.o
+	$(AR) rv $@ thal.o thal_trace.o thal_draw.o thal_params.o thal_util.o
 	$(RANLIB) $@
 
 $(LIBPRIMER3): libprimer3.o p3_seq_lib.o
@@ -164,101 +167,85 @@ $(LIBMASKER): masker.o
 	$(RANLIB) $@
 
 $(PRIMER_EXE): $(PRIMER_OBJECTS)
-	$(CXX) $(CXXFLAGS) -lstdc++ $(LDFLAGS) -o $@ $(PRIMER_OBJECTS) $(LIBOPTS) $(LDLIBS)
+	$(CXX) $(ALL_CXXFLAGS) -lstdc++ $(ALL_LDFLAGS) -o $@ $(PRIMER_OBJECTS) $(LIBOPTS) $(LDLIBS)
 
 libprimer3.o: libprimer3.cc
-	$(CXX) -c $(CXXFLAGS) $(P_DEFINES) -o $@ libprimer3.cc
+	$(CXX) -c $(ALL_CXXFLAGS) -o $@ libprimer3.cc
 
 $(NTDPAL_EXE): ntdpal_main.o dpal.o
-	$(CC) $(LDFLAGS) -o $@ ntdpal_main.o dpal.o $(LIBOPTS) $(LDLIBS)
+	$(CC) $(ALL_LDFLAGS) -o $@ ntdpal_main.o dpal.o $(LIBOPTS) $(LDLIBS)
 
 $(NTTHAL_EXE): thal_main.o thal.o thal_trace.o thal_draw.o thal_params.o thal_util.o
-	$(CC) $(LDFLAGS) -o $@ thal_main.o thal.o thal_trace.o thal_draw.o thal_params.o thal_util.o $(LIBOPTS) $(LDLIBS)
+	$(CC) $(ALL_LDFLAGS) -o $@ thal_main.o thal.o thal_trace.o thal_draw.o thal_params.o thal_util.o $(LIBOPTS) $(LDLIBS)
 
 $(OLIGOTM_EXE): oligotm_main.o $(LIBOLIGOTM)
-	$(CC) $(LDFLAGS) -o $@ oligotm_main.o $(LIBOLIGOTM) $(LIBOPTS) $(LDLIBS)
+	$(CC) $(ALL_LDFLAGS) -o $@ oligotm_main.o $(LIBOLIGOTM) $(LIBOPTS) $(LDLIBS)
 
 $(AMPLICONTM_EXE): amplicontm_main.o $(LIBAMPTM)
-	$(CC) $(LDFLAGS) -o $@ amplicontm_main.o $(LIBAMPTM) $(LIBOPTS) $(LDLIBS)
+	$(CC) $(ALL_LDFLAGS) -o $@ amplicontm_main.o $(LIBAMPTM) $(LIBOPTS) $(LDLIBS)
 
 $(MASKER_EXE): masker_main.o $(LIBRARIES)
-	$(CXX) $(CXXFLAGS) -lstdc++ $(LDFLAGS) -o $@ masker_main.o $(LIBRARIES) $(LIBOPTS) $(LDLIBS)
+	$(CXX) $(ALL_CXXFLAGS) -lstdc++ $(ALL_LDFLAGS) -o $@ masker_main.o $(LIBRARIES) $(LIBOPTS) $(LDLIBS)
 
 read_boulder.o: read_boulder.c
-	$(CC) -c $(CFLAGS) $(P_DEFINES) -o $@ read_boulder.c
+	$(CC) -c $(ALL_CFLAGS) -o $@ read_boulder.c
 
 print_boulder.o: print_boulder.c
-	$(CC) -c $(CFLAGS) $(P_DEFINES) -o $@ print_boulder.c
+	$(CC) -c $(ALL_CFLAGS) -o $@ print_boulder.c
 
 dpal.o: dpal.c
-	$(CC) -c $(CFLAGS) -o $@ dpal.c
+	$(CC) -c $(ALL_CFLAGS) -o $@ dpal.c
 
 # We use '-ffloat-store' on windows to prevent undesirable
 # precision which may lead to differences in floating point results.
 thal.o: thal.c
-	$(CC) -c $(CFLAGS) -ffloat-store -o $@ thal.c
+	$(CC) -c $(ALL_CFLAGS) -ffloat-store -o $@ thal.c
 
 thal_trace.o: thal_trace.c
-	$(CC) -c $(CFLAGS) -o $@ thal_trace.c
-
-thal_trace_primer.o: thal_trace.c
-	$(CC) -c $(CFLAGS) $(P_DEFINES) -o $@ thal_trace.c
+	$(CC) -c $(ALL_CFLAGS) -o $@ thal_trace.c
 
 thal_draw.o: thal_draw.c
-	$(CC) -c $(CFLAGS) -o $@ thal_draw.c
-
-thal_draw_primer.o: thal_draw.c
-	$(CC) -c $(CFLAGS) $(P_DEFINES) -o $@ thal_draw.c
+	$(CC) -c $(ALL_CFLAGS) -o $@ thal_draw.c
 
 thal_params.o: thal_params.c
-	$(CC) -c $(CFLAGS) -o $@ thal_params.c
-
-thal_params_primer.o: thal_params.c
-	$(CC) -c $(CFLAGS) $(P_DEFINES) -o $@ thal_params.c
+	$(CC) -c $(ALL_CFLAGS) -o $@ thal_params.c
 
 thal_util.o: thal_util.c
-	$(CC) -c $(CFLAGS) -o $@ thal_util.c
-
-thal_util_primer.o: thal_util.c
-	$(CC) -c $(CFLAGS) $(P_DEFINES) -o $@ thal_util.c
+	$(CC) -c $(ALL_CFLAGS) -o $@ thal_util.c
 
 p3_seq_lib.o: p3_seq_lib.c
-	$(CC) -c $(CFLAGS) -o $@ p3_seq_lib.c
-
-dpal_primer.o: dpal.c
-	$(CC) -c $(CFLAGS) $(P_DEFINES) -o $@ dpal.c
-
-thal_primer.o: thal.c
-	$(CC) -c $(CFLAGS) -ffloat-store $(P_DEFINES) -o $@ thal.c
+	$(CC) -c $(ALL_CFLAGS) -o $@ p3_seq_lib.c
 
 format_output.o: format_output.c
-	$(CC) -c $(CFLAGS) $(P_DEFINES) -o $@ format_output.c
+	$(CC) -c $(ALL_CFLAGS) -o $@ format_output.c
 
 ntdpal_main.o: ntdpal_main.c
-	$(CC) -c $(CFLAGS) -o $@ ntdpal_main.c
+	$(CC) -c $(ALL_CFLAGS) -o $@ ntdpal_main.c
 
 thal_main.o: thal_main.c
-	$(CC) -c $(CFLAGS) -o $@ thal_main.c
+	$(CC) -c $(ALL_CFLAGS) -o $@ thal_main.c
 
 amplicontm.o: amplicontm.c
+	$(CC) -c $(ALL_CFLAGS) -o $@ amplicontm.c
 
 oligotm.o: oligotm.c
+	$(CC) -c $(ALL_CFLAGS) -o $@ oligotm.c
 
 primer3_boulder_main.o: primer3_boulder_main.c
-	$(CC) -c $(CFLAGS) $(P_DEFINES) primer3_boulder_main.c
+	$(CC) -c $(ALL_CFLAGS) primer3_boulder_main.c
 
 masker.o: masker.c
-	$(CC) -c $(CFLAGS) $(P_DEFINES) masker.c
+	$(CC) -c $(ALL_CFLAGS) masker.c
 
 oligotm_main.o: oligotm_main.c
-	$(CC) -c $(CFLAGS) -o $@ oligotm_main.c
+	$(CC) -c $(ALL_CFLAGS) -o $@ oligotm_main.c
 
 amplicontm_main.o: amplicontm_main.c
-	$(CC) -c $(CFLAGS) -o $@ amplicontm_main.c
+	$(CC) -c $(ALL_CFLAGS) -o $@ amplicontm_main.c
 
 # masker_main.c is compiled as C++
 masker_main.o: masker_main.c
-	$(CXX) -c $(CXXFLAGS) -o $@ masker_main.c
+	$(CXX) -c $(ALL_CXXFLAGS) -o $@ masker_main.c
 
 # Header dependencies written by the compiler (see DEPFLAGS)
 -include $(wildcard *.d)
