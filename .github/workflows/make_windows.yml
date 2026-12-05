@@ -32,6 +32,10 @@ jobs:
       if: (success() || failure()) && steps.build.outcome == 'success'
       run: perl thal_test.pl --windows
       working-directory: ./test
+    - name: perl masker_test.pl --windows
+      if: (success() || failure()) && steps.build.outcome == 'success'
+      run: perl masker_test.pl --windows
+      working-directory: ./test
     - name: perl a3test.pl --windows --action
       if: (success() || failure()) && steps.build.outcome == 'success'
       run: perl a3test.pl --windows --action
