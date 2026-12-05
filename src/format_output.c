@@ -609,8 +609,8 @@ print_pair_info(FILE *f, const primer_pair *p, const seq_args *sa,
    else 
      fprintf(f, "PAIR ANY_TH COMPL: %.2f, PAIR 3'_TH COMPL: %.2f\n",
              p->compl_any, p->compl_end);
-  if (pa->product_max_tm != PR_DEFAULT_PRODUCT_MAX_TM
-      || pa->product_min_tm != PR_DEFAULT_PRODUCT_MIN_TM) {
+  if (pa->product_max_tm < PR_DEFAULT_PRODUCT_MAX_TM
+      || pa->product_min_tm > PR_DEFAULT_PRODUCT_MIN_TM) {
     fprintf(f, "PRODUCT Tm: %.4f, ", p->product_tm);
     fprintf(f, "PRODUCT Tm - min(OLIGO Tm): %.4f\n",
             p->product_tm_oligo_tm_diff);

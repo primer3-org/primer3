@@ -517,8 +517,8 @@ print_boulder(const p3_global_settings *pa,
        printf("PRIMER_PAIR%s_PRODUCT_SIZE=%d\n", suffix,
               product_size);
        /* Print the product Tm if a Tm range is defined */
-       if (pa->product_max_tm != PR_DEFAULT_PRODUCT_MAX_TM ||
-           pa->product_min_tm != PR_DEFAULT_PRODUCT_MIN_TM) {
+       if (pa->product_max_tm < PR_DEFAULT_PRODUCT_MAX_TM ||
+           pa->product_min_tm > PR_DEFAULT_PRODUCT_MIN_TM) {
          printf("PRIMER_PAIR%s_PRODUCT_TM=%.4f\n", suffix,
                 retval->best_pairs.pairs[i].product_tm);
          

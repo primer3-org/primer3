@@ -4589,13 +4589,13 @@ characterize_pair(p3retval *retval,
   ppair->product_tm_oligo_tm_diff = ppair->product_tm - min_oligo_tm;
   ppair->t_opt_a  = 0.3 * min_oligo_tm + 0.7 * ppair->product_tm - 14.9;
 
-  if (pa->product_min_tm != PR_DEFAULT_PRODUCT_MIN_TM
+  if (pa->product_min_tm > PR_DEFAULT_PRODUCT_MIN_TM
       && ppair->product_tm < pa->product_min_tm) {
     if (update_stats) { pair_expl->low_tm++; }
     if (!must_use) return PAIR_FAILED;
   }
 
-  if (pa->product_max_tm != PR_DEFAULT_PRODUCT_MAX_TM
+  if (pa->product_max_tm < PR_DEFAULT_PRODUCT_MAX_TM
       && ppair->product_tm > pa->product_max_tm) {
     if (update_stats) { pair_expl->high_tm++; }
     if (!must_use) return PAIR_FAILED;

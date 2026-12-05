@@ -56,8 +56,12 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #define PR_INFINITE_POSITION_PENALTY -1.0
 #define PR_DEFAULT_INSIDE_PENALTY     PR_INFINITE_POSITION_PENALTY
 #define PR_DEFAULT_OUTSIDE_PENALTY    0.0
-#define PR_DEFAULT_PRODUCT_MAX_TM     1000000.0
-#define PR_DEFAULT_PRODUCT_MIN_TM     -1000000.0
+/* PRIMER_PRODUCT_MAX_TM of 100 or more and PRIMER_PRODUCT_MIN_TM of 0 or
+   less mean no limit, so the old defaults 1000000.0 and -1000000.0 still
+   work. Only a limit makes Primer3 check the product Tm and print it with
+   four decimals, PRODUCT_TM_OLIGO_TM_DIFF and T_OPT_A. */
+#define PR_DEFAULT_PRODUCT_MAX_TM     100.0
+#define PR_DEFAULT_PRODUCT_MIN_TM     0.0
 
 #define PR_NULL_FORCE_POSITION       -1000000
 

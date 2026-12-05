@@ -4278,3 +4278,145 @@ considered 5, unacceptable product size 4, ok 1
 libprimer3 release 2.6.1
 
 
+PRIMER PICKING RESULTS FOR product_tm_min_0
+
+No mispriming library specified
+Using 0-based sequence positions
+OLIGO            start  len      tm     gc%   any    3' seq
+LEFT PRIMER          4   25   59.25   28.00 12.00 12.00 CATCATCTCATCAAATTTGATTGAT
+RIGHT PRIMER        58   25   64.16   40.00  4.00  3.00 CCGTATTGTTTGGAAATGACAGTGA
+SEQUENCE SIZE: 59
+INCLUDED REGION SIZE: 59
+
+PRODUCT SIZE: 55, PAIR ANY COMPL: 5.00, PAIR 3' COMPL: 1.00
+
+    0 ATCNCATCATCTCATCAAATTTGATTGATCGTACTCACTGTCATTTCCAAACAATACGG
+          >>>>>>>>>>>>>>>>>>>>>>>>>     <<<<<<<<<<<<<<<<<<<<<<<<<
+
+KEYS (in order of precedence):
+>>>>>> left primer
+<<<<<< right primer
+
+
+Statistics
+         con   too    in    in   not          no    tm    tm  high  high        high      
+         sid  many   tar  excl    ok   bad    GC   too   too   any    3'  poly   end      
+        ered    Ns   get   reg   reg   GC% clamp   low  high compl compl     X  stab    ok
+Left       5     4     0     0     0     0     0     0     0     0     0     0     0     1
+Right      5     0     0     0     0     0     0     0     0     0     0     0     0     5
+Left Stats:
+considered 5, too many Ns 4, ok 1
+Right Stats:
+considered 5, ok 5
+Pair Stats:
+considered 5, unacceptable product size 4, ok 1
+libprimer3 release 2.6.1
+
+
+PRIMER PICKING RESULTS FOR product_tm_min_above_0
+
+No mispriming library specified
+Using 0-based sequence positions
+OLIGO            start  len      tm     gc%   any    3' seq
+LEFT PRIMER          4   25   59.25   28.00 12.00 12.00 CATCATCTCATCAAATTTGATTGAT
+RIGHT PRIMER        58   25   64.16   40.00  4.00  3.00 CCGTATTGTTTGGAAATGACAGTGA
+SEQUENCE SIZE: 59
+INCLUDED REGION SIZE: 59
+
+PRODUCT SIZE: 55, PAIR ANY COMPL: 5.00, PAIR 3' COMPL: 1.00
+PRODUCT Tm: 63.9029, PRODUCT Tm - min(OLIGO Tm): 4.6576
+
+    0 ATCNCATCATCTCATCAAATTTGATTGATCGTACTCACTGTCATTTCCAAACAATACGG
+          >>>>>>>>>>>>>>>>>>>>>>>>>     <<<<<<<<<<<<<<<<<<<<<<<<<
+
+KEYS (in order of precedence):
+>>>>>> left primer
+<<<<<< right primer
+
+
+Statistics
+         con   too    in    in   not          no    tm    tm  high  high        high      
+         sid  many   tar  excl    ok   bad    GC   too   too   any    3'  poly   end      
+        ered    Ns   get   reg   reg   GC% clamp   low  high compl compl     X  stab    ok
+Left       5     4     0     0     0     0     0     0     0     0     0     0     0     1
+Right      5     0     0     0     0     0     0     0     0     0     0     0     0     5
+Left Stats:
+considered 5, too many Ns 4, ok 1
+Right Stats:
+considered 5, ok 5
+Pair Stats:
+considered 5, unacceptable product size 4, ok 1
+libprimer3 release 2.6.1
+
+
+PRIMER PICKING RESULTS FOR product_tm_max_100
+
+No mispriming library specified
+Using 0-based sequence positions
+OLIGO            start  len      tm     gc%   any    3' seq
+LEFT PRIMER          4   25   59.25   28.00 12.00 12.00 CATCATCTCATCAAATTTGATTGAT
+RIGHT PRIMER        58   25   64.16   40.00  4.00  3.00 CCGTATTGTTTGGAAATGACAGTGA
+SEQUENCE SIZE: 59
+INCLUDED REGION SIZE: 59
+
+PRODUCT SIZE: 55, PAIR ANY COMPL: 5.00, PAIR 3' COMPL: 1.00
+
+    0 ATCNCATCATCTCATCAAATTTGATTGATCGTACTCACTGTCATTTCCAAACAATACGG
+          >>>>>>>>>>>>>>>>>>>>>>>>>     <<<<<<<<<<<<<<<<<<<<<<<<<
+
+KEYS (in order of precedence):
+>>>>>> left primer
+<<<<<< right primer
+
+
+Statistics
+         con   too    in    in   not          no    tm    tm  high  high        high      
+         sid  many   tar  excl    ok   bad    GC   too   too   any    3'  poly   end      
+        ered    Ns   get   reg   reg   GC% clamp   low  high compl compl     X  stab    ok
+Left       5     4     0     0     0     0     0     0     0     0     0     0     0     1
+Right      5     0     0     0     0     0     0     0     0     0     0     0     0     5
+Left Stats:
+considered 5, too many Ns 4, ok 1
+Right Stats:
+considered 5, ok 5
+Pair Stats:
+considered 5, unacceptable product size 4, ok 1
+libprimer3 release 2.6.1
+
+
+PRIMER PICKING RESULTS FOR product_tm_max_below_100
+
+No mispriming library specified
+Using 0-based sequence positions
+OLIGO            start  len      tm     gc%   any    3' seq
+LEFT PRIMER          4   25   59.25   28.00 12.00 12.00 CATCATCTCATCAAATTTGATTGAT
+RIGHT PRIMER        58   25   64.16   40.00  4.00  3.00 CCGTATTGTTTGGAAATGACAGTGA
+SEQUENCE SIZE: 59
+INCLUDED REGION SIZE: 59
+
+PRODUCT SIZE: 55, PAIR ANY COMPL: 5.00, PAIR 3' COMPL: 1.00
+PRODUCT Tm: 63.9029, PRODUCT Tm - min(OLIGO Tm): 4.6576
+
+    0 ATCNCATCATCTCATCAAATTTGATTGATCGTACTCACTGTCATTTCCAAACAATACGG
+          >>>>>>>>>>>>>>>>>>>>>>>>>     <<<<<<<<<<<<<<<<<<<<<<<<<
+
+KEYS (in order of precedence):
+>>>>>> left primer
+<<<<<< right primer
+
+
+Statistics
+         con   too    in    in   not          no    tm    tm  high  high        high      
+         sid  many   tar  excl    ok   bad    GC   too   too   any    3'  poly   end      
+        ered    Ns   get   reg   reg   GC% clamp   low  high compl compl     X  stab    ok
+Left       5     4     0     0     0     0     0     0     0     0     0     0     0     1
+Right      5     0     0     0     0     0     0     0     0     0     0     0     0     5
+Left Stats:
+considered 5, too many Ns 4, ok 1
+Right Stats:
+considered 5, ok 5
+Pair Stats:
+considered 5, unacceptable product size 4, ok 1
+libprimer3 release 2.6.1
+
+

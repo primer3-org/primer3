@@ -565,6 +565,13 @@ Minor fixes:
     and "mingw32-make clean" work without it. TESTOPTS on the command
     line still overrides it.
 
+49. PRIMER_PRODUCT_MIN_TM and PRIMER_PRODUCT_MAX_TM have the defaults
+    0.0 and 100.0 (was -1000000.0 and 1000000.0). 0 or less and 100 or
+    more mean no limit, so the old values still work. Only a limit makes
+    Primer3 check the product Tm and print PRIMER_PAIR_4_PRODUCT_TM with
+    four decimals, PRIMER_PAIR_4_PRODUCT_TM_OLIGO_TM_DIFF and
+    PRIMER_PAIR_4_T_OPT_A.
+
 
 release 2.6.1 2022-01-26  ===============================================
 This release fixes a small memory bug.
