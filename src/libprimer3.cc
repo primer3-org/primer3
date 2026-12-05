@@ -1175,6 +1175,7 @@ create_seq_arg()
   r->start_codon_seq[2] = 'G';
   r->start_codon_seq[3] = '\0';
   r->incl_l = -1; /* Indicates logical NULL. */
+  r->first_base_index = PR_FIRST_BASE_INDEX_NOT_SET;
 
   r->force_left_start = PR_NULL_FORCE_POSITION; /* Indicates logical NULL. */
   r->force_left_end = PR_NULL_FORCE_POSITION; /* Indicates logical NULL. */
@@ -2975,11 +2976,11 @@ pick_only_best_primer(const int start,
     } else {
       pr_append_new_chunk(&retval->warnings, "No left primer found in range ");
     }
-    temp_value = start + pa->first_base_index;
+    temp_value = start + p3_get_first_base_index(pa, sa);
     snprintf(p_number, 20, "%d", temp_value);
     pr_append(&retval->warnings, p_number);
     pr_append(&retval->warnings, " - ");
-    temp_value = start + length - 1 + pa->first_base_index;
+    temp_value = start + length - 1 + p3_get_first_base_index(pa, sa);
     snprintf(p_number, 20, "%d", temp_value);
     pr_append(&retval->warnings, p_number);
   }
@@ -7020,6 +7021,29 @@ _adjust_seq_args(const p3_global_settings *pa,
                  pr_append_str *warning)
 {
   int seq_len, overhang_len;
+  const int first_base_index = p3_get_first_base_index(pa, sa);
+
+  /* Checked here, before any position is converted.
+     PRIMER_FIRST_BASE_INDEX should be 0 or 1. SEQUENCE_FIRST_BASE_INDEX
+     overrides it for this record, but only if it is 0 or 1. Without
+     SEQUENCE_FIRST_BASE_INDEX another value of PRIMER_FIRST_BASE_INDEX
+     applies as SEQUENCE_FIRST_BASE_INDEX, with a warning. */
+  if (sa->first_base_index == PR_FIRST_BASE_INDEX_NOT_SET) {
+    if (pa->first_base_index != 0 && pa->first_base_index != 1) {
+      pr_append_new_chunk(warning,
+                          "PRIMER_FIRST_BASE_INDEX not 0 or 1, used as SEQUENCE_FIRST_BASE_INDEX");
+    }
+  } else if (sa->first_base_index <= PR_NULL_FORCE_POSITION) {
+    pr_append_new_chunk(nonfatal_err, "Value too small at tag SEQUENCE_FIRST_BASE_INDEX");
+    return;
+  } else if (sa->first_base_index > PR_MAX_FIRST_BASE_INDEX) {
+    pr_append_new_chunk(nonfatal_err, "Value too large at tag SEQUENCE_FIRST_BASE_INDEX");
+    return;
+  } else if (pa->first_base_index != 0 && pa->first_base_index != 1) {
+    pr_append_new_chunk(nonfatal_err,
+                        "SEQUENCE_FIRST_BASE_INDEX cannot be combined with PRIMER_FIRST_BASE_INDEX other than 0 or 1");
+    return;
+  }
 
   /* Create a seq for check primers if needed */
   if (pa->primer_task == check_primers) {
@@ -7072,9 +7096,9 @@ _adjust_seq_args(const p3_global_settings *pa,
   /* For pick_cloning_primers set the forced positions */
   if (pa->primer_task == pick_cloning_primers) {
     if(sa->incl_l == -1) {
-      sa->force_left_start = pa->first_base_index;
+      sa->force_left_start = first_base_index;
       sa->force_right_start
-        = clamp_to_int((long long) seq_len + pa->first_base_index - 1);
+        = clamp_to_int((long long) seq_len + first_base_index - 1);
     } else {
       sa->force_left_start = sa->incl_s;
       sa->force_right_start
@@ -7098,20 +7122,20 @@ _adjust_seq_args(const p3_global_settings *pa,
    * use the whole sequence as included region */
   if (sa->incl_l == -1) {
     sa->incl_l = seq_len;
-    sa->incl_s = pa->first_base_index;
+    sa->incl_s = first_base_index;
   }
 
   /* Generate at least one target */
   if (pa->primer_task == pick_sequencing_primers && sa->tar2.count == 0) {
-    sa->tar2.pairs[0][0] = pa->first_base_index;
+    sa->tar2.pairs[0][0] = first_base_index;
     sa->tar2.pairs[0][1] = seq_len;
     sa->tar2.count = 1;
   }
 
   /* Fix the start of the included region and start codon */
-  sa->incl_s = clamp_to_int((long long) sa->incl_s - pa->first_base_index);
+  sa->incl_s = clamp_to_int((long long) sa->incl_s - first_base_index);
   sa->start_codon_pos
-    = clamp_to_int((long long) sa->start_codon_pos - pa->first_base_index);
+    = clamp_to_int((long long) sa->start_codon_pos - first_base_index);
 
   /* Make the forced positions 0-based and relative to the included
      region. If the region itself is invalid, _pr_data_control()
@@ -7123,12 +7147,12 @@ _adjust_seq_args(const p3_global_settings *pa,
     int discr = (pa->primer_task == pick_discriminative_primers);
     /* Without exactly one target the error above is enough */
     int skip_ends = discr && sa->tar2.count != 1;
-    if (shift_force_position(&sa->force_left_start, pa->first_base_index,
+    if (shift_force_position(&sa->force_left_start, first_base_index,
                              sa->incl_s, sa->incl_l)) {
       pr_append_new_chunk(nonfatal_err,
                           "SEQUENCE_FORCE_LEFT_START outside of SEQUENCE_INCLUDED_REGION");
     }
-    if (shift_force_position(&sa->force_left_end, pa->first_base_index,
+    if (shift_force_position(&sa->force_left_end, first_base_index,
                              sa->incl_s, sa->incl_l)
         && !skip_ends) {
       if (discr) {
@@ -7139,12 +7163,12 @@ _adjust_seq_args(const p3_global_settings *pa,
                             "SEQUENCE_FORCE_LEFT_END outside of SEQUENCE_INCLUDED_REGION");
       }
     }
-    if (shift_force_position(&sa->force_right_start, pa->first_base_index,
+    if (shift_force_position(&sa->force_right_start, first_base_index,
                              sa->incl_s, sa->incl_l)) {
       pr_append_new_chunk(nonfatal_err,
                           "SEQUENCE_FORCE_RIGHT_START outside of SEQUENCE_INCLUDED_REGION");
     }
-    if (shift_force_position(&sa->force_right_end, pa->first_base_index,
+    if (shift_force_position(&sa->force_right_end, first_base_index,
                              sa->incl_s, sa->incl_l)
         && !skip_ends) {
       if (discr) {
@@ -7255,7 +7279,7 @@ _adjust_seq_args(const p3_global_settings *pa,
 
   if (_check_and_adjust_intervals(sa,
                                   seq_len,
-                                  pa->first_base_index,
+                                  first_base_index,
                                   nonfatal_err, warning)) {
     return;
   }
@@ -7265,7 +7289,7 @@ _adjust_seq_args(const p3_global_settings *pa,
                                     &sa->primer_overlap_junctions_count,
                                     "SEQUENCE_OVERLAP_JUNCTION_LIST",
                                     seq_len,
-                                    pa->first_base_index,
+                                    first_base_index,
                                     nonfatal_err, warning)) {
     return;
   }
@@ -7275,7 +7299,7 @@ _adjust_seq_args(const p3_global_settings *pa,
                                     &sa->intl_overlap_junctions_count,
                                     "SEQUENCE_INTERNAL_OVERLAP_JUNCTION_LIST",
                                     seq_len,
-                                    pa->first_base_index,
+                                    first_base_index,
                                     nonfatal_err, warning)) {
     return;
   }
@@ -7397,7 +7421,7 @@ _optimize_ok_regions_list(const p3_global_settings *pa,
     } else {
       /* Print the starts in input coordinates. An empty field
          (-1,-1) is printed as it is. */
-      int delta_bp = sa->incl_s + pa->first_base_index;
+      int delta_bp = sa->incl_s + p3_get_first_base_index(pa, sa);
       int out_left = sa->ok_regions.left_pairs[i][0];
       int out_right = sa->ok_regions.right_pairs[i][0];
       if (!(sa->ok_regions.left_pairs[i][0] == -1
@@ -8865,7 +8889,7 @@ p3_print_oligo_lists(const p3retval *retval,
                      const char *file_name)
 {
   /* Figure out if the sequence starts at position 1 or 0 */
-  int   first_base_index = pa->first_base_index;
+  int   first_base_index = p3_get_first_base_index(pa, sa);
   int   ret;
   /* Start building up a filename */
   char *file;
@@ -9370,6 +9394,19 @@ p3_sa_add_to_intl_overlap_junctions_array(seq_args *sargs, int overlap)
 void
 p3_set_sa_start_codon_pos(seq_args *sargs, int start_codon_pos) {
   sargs->start_codon_pos = start_codon_pos;
+}
+
+void
+p3_set_sa_first_base_index(seq_args *sargs, int first_base_index) {
+  sargs->first_base_index = first_base_index;
+}
+
+int
+p3_get_first_base_index(const p3_global_settings *pa, const seq_args *sargs) {
+  if (sargs->first_base_index != PR_FIRST_BASE_INDEX_NOT_SET) {
+    return sargs->first_base_index;
+  }
+  return pa->first_base_index;
 }
 
 int
@@ -11092,6 +11129,7 @@ p3_print_args(const p3_global_settings *p, seq_args *s)
     printf("incl_s %i\n", s->incl_s) ;
     printf("incl_l %i\n", s->incl_l) ;
     printf("start_codon_pos %i\n", s->start_codon_pos) ;
+    printf("first_base_index %i\n", s->first_base_index) ;
     printf("n_quality %i\n", s->n_quality) ;
     /* TO DO printf("quality%i\", s->quality) ; */
     printf("quality_storage_size %i\n", s->quality_storage_size) ;

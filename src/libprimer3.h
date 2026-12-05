@@ -67,6 +67,11 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
    example chromosome coordinates. */
 #define PR_MAX_FIRST_BASE_INDEX      (INT_MAX / 2)
 
+/* seq_args.first_base_index without SEQUENCE_FIRST_BASE_INDEX:
+   PRIMER_FIRST_BASE_INDEX applies. Not a valid first base index,
+   because those must be greater than PR_NULL_FORCE_POSITION. */
+#define PR_FIRST_BASE_INDEX_NOT_SET  INT_MIN
+
 /* Largest value in PRIMER_PRODUCT_SIZE_RANGE and PRIMER_PRODUCT_OPT_SIZE.
    Far above any PCR product; keeps sums of product sizes and positions
    in the int range and limits the template check_primers builds. */
@@ -333,6 +338,12 @@ typedef struct p3_global_settings {
                              * all indexes are 0-based.  However, this
                              * parameter should used by output routines to
                              * adjust base indexes.
+                             * PRIMER_FIRST_BASE_INDEX should be 0 or 1.
+                             * Another value applies as SEQUENCE_FIRST_BASE_INDEX
+                             * to each record that does not set that tag,
+                             * with a warning; a record that sets it ends
+                             * with an error. Use p3_get_first_base_index()
+                             * to get the index that applies to a record.
                              */
 
   int    liberal_base;   /* 
@@ -878,6 +889,15 @@ typedef struct seq_args {
   int  start_codon_pos;   /* Index of first base of the start codon. */
   char start_codon_seq[4];  /* Sequence of the start codon, usually ATG\0 */
 
+  int  first_base_index;  /* SEQUENCE_FIRST_BASE_INDEX: the index of the
+                           * first base of this record's sequence, or
+                           * PR_FIRST_BASE_INDEX_NOT_SET; then
+                           * PRIMER_FIRST_BASE_INDEX applies. If set,
+                           * PRIMER_FIRST_BASE_INDEX must be 0 or 1. Not changed
+                           * by choose_primers(). Use
+                           * p3_get_first_base_index() to get the index
+                           * that applies. */
+
   int  *quality;             /* Vector of quality scores. */
   int  n_quality;            /* Number of valid elements in 'quality' */
   int  quality_storage_size; /* Amount of storage quality points to. */
@@ -1063,6 +1083,16 @@ void p3_set_sa_incl_s(seq_args *sargs, int incl_s);
 void p3_set_sa_incl_l(seq_args *sargs, int incl_l);
 
 void p3_set_sa_start_codon_pos(seq_args *sargs, int start_codon_pos);
+
+/* SEQUENCE_FIRST_BASE_INDEX; PR_FIRST_BASE_INDEX_NOT_SET unsets it. */
+void p3_set_sa_first_base_index(seq_args *sargs, int first_base_index);
+
+/* The index of the first base that applies to the record in sargs:
+   SEQUENCE_FIRST_BASE_INDEX if it is set, otherwise
+   PRIMER_FIRST_BASE_INDEX. Input positions count from it, and output
+   positions are printed counting from it. */
+int p3_get_first_base_index(const p3_global_settings *pa,
+                            const seq_args *sargs);
 
 
 /* ============================================================ */

@@ -87,7 +87,7 @@ static int  print_seq(FILE *, const p3_global_settings *, const seq_args *,
                       const primer_rec *intl, const primer_rec *right,
                       const pair_array_t *, int);
 static void print_seq_lines(FILE *, const char *s, const char *n, int, int,
-                            int, const p3_global_settings *);
+                            int, int);
 static void print_stat_line(FILE *, const char *, oligo_stats s, int, int, int);
 static void print_summary(FILE *, const p3_global_settings *, 
                           const seq_args *, const pair_array_t *, int);
@@ -183,7 +183,7 @@ format_pairs(FILE *f,
 
   /* Does the sequence start at position 0 or 1 ? */
   fprintf(f, "Using %d-based sequence positions\n",
-          pa->first_base_index);
+          p3_get_first_base_index(pa, sa));
   
   /* Complain if no primers are in the array */
   if (best_pairs->num_pairs == 0) fprintf(f, "NO PRIMERS FOUND\n\n");
@@ -300,14 +300,14 @@ print_oligo(FILE *f,
     if(pa->thermodynamic_oligo_alignment==1) {
       format1 = "%-16s %5d %4d %7.2f %7.2f   %5.2f  %5.2f ";
       fprintf(f, format1,
-              title, o->start + sa->incl_s + pa->first_base_index,
+              title, o->start + sa->incl_s + p3_get_first_base_index(pa, sa),
               o->length, o->temp, o->gc_content, o->self_any,
               o->self_end);
       fprintf(f, "  %5.2f ",  o->hairpin_th);
     } else {
       format1  = "%-16s %5d %4d %7.2f %7.2f %5.2f %5.2f ";
       fprintf(f, format1,
-              title, o->start + sa->incl_s + pa->first_base_index,
+              title, o->start + sa->incl_s + p3_get_first_base_index(pa, sa),
               o->length, o->temp, o->gc_content, o->self_any,
               o->self_end);
     }
@@ -335,7 +335,7 @@ print_pair_array(FILE *f, const char* title, int num,
         fprintf(f, "%s (start, len)*:", title);
         for (j = 0; j < num; j++)
             fprintf(f, " %d,%d", 
-                    array[j][0] + pa->first_base_index + sa->incl_s,
+                    array[j][0] + p3_get_first_base_index(pa, sa) + sa->incl_s,
                     array[j][1]);
         fprintf(f, "\n");
     }
@@ -355,12 +355,12 @@ print_2_pair_array(FILE *f, const char* title, int num,
           if ((left_array[j][0] == -1) && (left_array[j][1] == -1))
             fprintf(f, " ,,");
           else fprintf(f, " %d,%d,", 
-                       left_array[j][0] + pa->first_base_index + sa->incl_s,
+                       left_array[j][0] + p3_get_first_base_index(pa, sa) + sa->incl_s,
                        left_array[j][1]);
           if ((right_array[j][0] == -1) && (right_array[j][1] == -1))
             fprintf(f, ",");
           else fprintf(f, "%d,%d", 
-                       right_array[j][0] + pa->first_base_index + sa->incl_s,
+                       right_array[j][0] + p3_get_first_base_index(pa, sa) + sa->incl_s,
                        right_array[j][1]);
         }
         fprintf(f, "\n");
@@ -516,7 +516,8 @@ print_seq(FILE *f,
         if (notes[i] != 0) something_found = 1;
     }
 
-    print_seq_lines(f, sa->sequence, notestr, len, 60, something_found, pa);
+    print_seq_lines(f, sa->sequence, notestr, len, 60, something_found,
+                    p3_get_first_base_index(pa, sa));
 
     if (something_found)
         fprintf(f, "KEYS (in order of precedence):\n");
@@ -566,11 +567,11 @@ print_seq(FILE *f,
 static void
 print_seq_lines(FILE *f, const char *s, const char *n, int seq_size, 
                 int line_size, int something_found,
-                const p3_global_settings *pa)
+                int first_base_index)
 {
     int i = 0;
     while (seq_size > line_size) {
-        fprintf(f, "%5d ", i + pa->first_base_index);
+        fprintf(f, "%5d ", i + first_base_index);
         fwrite(s, sizeof(*s), line_size, f);
         fputc('\n', f);
         if (something_found) {
@@ -584,9 +585,9 @@ print_seq_lines(FILE *f, const char *s, const char *n, int seq_size,
         i += line_size;
     }
     if (something_found)
-        fprintf(f, "%5d %s\n      %s\n\n", i + pa->first_base_index, s, n);
+        fprintf(f, "%5d %s\n      %s\n\n", i + first_base_index, s, n);
     else
-        fprintf(f, "%5d %s\n\n", i + pa->first_base_index, s);
+        fprintf(f, "%5d %s\n\n", i + first_base_index, s);
 }
 
 static void
@@ -923,7 +924,7 @@ format_oligos(FILE *f,
       fprintf(f, "No internal oligo mishyb library specified\n");
   }
   fprintf(f, "Using %d-based sequence positions\n",
-          pa->first_base_index);
+          p3_get_first_base_index(pa, sa));
 
   if (pa->pick_left_primer) {
     if (retval->fwd.num_elem == 0){

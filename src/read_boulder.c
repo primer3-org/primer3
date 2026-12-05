@@ -360,6 +360,20 @@ read_boulder_record(FILE *file_input,
       COMPARE_INT("SEQUENCE_FORCE_LEFT_END", sa->force_left_end);
       COMPARE_INT("SEQUENCE_FORCE_RIGHT_START", sa->force_right_start);
       COMPARE_INT("SEQUENCE_FORCE_RIGHT_END", sa->force_right_end);
+      if (COMPARE("SEQUENCE_FIRST_BASE_INDEX")) {
+        tmp_int = 0;  /* a valid value, so a syntax error gives no second error */
+        parse_int("SEQUENCE_FIRST_BASE_INDEX", datum, &tmp_int, parse_err);
+        /* PR_NULL_FORCE_POSITION marks an unset forced position, so it
+           must not be a valid position */
+        if (tmp_int <= PR_NULL_FORCE_POSITION) {
+          pr_append_new_chunk(parse_err, "Value too small at tag SEQUENCE_FIRST_BASE_INDEX");
+        } else if (tmp_int > PR_MAX_FIRST_BASE_INDEX) {
+          pr_append_new_chunk(parse_err, "Value too large at tag SEQUENCE_FIRST_BASE_INDEX");
+        } else {
+          sa->first_base_index = tmp_int;
+        }
+        continue;
+      }
       /* Process "Global" Arguments (those that persist between boulder
        * records). */
       parse_err = glob_err;  /* These errors are considered fatal. */

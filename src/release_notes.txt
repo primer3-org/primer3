@@ -251,6 +251,18 @@ the masked sequences and failure rates are the same as on Linux and
 macOS. primer3_masker writes the sequence with the line ends of its
 input on all platforms.
 
+The new tag SEQUENCE_FIRST_BASE_INDEX sets the position of the first
+base of one record's sequence, for example its chromosome coordinate.
+All positions of the record, in regions such as SEQUENCE_TARGET and in
+the output, count from it, so they stay bound to this sequence.
+PRIMER_FIRST_BASE_INDEX applies to all following records and should
+only select 0-based or 1-based positions (0 or 1). Another value still
+works as SEQUENCE_FIRST_BASE_INDEX of each record without that tag,
+with a warning. Together with SEQUENCE_FIRST_BASE_INDEX it ends the
+record with an error, because both would set the start of the same
+sequence. New library functions: p3_set_sa_first_base_index() and
+p3_get_first_base_index(), which returns the index of a record.
+
 Minor fixes:
 1. Compiler complains were fixed.
 

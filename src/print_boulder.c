@@ -83,6 +83,8 @@ print_boulder(const p3_global_settings *pa,
     
   /* That links to the included region */
   int i, incl_s = sa->incl_s;
+  /* SEQUENCE_FIRST_BASE_INDEX or PRIMER_FIRST_BASE_INDEX */
+  int first_base_index = p3_get_first_base_index(pa, sa);
     
   /* This deals with the renaming of the internal oligo */
   const char *new_oligo_name = "INTERNAL";
@@ -147,7 +149,7 @@ print_boulder(const p3_global_settings *pa,
   /* Print out the stop codon if a reading frame was specified */
   if (!PR_START_CODON_POS_IS_NULL(sa)) {
     int stop = retval->stop_codon_pos;
-    if (stop != -1) stop += pa->first_base_index;
+    if (stop != -1) stop += first_base_index;
     printf("PRIMER_STOP_CODON_POSITION=%d\n", stop);
   }
     
@@ -285,15 +287,15 @@ print_boulder(const p3_global_settings *pa,
     /* Print primer start and length */
     if (go_fwd == 1)
       printf("PRIMER_LEFT%s=%d,%d\n", suffix,
-             fwd->start + incl_s + pa->first_base_index,
+             fwd->start + incl_s + first_base_index,
              fwd->length);
     if (go_rev == 1)
       printf("PRIMER_RIGHT%s=%d,%d\n", suffix,
-             rev->start + incl_s + pa->first_base_index,
+             rev->start + incl_s + first_base_index,
              rev->length);
     if (go_int == 1)
       printf("PRIMER_%s%s=%d,%d\n", int_oligo, suffix,
-             intl->start + incl_s + pa->first_base_index,
+             intl->start + incl_s + first_base_index,
              intl->length);
 
     /* Print primer Tm */

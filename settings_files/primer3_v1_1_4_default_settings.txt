@@ -2,8 +2,6 @@ Primer3 File - http://primer3.org
 P3_FILE_TYPE=settings
 
 P3_FILE_ID=Default settings of primer3 version 1.1.4
-# Lists all PRIMER_ tags in the order of the manual. An empty value means
-# that the tag is not set.
 PRIMER_TASK=pick_detection_primers
 PRIMER_PICK_LEFT_PRIMER=1
 PRIMER_PICK_INTERNAL_OLIGO=0
@@ -132,7 +130,6 @@ PRIMER_INTERNAL_MAX_POLY_X=5
 PRIMER_MIN_LEFT_THREE_PRIME_DISTANCE=-1
 PRIMER_INTERNAL_MIN_THREE_PRIME_DISTANCE=-1
 PRIMER_MIN_RIGHT_THREE_PRIME_DISTANCE=-1
-# PRIMER_MIN_THREE_PRIME_DISTANCE is not set: it cannot be used together with the three tags above
 PRIMER_PICK_ANYWAY=0
 PRIMER_LOWERCASE_MASKING=0
 PRIMER_EXPLAIN_FLAG=0
