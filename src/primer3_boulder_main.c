@@ -50,15 +50,12 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include "p3_exit_codes.h"
 #include "p3_version.h"
-#include "p3_os.h"
 
 /* Some function prototypes */
 static void   print_usage(FILE *out);
 static void   exit_ok_after_output(void);
 static void   out_of_memory_exit(void);
-#if !defined(OS_WIN)
 static void   validate_kmer_lists_path();
-#endif
 
 /* Other global variables. */
 static const char *pr_release;
@@ -289,11 +286,9 @@ main(int argc, char *argv[])
                  &nonfatal_parse_err, &warnings, &read_boulder_record_res);
     destroy_pr_append_str_data(&p3_settings_path);
     /* Check if masking template flag was given */
-#if !defined(OS_WIN)
     if (global_pa->mask_template == 1)
        validate_kmer_lists_path();
-#endif
-   }     
+   }
   /* We also need to print out errors here because the loop erases all
      errors at start. If there are fatal errors, write the proper
      message and exit */
@@ -358,8 +353,7 @@ main(int argc, char *argv[])
                              &read_boulder_record_res)) {
       break; /* There were no more boulder records */
     }
-    
-#if !defined(OS_WIN)
+
      /* Check if template masking flag was given */
      if (global_pa->mask_template == 1)
         validate_kmer_lists_path();
@@ -384,7 +378,6 @@ main(int argc, char *argv[])
         global_pa->masking_parameters_changed = 0;
       }
     }
-#endif
     input_found = 1;
 
     /* If there are fatal errors, write the proper message and exit */
@@ -541,7 +534,6 @@ main(int argc, char *argv[])
   /* To avoid being distracted when looking for leaks: */
   destroy_thal_structures();
 
-#if !defined(OS_WIN)  
   /* The lists may have been loaded for an earlier record even if the
      last record switched masking off */
   if (global_pa->mp.fp != NULL) {
@@ -549,8 +541,7 @@ main(int argc, char *argv[])
     global_pa->mp.fp = NULL;
     /* free(global_pa->mp.list_prefix); */
   }
-#endif
-     
+
   p3_destroy_global_settings(global_pa);
   global_pa = NULL;
   destroy_seq_args(sarg);
@@ -559,9 +550,7 @@ main(int argc, char *argv[])
   destroy_pr_append_str_data(&warnings);
   destroy_pr_append_str_data(&settings_warnings);
   destroy_dpal_thal_arg_holder();
-#if !defined(OS_WIN)  
   free(kmer_lists_path);
-#endif
   /* If it could not read input, then complain and die */
   if (0 == input_found) {
     print_usage(stderr);
@@ -570,8 +559,8 @@ main(int argc, char *argv[])
   return 0;
 }
 
-#if !defined(OS_WIN)
-/* in linux, check for ../kmer_lists and /opt/kmer_lists */
+/* Without PRIMER_MASK_KMERLIST_PATH, check for ../kmer_lists and
+   /opt/kmer_lists (on Windows on the current drive) */
 static void validate_kmer_lists_path(){
    if (kmer_lists_path == NULL) {
       struct stat st;
@@ -595,8 +584,7 @@ static void validate_kmer_lists_path(){
       }
    }
 }
-#endif
-      
+
    
 /* Out of memory: end with a message, as for every other error */
 static void

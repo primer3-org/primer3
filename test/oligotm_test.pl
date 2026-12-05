@@ -1,3 +1,5 @@
+#!/usr/bin/perl
+
 # Copyright (c) 2007,2010,2011
 # Triinu Koressaar and Maido Remm
 # All rights reserved.

@@ -1,7 +1,7 @@
-
-# Usage: perl masker_test.pl [ --valgrind ]
-# This is the driver for tests of thal (thal.{c,h}, using in the wrapper
-# C program ntthal (coded in ntthal_main.c)
+#!/usr/bin/perl
+# Usage: perl masker_test.pl [ --valgrind ] [ --windows ]
+# This is the driver for tests of the masker (masker.{c,h}), using the
+# C program primer3_masker (coded in masker_main.c)
 
 # ======================================================================
 # (c) Copyright 1996,1997,1998,1999,2000,2001,2004,2006,2007, 2008, 2009
@@ -9,7 +9,7 @@
 # Andreas Untergasser and Helen Skaletsky
 # All rights reserved.
 # 
-#   This file is part of the primer3 suite and the thal library.
+#   This file is part of the primer3 suite.
 #
 #   The primer3 suite is free software; you can
 #   redistribute it and/or modify it under the terms of the GNU
@@ -157,6 +157,10 @@ sub main() {
         . " --show-reachable=yes --log-file=masker.%0.4d.valg ";
     # Logs of an earlier run would be checked, too
     unlink glob('masker.*.valg') if $do_valgrind;
+
+    if ($winFlag) {
+        $exe = '..\\src\\primer3_masker.exe';
+    }
 
     # Look for the masker executable
     die "Cannot execute $exe" unless -x $exe;

@@ -40,6 +40,10 @@
 #include <stdio.h>
 #include <limits.h>
 #include <math.h>
+#ifdef _WIN32
+#include <fcntl.h> /* _O_BINARY */
+#include <io.h>    /* _setmode() */
+#endif
 
 #include "libprimer3.h"
 
@@ -60,6 +64,19 @@ static int parse_count (const char *s, double max, unsigned int *value);
 void print_parameters (masker_parameters *mp);
 
 const char *pr_programme_name = "primer3_masker";
+
+#ifdef __MINGW32__
+/* The runtime of some MinGW toolchains replaces wildcards in the
+   arguments by file names, also quoted ones, so -c "*" got a file name
+   instead of the character. On Linux only the shell expands them. */
+#ifdef __cplusplus
+extern "C" {
+#endif
+int _dowildcard = 0;
+#ifdef __cplusplus
+}
+#endif
+#endif
 
 int
 main (int argc, const char *argv[])
@@ -373,6 +390,13 @@ main (int argc, const char *argv[])
 
   if (debug > 0) print_parameters (&mp);
 
+#ifdef _WIN32
+  /* Read and write the sequence unchanged, as on the other platforms:
+     in text mode, Windows would write every line end as CRLF and stop
+     reading at a Ctrl-Z */
+  _setmode (_fileno (stdin), _O_BINARY);
+  _setmode (_fileno (stdout), _O_BINARY);
+#endif
   read_and_mask_sequence (input_seq, NULL, &mp, &parse_err, debug);
 
   if (parse_err.data != NULL) {

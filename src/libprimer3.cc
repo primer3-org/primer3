@@ -48,7 +48,6 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <unordered_map>
 #include <new> /* std::bad_alloc */
 
-#include "p3_os.h"
 #include "libprimer3.h"
 #include "p3_version.h"
 
@@ -3478,10 +3477,8 @@ calc_and_check_oligo_features(const p3_global_settings *pa,
   const char *p_revc_oligo_seq_overhang;
 
   const args_for_one_oligo_or_primer *po_args;
-#if !defined(OS_WIN)
   oligo_pair op = {0};
-#endif
-   
+
   /* Initialize slots in h */
   initialize_op(h);
   h->overlaps = 0;
@@ -3976,14 +3973,12 @@ calc_and_check_oligo_features(const p3_global_settings *pa,
   /* Calculate failure rate */
   /* Added by M. Lepamets */
    h->failure_rate = 0.0;
-#if !defined(OS_WIN) 
    if (pa->mask_template && h->length >= pa->mp.window_size) {
      op.fwd = string_to_word (oligo_seq, h->length, pa->mp.window_size);
      op.rev = op.fwd; /* not used in this calculation */
      calculate_scores (&op, &pa->mp, pa->mp.window_size);
      h->failure_rate = op.score_fwd;
    }
-#endif
   /* Mark h as checked to the end: p3_ol_is_ok() and the
      PRIMER_..._PROBLEMS output read this bit */
   op_set_completely_written(h);
@@ -7174,7 +7169,6 @@ _adjust_seq_args(const p3_global_settings *pa,
     sa->trimmed_orig_seq = (char *) pr_safe_malloc(sa->incl_l + 1);
     _pr_substr(sa->sequence, sa->incl_s, sa->incl_l, sa->trimmed_orig_seq);
 
-#if !defined(OS_WIN)    
     /* Masks original trimmed sequence */
     /* edited by M. Lepamets */
     /* _pr_data_control() has not checked the picking flags yet, so
@@ -7245,7 +7239,6 @@ _adjust_seq_args(const p3_global_settings *pa,
        delete_output_sequence (output_seq);
        free(upcased_copy);
     }
-#endif
                                                                                                            
     /* Copies the whole sequence into upcased_seq */
     sa->upcased_seq = (char *) pr_safe_malloc(strlen(sa->sequence) + 1);

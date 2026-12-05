@@ -19,10 +19,10 @@
 -c A -l ../kmer_lists/homo_sapiens_16.list ../test/masker.fna
 -c AA -l ../kmer_lists/homo_sapiens_16.list ../test/masker.fna
 -c T -l ../kmer_lists/homo_sapiens_16.list ../test/masker.fna
--c \* -l ../kmer_lists/homo_sapiens_16.list ../test/masker.fna
--c \- -l ../kmer_lists/homo_sapiens_16.list ../test/masker.fna
--c \. -l ../kmer_lists/homo_sapiens_16.list ../test/masker.fna
--c \, -l ../kmer_lists/homo_sapiens_16.list ../test/masker.fna
+-c "*" -l ../kmer_lists/homo_sapiens_16.list ../test/masker.fna
+-c - -l ../kmer_lists/homo_sapiens_16.list ../test/masker.fna
+-c . -l ../kmer_lists/homo_sapiens_16.list ../test/masker.fna
+-c , -l ../kmer_lists/homo_sapiens_16.list ../test/masker.fna
 -lf ../test/masker_lists.txt ../test/masker.fna
 -lf ../test/masker_lists_crlf.txt ../test/masker.fna
 -lf ../test/masker_lists_too_many.txt ../test/masker.fna

@@ -36,8 +36,6 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 */
 
-#include "p3_os.h"
-
 #include <errno.h>
 #include <limits.h>
 #include <stdlib.h>  /* strtod, strtol,... */
@@ -786,15 +784,8 @@ read_boulder_record(FILE *file_input,
                     parse_int("PRIMER_MASK_TEMPLATE", datum, &pa->mask_template, parse_err);
                     if (pa->mask_template != 0 && pa->mask_template != 1)
                       pr_append_new_chunk(glob_err, "Illegal value for PRIMER_MASK_TEMPLATE");
-#if !defined(OS_WIN)
                     pa->masking_parameters_changed = pa->mask_template;
                     continue;
-#else
-                    if (pa->mask_template) {    
-                        pr_append_new_chunk(glob_err, "PRIMER_MASK_TEMPLATE not supported on Windows");
-                    }
-                    continue;
-#endif
       }
       if (COMPARE("PRIMER_MASK_FAILURE_RATE")) {
         parse_double("PRIMER_MASK_FAILURE_RATE", datum, &pa->mp.failure_rate, parse_err);

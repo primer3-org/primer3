@@ -47,6 +47,12 @@ WINMAKE=mingw32-make
 # See ../src/Makefile for detailed instructions on how to use TESTOPTS
 # The only valid non-empty values for TESTOPTS are --valgrind and --windows
 TESTOPTS =
+# A native Windows make selects --windows by itself, as in ../src/Makefile
+ifeq ($(OS),Windows_NT)
+ifeq (,$(findstring msys,$(MAKE_HOST))$(findstring cygwin,$(MAKE_HOST)))
+TESTOPTS = --windows
+endif
+endif
 
 
 # Runs every suite, also after a failure, and prints a summary of all
@@ -116,7 +122,7 @@ endif
 
 testmasker:
 ifeq ($(TESTOPTS),--windows)
-	echo 'masker is not built on Windows'
+	echo 'TESTING MASKER' & perl masker_test.pl $(TESTOPTS)
 else
 	echo; echo; echo 'TESTING MASKER'; echo; perl masker_test.pl $(TESTOPTS);
 endif

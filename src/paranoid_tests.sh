@@ -1,3 +1,5 @@
+#!/bin/sh
+
 export PATH=/usr/bin:$PATH
 
 res1=$(date +%s)

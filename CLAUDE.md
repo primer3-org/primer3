@@ -26,7 +26,7 @@ make clean_src        # cleans src only; `make clean` also deletes test temp fil
 - `make` doesn't notice changed flags. Run `make clean_src` before rebuilding with different `O_OPTS`, `CC_OPTS` or other flags.
 - The Makefile doesn't set `CPPFLAGS`, `CFLAGS`, `CXXFLAGS` and `LDFLAGS`, so that distributions can add their flags without a patch. They come from the environment or the command line and follow the Makefile's own options in `ALL_CFLAGS`, `ALL_CXXFLAGS` and `ALL_LDFLAGS`; an `-O` in `CFLAGS` therefore wins over `O_OPTS`. Every rule uses the `ALL_*` variables, and every object needs its own rule, because make's built-in rules use only `CPPFLAGS` and `CFLAGS`.
 - The compiler writes the header dependencies of each object file into `src/*.d` (`DEPFLAGS = -MMD -MP` in `src/Makefile`), so `make` rebuilds every object that includes a changed header. Object rules list only their source file; don't add headers by hand. A program built from a `*_main.c` needs its own object rule, because compiling and linking in one step writes no usable `.d` file.
-- Windows builds use `make TESTOPTS=--windows` (MinGW). That build leaves out the masker.
+- Windows builds use MinGW. A native Windows make (such as `mingw32-make` from Strawberry Perl, which has no `make.exe`) sets `TESTOPTS=--windows` by itself, in `src/Makefile` and `test/Makefile`; the make of MSYS2 and Cygwin does not. `TESTOPTS` on the command line overrides it.
 
 ## Code style
 
@@ -47,7 +47,7 @@ perl p3test.pl --onetest primer_task               # run one primer3_core test
 perl thal_test.pl     # also: dpal_test.pl oligotm_test.pl masker_test.pl cmdline_test.pl a3test.pl
 ```
 
-`make test` runs `test/run_tests.pl`. It runs every suite, also after one fails, passes `--action` to `p3test.pl` and `a3test.pl`, and ends with the run time of each suite, every failed test and a `RESULT:` line; it exits 1 if anything failed. Read that summary instead of searching the output. Options: `--only=SUITE,...` (`cmdline oligotm dpal thal masker a3 p3`), `--fast` (only `p3test.pl`), `--windows` (also skips the masker), `--valgrind`, `--valgrinda`, `--valgrindb`.
+`make test` runs `test/run_tests.pl`. It runs every suite, also after one fails, passes `--action` to `p3test.pl` and `a3test.pl`, and ends with the run time of each suite, every failed test and a `RESULT:` line; it exits 1 if anything failed. Read that summary instead of searching the output. Options: `--only=SUITE,...` (`cmdline oligotm dpal thal masker a3 p3`), `--fast` (only `p3test.pl`), `--windows`, `--valgrind`, `--valgrinda`, `--valgrindb`.
 
 When you run a single script, search its output for `[FAILED]`:
 - `p3test.pl` and `a3test.pl` exit 0 even when tests fail, unless you pass `--action`.
@@ -93,6 +93,7 @@ To add a test, add the `_input` and `_output` files and append the name to `@TES
 
 These three drivers share one design:
 - Each line of the input file (`thal_input`, `thal_long_input`, `dpal_input`, `masker_input`) is the argument list for one call of the tool. In `thal_test.pl`, lines starting with `#` are comments.
+- On Linux and macOS, Perl runs each line through `/bin/sh`. On Windows it starts the program itself and uses `cmd.exe` only for lines with `<`, `>` or `|`, so a backslash reaches the program unchanged. Quote special characters with double quotes (`"*"`), which works on all three.
 - The stdout of all calls is concatenated into one `.tmp` file and compared with one golden file. stderr is never compared; all three drivers write it to `.tmp.err`.
 - A call that exits non-zero adds a line `EXIT=<code>` at its place in the `.tmp` file. Lines that print nothing and produce an `EXIT` line are deliberate error cases, such as missing or invalid option values. On Windows the code is shifted (`>> 8`) so that it matches Linux.
 - A new input line therefore changes the golden file at that position. Regenerate it by copying the `.tmp` file, and check that every new `EXIT` line is intended.
@@ -164,7 +165,10 @@ Each library also has a standalone CLI in a `*_main.c` file.
   - `align_thermod()` in libprimer3.cc reports a negative Tm as 0. Structures are drawn only for values above 0.
 - Template mispriming (thermodynamic): `thermod_template_targets()` gives the oligo, `target` (the strand the primer binds at its own site; its own site is left out, so the 5′ and 3′ parts are aligned separately) and `target_r` (the other strand, aligned whole). The score and the `TEMPLATE_MISPRIMING_STRUCT` structures both use it, so keep them together.
 - `p3_seq_lib.c`: mispriming and repeat libraries (FASTA).
-- `masker.c` (`primer3_masker`): k-mer based template masking. It is compiled out on Windows (`OS_WIN`, defined in `p3_os.h`).
+- `masker.c` (`primer3_masker`): k-mer based template masking.
+  - On Windows (`_WIN32`), `mmap_by_filename()` maps the lists with `CreateFileMapping()` and `MapViewOfFile()`, and the file size comes from `GetFileSizeEx()`, because `stat()` has only a 32-bit `st_size` there. Both versions return the same results, so code outside the function needs no Windows case.
+  - `masker.c` opens the sequence and lists files in binary mode, and `primer3_masker` switches stdin and stdout to binary mode, so the output keeps the line ends of the input on every platform. Lists files are read with `read_line()`, not `getline()`, which Windows lacks.
+  - The runtime of some MinGW toolchains expands wildcards in the arguments, quoted ones too. `primer3_masker` turns this off (`_dowildcard = 0`), so that `-c "*"` works as on Linux.
   - The k-mer lists are binary GenomeTester4 files named `<prefix>_<k>.list`, with k = 11 and 16 and the default prefix `homo_sapiens`. They are memory-mapped: a header, then 12-byte records (an 8-byte k-mer and a 4-byte count). `kmer_lists/readme.txt` explains that the checked-in lists are test files and where to get full ones.
   - primer3_core looks for the lists in `PRIMER_MASK_KMERLIST_PATH`, then `../kmer_lists/`, then `/opt/kmer_lists/`. That is why masking tests run from `test/`.
 - `amplicontm.c` (`amplicon3_core`): amplicon melting curves (Amplicon3). It is **GPL-3** because it derives from DECIPHER. The rest of the code is GPL-2+.
@@ -215,4 +219,4 @@ To debug thal:
 
 ## CI
 
-The workflows in `.github/workflows/` build and test on Ubuntu, macOS and Windows (without the masker) for pushes to `main`, pull requests and by hand, each test script in its own step. The "paranoid" workflow (pushes to `main`, by hand) tests at -O2, with AddressSanitizer and UBSan and at -O3, and runs `make valgrnda` and `make valgrndb` on an -O0 build. A failed test step does not stop the later ones, `src` and `test` are always uploaded as artifacts, and the job still fails.
+The workflows in `.github/workflows/` build and test on Ubuntu, macOS and Windows for pushes to `main`, pull requests and by hand, each test script in its own step. The "paranoid" workflow (pushes to `main`, by hand) tests at -O2, with AddressSanitizer and UBSan and at -O3, and runs `make valgrnda` and `make valgrndb` on an -O0 build. A failed test step does not stop the later ones, `src` and `test` are always uploaded as artifacts, and the job still fails.

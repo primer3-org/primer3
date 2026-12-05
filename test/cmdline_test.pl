@@ -1,4 +1,4 @@
-
+#!/usr/bin/perl
 # Command line test driver for the primer3_core executable.
 #
 # For usage, see the usage statement in the code, below.

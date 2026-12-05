@@ -354,12 +354,6 @@ sub main() {
             next;
         }
 
-        if ($winFlag && (($test eq 'primer_masker')
-            || ($test eq 'primer_masker_formatted'))) {
-            print "[PRIMER_MASK_TEMPLATE not supported on Windows]\n";
-            next;
-        }
-
         if ($do_valgrinda && (($test eq 'primer1_th')
               || ($test eq 'primer_lib_amb_codes'))) {
             print "[skipped in fast valgrind mode a]\n";

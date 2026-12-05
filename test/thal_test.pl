@@ -1,4 +1,4 @@
-
+#!/usr/bin/perl
 # Usage: perl thal_test.pl [ --valgrind ]
 # This is the driver for tests of thal (thal.{c,h}, using in the wrapper
 # C program ntthal (coded in ntthal_main.c)

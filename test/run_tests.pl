@@ -40,8 +40,7 @@ my @SUITES = (
     { name => 'oligotm', script => 'oligotm_test.pl', opts => [qw(windows valgrind)] },
     { name => 'dpal',    script => 'dpal_test.pl',    opts => [qw(windows valgrind)] },
     { name => 'thal',    script => 'thal_test.pl',    opts => [qw(windows valgrind)] },
-    { name => 'masker',  script => 'masker_test.pl',  opts => [qw(windows valgrind)],
-      no_windows => 1 },
+    { name => 'masker',  script => 'masker_test.pl',  opts => [qw(windows valgrind)] },
     { name => 'a3',      script => 'a3test.pl',       opts => [qw(windows valgrind)],
       extra => ['--action'], split_valgrind => 1 },
     { name => 'p3',      script => 'p3test.pl',       opts => [qw(windows valgrind fast)],
@@ -103,11 +102,6 @@ for my $suite (@SUITES) {
     next if %only && !$only{$suite->{name}};
 
     my %res = (name => $suite->{name}, failures => [], time => 0);
-    if ($suite->{no_windows} && $args{'windows'}) {
-        $res{status} = 'SKIPPED';
-        push @results, \%res;
-        next;
-    }
 
     my @cmd_args = map { "--$_" } grep { $args{$_} } @{$suite->{opts}};
     if ($args{'valgrinda'}) {

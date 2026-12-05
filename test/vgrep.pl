@@ -1,4 +1,4 @@
-#!/usr/local/bin/perl
+#!/usr/bin/perl
 
 system "grep ERROR             *.vg */*.vg | grep -v 'ERROR SUMMARY: 0 errors'";
 system "grep 'definitely lost' *.vg */*.vg | grep -v ' 0 bytes'";

@@ -2,7 +2,15 @@
 #include <string.h>
 #include <stdio.h>
 #include <sys/stat.h>
+#ifdef _WIN32
+/* Windows has no mmap(): the k-mer lists are mapped with
+   CreateFileMapping() and MapViewOfFile() */
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+#else
 #include <sys/mman.h>
+#endif
 #include <fcntl.h>
 #include <math.h>
 #include <unistd.h>
@@ -27,8 +35,14 @@ create_input_sequence_from_file_name (const char *input_file_name, pr_append_str
     return NULL;
   }
   memset (input_seq, 0, sizeof(input_sequence));
-  if (!input_file_name) input_seq->sequence_file = stdin;
-  else input_seq->sequence_file = fopen(input_file_name, "r");
+  /* Binary mode, so that the output keeps the line ends of the input:
+     in text mode, Windows would remove the CR of CRLF and stop reading
+     at a Ctrl-Z. The caller sets the mode of stdin. */
+  if (!input_file_name) {
+    input_seq->sequence_file = stdin;
+  } else {
+    input_seq->sequence_file = fopen(input_file_name, "rb");
+  }
   if (!input_seq->sequence_file) {
     pr_append_new_chunk_external (parse_err, "Input file not found: ");
     pr_append_external (parse_err, input_file_name);
@@ -112,12 +126,26 @@ delete_input_sequence (input_sequence *input_seq)
  * 
  *==================================================================================*/
 
+/* Unmaps a list file mapped by mmap_by_filename() */
+static void
+unmap_list_file (const char *data, size_t size)
+{
+#ifdef _WIN32
+  (void) size;
+  UnmapViewOfFile (data);
+#else
+  munmap ((void *) data, size);
+#endif
+}
+
 /* Unmaps the list file and frees fp */
 static void
 delete_one_formula_parameters (formula_parameters *fp)
 {
   if (!fp) return;
-  if (fp->pointer) munmap ((void *) fp->pointer, fp->size);
+  if (fp->pointer) {
+    unmap_list_file (fp->pointer, fp->size);
+  }
   free ((void *) fp);
 }
 
@@ -190,7 +218,7 @@ create_formula_parameters_from_list_file_name (const char *list_file_name, pr_ap
   return fp;
 
  error:
-  munmap ((void *) data, size);
+  unmap_list_file (data, size);
   free(fp);
   return NULL;
 }
@@ -200,9 +228,18 @@ create_formula_parameters_from_list_file_prefix (const char *list_name_prefix, c
 {
   char list_file_name[300];
   formula_parameters *fp;
-  /* Add the directory separator if the path does not end with one */
+  /* Add the directory separator if the path does not end with one;
+     on Windows, a backslash also separates directories */
   size_t path_len = strlen(kmer_lists_path);
-  const char *sep = (path_len > 0 && kmer_lists_path[path_len - 1] != '/') ? "/" : "";
+  const char *sep = "";
+#ifdef _WIN32
+  const char *dir_separators = "/\\";
+#else
+  const char *dir_separators = "/";
+#endif
+  if (path_len > 0 && !strchr(dir_separators, kmer_lists_path[path_len - 1])) {
+    sep = "/";
+  }
   int n = snprintf(list_file_name, sizeof(list_file_name), "%s%s%s_%u.list",
                    kmer_lists_path, sep, list_name_prefix, word_length);
   if (n < 0 || (size_t) n >= sizeof(list_file_name)) {
@@ -343,13 +380,38 @@ create_default_formula_parameters (const char *list_name_prefix, const char *kme
   return fp;
 }
 
+/* Reads one line with its line end into *line (*size bytes, grown as
+   needed), like POSIX getline(), which Windows lacks. Returns 1 for a
+   line, 0 at the end of the file and -1 if memory runs out. */
+static int
+read_line (FILE *f, char **line, size_t *size)
+{
+  size_t len = 0;
+  int c;
+  while ((c = fgetc (f)) != EOF) {
+    if (!append_char_to_header (line, &len, size, c)) {
+      return -1;
+    }
+    if (c == '\n') {
+      break;
+    }
+  }
+  if (len == 0) {
+    return 0;
+  }
+  return 1;
+}
+
 formula_parameters ** 
 read_formula_parameters_from_file (const char *lists_file_name, unsigned int *nlist_parameters, parameters_builder *pbuilder, double *intercept, pr_append_str *parse_err)
 {
-  FILE *lists = fopen (lists_file_name, "r");
+  /* Binary mode, as for the sequence: strip_string() removes the CR of
+     CRLF line ends on every platform */
+  FILE *lists = fopen (lists_file_name, "rb");
   char *line = NULL;
   size_t line_length = 0;
   int v;
+  int line_read;
   
   if (!lists) {
     pr_append_new_chunk_external (parse_err, "File not found: ");
@@ -358,7 +420,7 @@ read_formula_parameters_from_file (const char *lists_file_name, unsigned int *nl
   }
 
   /* Read until the end of the file, empty lines are skipped */
-  while (getline(&line, &line_length, lists) != -1) {
+  while ((line_read = read_line(lists, &line, &line_length)) > 0) {
     char **values = NULL;
     unsigned int nvalues = 0;
     
@@ -406,6 +468,10 @@ read_formula_parameters_from_file (const char *lists_file_name, unsigned int *nl
     free_split_string(values, nvalues);
     if (v) goto error;
     *nlist_parameters += 1;
+  }
+  if (line_read < 0) {
+    pr_append_new_chunk_external (parse_err, "Memory allocation for lists file line failed!");
+    goto error;
   }
   free(line);
   fclose(lists);
@@ -1026,6 +1092,43 @@ read_and_mask_sequence (input_sequence *input_seq, output_sequence *output_seq, 
  * 
  *==================================================================================*/
 
+#ifdef _WIN32
+/* Maps the whole file read-only, like the mmap() version below. The
+   size comes from GetFileSizeEx(): on Windows, stat() has only a 32-bit
+   st_size, too small for the 16-mer lists of several GB. */
+const char *
+mmap_by_filename (const char *filename, size_t *size)
+{
+  HANDLE file, mapping;
+  LARGE_INTEGER file_size;
+  const char *data;
+
+  /* Other programs may read and write the file meanwhile, as with open() */
+  file = CreateFileA (filename, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE,
+                      NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+  if (file == INVALID_HANDLE_VALUE) {
+    return NULL;
+  }
+  if (!GetFileSizeEx (file, &file_size)
+      || (unsigned long long) file_size.QuadPart > (size_t) -1) {
+    CloseHandle (file);
+    return NULL;
+  }
+  /* The view keeps the file and the mapping open until it is unmapped */
+  mapping = CreateFileMappingA (file, NULL, PAGE_READONLY, 0, 0, NULL);
+  CloseHandle (file);
+  if (mapping == NULL) {
+    return NULL;
+  }
+  data = (const char *) MapViewOfFile (mapping, FILE_MAP_READ, 0, 0, 0);
+  CloseHandle (mapping);
+  if (data == NULL) {
+    return NULL;
+  }
+  *size = (size_t) file_size.QuadPart;
+  return data;
+}
+#else
 const char *
 mmap_by_filename (const char *filename, size_t *size)
 {
@@ -1054,6 +1157,7 @@ mmap_by_filename (const char *filename, size_t *size)
   close (handle);
   return data;
 }
+#endif
 
 unsigned long long 
 create_binary_mask (unsigned int word_length)

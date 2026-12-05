@@ -243,6 +243,14 @@ error that was in all releases since 2.2.0:
 3. The end term is chosen by its dG at 37 C and no longer by dH / dS.
 Dimer values change and different primers and pairs can be picked.
 
+The masker now also works on Windows. primer3_masker is built there,
+and PRIMER_MASK_TEMPLATE=1 no longer stops primer3_core with the error
+"PRIMER_MASK_TEMPLATE not supported on Windows". The k-mer lists are
+mapped with CreateFileMapping() instead of mmap(), which Windows lacks;
+the masked sequences and failure rates are the same as on Linux and
+macOS. primer3_masker writes the sequence with the line ends of its
+input on all platforms.
+
 Minor fixes:
 1. Compiler complains were fixed.
 
@@ -539,6 +547,11 @@ Minor fixes:
     the environment or the command line and adds them after its own
     options. Before, values from the environment were ignored and CFLAGS
     on the command line replaced all options.
+
+48. On Windows, a native make such as mingw32-make selects
+    TESTOPTS=--windows by itself, so "mingw32-make", "mingw32-make test"
+    and "mingw32-make clean" work without it. TESTOPTS on the command
+    line still overrides it.
 
 
 release 2.6.1 2022-01-26  ===============================================
