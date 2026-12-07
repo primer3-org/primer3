@@ -46,16 +46,16 @@ The main program is `primer3_core`. It has no user interface: it reads text line
 The figure shows the template from the file `example` with the primer pair that Primer3 reports as the best one for it:
 
 ```
-                 0    5                  24               89                 108
-                 |    |                  |                |                  |
+                 0  3                  22                 89                 108
+                 |  |                  |                  |                  |
 Template      5'-TATTGGTGAAGCCTCAGGTAGTGCAGAATA ... GCATTATGGTGGCAAAGTCGACAGAGTTTA-3'
 Other strand  3'-ATAACCACTTCGGAGTCCATCACGTCTTAT ... CGTAATACCACCGTTTCAGCTGTCTCAAAT-5'
 
-                      GTGAAGCCTCAGGTAGTGCA-->   left primer
+                    TGGTGAAGCCTCAGGTAGTG-->   left primer
                                                        <--ACCACCGTTTCAGCTGTCTC   right primer
 ```
 
-The right primer is to be read from right to left here. Written in the usual way from 5' to 3', it is `CTCTGTCGACTTTGCCACCA`. The arrows show the direction in which the polymerase extends. The product runs from position 5 to 108 and is 104 bases long.
+The right primer is to be read from right to left here. Written in the usual way from 5' to 3', it is `CTCTGTCGACTTTGCCACCA`. The arrows show the direction in which the polymerase extends. The product runs from position 3 to 108 and is 106 bases long.
 
 In each cycle of the PCR the sample is heated until the strands separate. Then it is cooled to the *annealing temperature*, at which the primers bind, and the polymerase extends them.
 
@@ -113,35 +113,35 @@ PRIMER_EXPLAIN_FLAG=1
 Tags starting with `SEQUENCE_` describe this one record; tags starting with `PRIMER_` are settings. The line with the single `=` ends the record. The call `src/primer3_core < example` first repeats the input and then writes the result. For the best pair (number 0) it looks like this, shortened:
 
 ```
-PRIMER_LEFT_EXPLAIN=considered 195, low tm 122, high tm 6, ok 67
-PRIMER_RIGHT_EXPLAIN=considered 195, low tm 47, high tm 51, ok 97
-PRIMER_PAIR_EXPLAIN=considered 7, unacceptable product size 2, ok 5
-PRIMER_PAIR_NUM_RETURNED=5
-PRIMER_PAIR_0_PENALTY=0.571539
-PRIMER_LEFT_0_PENALTY=0.321671
+PRIMER_LEFT_EXPLAIN=considered 168, low tm 122, high tm 5, high 3' stability 8, ok 33
+PRIMER_RIGHT_EXPLAIN=considered 149, low tm 47, high tm 36, high 3' stability 16, ok 50
+PRIMER_PAIR_EXPLAIN=considered 279, unacceptable product size 275, primer in pair overlaps a primer in a better pair 589, ok 4
+PRIMER_PAIR_NUM_RETURNED=4
+PRIMER_PAIR_0_PENALTY=1.226509
+PRIMER_LEFT_0_PENALTY=0.976641
 PRIMER_RIGHT_0_PENALTY=0.249868
-PRIMER_LEFT_0_SEQUENCE=gtgaagcctcaggtagtgca
+PRIMER_LEFT_0_SEQUENCE=tggtgaagcctcaggtagtg
 PRIMER_RIGHT_0_SEQUENCE=ctctgtcgactttgccacca
-PRIMER_LEFT_0=5,20
+PRIMER_LEFT_0=3,20
 PRIMER_RIGHT_0=108,20
-PRIMER_LEFT_0_TM=59.678
+PRIMER_LEFT_0_TM=59.023
 PRIMER_RIGHT_0_TM=60.250
 PRIMER_LEFT_0_SELF_ANY_TH=0.00
 PRIMER_RIGHT_0_SELF_ANY_TH=12.58
-PRIMER_LEFT_0_HAIRPIN_TH=30.14
+PRIMER_LEFT_0_HAIRPIN_TH=38.35
 PRIMER_RIGHT_0_HAIRPIN_TH=2.19
 PRIMER_PAIR_0_COMPL_ANY_TH=0.00
-PRIMER_PAIR_0_PRODUCT_SIZE=104
-PRIMER_PAIR_0_PRODUCT_TM=84.0
+PRIMER_PAIR_0_PRODUCT_SIZE=106
+PRIMER_PAIR_0_PRODUCT_TM=84.1
 ```
 
 The basic idea can be read from these lines:
 
-- **Candidates and rejection.** 195 candidates were generated for the left primer. 122 had a Tm that was too low, 6 one that was too high, and 67 remained.
-- **Scoring.** The penalty of the left primer is `0.321671`. That is the deviation of its Tm (`59.678`) from the optimum of 60 °C. Its length of 20 is the optimum and costs nothing.
-- **Forming pairs.** The penalty of the pair is the sum of the two primers. 67 left and 97 right candidates could form 6,499 pairs. The program had to look closely at only 7 to find the 5 best.
-- **Positions.** `PRIMER_LEFT_0=5,20` means: start at position 5, length 20. Positions count from 0. For the right primer the position is its 5' end, that is, its *rightmost* base in the template (`108,20`).
-- **Structures.** The values with `_TH` are melting temperatures of the most stable unwanted structure. The left primer can form a hairpin that melts at 30.14 °C. That is far below the limit of 47 °C and below the annealing temperature, so it does no harm.
+- **Candidates and rejection.** 168 candidates were generated for the left primer. 122 had a Tm that was too low, 5 one that was too high, 8 a 3' end that binds too stably (`PRIMER_MAX_END_STABILITY`), and 33 remained.
+- **Scoring.** The penalty of the left primer is `0.976641`. That is the deviation of its Tm (`59.023`) from the optimum of 60 °C. Its length of 20 is the optimum and costs nothing.
+- **Forming pairs.** The penalty of the pair is the sum of the two primers. 33 left and 50 right candidates could form 1,650 pairs. The program looked at 279 of them; for 275 the product was outside the range of 75 to 150 bases. After each chosen pair, primers whose 3' end lies less than 3 bases from that of a chosen primer are blocked (Section 3.9). The counter "primer in pair overlaps a primer in a better pair" counts how often the search ran into such a primer (589 times); it does not count distinct pairs. No fifth pair was left, so 4 pairs were returned instead of 5.
+- **Positions.** `PRIMER_LEFT_0=3,20` means: start at position 3, length 20. Positions count from 0. For the right primer the position is its 5' end, that is, its *rightmost* base in the template (`108,20`).
+- **Structures.** The values with `_TH` are melting temperatures of the most stable unwanted structure. The left primer can form a hairpin that melts at 38.35 °C. That is below the limit of 47 °C and well below the annealing temperature, so it does no harm.
 
 With `--format_output` the program writes a readable report instead of the tag lines, in which the primers are marked under the template.
 
@@ -374,11 +374,11 @@ repeat until enough pairs have been found:
 
 Three things characterize the method:
 
-- **Stopping at a bound.** The penalty of a pair is never smaller than the sum of the penalties of its primers. Because the lists are sorted, the search can stop as soon as that sum alone is worse than the best pair found so far. In the example from Section 1.5 this left 7 of 6,499 possible pairs.
+- **Stopping at a bound.** The penalty of a pair is never smaller than the sum of the penalties of its primers. Because the lists are sorted, the search can stop as soon as that sum alone is worse than the best pair found so far. In the example from Section 1.5 the program looked at 279 of the 1,650 possible pairs, and 275 of them failed already at the cheap check of the product size.
 - **Cache.** Checking a pair is expensive, and every pass of the outer loop would check the same pairs again. So for each right primer there is a hash table (`std::unordered_map`) that holds the result for every left primer already checked: the scored pair, or the mark "not allowed or already taken".
 - **Size ranges.** `PRIMER_PRODUCT_SIZE_RANGE` may name several ranges. The search takes the first one and moves on to the next only when no more pairs can be found in the current one.
 
-If the output should contain clearly different pairs, the function blocks, after each choice, all primers whose 3' end is too close to that of a chosen one (`PRIMER_MIN_LEFT_THREE_PRIME_DISTANCE` and its counterpart for the right side). Without this setting several pairs may contain the same primer, as in the example.
+So that the output contains clearly different pairs, the function blocks, after each choice, all primers whose 3' end is too close to that of a chosen one (`PRIMER_MIN_LEFT_THREE_PRIME_DISTANCE` and its counterpart for the right side; since release 3.0.0 the default is 3 bases). With -1 several pairs may contain the same primer.
 
 **`characterize_pair()`** checks a pair, again from cheap to expensive:
 
@@ -469,22 +469,22 @@ The salt in the solution shields the charges of the DNA and stabilizes the doubl
 
 Divalent ions such as magnesium are first converted by `divalent_to_monovalent()` into an equally effective amount of monovalent ions: `120 · √([Mg²⁺] − [dNTP])`, all in mM. The dNTPs, the building blocks for the new strands, bind magnesium and are therefore subtracted.
 
-**The example worked through.** For the left primer `GTGAAGCCTCAGGTAGTGCA` with the default values (50 mM monovalent ions, 1.5 mM magnesium, 0.6 mM dNTPs, 50 nM primers):
+**The example worked through.** For the left primer `TGGTGAAGCCTCAGGTAGTG` with the default values (50 mM monovalent ions, 1.5 mM magnesium, 0.6 mM dNTPs, 50 nM primers):
 
 ```
 Sum over 19 two-base groups and both ends:
-    ΔH = −155,100 cal/mol
-    ΔS = −417.2 cal/(mol·K)
+    ΔH = −153,300 cal/mol
+    ΔS = −412.7 cal/(mol·K)
 
 Salt: 50 + 120 · √(1.5 − 0.6) = 163.8 mM
-    ΔS = −417.2 + 0.368 · 19 · ln(0.1638) = −429.8
+    ΔS = −412.7 + 0.368 · 19 · ln(0.1638) = −425.35
 
-Concentration: 1.987 · ln(50 · 10⁻⁹ / 4) = −36.2
+Concentration: 1.987 · ln(50 · 10⁻⁹ / 4) = −36.16
 
-Tm = −155,100 / (−429.8 − 36.2) − 273.15 = 59.68 °C
+Tm = −153,300 / (−425.35 − 36.16) − 273.15 = 59.02 °C
 ```
 
-`src/oligotm GTGAAGCCTCAGGTAGTGCA` prints `59.678329`, and the same number appears as `PRIMER_LEFT_0_TM=59.678` in the output of Section 1.5.
+`src/oligotm TGGTGAAGCCTCAGGTAGTG` prints `59.023359`, and the same number appears as `PRIMER_LEFT_0_TM=59.023` in the output of Section 1.5.
 
 ### 4.3 The functions
 
@@ -504,7 +504,7 @@ The nearest-neighbor model holds only for short pieces. For long sequences such 
 Tm = 81.5 + 16.6 · log10([Na⁺]) + 41 · (fraction of G and C) − 600 / length
 ```
 
-For the product of the example (104 bases, 54 of them G or C) this gives 84.0 °C, as in `PRIMER_PAIR_0_PRODUCT_TM`.
+For the product of the example (106 bases, 55 of them G or C) this gives 84.1 °C, as in `PRIMER_PAIR_0_PRODUCT_TM`.
 
 Three additions:
 
@@ -640,8 +640,8 @@ The hairpin has no concentration term: one molecule folds on its own and does no
 That both modules use the same model can be checked. If `thal` is given a primer and its perfect opposite strand, the Tm from Chapter 4 must come out. Here is the first line of the output:
 
 ```
-$ ./ntthal -a ANY -dv 1.5 -n 0.6 -s1 GTGAAGCCTCAGGTAGTGCA -s2 TGCACTACCTGAGGCTTCAC
-Calculated thermodynamical parameters for dimer:  dS = -429.847  dH = -155100  dG = -21782.8  t = 59.6783
+$ ./ntthal -a ANY -dv 1.5 -n 0.6 -s1 TGGTGAAGCCTCAGGTAGTG -s2 CACTACCTGAGGCTTCACCA
+Calculated thermodynamical parameters for dimer:  dS = -425.347  dH = -153300  dG = -21378.5  t = 59.0234
 ```
 
 ΔH, ΔS and Tm agree with the hand calculation in Section 4.2. So `thal` is the generalization of `oligotm` to structures with gaps.
@@ -669,13 +669,13 @@ During the search Primer3 calls `thal()` only with `THL_FAST`. Only for the few 
 The hairpin of the left primer from the example:
 
 ```
-$ ./ntthal -a HAIRPIN -dv 1.5 -n 0.6 -s1 GTGAAGCCTCAGGTAGTGCA
-Calculated thermodynamical parameters for hairpin:  dS = -56.7113  dH = -17200  dG = 389.015  t = 30.1404
-SEQ	-///----\\\---------
-STR	GTGAAGCCTCAGGTAGTGCA
+$ ./ntthal -a HAIRPIN -dv 1.5 -n 0.6 -s1 TGGTGAAGCCTCAGGTAGTG
+Calculated thermodynamical parameters for hairpin:  dS = -64.2057  dH = -20000  dG = -86.6152  t = 38.349
+SEQ	-//-----\\----------
+STR	TGGTGAAGCCTCAGGTAGTG
 ```
 
-The line above the sequence shows the pairing: `/` and `\` are paired bases, `-` are free ones. Bases 2 to 4 pair with bases 9 to 11, and the loop lies in between. The Tm of 30.14 °C appears as `PRIMER_LEFT_0_HAIRPIN_TH` in Section 1.5.
+The line above the sequence shows the pairing: `/` and `\` are paired bases, `-` are free ones. Bases 2 and 3 pair with bases 9 and 10, and the loop lies in between. The Tm of 38.35 °C appears as `PRIMER_LEFT_0_HAIRPIN_TH` in Section 1.5.
 
 The dimer of the right primer with itself:
 
@@ -869,11 +869,11 @@ PRIMER_PRODUCT_SIZE_RANGE=75-200
 The output line for the left primer, wrapped here:
 
 ```
-PRIMER_LEFT_EXPLAIN=considered 1340, GC content failed 91, low tm 166, high tm 530,
-    high hairpin stability 1, lowercase masking of 3' end 300, ok 252
+PRIMER_LEFT_EXPLAIN=considered 1228, GC content failed 91, low tm 166, high tm 464,
+    high hairpin stability 1, high 3' stability 14, lowercase masking of 3' end 300, ok 192
 ```
 
-300 of the 1,340 candidates for the left primer are dropped because their 3' end is masked.
+300 of the 1,228 candidates for the left primer are dropped because their 3' end is masked.
 
 ---
 

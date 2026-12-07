@@ -77,7 +77,10 @@ th_read_str_line(char **str, jmp_buf _jmp_buf, thal_results *o)
    }
 }
 
-/* Read the whole token as a finite number. Returns 0 if it is not one. */
+/* Read the whole token as a finite number. Returns 0 if it is not one.
+   A magnitude above 1e7 is no sensible parameter (enthalpies are below
+   1e5 cal/mol, entropies below 1e4 cal/(mol K)), and the sums of such
+   values in thal() could overflow to an infinite or NaN Tm. */
 static int
 read_number(const char *p, double *v)
 {
@@ -86,7 +89,7 @@ read_number(const char *p, double *v)
    while (isspace((unsigned char) *end)) {
       end++;
    }
-   if (end == p || *end != '\0' || !isfinite(*v)) {
+   if (end == p || *end != '\0' || !isfinite(*v) || fabs(*v) > 1e7) {
       return 0;
    }
    return 1;
@@ -364,6 +367,12 @@ readParamFile(const char *dirname, const char *fname, jmp_buf _jmp_buf, thal_res
    size_t ssz = INIT_BUF_SIZE;
    ret = (char *) safe_malloc(ssz, _jmp_buf, o);
    while ((c = fgetc(file)) != EOF) {
+      /* CRLF line ends, as text mode on Windows reads them; otherwise
+         an empty line "\r\n" would remain as a line with an illegal
+         value */
+      if (c == '\n' && i > 0 && ret[i - 1] == '\r') {
+         i--;
+      }
       /* Keep room for the terminating '\0'. */
       if (i + 1 >= ssz) {
          if (ssz >= INT_MAX / 2) {

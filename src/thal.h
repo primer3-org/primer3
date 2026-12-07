@@ -102,6 +102,14 @@ typedef struct {
    double dna_conc; /* concentration of oligonucleotides */
    double temp; /* temperature (Kelvin) of the reported dG; the structure is chosen at 37 C */
    int dimer; /* if non zero, dimer structure is calculated */
+   /* DMSO and formamide correct the reported melting temperature of a
+      structure, also in the drawing, as oligotm() corrects the Tm of an
+      oligo: Tm - dmso_conc * dmso_fact
+         + (0.453 * GC fraction - 2.88) * formamide_conc,
+      with the GC fraction of the paired bases of the structure. */
+   double dmso_conc;      /* DMSO in percent; 0 by default */
+   double dmso_fact;      /* DMSO correction factor; 0.6 by default */
+   double formamide_conc; /* formamide in mol/l; 0 by default */
 } thal_args;
 
 /* Structure for receiving results from the thermodynamic alignment calculation */
@@ -170,7 +178,10 @@ void set_thal_oligo_default_args(thal_args *a);
    tables that thal() uses. Both return 0 on success and -1 on error,
    with the reason in o->msg. After -1 from get_thermodynamic_values()
    the tables are undefined (some may already hold the new values):
-   call thal() only after a successful load. Example (as in
+   call thal() only after a successful load. The numbers in the files
+   have a '.' as decimal point and are read with strtod(), which
+   follows LC_NUMERIC: it must be "C", the start value of every C
+   program (see choose_primers() in libprimer3.h). Example (as in
    thal_main.c): */
 #if 0
   thal_parameters tp;

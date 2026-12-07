@@ -259,6 +259,7 @@ drawDimer(int *ps1, int *ps2, const thal_mode mode, double t37,
 
 char *
 drawHairpin(int *bp, double mh, double ms, const thal_mode mode, double temp,
+            double tm_corr,
             const unsigned char *oligo1, const unsigned char *oligo2,
             int oligo1_len, int oligo2_len,
             jmp_buf _jmp_buf, thal_results *o)
@@ -293,6 +294,9 @@ drawHairpin(int *bp, double mh, double ms, const thal_mode mode, double temp,
    } else {
       /* ms already holds the salt correction, see thal() */
       t = (mh / ms) - ABSOLUTE_ZERO;
+      if (tm_corr != 0.0) {
+         t += tm_corr; /* DMSO and formamide, see tm_correction() in thal.c */
+      }
       mg = mh - (temp * ms);
       o->dg = mg;
       o->ds = ms;

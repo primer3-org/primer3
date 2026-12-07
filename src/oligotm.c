@@ -64,6 +64,13 @@ static const double t_kelvin = 273.15;
  * are symmetric in this way, row X and column comp(X) hold the same
  * values, and the rules above keep the Tm independent of the strand.
  * Keep both the row and the column in step when changing a table.
+ *
+ * An N at the 5' or 3' end gets the end term of a C or G in oligotm()
+ * (SantaLucia 1998: the C/G initiation; SantaLucia 2004: no terminal
+ * AT penalty), which destabilizes more than the A/T term above 46 C.
+ * With the table values for N, an oligo with an N at an end then has
+ * a lower Tm than with any of the four bases there, for every Tm above
+ * -8 C.
  */
 
 /* Table 1 (old parameters):
@@ -259,6 +266,7 @@ oligotm(const  char *s,
         break;
       case 'C':
       case 'G':
+      case 'N':   /* unknown end: as C/G, as in the santalucia_2004 branch */
         ds += 28;
         dh += -1;
         break;
@@ -277,6 +285,7 @@ oligotm(const  char *s,
         break;
       case 'C':
       case 'G':
+      case 'N':   /* unknown end: as C/G, as in the santalucia_2004 branch */
         ds += 28;
         dh += -1;
         break;

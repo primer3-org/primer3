@@ -117,14 +117,17 @@ main (int argc, const char *argv[])
   mp.masking_char = DEFAULT_MASK_CHAR;
   mp.list_prefix = DEFAULT_LIST_FILE_PREFIX;
   kmer_lists_path = "../kmer_lists/";
-  if(argc < 2){
-   print_help(P3_EXIT_OK);
+  /* Without arguments the command line is invalid, as in the other
+     programs: stdin is only read with at least one option */
+  if (argc < 2) {
+    print_help(P3_EXIT_USAGE); /* usage on stderr, exit 1 */
   }
 
   /* parsing and checking the commandline arguments */
   for (idx = 1; (int)idx < argc; idx++) {
 
-      if (!strcmp (argv[idx], "-h") || !strcmp (argv[idx], "--help") || !strcmp (argv[idx], "-?") || (argc < 2)) {
+      if (!strcmp (argv[idx], "-h") || !strcmp (argv[idx], "--help")
+          || !strcmp (argv[idx], "-?")) {
       print_help(P3_EXIT_OK);
 
     } else if (!strcmp (argv[idx], "-v") || !strcmp (argv[idx], "--version")) {

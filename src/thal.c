@@ -155,6 +155,8 @@ static int equal(double a, double b);
 static int symmetry_thermo(const unsigned char* seq);
 static double saltCorrectS(double mv, double dv, double dntp); /* SantaLucia-style salt correction */
 static int thal_check_errors(const unsigned char *oligo_f, const unsigned char *oligo_r, int *len_f, int *len_r, const thal_args *a, thal_results *o);
+static double tm_correction(const thal_args *a, const unsigned char *seq,
+                            const int *pairs, int len); /* DMSO and formamide */
 
 //=====================================================================================
 //Functions for allocating memory
@@ -288,9 +290,17 @@ thal(const unsigned char *oligo_f,
       o->align_end_2 = -1;
       for (int i = 0; i < oligo1_len; ++i) bp[i] = 0;
       if(isFinite(mh)) {
-        traceback_monomer(bp, a->maxLoop, (const struct dpt_entry **) dpt, send5, hend5, RC, salt_S, numSeq1, oligo1_len, _jmp_buf, o);
+        traceback_monomer(bp, a->maxLoop, (const struct dpt_entry **) dpt,
+                          send5, hend5, RC, salt_S, numSeq1, oligo1_len,
+                          _jmp_buf, o);
+        /* bp marks both bases of each pair */
+        double tm_corr = tm_correction(a, oligo1, bp, oligo1_len);
         /* traceback for unimolecular structure */
-        o->sec_struct=drawHairpin(bp, mh, ms, mode,a->temp, oligo1, oligo2, oligo1_len, oligo2_len, _jmp_buf, o); /* if mode=THL_FAST or THL_DEBUG_F then return after printing basic therm data */
+        /* if mode=THL_FAST or THL_DEBUG_F then return after printing basic
+           therm data */
+        o->sec_struct=drawHairpin(bp, mh, ms, mode, a->temp, tm_corr,
+                                  oligo1, oligo2, oligo1_len, oligo2_len,
+                                  _jmp_buf, o);
       } else if((mode != THL_FAST) && (mode != THL_DEBUG_F) && (mode != THL_STRUCT)) {
         fputs("No secondary structure could be calculated\n",stderr);
       }
@@ -353,6 +363,12 @@ thal(const unsigned char *oligo_f,
          o->ds = (dpt[bestI][bestJ].s + SH[0] + dplx_init_S_dimer) + sym_dS;
          o->dg = (o->dh) - (a->temp * o->ds);
          o->temp = ((o->dh) / (o->ds + RC)) - ABSOLUTE_ZERO;
+         /* ps1 marks the bases of oligo1 that pair with oligo2; before
+            drawDimer(), so that the drawing shows the corrected Tm */
+         double tm_corr = tm_correction(a, oligo1, ps1, oligo1_len);
+         if (tm_corr != 0.0) {
+            o->temp += tm_corr;
+         }
          o->align_end_1=bestI;
          o->align_end_2=bestJ;
          if(mode != THL_FAST)
@@ -1274,6 +1290,9 @@ set_thal_default_args(thal_args *a)
    a->dna_conc = 50; /* nM */
    a->temp = TEMP_KELVIN; /* Kelvin */
    a->dimer = 1; /* by default dimer structure is calculated */
+   a->dmso_conc = 0.0; /* percent */
+   a->dmso_fact = 0.6; /* as PRIMER_DMSO_FACTOR in primer3_core */
+   a->formamide_conc = 0.0; /* mol/l */
 }
 
 /* Set default args for oligo */
@@ -1289,6 +1308,43 @@ set_thal_oligo_default_args(thal_args *a)
    a->dna_conc = 50; /* nM */
    a->temp = TEMP_KELVIN; /* Kelvin */
    a->dimer = 1; /* by default dimer structure is calculated */
+   a->dmso_conc = 0.0; /* percent */
+   a->dmso_fact = 0.6; /* as PRIMER_DMSO_FACTOR in primer3_core */
+   a->formamide_conc = 0.0; /* mol/l */
+}
+
+/* Correction of the melting temperature (C) of a structure for DMSO and
+   formamide, as oligotm() corrects the Tm of an oligo. The formamide
+   term needs a GC fraction: here that of the paired bases, the bases
+   seq[k] with pairs[k] != 0. Only complementary bases pair, so a pair
+   is a GC pair if its base is G or C. */
+static double
+tm_correction(const thal_args *a, const unsigned char *seq,
+              const int *pairs, int len)
+{
+   double corr = 0.0;
+
+   if (a->dmso_conc != 0.0) {
+      corr -= a->dmso_conc * a->dmso_fact;
+   }
+   if (a->formamide_conc != 0.0) {
+      int paired = 0;
+      int gc = 0;
+      double gc_fraction = 0.0;
+      for (int k = 0; k < len; k++) {
+         if (pairs[k] != 0) {
+            paired++;
+            if (seq[k] == 'G' || seq[k] == 'C') {
+               gc++;
+            }
+         }
+      }
+      if (paired > 0) {
+         gc_fraction = (double) gc / paired;
+      }
+      corr += (0.453 * gc_fraction - 2.88) * a->formamide_conc;
+   }
+   return corr;
 }
 
 /* Return 1 if string is symmetrical, 0 otherwise. */

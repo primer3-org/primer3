@@ -202,8 +202,18 @@ dpal.o: dpal.c
 
 # We use '-ffloat-store' on windows to prevent undesirable
 # precision which may lead to differences in floating point results.
+# Clang does not know the option and warns about it, so it is only
+# passed if the compiler accepts it. A native Windows make may have no
+# Unix shell for this check, and its MinGW gcc knows the option.
+# FLOAT_STORE=... on the command line overrides this.
+ifeq ($(TESTOPTS),--windows)
+FLOAT_STORE = -ffloat-store
+else
+FLOAT_STORE := $(shell $(CC) -ffloat-store -Werror -x c -c /dev/null \
+                 -o /dev/null 2>/dev/null && echo -ffloat-store)
+endif
 thal.o: thal.c
-	$(CC) -c $(ALL_CFLAGS) -ffloat-store -o $@ thal.c
+	$(CC) -c $(ALL_CFLAGS) $(FLOAT_STORE) -o $@ thal.c
 
 thal_trace.o: thal_trace.c
 	$(CC) -c $(ALL_CFLAGS) -o $@ thal_trace.c
@@ -247,9 +257,10 @@ oligotm_main.o: oligotm_main.c
 amplicontm_main.o: amplicontm_main.c
 	$(CC) -c $(ALL_CFLAGS) -o $@ amplicontm_main.c
 
-# masker_main.c is compiled as C++
+# masker_main.c is compiled as C++; -x c++ says so, otherwise clang++
+# warns that treating a .c file as C++ is deprecated
 masker_main.o: masker_main.c
-	$(CXX) -c $(ALL_CXXFLAGS) -o $@ masker_main.c
+	$(CXX) -c $(ALL_CXXFLAGS) -x c++ -o $@ masker_main.c
 
 # Header dependencies written by the compiler (see DEPFLAGS)
 -include $(wildcard *.d)

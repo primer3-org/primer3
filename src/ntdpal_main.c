@@ -139,7 +139,9 @@ main(int argc, const char**argv)
             exit(P3_EXIT_USAGE);
           }
           gap_value = strtod(argv[i+1], &endptr);
-          if ('\0' != *endptr || !(gap_value >= 0 && gap_value <= MAX_GAP_PENALTY)) {
+          /* endptr == argv[i+1]: empty value, no number read */
+          if (endptr == argv[i+1] || '\0' != *endptr
+              || !(gap_value >= 0 && gap_value <= MAX_GAP_PENALTY)) {
             fprintf(stderr, msg, argv[0]);
             exit(P3_EXIT_USAGE);
           }
@@ -159,7 +161,9 @@ main(int argc, const char**argv)
             exit(P3_EXIT_USAGE);
           }
           gap_value = strtod(argv[i+1], &endptr);
-          if ('\0' != *endptr || !(gap_value >= 0 && gap_value <= MAX_GAP_PENALTY)) {
+          /* endptr == argv[i+1]: empty value, no number read */
+          if (endptr == argv[i+1] || '\0' != *endptr
+              || !(gap_value >= 0 && gap_value <= MAX_GAP_PENALTY)) {
             fprintf(stderr, msg, argv[0]);
             exit(P3_EXIT_USAGE);
           }
@@ -173,7 +177,9 @@ main(int argc, const char**argv)
             exit(P3_EXIT_USAGE);
           }
           max_gap = strtol(argv[i+1], &endptr, 10);
-          if ('\0' != *endptr || max_gap < 0 || max_gap > DPAL_MAX_ALIGN) {
+          /* endptr == argv[i+1]: empty value, no number read */
+          if (endptr == argv[i+1] || '\0' != *endptr
+              || max_gap < 0 || max_gap > DPAL_MAX_ALIGN) {
             fprintf(stderr, msg, argv[0]);
             exit(P3_EXIT_USAGE);
           }

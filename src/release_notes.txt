@@ -572,6 +572,50 @@ Minor fixes:
     four decimals, PRIMER_PAIR_4_PRODUCT_TM_OLIGO_TM_DIFF and
     PRIMER_PAIR_4_T_OPT_A.
 
+50. A value below -1 for PRIMER_MIN_THREE_PRIME_DISTANCE,
+    PRIMER_MIN_LEFT_THREE_PRIME_DISTANCE,
+    PRIMER_INTERNAL_MIN_THREE_PRIME_DISTANCE or
+    PRIMER_MIN_RIGHT_THREE_PRIME_DISTANCE and a negative
+    PRIMER_MAX_END_STABILITY are now fatal errors, like other invalid
+    values of global tags: primer3_core prints PRIMER_ERROR and ends
+    with exit status 4. Before, it went on, every following record
+    ended with the same PRIMER_ERROR, and the exit status was 0. The
+    message for the 3' distance now names the tags.
+
+51. Oligos with an N at the 5' or 3' end (PRIMER_TM_FORMULA=1, the
+    SantaLucia 1998 Tm, and oligotm -tp 1): the N got no initiation
+    term, so the Tm was up to about 1.3 C higher than with the lowest
+    of the four bases at that end, contrary to the rule for N (see 28).
+    An N at an end now gets the initiation term of C and G, as with
+    PRIMER_TM_FORMULA=2. The Tm of these oligos is lower, by about 2 C
+    for a 20-mer, and different oligos can be picked. Oligos without
+    an N at an end are not affected.
+
+52. Library: choose_primers() changes its seq_args, the positions
+    become 0-based and relative to the included region. A second call
+    with the same seq_args converted them again, so targets, excluded
+    regions and forced positions were shifted without an error, and
+    memory was lost. A second call now returns the error "seq_args was
+    already used by choose_primers(); create a new seq_args for each
+    call". primer3_core is not affected, because it uses a new seq_args
+    for each record.
+
+53. PRIMER_DMSO_CONC, PRIMER_DMSO_FACTOR and PRIMER_FORMAMIDE_CONC (and
+    the INTERNAL tags for internal oligos) now also correct the melting
+    temperatures of the thermodynamic structures, as they correct the
+    Tm of the oligos: PRIMER_*_SELF_ANY_TH, PRIMER_*_SELF_END_TH,
+    PRIMER_*_HAIRPIN_TH, PRIMER_PAIR_*_COMPL_ANY_TH,
+    PRIMER_PAIR_*_COMPL_END_TH, the thermodynamic template mispriming and
+    the Tm in the *_STRUCT drawings. For formamide the GC fraction of the
+    paired bases of the structure is used. Before, these values were
+    calculated without DMSO and formamide but compared with the
+    corrected Tm, so with DMSO or formamide oligos were rejected or
+    penalized for structures too often. thal_args (thal.h) has the new
+    fields dmso_conc, dmso_fact and formamide_conc (defaults 0, 0.6 and
+    0), and ntthal has the new options -dm, -df and -fo, named and
+    limited as in oligotm. Without them ntthal gives the same results
+    as before.
+
 
 release 2.6.1 2022-01-26  ===============================================
 This release fixes a small memory bug.

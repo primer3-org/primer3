@@ -51,7 +51,8 @@ char *drawDimer(int *ps1, int *ps2, const thal_mode mode, double t37,
                 int oligo1_len, int oligo2_len,
                 jmp_buf _jmp_buf, thal_results *o);
 char *drawHairpin(int *bp, double mh, double ms, const thal_mode mode,
-                  double temp, const unsigned char *oligo1,
+                  double temp, double tm_corr,
+                  const unsigned char *oligo1,
                   const unsigned char *oligo2,
                   int oligo1_len, int oligo2_len,
                   jmp_buf _jmp_buf, thal_results *o);

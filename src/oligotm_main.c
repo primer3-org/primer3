@@ -35,6 +35,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 */
 
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -54,6 +55,24 @@ parse_finite(const char *s, double *out)
   if (end == s || *end != '\0' || !isfinite(*out)) {
     return 0;
   }
+  return 1;
+}
+
+/* Reads the whole string s as an integer in [min, max] into *out.
+   Returns 1 on success, 0 for an empty string, trailing characters or
+   a value out of range. The range is checked on the long, so that a
+   large value is not cut off by the conversion to int. */
+static int
+parse_int_range(const char *s, long min, long max, int *out)
+{
+  char *end;
+  long v;
+  errno = 0;
+  v = strtol(s, &end, 10);
+  if (end == s || *end != '\0' || errno == ERANGE || v < min || v > max) {
+    return 0;
+  }
+  *out = (int) v;
   return 1;
 }
 
@@ -114,7 +133,8 @@ main(int argc, char **argv)
     "                     and including release 1.1.0.\n"
     "                  1  SantaLucia 1998\n"
     "                     *This is the default and recommended value*\n"
-    "                  2  Owczarzy et al., 2004\n\n"
+    "                  2  Owczarzy et al., 2008 (Owczarzy et al., 2004 without\n"
+    "                     relevant magnesium)\n\n"
     "-h, --help     - print this help and exit\n"
     "\n"
     "-v, --version  - print the version and exit\n"
@@ -145,7 +165,7 @@ main(int argc, char **argv)
 "    or write to the Free Software Foundation, Inc.,\n"
 "    51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA\n";
 
-   char *endptr, *seq;
+   char *seq;
    tm_ret tm_calc;  /* structure with Tm and bound (primer fraction) */
    double mv = 50, d = 50;
    double dv = 1.5, n = 0.6;
@@ -250,8 +270,7 @@ main(int argc, char **argv)
          fprintf(stderr, msg, argv[0]);
          exit(P3_EXIT_USAGE);
        }
-       tm_santalucia = (int)strtol(argv[i+1], &endptr, 10);
-       if ('\0' != *endptr || tm_santalucia<0 || tm_santalucia>2) {
+       if (!parse_int_range(argv[i+1], 0, 2, &tm_santalucia)) {
          fprintf(stderr, msg, argv[0]);
          exit(P3_EXIT_USAGE);
        }
@@ -262,8 +281,7 @@ main(int argc, char **argv)
          fprintf(stderr, msg, argv[0]);
          exit(P3_EXIT_USAGE);
        }
-       salt_corrections = (int)strtol(argv[i+1], &endptr, 10);
-       if ('\0' != *endptr || salt_corrections<0 || salt_corrections>2) {
+       if (!parse_int_range(argv[i+1], 0, 2, &salt_corrections)) {
          fprintf(stderr, msg, argv[0]);
          exit(P3_EXIT_USAGE);
        }

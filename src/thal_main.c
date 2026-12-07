@@ -136,6 +136,14 @@ int main(int argc, char** argv)
      "\n"
      "-d  dna_conc         - concentration of DNA strands in nM, by default 50 nM\n"
      "\n"
+     "-dm dmso_conc        - concentration of DMSO in %%, by default 0\n"
+     "\n"
+     "-df dmso_factor      - correction factor for DMSO, by default 0.6\n"
+     "\n"
+     "-fo formamide_conc   - concentration of formamide in mol/l, by default 0 mol/l\n"
+     "                       DMSO and formamide correct the Tm as in oligotm; for\n"
+     "                       formamide with the GC fraction of the paired bases.\n"
+     "\n"
      "-a  mode             - alignment type, END1, END2, ANY and HAIRPIN, by default ANY (when duplex)\n"
      "\n"
      "-t  temp             - temperature for the reported dG, by default 37C.\n"
@@ -241,6 +249,40 @@ int main(int argc, char** argv)
             exit(P3_EXIT_USAGE);
          }
          if (!parse_finite(argv[i+1], &a.dna_conc) || a.dna_conc <= 0.0) {
+            fprintf(stderr, usage, argv[0]);
+            exit(P3_EXIT_USAGE);
+         }
+         i++;
+      } else if (!strcmp("-dm", argv[i])) { /* DMSO in percent */
+         if(argv[i+1]==NULL) {
+            fprintf(stderr, usage, argv[0]);
+            exit(P3_EXIT_USAGE);
+         }
+         /* Limits as in oligotm */
+         if (!parse_finite(argv[i+1], &a.dmso_conc)
+             || a.dmso_conc < 0.0 || a.dmso_conc > 100.0) {
+            fprintf(stderr, usage, argv[0]);
+            exit(P3_EXIT_USAGE);
+         }
+         i++;
+      } else if (!strcmp("-df", argv[i])) { /* DMSO correction factor */
+         if(argv[i+1]==NULL) {
+            fprintf(stderr, usage, argv[0]);
+            exit(P3_EXIT_USAGE);
+         }
+         if (!parse_finite(argv[i+1], &a.dmso_fact) || a.dmso_fact < 0.0) {
+            fprintf(stderr, usage, argv[0]);
+            exit(P3_EXIT_USAGE);
+         }
+         i++;
+      } else if (!strcmp("-fo", argv[i])) { /* formamide in mol/l */
+         if(argv[i+1]==NULL) {
+            fprintf(stderr, usage, argv[0]);
+            exit(P3_EXIT_USAGE);
+         }
+         /* Pure formamide is about 25.1 mol/l, as in oligotm */
+         if (!parse_finite(argv[i+1], &a.formamide_conc)
+             || a.formamide_conc < 0.0 || a.formamide_conc > 25.1) {
             fprintf(stderr, usage, argv[0]);
             exit(P3_EXIT_USAGE);
          }

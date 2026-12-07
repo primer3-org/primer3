@@ -1038,6 +1038,9 @@ create_thal_arg_holder (const args_for_one_oligo_or_primer *po_args)
    
    thal_arg_holder *h
      = (thal_arg_holder *) pr_safe_malloc(sizeof(thal_arg_holder));
+   /* thal() corrects the Tm of the structures for DMSO and formamide
+      as oligotm() corrects the Tm of the oligos, which the structure
+      values are compared with. */
    
    h->any = (thal_args *) pr_safe_malloc(sizeof(*h->any));
    set_thal_default_args(h->any);
@@ -1046,6 +1049,9 @@ create_thal_arg_holder (const args_for_one_oligo_or_primer *po_args)
    h->any->dv = po_args->divalent_conc;
    h->any->dntp = po_args->dntp_conc;
    h->any->dna_conc = po_args->dna_conc;
+   h->any->dmso_conc = po_args->dmso_conc;
+   h->any->dmso_fact = po_args->dmso_fact;
+   h->any->formamide_conc = po_args->formamide_conc;
    
    h->end1 = (thal_args *) pr_safe_malloc(sizeof(*h->end1));
    set_thal_default_args(h->end1);
@@ -1054,6 +1060,9 @@ create_thal_arg_holder (const args_for_one_oligo_or_primer *po_args)
    h->end1->dv = po_args->divalent_conc;
    h->end1->dntp = po_args->dntp_conc;
    h->end1->dna_conc = po_args->dna_conc;
+   h->end1->dmso_conc = po_args->dmso_conc;
+   h->end1->dmso_fact = po_args->dmso_fact;
+   h->end1->formamide_conc = po_args->formamide_conc;
    
    h->end2 = (thal_args *) pr_safe_malloc(sizeof(*h->end2));
    set_thal_default_args(h->end2);
@@ -1062,6 +1071,9 @@ create_thal_arg_holder (const args_for_one_oligo_or_primer *po_args)
    h->end2->dv = po_args->divalent_conc;
    h->end2->dntp = po_args->dntp_conc;
    h->end2->dna_conc = po_args->dna_conc;
+   h->end2->dmso_conc = po_args->dmso_conc;
+   h->end2->dmso_fact = po_args->dmso_fact;
+   h->end2->formamide_conc = po_args->formamide_conc;
    
    h->hairpin_th  = (thal_args *) pr_safe_malloc(sizeof(*h->hairpin_th));
    set_thal_default_args(h->hairpin_th); 
@@ -1071,6 +1083,9 @@ create_thal_arg_holder (const args_for_one_oligo_or_primer *po_args)
    h->hairpin_th->dntp = po_args->dntp_conc;
    h->hairpin_th->dna_conc = po_args->dna_conc;
    h->hairpin_th->dimer = 0;
+   h->hairpin_th->dmso_conc = po_args->dmso_conc;
+   h->hairpin_th->dmso_fact = po_args->dmso_fact;
+   h->hairpin_th->formamide_conc = po_args->formamide_conc;
    
    return h;
 }
@@ -1320,6 +1335,16 @@ choose_primers(const p3_global_settings *pa,
     return NULL;  /* If we get here, that means errno should be ENOMEM. */
   }
 
+  /* _adjust_seq_args() changes the positions in sa, so a second call
+     with the same sa would convert them again */
+  if (sa->used_by_choose_primers) {
+    pr_append_new_chunk(&retval->per_sequence_err,
+                        "seq_args was already used by choose_primers(); "
+                        "create a new seq_args for each call");
+    return retval;
+  }
+  sa->used_by_choose_primers = 1;
+
   /* Change some parameters to fit the task */
   _adjust_seq_args(pa, sa, &retval->per_sequence_err,&retval->warnings);
 
@@ -1347,7 +1372,13 @@ choose_primers(const p3_global_settings *pa,
   }
 
 
-  set_retval_both_stop_codons(sa, retval);
+  /* The stop codons are only used with a start codon */
+  if (!PR_START_CODON_POS_IS_NULL(sa)) {
+    set_retval_both_stop_codons(sa, retval);
+  } else {
+    retval->upstream_stop_codon = -1;
+    retval->stop_codon_pos = -1;
+  }
 
   /* Set the parameters for alignment functions
      if dpal_arg_to_use, a static variable that has 'file'
@@ -1606,6 +1637,14 @@ choose_pair_or_triple(p3retval *retval,
   max_j_seen = (int *) malloc(sizeof(int) * (retval->rev.num_elem + 1));
   if (!max_j_seen) longjmp(_jmp_buf, 1);
   for (i = 0; i < retval->rev.num_elem; i++) max_j_seen[i] = -1;
+
+  /* Without left or right primers there is no pair. The loop below
+     reads fwd.oligo[0], which is not initialized if the list of left
+     primers is empty (check_primers with a rejected left primer). */
+  if (retval->fwd.num_elem == 0 || retval->rev.num_elem == 0) {
+    free_pair_memory(retval->rev.num_elem);
+    return;
+  }
 
   /* A failed new, or a failed insertion into a hash map, throws
      std::bad_alloc. Leave the try block first and only then jump to the
@@ -5153,8 +5192,16 @@ align_thermod(const char *s1,
              "thal: s1=%s s2=%s temp=%f msg=%s end1=%d end2=%d\n", 
              s1, s2, r.temp, r.msg, r.align_end_1, r.align_end_2);
    }
-   PR_ASSERT(r.temp <= DBL_MAX);
    if (r.temp == THAL_ERROR_SCORE) {
+     handle_thal_error(&r);
+   }
+   /* Extreme thermodynamic parameters can give a Tm that is NaN or
+      infinite: an error of this record, not an assertion that aborts */
+   if (!isfinite(r.temp)) {
+     snprintf(r.msg, sizeof(r.msg), "Thermodynamic alignment gave no "
+              "finite melting temperature; check the thermodynamic "
+              "parameters");
+     errno = 0; /* not out of memory, see handle_thal_error() */
      handle_thal_error(&r);
    }
    return ((r.temp < 0.0) ? 0.0 : (double) (r.temp));
@@ -6258,10 +6305,11 @@ find_stop_codon(const char* s,
   PR_ASSERT(start <= (len - 3));
 
   if (start < 0) {
-    if (direction == 1)
-      while (start < 0) start += increment;
-    else
+    if (direction == 1) {
+      start = ((start % 3) + 3) % 3;   /* same reading frame, >= 0 */
+    } else {
       return -1;
+    }
   }
 
   for (p = &s[start];
@@ -7677,10 +7725,11 @@ _pr_data_control(const p3_global_settings *pa,
 
   if ((pa->min_left_three_prime_distance < -1) ||
       (pa->min_internal_three_prime_distance < -1) ||
-      (pa->min_right_three_prime_distance < -1))
-    pr_append_new_chunk(nonfatal_err,
-                        "Minimum 3' distance must be >= -1 "
-                        "(min_*_three_prime_distance)");
+      (pa->min_right_three_prime_distance < -1)) {
+    pr_append_new_chunk(glob_err,
+                        "PRIMER_MIN_LEFT/INTERNAL/RIGHT_THREE_PRIME_DISTANCE must be >= -1");
+    return 1;
+  }
 
   if ((pa->p_args.min_quality != 0 || pa->o_args.min_quality != 0)
       && sa->n_quality == 0)
@@ -7910,7 +7959,7 @@ _pr_data_control(const p3_global_settings *pa,
   }
 
   if (pa->max_end_stability < 0) {
-    pr_append_new_chunk(nonfatal_err,
+    pr_append_new_chunk(glob_err,
                         "PRIMER_MAX_END_STABILITY must be non-negative");
     return 1;
   }
@@ -9718,8 +9767,8 @@ p3_set_gs_primer_product_opt_tm(p3_global_settings * p , double val) {
   p->product_opt_tm = val ;
 }
 
-void
-p3_set_gs_primer_task(p3_global_settings * pa , char * task_tmp)
+int
+p3_set_gs_primer_task(p3_global_settings * pa , const char * task_tmp)
 {
   if (!strcmp_nocase(task_tmp, "pick_pcr_primers")) {
     pa->primer_task = generic;
@@ -9761,7 +9810,10 @@ p3_set_gs_primer_task(p3_global_settings * pa , char * task_tmp)
     pa->primer_task = pick_primer_list;
   } else if (!strcmp_nocase(task_tmp, "check_primers")) {
     pa->primer_task = check_primers;
+  } else {
+    return 1;
   }
+  return 0;
 }
 
 void

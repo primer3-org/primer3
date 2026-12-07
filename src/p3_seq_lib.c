@@ -374,6 +374,14 @@ parse_seq_name(char *s)
          if (q == p || !(n >= 0.0 && n <= PR_MAX_LIBRARY_WT)) {
            return -1;
          }
+         /* Only white space may follow the number: a decimal comma as
+            in "*1,5" is an error, not a weight of 1 */
+         while (isspace((unsigned char) *q)) {
+           q++;
+         }
+         if (*q != '\0') {
+           return -1;
+         }
     }
     if (n == 0.0) {
       n = 0.0; /* turn "-0" into 0 */

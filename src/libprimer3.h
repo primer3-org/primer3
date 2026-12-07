@@ -235,9 +235,10 @@ typedef struct args_for_one_oligo_or_primer {
     Deoxynucleotide Triphosphate, and Dimethyl Sulfoxide
     Concentrations with Comparision to Alternative Empirical
     Formulas", Clinical Chemistry 47:1956-61
-    http://www.clinchem.org/cgi/content/full/47/11/1956] The default
-    is 0.0.  (New in v. 1.1.0, added by Maido Remm and Triinu
-    Koressaar.)
+    http://www.clinchem.org/cgi/content/full/47/11/1956] The defaults
+    are 1.5 for DIVALENT_CONC and 0.6 for DNTP_CONC (before release
+    3.0.0 both were 0.0 for internal oligos).  (New in v. 1.1.0, added
+    by Maido Remm and Triinu Koressaar.)
   */
 
   double dntp_conc;
@@ -940,6 +941,10 @@ typedef struct seq_args {
   char *overhang_right;   /* sequence added to the 5' end of the right primer */
   char *overhang_right_rv;  /* the reverse complement of *overhang_right
                                matching the sequence */
+  int used_by_choose_primers; /* Set by choose_primers(), which changes
+                                 the positions in this struct; a
+                                 seq_args can be used for one call
+                                 only. */
 
 } seq_args;
 
@@ -1158,7 +1163,9 @@ void p3_set_gs_primer_quality_range_max(p3_global_settings * p , int val);
 void p3_set_gs_primer_product_max_tm(p3_global_settings * p , double val);
 void p3_set_gs_primer_product_min_tm(p3_global_settings * p , double val);
 void p3_set_gs_primer_product_opt_tm(p3_global_settings * p , double val);
-void p3_set_gs_primer_task(p3_global_settings * p , char * primer_task);
+/* Returns 0 on success, 1 if primer_task is not a known task name
+   (the settings stay unchanged). */
+int p3_set_gs_primer_task(p3_global_settings * p , const char * primer_task);
 void p3_set_gs_primer_pick_left_primer(p3_global_settings * p , int pick_left_primer);
 void p3_set_gs_primer_pick_right_primer(p3_global_settings * p , int pick_right_primer);
 void p3_set_gs_primer_pick_internal_oligo(p3_global_settings * p , int pick_internal_oligo);
@@ -1306,6 +1313,19 @@ void p3_set_gs_min_3_internal_overlap_of_junction(p3_global_settings *p, int min
  * pairs with internal oligos. On ENOMEM return NULL and set errno. 
  * Otherwise return retval (updated).  Errors are returned in 
  * in retval.
+ *
+ * choose_primers() changes sa: positions become 0-based and relative
+ * to the included region. A seq_args can therefore be used for one
+ * call only; a second call with the same sa returns an error in
+ * per_sequence_err. Create a new seq_args for each call.
+ *
+ * Numbers in the files that the library reads (mispriming libraries,
+ * thermodynamic parameters, see thal.h) and writes
+ * (p3_print_oligo_lists()) have a '.' as decimal point. strtod() and
+ * printf() follow LC_NUMERIC, so LC_NUMERIC must be "C" while the
+ * library runs. Every C program starts like that; a program that calls
+ * setlocale(LC_ALL, ""), as Qt programs do, must then call
+ * setlocale(LC_NUMERIC, "C").
  */
 p3retval *choose_primers(const p3_global_settings *pa, 
                          seq_args *sa);

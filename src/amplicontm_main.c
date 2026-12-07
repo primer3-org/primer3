@@ -21,6 +21,7 @@
     created by Erik Wright. DECIPHER is GPL-3 licensed.
 */
 
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -40,6 +41,24 @@ parse_finite(const char *s, double *out)
   if (end == s || *end != '\0' || !isfinite(*out)) {
     return 0;
   }
+  return 1;
+}
+
+/* Reads the whole string s as an integer in [min, max] into *out.
+   Returns 1 on success, 0 for an empty string, trailing characters or
+   a value out of range. The range is checked on the long, so that a
+   large value is not cut off by the conversion to int. */
+static int
+parse_int_range(const char *s, long min, long max, int *out)
+{
+  char *end;
+  long v;
+  errno = 0;
+  v = strtol(s, &end, 10);
+  if (end == s || *end != '\0' || errno == ERANGE || v < min || v > max) {
+    return 0;
+  }
+  *out = (int) v;
   return 1;
 }
 
@@ -104,7 +123,7 @@ main(int argc, char **argv)
     "                     and including release 1.1.0.\n"
     "                  1  SantaLucia 1998\n"
     "                     *This is the default and recommended value*\n"
-    "                  2  Owczarzy et al., 2004 (not supported by amplicon3)\n"
+    "                  2  Owczarzy et al., 2008 (not supported by amplicon3)\n"
     "\n"
     "-mf [0..1]    - Specifies the formula for the melting temperature\n"
     "                 calculation\n"
@@ -148,7 +167,7 @@ main(int argc, char **argv)
 "    created by Erik Wright. DECIPHER is GPL-3 licensed.\n"
 "\n";
 
-   char *endptr, *seq;
+   char *seq;
    double mv = 50.0, dv = 1.5, dntp = 0.6, fs_temp = -10.0;
    double dmso = 0.0, dmso_fact = 0.6, formamid = 0.0;
 
@@ -241,8 +260,7 @@ main(int argc, char **argv)
          fprintf(stderr, msg, argv[0]);
          exit(P3_EXIT_USAGE);
        }
-       tm_parameters = (int)strtol(argv[i+1], &endptr, 10);
-       if ('\0' != *endptr || tm_parameters<0 || tm_parameters>1) {
+       if (!parse_int_range(argv[i+1], 0, 1, &tm_parameters)) {
          fprintf(stderr, msg, argv[0]);
          exit(P3_EXIT_USAGE);
        }
@@ -253,8 +271,7 @@ main(int argc, char **argv)
          fprintf(stderr, msg, argv[0]);
          exit(P3_EXIT_USAGE);
        }
-       salt_corrections = (int)strtol(argv[i+1], &endptr, 10);
-       if ('\0' != *endptr || salt_corrections<0 || salt_corrections>2) {
+       if (!parse_int_range(argv[i+1], 0, 2, &salt_corrections)) {
          fprintf(stderr, msg, argv[0]);
          exit(P3_EXIT_USAGE);
        }
@@ -265,8 +282,7 @@ main(int argc, char **argv)
          fprintf(stderr, msg, argv[0]);
          exit(P3_EXIT_USAGE);
        }
-       tm_formula = (int)strtol(argv[i+1], &endptr, 10);
-       if ('\0' != *endptr || tm_formula<0 || tm_formula>1) {
+       if (!parse_int_range(argv[i+1], 0, 1, &tm_formula)) {
          fprintf(stderr, msg, argv[0]);
          exit(P3_EXIT_USAGE);
        }
@@ -288,8 +304,7 @@ main(int argc, char **argv)
          fprintf(stderr, msg, argv[0]);
          exit(P3_EXIT_USAGE);
        }
-       output = (int)strtol(argv[i+1], &endptr, 10);
-       if ('\0' != *endptr || output<0 || output>2) {
+       if (!parse_int_range(argv[i+1], 0, 2, &output)) {
          fprintf(stderr, msg, argv[0]);
          exit(P3_EXIT_USAGE);
        }
