@@ -394,6 +394,17 @@ main(int argc, char *argv[])
       exit(P3_EXIT_INPUT_ERROR);
     }
 
+    /* With P3_FILE_FLAG=1, SEQUENCE_ID is the base name of the files,
+       which must not end up in other directories */
+    if (read_boulder_record_res.file_flag
+        && sarg->sequence_name != NULL
+        && strpbrk(sarg->sequence_name, "/\\") != NULL) {
+      if (pr_append_new_chunk_external(&nonfatal_parse_err,
+                                       "SEQUENCE_ID must not contain a path")) {
+        out_of_memory_exit();
+      }
+    }
+
     /* If there are nonfatal errors, write the proper message
      * and skip to the end of the loop */
     if (!pr_is_empty(&nonfatal_parse_err)) {

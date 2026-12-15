@@ -13,14 +13,16 @@
 #define REV 2
 #define BOTH 3
 
-#define MAX_BUFFER_SIZE 5000
+/* The buffer holds the bases whose mask can still change (at most
+   MAX_KMER_LENGTH + MAX_NUCL_MASKED) and the line ends between them.
+   About half of it is left for the line ends. */
+#define MAX_BUFFER_SIZE 10000
 #define MAX_KMER_LENGTH 32
 /* Most nucleotides masked in 5' direction: the masking window is the
    longest k-mer, so at most that many bases can be masked */
 #define MAX_NUCL_MASKED_5P MAX_KMER_LENGTH
-/* Most nucleotides masked in 3' direction: the k-mer (at most
-   32 bases) and the 3' masking must fit into the buffer */
-#define MAX_NUCL_MASKED (MAX_BUFFER_SIZE - 33)
+/* Most nucleotides masked in 3' direction */
+#define MAX_NUCL_MASKED 5000
 #define MAX_SPLITS 10
 
 #define NUCLEOTIDE 0

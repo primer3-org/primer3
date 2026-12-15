@@ -114,7 +114,7 @@ main(int argc, char **argv)
      "\n"
      "-dm dmso_conc       - concentration of DMSO in %%, by default 0\n"
      "\n"
-     "-df dmso_factor     - correction factor for DMSO, by default 0.6\n"
+     "-df dmso_factor     - correction factor for DMSO (0 to 10), by default 0.6\n"
      "\n"
      "-fo formamide_conc  - concentration of formamide in mol/l, by default 0 mol/l\n"
      "\n"
@@ -247,7 +247,8 @@ main(int argc, char **argv)
          fprintf(stderr, msg, argv[0]);
          exit(P3_EXIT_USAGE);
        }
-       if (!parse_finite(argv[i+1], &dmso_fact) || dmso_fact < 0.0) {
+       /* Published factors are 0.5 to 0.75; a limit keeps the Tm finite */
+       if (!parse_finite(argv[i+1], &dmso_fact) || dmso_fact < 0.0 || dmso_fact > 10.0) {
          fprintf(stderr, msg, argv[0]);
          exit(P3_EXIT_USAGE);
        }

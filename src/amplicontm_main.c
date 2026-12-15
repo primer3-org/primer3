@@ -103,7 +103,7 @@ main(int argc, char **argv)
     "\n"
     "-dmso dmso_conc         - concentration of DMSO in percent, by default 0%%\n"
     "\n"
-    "-dmso_fact dmso_fact    - DMSO correction factor, by default 0.6\n"
+    "-dmso_fact dmso_fact    - DMSO correction factor (0 to 10), by default 0.6\n"
     "\n"
     "-formamid formamid_conc - concentration of formamide in mol/l, by default 0 mol/l\n"
     "\n"
@@ -226,7 +226,8 @@ main(int argc, char **argv)
          fprintf(stderr, msg, argv[0]);
          exit(P3_EXIT_USAGE);
        }
-       if (!parse_finite(argv[i+1], &dmso_fact) || dmso_fact < 0.0) {
+       /* Limits as in oligotm */
+       if (!parse_finite(argv[i+1], &dmso_fact) || dmso_fact < 0.0 || dmso_fact > 10.0) {
          fprintf(stderr, msg, argv[0]);
          exit(P3_EXIT_USAGE);
        }

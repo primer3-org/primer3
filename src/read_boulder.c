@@ -823,7 +823,7 @@ read_boulder_record(FILE *file_input,
         parse_int("PRIMER_MASK_3P_DIRECTION", datum, &pa->mp.nucl_masked_in_3p_direction, parse_err);
         if (pa->mp.nucl_masked_in_3p_direction < 0
             || pa->mp.nucl_masked_in_3p_direction > MAX_NUCL_MASKED) {
-          pr_append_new_chunk(glob_err, "PRIMER_MASK_3P_DIRECTION must be between 0 and 4967");
+          pr_append_new_chunk(glob_err, "PRIMER_MASK_3P_DIRECTION must be between 0 and 5000");
         }
         continue;
       }

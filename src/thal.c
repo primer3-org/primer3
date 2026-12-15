@@ -423,10 +423,16 @@ static void fillMatrix_dimer(int maxLoop, struct dpt_entry **dpt, double salt_S,
 
                if(is_complement[numSeq1[i-1]][numSeq2[j-1]]){
                   /* salt_S: the pair (i,j) is one more base pair of the duplex */
-                  dpt[i][j].s = dpt[i-1][j-1].s + stackEntropies[numSeq1[i-1]][numSeq1[i]][numSeq2[j-1]][numSeq2[j]] + salt_S;
-                  dpt[i][j].h = dpt[i-1][j-1].h + stackEnthalpies[numSeq1[i-1]][numSeq1[i]][numSeq2[j-1]][numSeq2[j]];
-                  dpt[i][j].tb_i = i-1;
-                  dpt[i][j].tb_j = j-1;
+                  double ext_s = dpt[i-1][j-1].s + stackEntropies[numSeq1[i-1]][numSeq1[i]][numSeq2[j-1]][numSeq2[j]] + salt_S;
+                  double ext_h = dpt[i-1][j-1].h + stackEnthalpies[numSeq1[i-1]][numSeq1[i]][numSeq2[j-1]][numSeq2[j]];
+                  /* At low salt a stack can be unfavorable: extend the helix
+                     only if that is more stable than a helix starting here */
+                  if (ext_h - TEMP_KELVIN * ext_s < dpt[i][j].h - TEMP_KELVIN * dpt[i][j].s) {
+                     dpt[i][j].s = ext_s;
+                     dpt[i][j].h = ext_h;
+                     dpt[i][j].tb_i = i-1;
+                     dpt[i][j].tb_j = j-1;
+                  }
                }
                bestG = dpt[i][j].h + saved_RSH[1] - TEMP_KELVIN * (dpt[i][j].s + saved_RSH[0]);
                for(d = 3; d <= maxLoop + 2; d++) { /* max=30, length over 30 is not allowed */
@@ -1236,11 +1242,12 @@ thal_check_errors(const unsigned char *oligo_f, const unsigned char *oligo_r, in
          " for thermodynamic alignment");
       return 1;
    }
-   if((*len_f > THAL_MAX_SEQ)){ 
+   /* length_unsig_char() returns -1 for INT_MAX or more characters */
+   if((*len_f < 0) || (*len_f > THAL_MAX_SEQ)){ 
       strcpy(o->msg, LONG_SEQ_ERR_STR(THAL_MAX_SEQ) " (1)");
       return 1;
    }
-   if((*len_r > THAL_MAX_SEQ)){ 
+   if((*len_r < 0) || (*len_r > THAL_MAX_SEQ)){ 
       strcpy(o->msg, LONG_SEQ_ERR_STR(THAL_MAX_SEQ) " (2)");
       return 1;
    }
@@ -1249,8 +1256,20 @@ thal_check_errors(const unsigned char *oligo_f, const unsigned char *oligo_r, in
       strcpy(o->msg, "Illegal type");
       return 1;
    }
+   /* The loop tables have 30 entries */
+   if ((a->maxLoop < MIN_LOOP) || (a->maxLoop > MAX_LOOP)) {
+      strcpy(o->msg, "Illegal maxLoop (must be 0 to 30)");
+      return 1;
+   }
+   /* thal() takes the logarithm of the DNA concentration, except for
+      hairpins */
+   if ((a->type != thal_hairpin) && !(a->dna_conc > 0.0)) {
+      strcpy(o->msg, "DNA concentration must be > 0");
+      return 1;
+   }
    /* saltCorrectS() takes the logarithm of this value */
-   if (a->mv + 120.0 * sqrt(fmax(0.0, a->dv - (a->dv <= 0 ? a->dv : a->dntp))) <= 0.0) {
+   if (!isfinite(a->mv) || !isfinite(a->dv) || !isfinite(a->dntp)
+       || a->mv + 120.0 * sqrt(fmax(0.0, a->dv - (a->dv <= 0 ? a->dv : a->dntp))) <= 0.0) {
       strcpy(o->msg, "Salt concentration too low for the salt correction");
       return 1;
    }

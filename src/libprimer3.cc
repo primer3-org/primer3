@@ -84,6 +84,9 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #define MAX_NN_TM_LENGTH 36 /* The maxium length for which to use the
                                nearest neighbor model when calculating
                                oligo Tms. */
+#define MAX_PENALTY_WEIGHT 1000000 /* Highest penalty weight accepted. Much
+                                      larger weights can make a penalty
+                                      overflow. */
 
 #define MACRO_CAT_2(A,B) A##B
 
@@ -250,6 +253,8 @@ static int    characterize_pair(p3retval *p,
 
 /* Pure formamide (1.13 g/cm3, 45.04 g/mol) is about 25.1 mol/l */
 #define PR_MAX_FORMAMIDE_CONC 25.1
+/* Published DMSO factors are 0.5 to 0.75; a limit keeps the Tm finite */
+#define PR_MAX_DMSO_FACTOR 10.0
 
 static void    choose_pair_or_triple(p3retval *,
                                     const p3_global_settings *,
@@ -1331,6 +1336,7 @@ choose_primers(const p3_global_settings *pa,
       return retval;
     }
     /* This was a memory error. */
+    free_pair_memory(retval->rev.num_elem);
     destroy_p3retval(retval);
     return NULL;  /* If we get here, that means errno should be ENOMEM. */
   }
@@ -1385,16 +1391,20 @@ choose_primers(const p3_global_settings *pa,
      scope, has not yet been initialized. */
   if (dpal_arg_to_use == NULL)
     dpal_arg_to_use = create_dpal_arg_holder();
+  /* Reset the pointers first: if create_thal_arg_holder() runs out of
+     memory, it leaves with longjmp and assigns nothing. */
   if(thal_arg_to_use == NULL) {
     thal_arg_to_use = create_thal_arg_holder(&pa->p_args);
   } else {
     destroy_thal_arg_holder(thal_arg_to_use);
+    thal_arg_to_use = NULL;
     thal_arg_to_use = create_thal_arg_holder(&pa->p_args);
   }
   if(thal_oligo_arg_to_use == NULL) {
     thal_oligo_arg_to_use = create_thal_arg_holder(&pa->o_args);
   } else {
     destroy_thal_arg_holder(thal_oligo_arg_to_use);
+    thal_oligo_arg_to_use = NULL;
     thal_oligo_arg_to_use = create_thal_arg_holder(&pa->o_args);
   }
   if (pa->primer_task == pick_primer_list) {
@@ -1416,8 +1426,9 @@ choose_primers(const p3_global_settings *pa,
     /* Populate the internal oligo lists */
     if ( pa->pick_internal_oligo) {
       if (make_internal_oligo_list(retval, pa, sa,
-                                   dpal_arg_to_use,thal_oligo_arg_to_use) != 0) {
-        /* There was an error*/
+                                   dpal_arg_to_use,thal_oligo_arg_to_use) != 0
+          && retval->output_type == primer_pairs) {
+        /* Without internal oligo there is no pair */
         return retval;
       }
     }
@@ -1659,6 +1670,7 @@ choose_pair_or_triple(p3retval *retval,
     /* FIX ME, is this memset really needed?  Apparently slow */
     memset(&the_best_pair, 0, sizeof(the_best_pair));
 
+    /* the_best_i < 0: no pair found yet in this pass */
     the_best_i = -1;
     the_best_j = -1;
     /* To start put penalty to the maximum */
@@ -1872,6 +1884,25 @@ choose_pair_or_triple(p3retval *retval,
             /* it->second is the second element (i.e. the 'value', as
                opposed to the 'key'). */
             pp = it->second; 
+            if (pp && pp->intl && pp->intl->overlaps) {
+              /* The stored internal oligo was used by a selected triple:
+                 choose another one. The other values of the pair do not
+                 depend on it. */
+              if (choose_internal_oligo(retval, pp->left, pp->right,
+                                        &n_int, &more_intl_oligos, sa, pa,
+                                        dpal_arg_to_use, thal_oligo_arg_to_use)!=0) {
+                if (update_stats) {
+                  pair_expl->considered++;
+                  pair_expl->internal++;
+                }
+                delete pp;
+                it->second = NULL;
+                pp = NULL;
+              } else {
+                pp->intl = &retval->intl.oligo[n_int];
+                pp->pair_quality = obj_fn(pa, pp);
+              }
+            }
             if (pp) { 
               /* The pair was computed, it isn't illegal and it wasn't
                  selected yet */
@@ -1882,7 +1913,8 @@ choose_pair_or_triple(p3retval *retval,
                 pair_expl->ok++;
               }
               /* Check if this is a better pair */
-              if (compare_primer_pair(pp, &the_best_pair) < 0) {
+              if (the_best_i < 0
+                  || compare_primer_pair(pp, &the_best_pair) < 0) {
                 the_best_pair = *pp;
                 the_best_i = i;
                 the_best_j = j;
@@ -1978,7 +2010,8 @@ choose_pair_or_triple(p3retval *retval,
               
             /* The current pair (ppair) is the new best pair if it is
                better than the best pair so far. */
-            if (compare_primer_pair(&ppair, &the_best_pair) < 0) {
+            if (the_best_i < 0
+                || compare_primer_pair(&ppair, &the_best_pair) < 0) {
               the_best_pair = ppair;
               the_best_i = i;
               the_best_j = j;
@@ -2009,7 +2042,7 @@ choose_pair_or_triple(p3retval *retval,
       break;
     }
 
-    if (the_best_pair.pair_quality == DBL_MAX){
+    if (the_best_i < 0) {
       /* No pair was found. Try another product-size-range,
        if one exists. */
 
@@ -2445,9 +2478,9 @@ add_pair(const primer_pair *pair,
  * Make lists of acceptable left and right primers.  After return, the
  * lists are stored in retval->fwd.oligo and retval->rev.oligo and the
  * coresponding list sizes are stored in retval->fwd.num_elem and
- * retval->rev.num_elem.  Return 1 if one of lists is empty or if
- * leftmost left primer and rightmost right primer do not provide
- * sufficient product size.
+ * retval->rev.num_elem.  If primer pairs are picked, return 1 if one
+ * of lists is empty or if leftmost left primer and rightmost right
+ * primer do not provide sufficient product size.
  */
 static int
 make_detection_primer_lists(p3retval *retval,
@@ -2572,13 +2605,15 @@ make_detection_primer_lists(p3retval *retval,
   }
 
   /*
-   * Return 1 if either the left primer list or the right primer
-   * list is empty or if leftmost left primer and
+   * For primer pairs return 1 if either the left primer list or the
+   * right primer list is empty or if leftmost left primer and
    * rightmost right primer do not provide sufficient product size.
+   * Without pairs the list of internal oligos is still needed.
    */
 
-  if ((pa->pick_left_primer && 0 == retval->fwd.num_elem)
-      || ((pa->pick_right_primer)  && 0 == retval->rev.num_elem)) {
+  if (retval->output_type == primer_pairs
+      && ((pa->pick_left_primer && 0 == retval->fwd.num_elem)
+          || (pa->pick_right_primer && 0 == retval->rev.num_elem))) {
     return 1;
   } else if (!((sa->right_input)
                 && (sa->left_input))
@@ -7352,9 +7387,13 @@ _adjust_seq_args(const p3_global_settings *pa,
     return;
   }
 
-  /* Update ok regions, if non empty. An invalid included region
-     (trimmed_seq not set) is reported by _pr_data_control(). */
-  if (sa->ok_regions.count > 0 && sa->trimmed_seq != NULL) {
+  /* Update ok regions, if non empty. Only for primer pairs: primer lists
+     have no product size. An invalid included region (trimmed_seq not
+     set) is reported by _pr_data_control(). */
+  if (sa->ok_regions.count > 0 && sa->trimmed_seq != NULL
+      && pa->pick_left_primer && pa->pick_right_primer
+      && pa->primer_task != pick_primer_list
+      && pa->primer_task != pick_sequencing_primers) {
     _optimize_ok_regions_list(pa, sa, warning);
   }
 
@@ -7393,13 +7432,32 @@ _optimize_ok_regions_list(const p3_global_settings *pa,
     return;
   }
 
+  /* With PRIMER_PICK_ANYWAY=1 a primer given by two forced positions can
+     be shorter than omin or longer than omax. The sums below do not hold
+     for it, so the regions are not narrowed then. */
+  long long left_size = omin;
+  long long right_size = omin;
+  if (sa->force_left_start != PR_NULL_FORCE_POSITION
+      && sa->force_left_end != PR_NULL_FORCE_POSITION) {
+    left_size = (long long) sa->force_left_end - sa->force_left_start + 1;
+  }
+  if (sa->force_right_start != PR_NULL_FORCE_POSITION
+      && sa->force_right_end != PR_NULL_FORCE_POSITION) {
+    right_size = (long long) sa->force_right_start - sa->force_right_end + 1;
+  }
+  if (left_size < omin || left_size > omax
+      || right_size < omin || right_size > omax) {
+    return;
+  }
+
   /* Determine min/max product size */
   for (int i=0; i<pa->num_intervals; i++) {
     if (pa->pr_min[i] < pmin) { pmin = pa->pr_min[i]; }
     if (pa->pr_max[i] > pmax) { pmax = pa->pr_max[i]; }
   }
-  /* No range or a negative size is reported by _pr_data_control() */
-  if (pa->num_intervals < 1 || pmin < 0) {
+  /* No range or a negative or too large size is reported by
+     _pr_data_control() */
+  if (pa->num_intervals < 1 || pmin < 0 || pmax > PR_MAX_PRODUCT_SIZE) {
     return;
   }
 
@@ -7505,7 +7563,8 @@ _optimize_ok_regions_list(const p3_global_settings *pa,
 static int
 fake_a_sequence(seq_args *sa, const p3_global_settings *pa)
 {
-  int product_size, ns_to_fill;
+  long long product_size;
+  int ns_to_fill;
   int ns_to_fill_first, ns_to_fill_second;
   size_t left_len = 0, right_len = 0, intl_len = 0;
   size_t given;
@@ -7532,14 +7591,19 @@ fake_a_sequence(seq_args *sa, const p3_global_settings *pa)
   /* Determine the product size: the optimum if it is above 0,
      otherwise the middle of the first product size range. */
   if (pa->product_opt_size < 1) {
-    product_size = (pa->pr_min[0] + pa->pr_max[0]) / 2;
+    product_size = ((long long) pa->pr_min[0] + pa->pr_max[0]) / 2;
   } else {
     product_size = pa->product_opt_size;
   }
+  /* The sizes are validated only later in _pr_data_control() */
+  if (product_size < 0) {
+    product_size = 0;
+  } else if (product_size > PR_MAX_PRODUCT_SIZE) {
+    product_size = PR_MAX_PRODUCT_SIZE;
+  }
 
-  /* Calculate how many Ns have to be added. The range is validated
-     only later in _pr_data_control(), so never go below 0. */
-  ns_to_fill = product_size - (int) given;
+  /* Calculate how many Ns have to be added, never below 0. */
+  ns_to_fill = (int) product_size - (int) given;
   if (ns_to_fill < 0) {
     ns_to_fill = 0;
   }
@@ -7639,6 +7703,11 @@ check_weights(const p3_global_settings *pa, pr_append_str *glob_err)
     if (!isfinite(weights[i].value) || weights[i].value < 0.0) {
       pr_append_new_chunk(glob_err, weights[i].tag);
       pr_append(glob_err, " must be >= 0");
+      bad_weight = 1;
+    } else if (weights[i].value > MAX_PENALTY_WEIGHT) {
+      pr_append_new_chunk(glob_err, weights[i].tag);
+      pr_append(glob_err, " must be <= ");
+      pr_append(glob_err, MACRO_VALUE_AS_STRING(MAX_PENALTY_WEIGHT));
       bad_weight = 1;
     }
   }
@@ -7883,6 +7952,16 @@ _pr_data_control(const p3_global_settings *pa,
                           "Illegal element in PRIMER_PRODUCT_SIZE_RANGE");
       return 1;
     }
+    if (pa->pr_max[i] > PR_MAX_PRODUCT_SIZE) {
+      pr_append_new_chunk(glob_err, "Value too large at tag PRIMER_PRODUCT_SIZE_RANGE (maximum "
+                          MACRO_VALUE_AS_STRING(PR_MAX_PRODUCT_SIZE) ")");
+      return 1;
+    }
+  }
+  if (pa->product_opt_size > PR_MAX_PRODUCT_SIZE) {
+    pr_append_new_chunk(glob_err, "Value too large at tag PRIMER_PRODUCT_OPT_SIZE (maximum "
+                        MACRO_VALUE_AS_STRING(PR_MAX_PRODUCT_SIZE) ")");
+    return 1;
   }
 
   pr_min = INT_MAX;
@@ -8270,7 +8349,8 @@ _pr_data_control(const p3_global_settings *pa,
   /* Negative values would reverse the DMSO and formamide corrections
      and raise the Tm */
   if (pa->p_args.dmso_conc < 0.0 || pa->p_args.dmso_conc > 100.0
-      || pa->p_args.dmso_fact < 0.0 || pa->p_args.formamide_conc < 0.0
+      || pa->p_args.dmso_fact < 0.0 || pa->p_args.dmso_fact > PR_MAX_DMSO_FACTOR
+      || pa->p_args.formamide_conc < 0.0
       || pa->p_args.formamide_conc > PR_MAX_FORMAMIDE_CONC) {
     pr_append_new_chunk(glob_err,
                         "Illegal value for primer DMSO or formamide concentration "
@@ -8279,7 +8359,8 @@ _pr_data_control(const p3_global_settings *pa,
   }
 
   if (pa->o_args.dmso_conc < 0.0 || pa->o_args.dmso_conc > 100.0
-      || pa->o_args.dmso_fact < 0.0 || pa->o_args.formamide_conc < 0.0
+      || pa->o_args.dmso_fact < 0.0 || pa->o_args.dmso_fact > PR_MAX_DMSO_FACTOR
+      || pa->o_args.formamide_conc < 0.0
       || pa->o_args.formamide_conc > PR_MAX_FORMAMIDE_CONC) {
     pr_append_new_chunk(glob_err,
                         "Illegal value for internal oligo DMSO or formamide concentration "
@@ -8476,6 +8557,19 @@ _pr_data_control(const p3_global_settings *pa,
       (pa->pr_pair_weights.io_quality)) {
     pr_append_new_chunk(warning,
                         "PRIMER_PAIR_WT_IO_PENALTY has no effect when no internal oligo is picked");
+  }
+
+  /* A library that could not be read completely; primer3_core reports
+     this already when it reads the record */
+  if (pa->p_args.repeat_lib != NULL
+      && pa->p_args.repeat_lib->error.data != NULL) {
+    pr_append_new_chunk(glob_err, pa->p_args.repeat_lib->error.data);
+    return 1;
+  }
+  if (pa->o_args.repeat_lib != NULL
+      && pa->o_args.repeat_lib->error.data != NULL) {
+    pr_append_new_chunk(glob_err, pa->o_args.repeat_lib->error.data);
+    return 1;
   }
 
   if (pa->p_args.weights.repeat_sim && (!seq_lib_num_seq(pa->p_args.repeat_lib))) {
@@ -8950,13 +9044,24 @@ p3_print_oligo_lists(const p3retval *retval,
 
   }
 
-  file = (char *) malloc(strlen(sa->sequence_name) + 5);
+  /* The lists need all values of every oligo; choose_primers() computes
+     them only with file_flag set or when it returns lists. */
+  if (!pa->file_flag && retval->output_type != primer_list) {
+    pr_append_new_chunk_external(err,
+        "p3_print_oligo_lists() needs file_flag set before choose_primers()");
+    return 1;
+  }
+  if (file_name == NULL) {
+    pr_append_new_chunk_external(err, "No file name for the oligo lists");
+    return 1;
+  }
+  file = (char *) malloc(strlen(file_name) + 5);
   if (NULL == file) return 1; /* ENOMEM */
 
   /* Check if the left primers have to be printed */
   if( pa->pick_left_primer ) {
     /* Create the file name and open file*/
-    strcpy(file, sa->sequence_name);
+    strcpy(file, file_name);
     strcat(file, ".for");
     if (!(fh = fopen(file,"w"))) {
       if (pr_append_new_chunk_external(err, "Unable to open file "))
@@ -8988,7 +9093,7 @@ p3_print_oligo_lists(const p3retval *retval,
 
   /* Check if the right primers have to be printed */
   if (pa->pick_right_primer) {
-    strcpy(file, sa->sequence_name);
+    strcpy(file, file_name);
     strcat(file, ".rev");
     if (!(fh = fopen(file,"w"))) {
       pr_append_new_chunk(err, "Unable to open file ");
@@ -9019,7 +9124,7 @@ p3_print_oligo_lists(const p3retval *retval,
   /* Check if the internal oligos have to be printed */
   if (pa->pick_internal_oligo) {
     /* Create the file name and open file*/
-    strcpy(file, sa->sequence_name);
+    strcpy(file, file_name);
     strcat(file, ".int");
     if (!(fh = fopen(file,"w"))) {
       if (pr_append_new_chunk_external(err, "Unable to open file "))
@@ -10011,8 +10116,9 @@ p3_set_gs_primer_outside_penalty(p3_global_settings * p , double val) {
 
 /*
  * Replace the library; a NULL or empty path removes it.  The new
- * library is NULL on ENOMEM.  The caller must check
- * repeat_lib->error.data: on errors the library is only partly read.
+ * library is NULL on ENOMEM.  On other errors the library is only
+ * partly read and repeat_lib->error.data is set; choose_primers()
+ * returns that error.
  */
 void
 p3_set_gs_primer_mispriming_library(p3_global_settings * p , char * path) {

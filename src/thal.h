@@ -218,6 +218,10 @@ void thal_restore_default_values(void);
    most THAL_MAX_ALIGN bases. oligo2 is checked like any sequence (not
    empty, at most THAL_MAX_SEQ bases) but is otherwise not used;
    primer3 passes oligo1 twice.
+   Checked are the pointers, the sequence lengths, a->type, a->maxLoop
+   (0 to 30), a->dna_conc (> 0, except for hairpins) and the salt
+   concentrations (finite and high enough for the salt correction).
+   The other members of a are used unchecked.
 */
 
 void thal(const unsigned char *oligo1, 

@@ -7,7 +7,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 Primer3 picks PCR primers, hybridization probes ("internal oligos") and sequencing primers from a DNA template. The main program is `primer3_core`. The code is C plus one C++11 file (`src/libprimer3.cc`), built with plain Makefiles. Tests are Perl scripts that diff program output against checked-in golden files.
 
 - `src/primer3_manual.htm` is the reference for every input and output tag. Output tags are parsed by other tools, so renaming one is a breaking change.
-- The manual is maintained in a separate repository, and the copy here is only updated from there. Edits to `src/primer3_manual.htm` in this repository are proposals that the maintainer carries over to that repository. Still make them, so the proposed manual text sits next to the code change.
+- The manual is maintained in a separate repository, and the copy here is only updated from there. Don't edit `src/primer3_manual.htm`; write the proposed text into `claude/handbuch.md` (local, not in git; without that file into the report), and the maintainer carries it over.
 - User-visible changes get an entry at the top of `src/release_notes.txt`, under the unreleased version heading.
 - The release number is set only in `src/p3_version.h` (`P3_RELEASE`). All programs print it with `--version`, and `libprimer3_release()` returns it. The heading in the release notes and the title of the manual are changed by hand.
 
@@ -146,7 +146,7 @@ Follow the pattern of commit 010c4e8:
 4. Validate it in `_pr_data_control()`, including the allowed range of enum-like integers.
 5. Implement the logic in `libprimer3.cc`.
 6. If the tag affects output, update `print_boulder.c` and `format_output.c`. In `print_boulder.c`, guard every per-oligo line with `go_fwd`, `go_rev` or `go_int`, because list output can leave the oligo arrays empty.
-7. Add test input and output, an entry in the release notes, and a proposed manual entry in `src/primer3_manual.htm` (see Overview).
+7. Propose a test (input and output), an entry in the release notes and the text for the manual (see Overview). Add the test and the entry only after the maintainer confirms them.
 
 When you add a value to an existing enum, update every place that checks it. For Tm methods (`tm_method_type`) that means `oligotm()`, `oligodg()`, `end_oligodg()` and `seqtm()`, the input validation, and the `-tp` check in `oligotm_main.c`. Salt corrections (`salt_correction_type`) work the same way with `-sc`.
 
@@ -178,7 +178,7 @@ A new thal source file needs an object rule, an entry in `LIBTHAL` and one in th
 ### Deliberate behavior
 
 Don't "fix" these:
-- `SEQUENCE_ID` is used unchanged as the base name of the `P3_FILE_FLAG` list files (`<SEQUENCE_ID>.for`, `.rev`, `.int`). Directory parts, including `..` and absolute paths, are allowed on purpose; don't reject `/`, `\` or a leading `.`.
+- `SEQUENCE_ID` is used unchanged as the base name of the `P3_FILE_FLAG` list files (`<SEQUENCE_ID>.for`, `.rev`, `.int`). With `P3_FILE_FLAG=1` an ID with `/` or `\` is an error of that record, so that the files stay in the working directory. Without the flag such IDs are allowed, and a leading `.` always is.
 - Internal oligos are not checked for template mispriming. There is no `PRIMER_INTERNAL_MAX_TEMPLATE_MISHYB` tag: primer3_core skips it like any unknown tag, or rejects it with `--strict_tags`. `_pr_data_control()` rejects `o_args.max_template_mispriming` and `_th` as unsupported when a program sets them through the library.
 - The pair template-mispriming value is the sum of two separate bindings, one of each primer on opposite strands, in the orientation that could amplify a product: the larger of `left->template_mispriming + right->template_mispriming` (both on the strand they bind at their own site) and `left->template_mispriming_r + right->template_mispriming_r` (both on the other strand). The positions of the two bindings are not compared. It is used for the penalty, but there is no pair structure; only `PRIMER_LEFT/RIGHT_n_TEMPLATE_MISPRIMING_STRUCT` exist.
 - dpal's global modes (`g`, `G` in `ntdpal`) are semi-global, not Needleman-Wunsch: unaligned ends cost nothing.

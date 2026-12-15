@@ -78,7 +78,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 /* Largest value in PRIMER_PRODUCT_SIZE_RANGE and PRIMER_PRODUCT_OPT_SIZE.
    Far above any PCR product; keeps sums of product sizes and positions
-   in the int range and limits the template check_primers builds. */
+   in the int range and limits the template check_primers builds.
+   choose_primers() reports larger values as an error. */
 #define PR_MAX_PRODUCT_SIZE           100000
 
 /* Default of PRIMER_OPT_GC_PERCENT, PRIMER_INTERNAL_OPT_GC_PERCENT,
@@ -332,7 +333,11 @@ typedef struct p3_global_settings {
   int    no_internal_oligo_5_G; /* Do not pick internal oligos with a G on
                                    the 5' end to avoid quenching */
 
-  int    file_flag;   /* TO DO, See if this can be factored out. */
+  int    file_flag;   /* Set it before choose_primers() if
+                         p3_print_oligo_lists() will be called:
+                         choose_primers() then computes all values of
+                         every acceptable oligo.
+                         TO DO, See if this can be factored out. */
   int    explain_flag; /* 1: print explain strings; 2: also complete
                           the statistics (PRIMER_EXPLAIN_FLAG). */
 
@@ -1204,6 +1209,9 @@ void p3_set_gs_primer_max_template_mispriming_th(p3_global_settings * p , double
 void p3_set_gs_primer_lib_ambiguity_codes_consensus(p3_global_settings * p , int val);
 void p3_set_gs_primer_inside_penalty(p3_global_settings * p , double val);
 void p3_set_gs_primer_outside_penalty(p3_global_settings * p , double val);
+/* Read the library from the file 'val'; NULL or an empty string removes
+   it. If the file cannot be read completely, repeat_lib->error.data
+   holds the message, and choose_primers() returns it in glob_err. */
 void p3_set_gs_primer_mispriming_library(p3_global_settings * p , char * val);
 void p3_set_gs_primer_internal_oligo_mishyb_library(p3_global_settings * p , char * val);
 void p3_set_gs_primer_max_end_stability(p3_global_settings * p , double val);
@@ -1414,13 +1422,14 @@ const char *p3_get_ol_problem_string(const primer_rec *oligo);
 
 /* 
    Creates up to three files, the names of which are based on the
-   argument 'file'.  One file is a table of forward primers, one a table
+   argument 'file_name'.  One file is a table of forward primers, one a table
    of reverse primers, and one a table of internal hybridization
    oligos, depending on what the caller to choose_primers() requested
    (in the 'pa' argument).  Returns 0 on success, 1 on error.  If a
    file cannot be opened or written, a message is appended to err; an
    error without a message is out of memory (errno is ENOMEM). Used to
-   implement P3_FILE_FLAG=1.
+   implement P3_FILE_FLAG=1. Unless choose_primers() returned lists, it
+   needs file_flag set before choose_primers(), and is an error without.
  */
 int    p3_print_oligo_lists(const p3retval*, 
                             const seq_args *, 
