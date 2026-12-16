@@ -1,6 +1,6 @@
 Design PCR primers from DNA sequence. Widely used (190k Google hits for "primer3").
 From mispriming libraries to sequence quality data to the generation of internal
-oligos, primer3 does it. C&perl.
+oligos, primer3 does it. C, C++ and Perl.
 
 Installing
 ----------

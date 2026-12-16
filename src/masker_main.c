@@ -6,7 +6,7 @@
 
        This file is part of primer3 software suite.
 
-       This software suite is is free software;
+       This software suite is free software;
        you can redistribute it and/or modify it under the terms
        of the GNU General Public License as published by the Free
        Software Foundation; either version 2 of the License, or (at
@@ -314,13 +314,6 @@ main (int argc, const char *argv[])
       print_error_and_help (&parse_err);
     }
   }
-        /*FILE *file = fopen(sequence_file_name, "r");
-        if (file){
-           fclose(file);
-        } else {
-            print_help(1);
-  }
-         */
   input_seq = create_input_sequence_from_file_name (sequence_file_name, &parse_err);
 
   if (parse_err.data != NULL) {
@@ -371,7 +364,12 @@ main (int argc, const char *argv[])
   mp.nlists = nlists;
 
   if (nlists == 0) {
-    pr_append_new_chunk_external (&parse_err, "No k-mer list given");
+    if (lists_file_name && parse_err.data == NULL) {
+      pr_append_new_chunk_external (&parse_err, "No k-mer list in lists file: ");
+      pr_append_external (&parse_err, lists_file_name);
+    } else {
+      pr_append_new_chunk_external (&parse_err, "No k-mer list given");
+    }
   }
 
   if (mp.abs_cutoff > 0 && nlist_parameters != 1) {

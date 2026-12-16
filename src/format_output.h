@@ -40,10 +40,9 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include "libprimer3.h"
 /* 
- * Format the pair in p (plus the middle oligo if appropriate)
- * on f.  If p->product_size = 0 then primer choice failed.
- * Both functions may exit on error, using the conventions
- * in primer3_boulder_main.c
+ * Write the result of choose_primers() for one record as a readable
+ * report (--format_output) to f.  May exit on error, using the
+ * conventions in primer3_boulder_main.c
  */
 
 void print_format_output(FILE *f, 

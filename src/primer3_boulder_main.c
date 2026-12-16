@@ -247,6 +247,7 @@ main(int argc, char *argv[])
   }
   if (compat == 1) {
     printf("PRIMER_ERROR=flag -2x_compat is no longer supported\n=\n");
+    fprintf(stderr, "%s: flag -2x_compat is no longer supported\n", pr_program_name);
     exit(P3_EXIT_USAGE);
   }
 
@@ -528,13 +529,13 @@ main(int argc, char *argv[])
       /* Check for errors and print them */
       if (NULL != retval->glob_err.data) {
         fprintf(stderr, "%s: %s\n", pr_program_name, retval->glob_err.data);
-        destroy_secundary_structures(global_pa, retval);
+        destroy_secondary_structures(global_pa, retval);
         destroy_p3retval(retval);
         destroy_seq_args(sarg);
         exit(P3_EXIT_INPUT_ERROR);
       }
     }
-    destroy_secundary_structures(global_pa, retval); /* This works even if retval is NULL */
+    destroy_secondary_structures(global_pa, retval); /* This works even if retval is NULL */
     destroy_p3retval(retval); /* This works even if retval is NULL */
     retval = NULL;
     destroy_seq_args(sarg);
@@ -551,7 +552,6 @@ main(int argc, char *argv[])
   if (global_pa->mp.fp != NULL) {
     delete_formula_parameters (global_pa->mp.fp, global_pa->mp.nlists);
     global_pa->mp.fp = NULL;
-    /* free(global_pa->mp.list_prefix); */
   }
 
   p3_destroy_global_settings(global_pa);
@@ -612,13 +612,14 @@ print_usage(FILE *out)
 {
   fprintf(out, "%s", primer3_copyright());
 
-  fprintf(out, "\n\nUSAGE: %s %s %s %s %s %s %s %s %s %s\n", pr_program_name,
+  fprintf(out, "\n\nUSAGE: %s %s %s %s %s %s %s %s %s %s %s\n", pr_program_name,
           "[--format_output]", 
           "[--p3_settings_file=<file_path>]",
           "[--echo_settings_file]",
           "[--strict_tags]", 
           "[--output=<file_path>]", 
           "[--error=<file_path>]",
+          "[--about]",
           "[--help]",
           "[--version]",
           "[input_file]");

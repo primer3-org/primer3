@@ -6,7 +6,7 @@ All rights reserved.
 
     This file is part of primer3 software suite.
 
-    This software suite is is free software;
+    This software suite is free software;
     you can redistribute it and/or modify it under the terms
     of the GNU General Public License as published by the Free
     Software Foundation; either version 2 of the License, or (at
@@ -89,7 +89,7 @@ main(int argc, const char**argv)
       "       output score).  Both default to 1.  A gap of length L\n"
       "       costs <gval> + <lval> * (L - 1).\n\n"
       "-a causes the scoring matrix to be modified by dpal_set_ambiguity_codes.\n\n"
-      "-e causes the end postion of the alignment in both sequences to\n"
+      "-e causes the end position of the alignment in both sequences to\n"
       "       be printed.  Do not confuse with the 'e' <mode>.\n\n"
       "-f1, -f2\n"
       "       force specific implementations.\n"
@@ -103,14 +103,16 @@ main(int argc, const char**argv)
       "      (The default scoring matrix assigns 1 to a match,\n"
       "       and -1 to a mismatch.)\n\n"
       "-p causes the alignment to be displayed on stderr.\n\n"
-      "-s causes _only_ the score to printed.\n\n"
+      "-s causes _only_ the score to be printed.\n\n"
       "--help prints this help and exits.\n\n"
       "-v, --version prints the version and exits.\n\n"
       "<mval> is the maximum allowed gap length, from 0 (no gaps) to\n"
       "       " XSTR(DPAL_MAX_ALIGN) " (default is 3).\n\n"
-      "<seq1> and <seq2> are the sequences to be aligned.\n\n"
+      "<seq1> and <seq2> are the sequences to be aligned.  They must be\n"
+      "       in upper case (A, C, G, T, N; with -a also IUPAC ambiguity\n"
+      "       codes).\n\n"
       "<mode> is one of g, G, l, or L specifying a global,\n"
-      "       global end-anchored, local, or local end-achored\n"
+      "       global end-anchored, local, or local end-anchored\n"
       "       alignment respectively.  For backward compatibility\n"
       "       e is equivalent to G.\n\n"
       "       g and G are not Needleman-Wunsch alignments: bases\n"

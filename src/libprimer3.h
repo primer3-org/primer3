@@ -52,7 +52,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 /* ALIGN_SCORE_UNDEF is used only libprimer3 and clients, not in dpal */
 #define ALIGN_SCORE_UNDEF            -DBL_MAX
      
-/* These next 5 are exposed for format_output.c -- probabaly should be reviewed. */
+/* These next 5 are exposed for format_output.c -- probably should be reviewed. */
 #define PR_INFINITE_POSITION_PENALTY -1.0
 #define PR_DEFAULT_INSIDE_PENALTY     PR_INFINITE_POSITION_PENALTY
 #define PR_DEFAULT_OUTSIDE_PENALTY    0.0
@@ -114,6 +114,9 @@ if (!(COND)) {                                           \
 
 /* Enum to define tasks primer3 can do */
 typedef enum task { 
+  /* The first five tasks are no longer used: p3_set_gs_primer_task()
+     sets generic and the matching pick_... flags for their names.
+     They stay for programs that use the library. */
   pick_pcr_primers               = 0,
   /*  For backward compatibility, equivalent to
       generic
@@ -234,7 +237,7 @@ typedef struct args_for_one_oligo_or_primer {
     Schutz E (2001) "Oligonucleotide Melting Temperatures under PCR
     Conditions: Nearest-Neighbor Corrections for Mg^2+,
     Deoxynucleotide Triphosphate, and Dimethyl Sulfoxide
-    Concentrations with Comparision to Alternative Empirical
+    Concentrations with Comparison to Alternative Empirical
     Formulas", Clinical Chemistry 47:1956-61
     http://www.clinchem.org/cgi/content/full/47/11/1956] The defaults
     are 1.5 for DIVALENT_CONC and 0.6 for DNTP_CONC (before release
@@ -286,8 +289,8 @@ typedef struct args_for_one_oligo_or_primer {
   /* Primers and Oligos must match this 5 prime and 3 prime sequences.
      This allows to select a set of primer pair with an identical 3' end
      to avoid primer dimers. On the 5 prime end bases quenching
-     flourochromes can be avoided.
-     The sequence must be 5 nucletides long and can contain the following letters:
+     fluorochromes can be avoided.
+     The sequence must be 5 nucleotides long and can contain the following letters:
 
      N Any nucleotide
 
@@ -399,13 +402,13 @@ typedef struct p3_global_settings {
      http://dx.doi.org/10.1073/pnas.95.4.1460].
       
      A value of 0 directs primer3 to a backward compatible calculation
-     (in other words, the only calculation availble in previous
+     (in other words, the only calculation available in previous
      version of primer3).
       
      This backward compatible calculation uses the table of
      thermodynamic parameters in the paper [Breslauer KJ, Frank R,
      Bloecker H and Marky LA (1986) "Predicting DNA duplex stability
-     from the base sequence" Proc Natl Acad Sci 83:4746-50
+     from the base sequence" Proc Natl Acad Sci 83:3746-50
      http://dx.doi.org/10.1073/pnas.83.11.3746],
      and the method in the paper [Rychlik W, Spencer WJ and Rhoads
      RE (1990) "Optimization of the annealing temperature for DNA
@@ -430,17 +433,22 @@ typedef struct p3_global_settings {
      nearest-neighbor thermodynamics", Proc Natl Acad Sci 95:1460-65
      http://dx.doi.org/10.1073/pnas.95.4.1460]
 
-     A value of 0 directs primer3 to use the the salt correction
+     A value of 0 directs primer3 to use the salt correction
      formula in the paper [Schildkraut, C, and Lifson, S (1965)
      "Dependence of the melting temperature of DNA on salt
      concentration", Biopolymers 3:195-208 (not available on-line)].
      This was the formula used in previous version of primer3.
 
      A value of 2 directs primer3 to use the salt correction formula
-     in the paper [Owczarzy R, You Y, Moreira BG, Manthey JA, Huang L,
-     Behlke MA and Walder JA (2004) "Effects of sodium ions on DNA
-     duplex oligomers: Improved predictions of melting temperatures",
-     Biochemistry 43:3537-54 http://dx.doi.org/10.1021/bi034621r].
+     in the paper [Owczarzy R, Moreira BG, You Y, Behlke MA and Walder
+     JA (2008) "Predicting stability of DNA duplexes in solutions
+     containing magnesium and monovalent cations", Biochemistry
+     47:5336-53 http://dx.doi.org/10.1021/bi702363u] or, with little
+     magnesium, the one in the paper [Owczarzy R, You Y, Moreira BG,
+     Manthey JA, Huang L, Behlke MA and Walder JA (2004) "Effects of
+     sodium ions on DNA duplex oligomers: Improved predictions of
+     melting temperatures", Biochemistry 43:3537-54
+     http://dx.doi.org/10.1021/bi034621r]; see oligotm.h.
 
      The default is 1.
   */
@@ -488,7 +496,7 @@ typedef struct p3_global_settings {
                                         of sequencing primers */
 
   double outside_penalty; /* Multiply this value times the number of NTs
-                           * from the 3' end to the the (unique) target to
+                           * from the 3' end to the (unique) target to
                            * get the 'position penalty'.
                            * Meaningless if there are multiple targets
                            * or if the primer cannot be part of a pair
@@ -550,9 +558,9 @@ typedef struct p3_global_settings {
 
   thal_parameters thermodynamic_parameters;
   /*
-     The parameters for thermodynamic calculation. Default parameters
-     are loaded by the thermodynamic_parameters.h function and
-     can be overwitten by read_boulder.h functions.
+     The parameter files loaded with thal_load_parameters(), see
+     PRIMER_THERMODYNAMIC_PARAMETERS_PATH. Without them (all pointers
+     NULL) thal uses the built-in tables of thal_default_params.h.
   */
 
   int show_secondary_structure_alignment;
@@ -576,7 +584,8 @@ typedef struct p3_global_settings {
      The objective is get 'truly different' primer pairs.
 
      Please see the user documentation (primer3_manual.htm) for
-     PRIMER_{LEFT,RIGHT}_MIN_THREE_PRIME_DISTANCE.
+     PRIMER_MIN_LEFT_THREE_PRIME_DISTANCE and
+     PRIMER_MIN_RIGHT_THREE_PRIME_DISTANCE.
   */
   
   int    mask_template;
@@ -593,7 +602,7 @@ typedef struct p3_global_settings {
 typedef enum oligo_type { OT_LEFT = 0, OT_RIGHT = 1, OT_INTL = 2 }
   oligo_type;
 
-/* This struct captures informatin about the similarity of
+/* This struct captures information about the similarity of
    an oligo (primer) to elements in a mispriming (repeat)
    library (which is read in from a fasta file). */
 typedef struct rep_sim {
@@ -633,7 +642,7 @@ typedef struct primer_rec {
   double temp; /* The oligo melting temperature calculated for the
                 * primer. */
         
-  double bound; /* The fraction of primers bound at melting temperature
+  double bound; /* The fraction of primers bound at the annealing
                  * temperature. */
 
   double gc_content;
@@ -647,7 +656,7 @@ typedef struct primer_rec {
   double quality;  /* Part of objective function due to this primer. */
         
   double end_stability;
-  /* Delta G of disription of 5 3' bases. */
+  /* Delta G of disruption of 5 3' bases. */
         
   int    start;    /* Position of the 5'-most base within the primer
                       WITH RESPECT TO THE seq_args FIELD
@@ -657,9 +666,9 @@ typedef struct primer_rec {
   int    seq_end_quality;  /* Minimum quality core of the 5 3' bases. */
         
         
-  double self_any; /* Self complementarity as local alignment * 100. */
+  double self_any; /* Self complementarity as local alignment. */
         
-  double self_end; /* Self complementarity at 3' end * 100. */
+  double self_end; /* Self complementarity at 3' end. */
         
   double hairpin_th; /* hairpin, thermodynamical approach and calculated as any */
         
@@ -720,19 +729,19 @@ typedef struct primer_pair {
 
   double compl_any;     /* 
                          * Local complementarity score between left and right
-                         * primers (* 100).
+                         * primers.
                          */
 
   double compl_end;     /* 
-                         * 3'-anchored global complementatory score between *
-                         * left and right primers (* 100).
+                         * 3'-anchored global complementarity score between
+                         * left and right primers.
                          */
   
   double template_mispriming;
                         /* Maximum total mispriming score of both primers
                            to ectopic sites in the template, with the two
                            primers on opposite strands, so that they could
-                           amplify a product (* 100). */
+                           amplify a product. */
 
   char *compl_any_struct; /* Secondary structure of compl_any */
 
@@ -792,7 +801,7 @@ typedef struct oligo_stats {
   int bound_min;           /* Fraction bound below min.                     */
   int bound_max;           /* Fraction bound above max.                     */
   int size_min;            /* Primer shorter than minimal size.             */
-  int size_max;            /* Primer longer than minimal size.              */
+  int size_max;            /* Primer longer than maximal size.              */
   int compl_any;           /* Self-complementarity too high.                */
   int compl_end;           /* Self-complementarity at 3' end too high.      */
   int hairpin_th;          /* Hairpin structure too stable in
@@ -811,10 +820,10 @@ typedef struct oligo_stats {
                               failing must match */
   int not_in_any_left_ok_region; /* Oligo not included in any of the
                                     left regions given in
-                                    PRIMER_PAIR_OK_REGION_LIST. */
+                                    SEQUENCE_PRIMER_PAIR_OK_REGION_LIST. */
   int not_in_any_right_ok_region;/* Oligo not included in any of the
                                     right regions given in
-                                    PRIMER_PAIR_OK_REGION_LIST. */
+                                    SEQUENCE_PRIMER_PAIR_OK_REGION_LIST. */
   int does_not_overlap_a_required_point; /* Oligo does not overlap one of
                                             the "required sites". */
 
@@ -840,7 +849,7 @@ typedef struct pair_stats {
   int overlaps_oligo_in_better_pair;
 
   /* The left and right oligos are not in any of the pair of regions given in
-     PRIMER_PAIR_OK_REGION_LIST. */
+     SEQUENCE_PRIMER_PAIR_OK_REGION_LIST. */
   int not_in_any_ok_region;
 
   /* Left primer to the right of the right primer, or the two primers run
@@ -977,7 +986,7 @@ typedef struct oligo_array {
 } oligo_array;
 
 /*
- * The return value for for primer3. 
+ * The return value for primer3.
  * After use, free memory with destroy_p3retval().
  */
 typedef struct p3retval {
@@ -997,9 +1006,9 @@ typedef struct p3retval {
   pr_append_str warnings;
 
   /* 
-   * An optional _output_, meaninful if a
+   * An optional _output_, meaningful if a
    * start_codon_pos is "not null".  The position of
-   * the intial base of the leftmost stop codon that
+   * the initial base of the leftmost stop codon that
    * is to the right of sa->start_codon_pos.
    */
   int stop_codon_pos;
@@ -1009,7 +1018,7 @@ typedef struct p3retval {
 } p3retval;
 
 /* Deallocate a primer3 state */
-void destroy_secundary_structures(const p3_global_settings *pa, p3retval *retval);
+void destroy_secondary_structures(const p3_global_settings *pa, p3retval *retval);
 void destroy_p3retval(p3retval *);
 
 void destroy_dpal_thal_arg_holder();
@@ -1128,13 +1137,13 @@ void p3_set_gs_primer_opt_size(p3_global_settings * p , int val);
 void p3_set_gs_primer_min_size(p3_global_settings * p , int val);
 void p3_set_gs_primer_max_size(p3_global_settings * p , int val);
 void p3_set_gs_primer_max_poly_x(p3_global_settings * p , int val);
-void p3_set_gs_primer_opt_tm(p3_global_settings * p , double product_opt_tm);
+void p3_set_gs_primer_opt_tm(p3_global_settings * p , double val);
 void p3_set_gs_primer_opt_gc_percent(p3_global_settings * p , double val);
-void p3_set_gs_primer_min_tm(p3_global_settings * p , double product_min_tm);
-void p3_set_gs_primer_max_tm(p3_global_settings * p , double product_max_tm);
-void p3_set_gs_primer_opt_bound(p3_global_settings * p , double product_opt_tm);
-void p3_set_gs_primer_min_bound(p3_global_settings * p , double product_min_tm);
-void p3_set_gs_primer_max_bound(p3_global_settings * p , double product_max_tm);
+void p3_set_gs_primer_min_tm(p3_global_settings * p , double val);
+void p3_set_gs_primer_max_tm(p3_global_settings * p , double val);
+void p3_set_gs_primer_opt_bound(p3_global_settings * p , double val);
+void p3_set_gs_primer_min_bound(p3_global_settings * p , double val);
+void p3_set_gs_primer_max_bound(p3_global_settings * p , double val);
 void p3_set_gs_primer_max_diff_tm(p3_global_settings * p , double val);
 void p3_set_gs_primer_tm_santalucia(p3_global_settings * p,
                                     tm_method_type val);
@@ -1296,9 +1305,6 @@ void p3_set_gs_lowercase_masking(p3_global_settings * p , int lowercase_masking)
 void p3_set_gs_outside_penalty(p3_global_settings * p , double outside_penalty);
 void p3_set_gs_inside_penalty(p3_global_settings * p , double inside_penalty);
 
-/* DO NOT USE */
-/* void p3_set_gs_num_intervals(p3_global_settings * p , int num_intervals); */
-
 void p3_set_gs_pair_max_template_mispriming(p3_global_settings * p ,
                                             double pair_max_template_mispriming);
 
@@ -1323,8 +1329,8 @@ void p3_set_gs_min_3_internal_overlap_of_junction(p3_global_settings *p, int min
 /* 
  * Choose individual primers or oligos, or primer pairs, or primer
  * pairs with internal oligos. On ENOMEM return NULL and set errno. 
- * Otherwise return retval (updated).  Errors are returned in 
- * in retval.
+ * Otherwise return retval (updated).  Errors are returned in
+ * retval.
  *
  * choose_primers() changes sa: positions become 0-based and relative
  * to the included region. A seq_args can therefore be used for one
@@ -1417,7 +1423,7 @@ char* p3_read_line(FILE *file);
 int        p3_ol_has_any_problem(const primer_rec *oligo);
 
 /*  
-    Return a string details the the problems in 'oligo', i.e. the
+    Return a string that details the problems in 'oligo', i.e. the
     constraints that 'oligo' violates.  WARNING: Returns a pointer to
     static storage, which is over-written on next call.
  */

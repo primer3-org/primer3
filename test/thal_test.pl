@@ -304,7 +304,7 @@ sub main() {
     # an array, etc) or leaks, then we look through the valgrind
     # logs to summarize errors and leaks.
     if ($do_valgrind) {
-        # Assume this is Unix/Linux envrionment, so
+        # Assume this is Unix/Linux environment, so
         # we have grep.
         my $r = system "grep ERROR ntthal.*.*valg* | grep -v 'ERROR SUMMARY: 0 errors'";
         if (!$r) { # !$r because grep returns 0 if something is found,
@@ -348,7 +348,7 @@ sub round_numbers($)
 
 # Usage: perldiff("filename1", "filename2")
 # Return 0 if no differences are found,
-# othewise return 1;
+# otherwise return 1;
 sub perldiff($$) {
     my ($f1, $f2) = @_;
     open F1, $f1 or die "open $f1: $!"; 

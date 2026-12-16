@@ -1,10 +1,5 @@
-/* thal_params.c — load thermodynamic parameter files into thal's table arrays.
-
-   Split out of thal.c.  The default parameters live in thal_default_params.h
-   (statically initialised) and are owned by thal.c; this file only provides
-   the *loaders* that read user-supplied parameter files and overwrite those
-   arrays.  The arrays themselves are passed in by pointer from
-   get_thermodynamic_values() in thal.c. */
+/* thal_params.c: thermodynamic parameter tables of thal and their loaders.
+   The default tables come from thal_default_params.h. */
 
 #include <ctype.h>
 #include <errno.h>
@@ -305,7 +300,7 @@ removeComments(char *data)
    dropping every leading character in the [ACTGN_ \t] set. Operates
    in place. */
 static void
-removeFristColumn(char *data)
+removeFirstColumn(char *data)
 {
    int i = 0;
    int w = 0;
@@ -445,27 +440,27 @@ thal_load_parameters(const char *path, thal_parameters *a, thal_results *o)
       return -1;
    }
    a->dangle_dh = readParamFile(path, "dangle.dh", _jmp_buf, o);
-   removeFristColumn(a->dangle_dh);
+   removeFirstColumn(a->dangle_dh);
    a->dangle_ds = readParamFile(path, "dangle.ds", _jmp_buf, o);
-   removeFristColumn(a->dangle_ds);
+   removeFirstColumn(a->dangle_ds);
    a->loops_dh = readParamFile(path, "loops.dh", _jmp_buf, o);
    a->loops_ds = readParamFile(path, "loops.ds", _jmp_buf, o);
    a->stack_dh = readParamFile(path, "stack.dh", _jmp_buf, o);
-   removeFristColumn(a->stack_dh);
+   removeFirstColumn(a->stack_dh);
    a->stack_ds = readParamFile(path, "stack.ds", _jmp_buf, o);
-   removeFristColumn(a->stack_ds);
+   removeFirstColumn(a->stack_ds);
    a->stackmm_dh = readParamFile(path, "stackmm.dh", _jmp_buf, o);
-   removeFristColumn(a->stackmm_dh);
+   removeFirstColumn(a->stackmm_dh);
    a->stackmm_ds = readParamFile(path, "stackmm.ds", _jmp_buf, o);
-   removeFristColumn(a->stackmm_ds);
+   removeFirstColumn(a->stackmm_ds);
    a->tetraloop_dh = readParamFile(path, "tetraloop.dh", _jmp_buf, o);
    a->tetraloop_ds = readParamFile(path, "tetraloop.ds", _jmp_buf, o);
    a->triloop_dh = readParamFile(path, "triloop.dh", _jmp_buf, o);
    a->triloop_ds = readParamFile(path, "triloop.ds", _jmp_buf, o);
    a->tstack2_dh = readParamFile(path, "tstack2.dh", _jmp_buf, o);
-   removeFristColumn(a->tstack2_dh);
+   removeFirstColumn(a->tstack2_dh);
    a->tstack2_ds = readParamFile(path, "tstack2.ds", _jmp_buf, o);
-   removeFristColumn(a->tstack2_ds);
+   removeFirstColumn(a->tstack2_ds);
    return 0;
 }
 

@@ -4,7 +4,7 @@ This document explains how Primer3 works: what the program computes, how the sou
 
 It describes the principle, not every special rule. The reference for the individual input and output tags is the manual (`src/primer3_manual.htm`); rules and pitfalls for changing the code are in `CLAUDE.md` in the root directory.
 
-As of commit `5e09e6f` (December 2026). All numbers in the examples come from runs of the programs at that commit and can be reproduced with the commands shown.
+As of release 3.0.0. All numbers in the examples come from runs of the programs of that release and can be reproduced with the commands shown.
 
 **Contents**
 
@@ -254,7 +254,7 @@ main()                                     primer3_boulder_main.c
      │   │   ├─ choose_internal_oligo()    choose the probe for a pair
      │   │   ├─ characterize_pair()        check one pair
      │   │   └─ obj_fn()                   score one pair
-     │   └─ recalc_secundary_structures()  draw structures (only on request)
+     │   └─ recalc_secondary_structures()  draw structures (only on request)
      ├─ print_boulder() or print_format_output()
      └─ destroy_p3retval(), destroy_seq_args()
 ```
@@ -510,7 +510,7 @@ Three additions:
 
 - **Salt corrections.** `PRIMER_SALT_CORRECTIONS` selects one of three formulas (Schildkraut, SantaLucia, Owczarzy). The third one does not change ΔS but corrects the reciprocal of the Tm.
 - **Additives.** DMSO and formamide lower the Tm. Both enter as simple subtractions.
-- **Fraction bound.** If `PRIMER_ANNEALING_TEMP` is set, `oligotm()` also computes what fraction of the primers sits on the template at that temperature (`bound`, in percent). At the Tm it is 50% by definition. For the left primer of the example it is 46.2% at 60 °C.
+- **Fraction bound.** If `PRIMER_ANNEALING_TEMP` is set, `oligotm()` also computes what fraction of the primers sits on the template at that temperature (`bound`, in percent). At the Tm it is 50% by definition. For the left primer of the example it is 38.4% at 60 °C.
 
 ---
 
@@ -551,12 +551,12 @@ c  bulge: a base without a partner on one strand
 d  internal loop: unpaired bases on both strands
 ```
 
-A hairpin adds one more building block: the loop in which the strand turns around. It needs at least three bases. Here is the hairpin of the left primer from the example, with a stem of three pairs and a loop of four bases (`AGCC`):
+A hairpin adds one more building block: the loop in which the strand turns around. It needs at least three bases. Here is the hairpin of the left primer from the example, with a stem of two pairs and a loop of five bases (`TGAAG`):
 
 ```
-                5'- G T G A A G
-                      | | |     C
-3'- A C G T G A T G G A C T C
+                  5'- T G G T G
+                        | |     A
+3'- G T G A T G G A C T C C G A
 ```
 
 Stacked pairs stabilize the structure most. Loops and bulges cost: unpaired bases contribute no binding energy but still restrict freedom of movement.
@@ -768,7 +768,7 @@ When does Primer3 use which method?
 | Mispriming in the template | `dpal` (default); `thal` with `PRIMER_THERMODYNAMIC_TEMPLATE_ALIGNMENT=1` |
 | Mispriming in libraries | always `dpal` |
 
-Mispriming in the template is checked only if a limit or a weight is set for it; by default both are off.
+Mispriming in the template is checked if a limit or a weight is set for it; since release 3.0.0 the limits `PRIMER_MAX_TEMPLATE_MISPRIMING=12` and `PRIMER_PAIR_MAX_TEMPLATE_MISPRIMING=24` are set by default.
 
 The two methods return different units: `dpal` a score, `thal` a temperature. That is why all related tags exist twice, with and without `_TH`. `dpal` knows nothing about G·C binding more strongly than A·T; in return it is much faster.
 
@@ -836,7 +836,7 @@ With `PRIMER_MASK_TEMPLATE=1` the masker runs as part of the primer search:
 
 The check in step 3 is the same as with `PRIMER_LOWERCASE_MASKING=1`. There the user supplies a template in which another program has already written regions in lower case. Both settings can be combined: the masker then gets the region in its original case, and the lower-case letters of the input count in addition to the masked ones. Probes are not masked by the masker; for them only `PRIMER_LOWERCASE_MASKING=1` has an effect.
 
-The masker is not built in on Windows.
+Since release 3.0.0 the masker is also built on Windows; the lists are mapped there with `CreateFileMapping()` instead of `mmap()`.
 
 ### 7.6 Example
 
@@ -925,7 +925,7 @@ The table maps the most important output values to the function in `libprimer3.c
 | `PRIMER_PAIR_0_PRODUCT_TM` | `characterize_pair()` | `long_seq_tm()` | `oligotm` |
 | `PRIMER_PAIR_0_COMPL_ANY_TH`, `…_COMPL_END_TH` | `characterize_pair()` | `thal()` | `thal` |
 | `PRIMER_PAIR_0_PENALTY` | `obj_fn()` | | |
-| `…_STRUCT` | `recalc_secundary_structures()` | `thal()` with `THL_STRUCT` | `thal` |
+| `…_STRUCT` | `recalc_secondary_structures()` | `thal()` with `THL_STRUCT` | `thal` |
 
 If you do not understand a value in the output, this table leads you to the place where it is produced, and you can recompute it on its own with `oligotm`, `ntthal` or `ntdpal`.
 
@@ -949,10 +949,10 @@ All commands are run in `src/` after `make`:
 ```sh
 ./primer3_core < ../example                    # result as TAG=VALUE
 ./primer3_core --format_output < ../example    # readable report
-./oligotm GTGAAGCCTCAGGTAGTGCA                 # Tm of an oligo
-./ntthal -a HAIRPIN -dv 1.5 -n 0.6 -s1 GTGAAGCCTCAGGTAGTGCA
+./oligotm TGGTGAAGCCTCAGGTAGTG                 # Tm of an oligo
+./ntthal -a HAIRPIN -dv 1.5 -n 0.6 -s1 TGGTGAAGCCTCAGGTAGTG
 ./ntthal -a ANY -dv 1.5 -n 0.6 -s1 CTCTGTCGACTTTGCCACCA -s2 CTCTGTCGACTTTGCCACCA
-THAL_DPT_DUMP_MD=- ./ntthal -a HAIRPIN -s1 GTGAAGCCTCAGGTAGTGCA 2> table.md
+THAL_DPT_DUMP_MD=- ./ntthal -a HAIRPIN -s1 TGGTGAAGCCTCAGGTAGTG 2> table.md
 ```
 
 Since release 3.0.0, `ntthal` uses the same salt concentrations as `primer3_core` by default (`-dv 1.5 -n 0.6`). With older releases, these options are needed for the values to agree.

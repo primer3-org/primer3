@@ -93,7 +93,7 @@ sub main() {
     # select STDERR;
     $| = 1;
 
-    print "$0 for amplicon3_core version 2.5.0\n";
+    print "$0 for amplicon3_core\n";
     
     $all_ok = 1;
     my $overall_start_time = time();
@@ -267,7 +267,7 @@ sub main() {
     # an array, etc) or leaks, then we look through the valgrind
     # logs to summarize errors and leaks.
     if ($do_valgrind && @valgrind_logs) {
-        # Assume this is Unix/Linux envrionment, so
+        # Assume this is Unix/Linux environment, so
         # we have grep.
         my $logs = join(' ', @valgrind_logs);
         my $r = system "grep ERROR $logs | grep -v 'ERROR SUMMARY: 0 errors'";
@@ -308,7 +308,7 @@ sub main() {
 
 # Usage: perldiff("filename1", "filename2")
 # Return 0 if no differences are found,
-# othewise return 1;
+# otherwise return 1;
 sub perldiff($$) {
     my ($f1, $f2) = @_;
     open F1, $f1 or die "open $f1: $!"; 

@@ -1,6 +1,7 @@
 /* thal_draw.c — secondary-structure text-art renderers for ntthal.
-   Split out of thal.c (this is only invoked when mode != THL_FAST,
-   so it's orthogonal to the DP algorithm itself). */
+   Split out of thal.c.  thal() calls drawDimer() only when mode != THL_FAST,
+   but drawHairpin() in every mode: it also sets the values of the hairpin
+   in thal_results (temp, dg, ds and dh). */
 
 #include <stdio.h>
 #include <stdlib.h>

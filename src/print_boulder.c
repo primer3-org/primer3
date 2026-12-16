@@ -100,15 +100,6 @@ print_boulder(const p3_global_settings *pa,
     free(warning);
   }
 
-  /* Check if a settings file was read an print its id 
-   * Not needed anymore, we do this when we read the setting file. */
-  /*
-  if (pa->settings_file_id != NULL) { 
-    printf("P3_FILE_ID=%s\n", pa->settings_file_id);
-    free(warning);
-  }
-  */
-
   combined_retval_err = create_pr_append_str();
   if (NULL == combined_retval_err) {
     fprintf(stderr, "primer3: out of memory\n");
@@ -149,7 +140,11 @@ print_boulder(const p3_global_settings *pa,
   /* Print out the stop codon if a reading frame was specified */
   if (!PR_START_CODON_POS_IS_NULL(sa)) {
     int stop = retval->stop_codon_pos;
-    if (stop != -1) stop += first_base_index;
+    if (stop != -1) {
+      stop += first_base_index;
+    } else if (first_base_index < 0) {
+      stop = PR_NULL_START_CODON_POS;   /* -1000000: below every position */
+    }
     printf("PRIMER_STOP_CODON_POSITION=%d\n", stop);
   }
     
@@ -241,7 +236,7 @@ print_boulder(const p3_global_settings *pa,
       }
     }
       
-    /* Get the number for pimer counting in suffix[0] */
+    /* Get the number for primer counting in suffix[0] */
     snprintf(suffix, 100, "_%d", i);
     
     /* Print out the Pair Penalties */
@@ -479,7 +474,7 @@ print_boulder(const p3_global_settings *pa,
      /************************************************************************************/
      /* Print the pair parameters*/
     if (retval->output_type == primer_pairs) {
-      if (go_int == 1 && NULL != sa->quality) /* FIX ME - Uptate the tests */
+      if (go_int == 1 && NULL != sa->quality) /* FIX ME - Update the tests */
         printf("PRIMER_%s%s_MIN_SEQ_QUALITY=%d\n", int_oligo,
                suffix, intl->seq_quality);
       /* Print pair comp_any */

@@ -164,14 +164,14 @@ format_pairs(FILE *f,
   if (NULL != sa->sequence_name)
     fprintf(f, "PRIMER PICKING RESULTS FOR %s\n\n", sa->sequence_name);
   
-  /* Print if a mispriming libraby was used and which one */
+  /* Print if a mispriming library was used and which one */
   if (pa->p_args.repeat_lib != NULL)
     fprintf(f, "Using mispriming library %s\n",
             pa->p_args.repeat_lib->repeat_file);
   else
     fprintf(f, "No mispriming library specified\n");
 
-  /* Print if a mispriming libraby for the internal oligo 
+  /* Print if a mispriming library for the internal oligo
    * was used and which one */
   if ( pa->pick_internal_oligo == 1 ) {
     if (pa->o_args.repeat_lib != NULL)
@@ -188,7 +188,7 @@ format_pairs(FILE *f,
   /* Complain if no primers are in the array */
   if (best_pairs->num_pairs == 0) fprintf(f, "NO PRIMERS FOUND\n\n");
   
-  /* Print out the warings */
+  /* Print out the warnings */
   if ((warning = p3_get_rv_and_gs_warnings(retval, pa)) != NULL) {
     fprintf(f, "WARNING: %s\n\n", warning);
     free(warning);
@@ -375,7 +375,7 @@ print_2_pair_array(FILE *f, const char* title, int num,
 #define EXCL_REGION      (1<<5)
 #define INTL_EXCL_REGION (1<<6)
 
-/* Prints out the asci picture of the sequence */
+/* Prints out the ASCII picture of the sequence */
 /* Return 1 on ENOMEM. Otherwise return 0. retval must not be NULL. */
 /* left, intl and right are the oligos to draw when there are no primer
    pairs and the task is not pick_sequencing_primers; each may be NULL. */

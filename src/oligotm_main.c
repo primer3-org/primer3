@@ -78,7 +78,7 @@ parse_int_range(const char *s, long min, long max, int *out)
 
 /* Print the melting temperature of an oligo on stdout. */
 /* This program provides a command line interface to
-   the function oligotm() in oligtm.c
+   the function oligotm() in oligotm.c
 */
 /* End the program after the output of --help or --version */
 static void
@@ -102,13 +102,13 @@ main(int argc, char **argv)
     "\n"
     "and\n"
      "\n"
-     "OPTIONS can include any of the the following:\n"
+     "OPTIONS can include any of the following:\n"
      "\n"
      "-mv monovalent_conc - concentration of monovalent cations in mM, by default 50mM\n"
      "\n"
      "-dv divalent_conc   - concentration of divalent cations in mM, by default 1.5mM\n"
      "\n"
-     "-n  dNTP_conc       - concentration of deoxynycleotide triphosphate in mM, by default 0.6mM\n"
+     "-n  dNTP_conc       - concentration of deoxynucleotide triphosphate in mM, by default 0.6mM\n"
      "\n"
      "-d  dna_conc        - concentration of DNA strands in nM, by default 50nM\n"
      "\n"
@@ -122,7 +122,7 @@ main(int argc, char **argv)
     "-tp [0..2]     - Specifies the table of thermodynamic parameters and\n"
     "                the method of melting temperature calculation:\n"
     "                 0  Breslauer et al., 1986 and Rychlik et al., 1990\n"
-    "                    (used by primer3 up to and including release 1.1.0).\n"
+    "                    (used by primer3 up to and including release 1.0.1).\n"
     "                 1  Use nearest neighbor parameters from SantaLucia 1998\n"
     "                    *This is the default and recommended value*\n"
     "                 2  Use nearest neighbor parameters from SantaLucia 2004\n"
@@ -130,7 +130,7 @@ main(int argc, char **argv)
     "-sc [0..2]    - Specifies salt correction formula for the melting \n"
     "                 temperature calculation\n"
     "                  0  Schildkraut and Lifson 1965, used by primer3 up to \n"
-    "                     and including release 1.1.0.\n"
+    "                     and including release 1.0.1.\n"
     "                  1  SantaLucia 1998\n"
     "                     *This is the default and recommended value*\n"
     "                  2  Owczarzy et al., 2008 (Owczarzy et al., 2004 without\n"
@@ -160,7 +160,7 @@ main(int argc, char **argv)
 "    GNU General Public License for more details.\n"
 "\n"
 "    You should have received a copy of the GNU General Public License\n"
-"    along with the oligtm library (file gpl-2.0.txt in the source\n"
+"    along with the oligotm library (file gpl-2.0.txt in the source\n"
 "    distribution).  If not, see http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt;\n"
 "    or write to the Free Software Foundation, Inc.,\n"
 "    51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA\n";
@@ -322,9 +322,7 @@ main(int argc, char **argv)
   if (OLIGOTM_ERROR == tm) {
     fprintf(stderr,
             "%s ERROR: length of sequence %s is not between 2 and 36 or\n"
-            "             the sequence contains an illegal character or\n"
-            "             you have specified incorrect value for concentration of divalent cations or\n"
-            "             you have specified incorrect value for concentration of dNTPs\n",
+            "             the sequence contains an illegal character\n",
             argv[0], argv[i]);
     return P3_EXIT_INPUT_ERROR;
   }

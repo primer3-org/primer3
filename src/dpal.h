@@ -48,7 +48,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #ifndef DPAL_MAX_ALIGN
 #define DPAL_MAX_ALIGN   1600 /* 
                                * The maximum size of a string that can be
-                               * aligned with with generic dpal and for which
+                               * aligned with generic dpal and for which
                                * we can return a "path".  Several arrays of
                                * size DPAL_MAX_ALIGN X DPAL_MAX_ALIGN are
                                * statically allocated in dpal.o
@@ -77,7 +77,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
 /* 
- * The data structure that stores the "scoring system matrix". (The socring
+ * The data structure that stores the "scoring system matrix". (The scoring
  * system matrix data structure is of size UCHAR_MAX + 1 by UCHAR_MAX + 1.)
  */
 typedef int dpal_ssm[UCHAR_MAX + 1][UCHAR_MAX + 1];
@@ -154,7 +154,7 @@ void dpal_set_ambiguity_codes_like_n(dpal_args *);
 
 /* 
  * Align the first 2 arguments, using the scoring
- * matix and other arguments supplied in the dpal_args
+ * matrix and other arguments supplied in the dpal_args
  * argument.  Return results in argument 'out'.
  * On error, sets out->score to DPAL_ERROR_SCORE
  * and puts additional information in out->msg.

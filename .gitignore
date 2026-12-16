@@ -37,6 +37,8 @@ test/primer_global_err/*.vg
 test/amplicon3/*.tmp
 test/amplicon3/*.vg
 test/amplicon3/*.valg
+test/amplicon3/decipher_*
+test/amplicon3/*.jpg
 
 # Individual Test Files
 test/hyb_probe_only.for

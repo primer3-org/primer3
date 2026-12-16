@@ -93,13 +93,13 @@ main(int argc, char **argv)
     "\n"
     "and\n"
     "\n"
-    "OPTIONS can include any of the the following:\n"
+    "OPTIONS can include any of the following:\n"
     "\n"
     "-mv monovalent_conc     - concentration of monovalent cations in mM, by default 50mM\n"
     "\n"
     "-dv divalent_conc       - concentration of divalent cations in mM, by default 1.5mM\n"
     "\n"
-    "-n  dNTP_conc           - concentration of deoxynycleotide triphosphate in mM, by default 0.6mM\n"
+    "-n  dNTP_conc           - concentration of deoxynucleotide triphosphate in mM, by default 0.6mM\n"
     "\n"
     "-dmso dmso_conc         - concentration of DMSO in percent, by default 0%%\n"
     "\n"
@@ -120,15 +120,15 @@ main(int argc, char **argv)
     "-sc [0..2]    - Specifies salt correction formula for the melting \n"
     "                 temperature calculation\n"
     "                  0  Schildkraut and Lifson 1965, used by primer3 up to \n"
-    "                     and including release 1.1.0.\n"
+    "                     and including release 1.0.1.\n"
     "                  1  SantaLucia 1998\n"
     "                     *This is the default and recommended value*\n"
     "                  2  Owczarzy et al., 2008 (not supported by amplicon3)\n"
     "\n"
     "-mf [0..1]    - Specifies the formula for the melting temperature\n"
     "                 calculation\n"
-    "                  0  Bolton and McCarthy 1962, used by primer3 up to \n"
-    "                     and including release 2.4.2.\n"
+    "                  0  Bolton and McCarthy 1962, the formula of\n"
+    "                     PRIMER_PAIR_n_PRODUCT_TM in primer3_core\n"
     "                  1  Wright and Vetsigian 2016\n"
     "                     *This is the default and recommended value*\n"
     "\n"
@@ -288,7 +288,7 @@ main(int argc, char **argv)
          exit(P3_EXIT_USAGE);
        }
        i++;
-     } else if (strcmp(argv[i], "-fs") == 0) { /* find salt concentation */
+     } else if (strcmp(argv[i], "-fs") == 0) { /* find salt concentration */
        if (i+1 >= argc) {
          /* Missing value */
          fprintf(stderr, msg, argv[0]);

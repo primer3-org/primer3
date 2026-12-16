@@ -304,7 +304,7 @@ sub runtest($$$$) {
 
 # Usage: perldiff("filename1", "filename2")
 # Return 0 if no differences are found,
-# othewise return 1;
+# otherwise return 1;
 sub perldiff($$) {
     my ($f1, $f2) = @_;
     # A missing file is a failed test

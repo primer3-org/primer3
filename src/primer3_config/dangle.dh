@@ -4,7 +4,7 @@
 # Values in this file originate from:
 # Bommarito et al. "Thermodynamic Parameters for DNA Sequences with Dangling Ends". Nucleic Acids Res. 2000 May 1;28(9):1929-34. doi: 10.1093/nar/28.9.1929.
 
-# Values are read by order, the basepares are ignored and only present for your orientation
+# Values are read by order, the base pairs are ignored and only present for your orientation
 
 # 3' dangling
 

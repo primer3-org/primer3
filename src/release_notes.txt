@@ -83,8 +83,10 @@ from the first base index instead of from 0.
 
 PRIMER_EXPLAIN_FLAG=2 evaluates all oligos, including the
 self-complementarity and hairpin checks of oligos that will not be part
-of a pair, so the statistics are complete. This takes about 30% longer;
-library and template mispriming of these oligos are still not checked.
+of a pair, so the statistics are complete. This takes about 10 to more
+than 100 times longer with thermodynamic oligo alignment (the default),
+depending on the template length; library and template mispriming of
+these oligos are still not checked.
 
 An empty value of PRIMER_MUST_MATCH_FIVE_PRIME,
 PRIMER_MUST_MATCH_THREE_PRIME, PRIMER_INTERNAL_MUST_MATCH_FIVE_PRIME,
@@ -211,10 +213,11 @@ Minor fixes:
    than Cs as reverse complement, so that probes have more Cs than Gs,
    and adds PRIMER_INTERNAL_n_REVERSE_COMPLEMENTED=1. Checks that depend
    on the direction (PRIMER_INTERNAL_MUST_MATCH_FIVE_PRIME and
-   _THREE_PRIME, the 3' end in PRIMER_LOWERCASE_MASKING,
-   PRIMER_INTERNAL_n_SELF_END(_TH), hairpins and structures) use the
-   printed oligo. A SEQUENCE_INTERNAL_OLIGO may be given as reverse
-   complement; it is printed as given, with
+   _THREE_PRIME, PRIMER_INTERNAL_MIN_5_PRIME_OVERLAP_OF_JUNCTION and
+   PRIMER_INTERNAL_MIN_3_PRIME_OVERLAP_OF_JUNCTION, the 3' end in
+   PRIMER_LOWERCASE_MASKING, PRIMER_INTERNAL_n_SELF_END(_TH), hairpins
+   and structures) use the printed oligo. A SEQUENCE_INTERNAL_OLIGO may
+   be given as reverse complement; it is printed as given, with
    PRIMER_INTERNAL_n_REVERSE_COMPLEMENTED=1.
    PRIMER_INTERNAL_NO_5_PRIME_G=1 picks only internal oligos without a G
    at the 5' end, which can quench the probe.
@@ -251,7 +254,9 @@ Minor fixes:
    than N in a library (with PRIMER_LIB_AMBIGUITY_CODES_CONSENSUS=0) and
    in the template (with PRIMER_THERMODYNAMIC_TEMPLATE_ALIGNMENT=0) are
    scored like N, so library mispriming, mishyb and template mispriming
-   values can be higher.
+   values can be higher. PRIMER_PAIR_MAX_TEMPLATE_MISPRIMING_TH: a
+   negative value means no limit and 0 is a limit, as for the tag
+   without _TH. Before, 0 meant no limit.
 
 6. Oligos shorter than 6 bases are no longer accepted: PRIMER_MIN_SIZE
    and PRIMER_INTERNAL_MIN_SIZE below 6 are a fatal error, and a
@@ -339,10 +344,10 @@ based on the 3' portion of the oligo that binds to the template.
 
 The selection of internal/middle oligos/probes was enhanced for exact
 positioning in the light of SNP analysis. The SEQUENCE_EXCLUDED_REGION
-(were no left/right primers may bind, bud middle probes) and
-SEQUENCE_INTERNAL_EXCLUDED_REGION (were no middle probes may bind, bud
+(where no left/right primers may bind, but middle probes) and
+SEQUENCE_INTERNAL_EXCLUDED_REGION (where no middle probes may bind, but
 left/right primers) was left unmodified. In addition a
-SEQUENCE_INTERNAL_OVERLAP_JUNCTION_LIST of positions a middle probes has
+SEQUENCE_INTERNAL_OVERLAP_JUNCTION_LIST of positions a middle probe has
 to overlap may be provided. A distance to the ends of the middle probe
 is set by PRIMER_INTERNAL_MIN_5_PRIME_OVERLAP_OF_JUNCTION and
 PRIMER_INTERNAL_MIN_3_PRIME_OVERLAP_OF_JUNCTION. The number of returned
@@ -351,7 +356,7 @@ PRIMER_INTERNAL_MIN_THREE_PRIME_DISTANCE. See the test
 primer_internal_position_input for example use.
 
 Primer3 includes corrections for DMSO using PRIMER_DMSO_CONC and
-formamide using PRIMER_FORMAMIDE_CONC. Only he calculated Tm of primers,
+formamide using PRIMER_FORMAMIDE_CONC. Only the calculated Tm of primers,
 oligos and the product Tm will be corrected.
 
 Amplicon3 was included as a new tool in the Primer3 package and
@@ -445,20 +450,20 @@ list files are not in that location, be sure to set
 PRIMER_MASK_KMERLIST_PATH
 
 By default, directory ../kmer_lists/ contains example kmers. Software for
-making kmers can be downloaded http://bioinfo.ut.ee/FastGT/index.php?r=site/index
+making kmers can be downloaded from http://bioinfo.ut.ee/FastGT/index.php?r=site/index
 Premade list files can be downloaded from: http://primer3.ut.ee/lists.htm
 
 In 2016:
 Major correction:
-1. The long primer3_core comand line options with single hyphen (-myargs) 
-   are depreciated. Use double hyphens (--myargs) instead. 
+1. The long primer3_core command line options with single hyphen (-myargs)
+   are deprecated. Use double hyphens (--myargs) instead.
 
-2. The PRIMER_TASK pick_discriminative_primers was modified. Now the primer
+2. The PRIMER_TASK pick_discriminative_primers was modified. Now the primers
    border the provided SEQUENCE_TARGET and do not overlap by one basepair.
 
 Minor fixes:
 1. The test scripts were updated to use the default valgrind path and to
-   use the --type comand line arguments instead of -type.
+   use the --type command line arguments instead of -type.
 
 2. In thal.c the function finite() was replaced by the c99 isfinite().
 
@@ -499,9 +504,9 @@ STR        TG  CA------        AAAGGTCA
 What was modified in the code:
 
 1. calculation of melting temperature values were replaced with calculation
-of dG values as calculating Tm values cannot result always the most stabile
+of dG values as calculating Tm values cannot result always the most stable
 dimer as dimers melting temperature depends significantly on salt correction
-2. Dimers 5` end stability was calculated only when the most stabile dimer
+2. Dimers 5` end stability was calculated only when the most stable dimer
 was found. Now 5` ends stability is also considered at each dynamic
 programming stage.
 3. Some values of thermodynamic table were changed as they were not
@@ -644,7 +649,7 @@ PRIMER_THERMODYNAMIC_PARAMETERS_PATH.
 (PRIMER_THERMODYNAMIC_PARAMETERS_PATH can then be set in the regular
 boulder IO input stream.)
 
-3. Updates to documetation on salt corrections.
+3. Updates to documentation on salt corrections.
 
 4. Corrections to primer3web_v3_0_0_default_settings.txt (removed
 non-existent tags and removed the setting of
@@ -689,15 +694,15 @@ This tag specifies the path to the directory that contains all the
 parameter files used by the thermodynamic approach. In Linux, there
 are two *default* locations that are tested if this tag is not
 defined: ./primer3_config/ and /opt/primer3_config/. For Windows,
-there is only one default location: .\primer3_config\.  If the the
-parameter files are not in one these locations, be sure to set
+there is only one default location: .\primer3_config\.  If the
+parameter files are not in one of these locations, be sure to set
 PRIMER_THERMODYNAMIC_PARAMETERS_PATH
 
 1.6 Changed default for 
 
 PRIMER_LIB_AMBIGUITY_CODES_CONSENSUS=0 (was 1)
 
-(0 is almost always the the behavior one wants.)
+(0 is almost always the behavior one wants.)
 
 1.7 To get the behavior of -default_version=1 when -default_version=2
 set the following:
@@ -810,7 +815,7 @@ PRIMER_PAIR_WT_{COMPL_ANY_TH,COMPL_END_TH,HAIRPIN,TEMPLATE_MISPRIMING_TH},
 PRIMER_WT_{HAIRPIN,SELF_ANY_TH,SELF_END_TH,TEMPLATE_MISPRIMING_TH}
 
 See the documentation for details. The tag
-PRIMER_THERMODYNAMICAL_ALIGNMENT=1 directs primer3_core to use the
+PRIMER_THERMODYNAMIC_ALIGNMENT=1 directs primer3_core to use the
 thermodynamic alignments.
 
 NEW EXECUTABLE: ntthal
@@ -846,7 +851,7 @@ the documentation.
 
 release 2.0.0 alpha 2008-12-15 ==========================================
 
- This is major release, involving enhancements to functionality,
+ This is a major release, involving enhancements to functionality,
   software architecture, and input and output conventions.
 
  INPUT/OUTPUT CHANGES:
@@ -880,7 +885,7 @@ release 2.0.0 alpha 2008-12-15 ==========================================
   tag PRIMER_MIN_THREE_PRIME_DISTANCE.
 
  When an illegal primer pair is specified for checking primer3, the
-  program now assess it.  In the past, primer3 assessed individual
+  program now assesses it.  In the past, primer3 assessed individual
   primers if they violated a constraint, but in some cases not pairs
   that violated constraints on pairs (such as product size).
 
@@ -918,11 +923,11 @@ release 1.1.2 2007-06-10 ================================================
  Adaptation in primer3_main.c and ntdpal_main.c to 
    updated error handling in dpal().
  Arranged for primer3_main.c align() to check for
-   and circumvent local alignments to "targets" < nucleotides
+   and circumvent local alignments to "targets" < 3 nucleotides
    long, and added tests for this condition.
  Comment and code readability updates in dpal.h and dpal.c
 
-release 1.1.1 3/37/2007 ==================================================
+release 1.1.1 3/27/2007 ==================================================
 
  Minor corrections
 
@@ -948,7 +953,7 @@ release 1.1.0 1/17/2007 ==================================================
  Tried to create more informative test for 
    MAX_PRIMER_LENGTH > DPAL_MAX_ALIGN in primer3_main.c
 
- NOTE: The oligtotm() function is now provided as
+ NOTE: The oligotm() function is now provided as
    a library, liboligotm.
 
  NOTE: non-backward compatible change: removed support of
@@ -978,7 +983,7 @@ release 1.0a   9/06 ==================================================
       Functional Genomics Group II, Chinese National Human Genome
       Center, Beijing).
 
-    * Added olgiotm_main.c (for executable oligotm)
+    * Added oligotm_main.c (for executable oligotm)
 
 release 1.0   6/04 ==================================================
 
@@ -1096,7 +1101,7 @@ release 0.4b   ==================================================
 release 0.4   ==================================================
 
   Added optional check of oligos against "mispriming" or
-  "mishyb" libraries  with related changes to formated output
+  "mishyb" libraries  with related changes to formatted output
   and to the contents of primer list files.
 
   Modified search algorithm to compute complementarity/
@@ -1130,7 +1135,7 @@ release 0.3   ==================================================
   These were fixed and error handling rationalized somewhat.
   
   An error in the display of the start position of targets, and
-  excluded regions in formated output was corrected.
+  excluded regions in formatted output was corrected.
 
   An error in which overlapping product size ranges caused
   primer3 to return duplicate primer pairs was corrected.
@@ -1152,7 +1157,7 @@ release 0.2b (10/11/96)  ==================================================
   PRIMER_DNA_CONC).
 
 release 0.2a ==================================================
-  Tweaks to formated output to make it more complete
+  Tweaks to formatted output to make it more complete
   (included complementarity measures);  adjusted tests.
 
 release 0.2 ==================================================
@@ -1169,7 +1174,7 @@ Compared to primer 0.5
 ---------------
 Completely different input format.  
 
-It has been reported the 0.5 deleted Ns when they occurred in
+It has been reported that 0.5 deleted Ns when they occurred in
 primers.  
 
 More stringent self-complementarity defaults.
@@ -1200,7 +1205,7 @@ tag names when the -v2_compat command-line switch is used.
 
 The one exception is that the PRIMER_RECOMMEND tag is no longer
 produced. Instead primer3 produces the PRIMER_x_EXPLAIN output
-tags.  The format of the data in this tags is different from the
+tags.  The format of the data in these tags is different from the
 data in v2's PRIMER_RECOMMEND output tag.
 
 Numerous fixes.

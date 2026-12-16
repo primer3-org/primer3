@@ -17,7 +17,7 @@ All rights reserved.
     GNU General Public License for more details.
 
     You should have received a copy of the GNU General Public License
-    along with the oligtm library (file gpl-2.0.txt in the source
+    along with the oligotm library (file gpl-2.0.txt in the source
     distribution); if not, write to the Free Software
     Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 
@@ -39,7 +39,6 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <math.h>
 #include <string.h>
 #include "oligotm.h"
-/* #include <stdio.h> */ /* Only for testing */
 
 #ifndef MAX_PRIMER_LENGTH
 #define MAX_PRIMER_LENGTH 36
@@ -50,7 +49,7 @@ static const double t_kelvin = 273.15;
  * base pairs.
  *
  * These are included in this file because they are not needed by
- * clients (callers) of oligtm().
+ * clients (callers) of oligotm().
  *
  * Unknown bases (N): the last column (XN) and the last row (NX) hold
  * replacement values derived from the 16 known pairs.
@@ -76,7 +75,7 @@ static const double t_kelvin = 273.15;
 /* Table 1 (old parameters):
  * See table 2 in the paper [Breslauer KJ, Frank R, Bloecker H and
  * Marky LA (1986) "Predicting DNA duplex stability from the base
- * sequence" Proc Natl Acad Sci 83:4746-50
+ * sequence" Proc Natl Acad Sci 83:3746-50
  * http://dx.doi.org/10.1073/pnas.83.11.3746]
  */
 
@@ -212,7 +211,6 @@ oligotm(const  char *s,
     ret.Tm = OLIGOTM_ERROR;
     return ret;
   }
-  /** K_mM = K_mM + divalent_to_monovalent(divalent_conc, dntp_conc); **/
   if (tm_method != breslauer_auto && tm_method != santalucia_auto
       && tm_method != santalucia_2004) {
     ret.Tm = OLIGOTM_ERROR;
@@ -341,7 +339,7 @@ oligotm(const  char *s,
                            */
   delta_S = ds * -0.1;     /*
                             * Nearest-neighbor thermodynamic values for ds
-                            * are in in .1 cal/K per mol of interaction.
+                            * are in .1 cal/K per mol of interaction.
                             */
   ret.Tm=0;  /* Melting temperature */
   len=len+1;
@@ -352,9 +350,6 @@ oligotm(const  char *s,
      formamide. */
   t_shift = -dmso_conc * dmso_fact
             + (0.453 * ((double) GC_count) / len - 2.88) * formamide_conc;
-
-  /* For testing */
-  /* printf("dH: %.2f kcal/mol\ndS: %.2f cal/k*mol\n", delta_H / 1000.0, delta_S); */
 
    /**********************************************/
   if (salt_corrections == schildkraut) {

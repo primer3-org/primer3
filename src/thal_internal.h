@@ -1,4 +1,5 @@
-/* Private header shared among thal.c, thal_trace.c, and thal_draw.c.
+/* Private header shared among thal.c, thal_params.c, thal_trace.c,
+   thal_draw.c and thal_util.c.
    Not part of the public API — do not include from outside this directory. */
 #ifndef THAL_INTERNAL_H
 #define THAL_INTERNAL_H

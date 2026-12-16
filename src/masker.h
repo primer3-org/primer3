@@ -57,10 +57,10 @@
 
 /* macros for moving forward and backward in masking buffer */
 #define TAKE_STEP_BACK(i) \
-  (i == 0) ? (MAX_BUFFER_SIZE - 1) : (i - 1)
+  (((i) == 0) ? (MAX_BUFFER_SIZE - 1) : ((i) - 1))
   
 #define TAKE_STEP_FORWARD(i) \
-  (i == MAX_BUFFER_SIZE - 1) ? 0 : (i + 1)
+  (((i) == MAX_BUFFER_SIZE - 1) ? 0 : ((i) + 1))
 
 struct pr_append_str;
   
@@ -123,7 +123,7 @@ typedef struct formula_parameters {
   
   /* coefficients for all possible masking formula variables (and their squares) 
    * concerning this k-mer list. 
-   * If certain variables are not used, their coefficiest are equal to 0 */
+   * If certain variables are not used, their coefficients are equal to 0 */
   double mm0;
   double mm1;
   double mm2;
@@ -321,7 +321,6 @@ unsigned long long create_binary_mask (unsigned int word_length);
 unsigned long long get_nucl_value (char nucl);
 
 unsigned long long string_to_word (const char *s, unsigned int string_length, unsigned int word_length);
-char *word_to_string (unsigned long long word, unsigned int wordlength);
 
 void strip_string (char string[]);
 /*

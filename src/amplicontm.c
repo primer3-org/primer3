@@ -600,7 +600,7 @@ amplicon_result amplicontm(const  char *inseq,
             U_11_RL[i] = s_11[seq[seq_length - i - 1]][seq[seq_length - i]]*(U_01_RL[i - 1]*s_end[seq[seq_length - i]] + U_11_RL[i - 1]);
             V_10_RL[i + 1] = s_010[seq[seq_length - i - 1]]*U_01_RL[i] + s_end[seq[seq_length - i - 1]]*U_11_RL[i];
 
-            // rescale at the opposite indicies as LR
+            // rescale at the opposite indices as LR
             if (rescale[seq_length - i - 1]!=rescale[seq_length - i]) {
                 V_10_RL[i + 1] *= rescale_F;
                 U_01_RL[i] *= rescale_F;
@@ -608,7 +608,6 @@ amplicon_result amplicontm(const  char *inseq,
                 V_10_RL[0] *= rescale_F;
             }
         }
-        //  return ret;
 
         // calculate p(i) = closed
         // (Tostesen, 2003) Eq. 11

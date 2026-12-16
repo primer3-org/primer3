@@ -26,7 +26,7 @@ def cleanString(data):
     data = re.sub("\n$", "", data)
     return data.split("\n")
 
-def removeFristColumn(data):
+def removeFirstColumn(data):
     for i in range(0, len(data)):
         data[i] = re.sub("^[ACTGN_ \t]*", "", data[i])
     return data
@@ -42,27 +42,27 @@ const double _INFINITY = INFINITY;
 
 infile = open("./primer3_config/stack.ds", "r", encoding="utf-8")
 stack_ds_values = cleanString(infile.read())
-stack_ds_values = removeFristColumn(stack_ds_values)
+stack_ds_values = removeFirstColumn(stack_ds_values)
 infile.close()
 infile = open("./primer3_config/stack.dh", "r", encoding="utf-8")
 stack_dh_values = cleanString(infile.read())
-stack_dh_values = removeFristColumn(stack_dh_values)
+stack_dh_values = removeFirstColumn(stack_dh_values)
 infile.close()
 infile = open("./primer3_config/tstack2.ds", "r", encoding="utf-8")
 tstack2_ds_values = cleanString(infile.read())
-tstack2_ds_values = removeFristColumn(tstack2_ds_values)
+tstack2_ds_values = removeFirstColumn(tstack2_ds_values)
 infile.close()
 infile = open("./primer3_config/tstack2.dh", "r", encoding="utf-8")
 tstack2_dh_values = cleanString(infile.read())
-tstack2_dh_values = removeFristColumn(tstack2_dh_values)
+tstack2_dh_values = removeFirstColumn(tstack2_dh_values)
 infile.close()
 infile = open("./primer3_config/stackmm.ds", "r", encoding="utf-8")
 stackmm_ds_values = cleanString(infile.read())
-stackmm_ds_values = removeFristColumn(stackmm_ds_values)
+stackmm_ds_values = removeFirstColumn(stackmm_ds_values)
 infile.close()
 infile = open("./primer3_config/stackmm.dh", "r", encoding="utf-8")
 stackmm_dh_values = cleanString(infile.read())
-stackmm_dh_values = removeFristColumn(stackmm_dh_values)
+stackmm_dh_values = removeFirstColumn(stackmm_dh_values)
 infile.close()
 infile = open("./primer3_config/loops.dh", "r", encoding="utf-8")
 loops_dh_values = cleanString(infile.read())
@@ -72,11 +72,11 @@ loops_ds_values = cleanString(infile.read())
 infile.close()
 infile = open("./primer3_config/dangle.dh", "r", encoding="utf-8")
 dangle_dh_values = cleanString(infile.read())
-dangle_dh_values = removeFristColumn(dangle_dh_values)
+dangle_dh_values = removeFirstColumn(dangle_dh_values)
 infile.close()
 infile = open("./primer3_config/dangle.ds", "r", encoding="utf-8")
 dangle_ds_values = cleanString(infile.read())
-dangle_ds_values = removeFristColumn(dangle_ds_values)
+dangle_ds_values = removeFirstColumn(dangle_ds_values)
 infile.close()
 infile = open("./primer3_config/triloop.ds", "r", encoding="utf-8")
 triloop_ds_values = cleanString(infile.read())
@@ -230,19 +230,19 @@ def with_defaults(tables):
         defaults.append(["static const double default" + name[0].upper() + name[1:], values])
     return tables + defaults
 
-matricies_5_5_5_5 = []
-matricies_5_5_5_5.append(["double stackEntropies[5][5][5][5]", stack_ds])
-matricies_5_5_5_5.append(["double stackEnthalpies[5][5][5][5]", stack_dh])
-matricies_5_5_5_5.append(["double stackint2Entropies[5][5][5][5]", stackmm_ds])
-matricies_5_5_5_5.append(["double stackint2Enthalpies[5][5][5][5]", stackmm_dh])
-matricies_5_5_5_5.append(["double tstack2Entropies[5][5][5][5]", tstack2_ds])
-matricies_5_5_5_5.append(["double tstack2Enthalpies[5][5][5][5]", tstack2_dh])
+matrices_5_5_5_5 = []
+matrices_5_5_5_5.append(["double stackEntropies[5][5][5][5]", stack_ds])
+matrices_5_5_5_5.append(["double stackEnthalpies[5][5][5][5]", stack_dh])
+matrices_5_5_5_5.append(["double stackint2Entropies[5][5][5][5]", stackmm_ds])
+matrices_5_5_5_5.append(["double stackint2Enthalpies[5][5][5][5]", stackmm_dh])
+matrices_5_5_5_5.append(["double tstack2Entropies[5][5][5][5]", tstack2_ds])
+matrices_5_5_5_5.append(["double tstack2Enthalpies[5][5][5][5]", tstack2_dh])
 
-matricies_5_5_5 = []
-matricies_5_5_5.append(["double dangleEntropies3[5][5][5]", dangle3_ds])
-matricies_5_5_5.append(["double dangleEnthalpies3[5][5][5]", dangle3_dh])
-matricies_5_5_5.append(["double dangleEntropies5[5][5][5]", dangle5_ds])
-matricies_5_5_5.append(["double dangleEnthalpies5[5][5][5]", dangle5_dh])
+matrices_5_5_5 = []
+matrices_5_5_5.append(["double dangleEntropies3[5][5][5]", dangle3_ds])
+matrices_5_5_5.append(["double dangleEnthalpies3[5][5][5]", dangle3_dh])
+matrices_5_5_5.append(["double dangleEntropies5[5][5][5]", dangle5_ds])
+matrices_5_5_5.append(["double dangleEnthalpies5[5][5][5]", dangle5_dh])
 
 outstr += "double atpS[5][5] = {"
 for i in range(5):
@@ -274,7 +274,7 @@ for i in range(5):
         outstr += ","
 outstr += "};\n\n"
 
-for mat in with_defaults(matricies_5_5_5_5):
+for mat in with_defaults(matrices_5_5_5_5):
     outstr += mat[0] + " = {\n\t"
     idx = 0
     for i in range(5):
@@ -302,7 +302,7 @@ for mat in with_defaults(matricies_5_5_5_5):
             outstr += ",\n\n\t"
     outstr += "};\n\n"
 
-for mat in with_defaults(matricies_5_5_5):
+for mat in with_defaults(matrices_5_5_5):
     outstr += mat[0] + " = {\n\t"
     idx = 0
     for i in range(5):
@@ -448,7 +448,7 @@ double atpS[5][5]; AT penalty
 double atpH[5][5];  AT penalty 
 int numTriloops;  hairpin triloop penalties 
 int numTetraloops;  hairpin tetraloop penalties 
-double dangleEntropies3[5][5][5]; thermodynamic paramteres for 3' dangling ends 
+double dangleEntropies3[5][5][5]; thermodynamic parameters for 3' dangling ends
 double dangleEnthalpies3[5][5][5];  ther params for 3' dangling ends 
 double dangleEntropies5[5][5][5];   ther params for 5' dangling ends 
 double dangleEnthalpies5[5][5][5];  ther params for 5' dangling ends 
@@ -458,7 +458,7 @@ double stackint2Entropies[5][5][5][5]; ther params for perfect match and interna
 double stackint2Enthalpies[5][5][5][5];  ther params for perfect match and internal mm
 double interiorLoopEntropies[30];  interior loop params according to length of the loop 
 double bulgeLoopEntropies[30];  bulge loop params according to length of the loop 
-double hairpinLoopEntropies[30];  hairpin loop params accordint to length of the loop 
+double hairpinLoopEntropies[30];  hairpin loop params according to length of the loop
 double interiorLoopEnthalpies[30];  same as interiorLoopEntropies but values of entropy 
 double bulgeLoopEnthalpies[30];  same as bulgeLoopEntropies but values of entropy 
 double hairpinLoopEnthalpies[30];  same as hairpinLoopEntropies but values of entropy 

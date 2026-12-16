@@ -6,7 +6,7 @@
  
        This file is part of primer3 software suite.
    
-       This software suite is is free software;
+       This software suite is free software;
        you can redistribute it and/or modify it under the terms
        of the GNU General Public License as published by the Free
        Software Foundation; either version 2 of the License, or (at
@@ -142,7 +142,7 @@ int main(int argc, char** argv)
      "\n"
      "-dv divalent_conc    - concentration of divalent cations in mM, by default 1.5 mM\n"
      "\n"
-     "-n  dNTP_conc        - concentration of deoxynycleotide triphosphate in mM, by default 0.6 mM\n"
+     "-n  dNTP_conc        - concentration of deoxynucleotide triphosphate in mM, by default 0.6 mM\n"
      "\n"
      "-d  dna_conc         - concentration of DNA strands in nM, by default 50 nM\n"
      "\n"
@@ -230,7 +230,7 @@ int main(int argc, char** argv)
          }
          oligo2 = (const unsigned char*)argv[i+1];
          i++;
-      } else if (!strcmp("-a", argv[i])) {          /* annealing type END1, END2, ANY, considered only when duplexis; 
+      } else if (!strcmp("-a", argv[i])) {          /* annealing type END1, END2, ANY, considered only when duplexes;
                                                   by default ANY  */
          if(argv[i+1]==NULL) {
             fprintf(stderr, usage, argv[0]);
@@ -467,7 +467,7 @@ int main(int argc, char** argv)
      }
      free((void*)oligo_str);
    } else {
-     /* execute thermodynamical alignemnt */
+     /* execute thermodynamical alignment */
      if(a.dimer==0 && oligo1!=NULL){
        thal(oligo1,oligo1,&a,mode,&o);
      } else if(a.dimer==0 && oligo1==NULL && oligo2!=NULL) {

@@ -152,7 +152,7 @@ sub main() {
         $r = 0;
         $decipher_output = $set_files . 'decipher_' . $cur_amplicon[0] . '_deriv.csv';
         $r = perldiff $sum_deriv, $decipher_output;
-        print ($cur_amplicon[0] . ": Derivate values ");
+        print ($cur_amplicon[0] . ": Derivative values ");
         if ($r == 0) {
             print "[OK]\n";
         } else {
@@ -176,7 +176,7 @@ sub main() {
 
 # Usage: perldiff("string", "filename2")
 # Return 0 if no differences are found,
-# othewise return 1;
+# otherwise return 1;
 sub perldiff($$) {
     my ($f1, $f2) = @_;
 

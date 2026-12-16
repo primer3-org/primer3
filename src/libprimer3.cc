@@ -81,14 +81,12 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #if (MIN_PRIMER_LENGTH < 5)
 # error "MIN_PRIMER_LENGTH must be >= 5"
 #endif
-#define MAX_NN_TM_LENGTH 36 /* The maxium length for which to use the
+#define MAX_NN_TM_LENGTH 36 /* The maximum length for which to use the
                                nearest neighbor model when calculating
                                oligo Tms. */
 #define MAX_PENALTY_WEIGHT 1000000 /* Highest penalty weight accepted. Much
                                       larger weights can make a penalty
                                       overflow. */
-
-#define MACRO_CAT_2(A,B) A##B
 
 #define PR_POSITION_PENALTY_IS_NULL(PA) \
 (PR_DEFAULT_INSIDE_PENALTY == (PA)->inside_penalty \
@@ -201,7 +199,7 @@ static int    _check_and_adjust_1_interval(const char *,
                                            pr_append_str *err,
                                            seq_args *,
                                            pr_append_str
-                                           *warning, int, int *);
+                                           *warning, int, int *, int *);
 
 static void   sort_primer_array(oligo_array *);
 
@@ -219,7 +217,7 @@ static void destroy_pair_sec_struct(primer_pair *ppair);
 
 static void save_overwrite_sec_struct(char **base, char *inp);
 
-static void recalc_secundary_structures(const p3_global_settings *pa,
+static void recalc_secondary_structures(const p3_global_settings *pa,
                                         const seq_args *sa,
                                         const dpal_arg_holder *dpal_arg_to_use,
                                         const thal_arg_holder *thal_arg_to_use,
@@ -512,7 +510,7 @@ static void op_set_not_in_any_ok_region(primer_rec *);
 static void op_set_high_self_any(primer_rec *oligo);
 static void op_set_high_self_end(primer_rec *oligo);
 static void op_set_high_hairpin_th(primer_rec *oligo);
-static void op_set_no_gc_glamp(primer_rec *);
+static void op_set_no_gc_clamp(primer_rec *);
 static void op_set_too_many_gc_at_end(primer_rec *);
 static void op_set_high_end_stability(primer_rec *);
 static void op_set_high_poly_x(primer_rec *);
@@ -1465,7 +1463,7 @@ choose_primers(const p3_global_settings *pa,
 
   /* Calculate secondary structures only for the selected primers */
   if (pa->show_secondary_structure_alignment == 1) {
-    recalc_secundary_structures(pa, sa, dpal_arg_to_use, thal_arg_to_use,
+    recalc_secondary_structures(pa, sa, dpal_arg_to_use, thal_arg_to_use,
                                 thal_oligo_arg_to_use, retval);
   }
 
@@ -1584,7 +1582,7 @@ complete_oligo_stats(p3retval *retval, const p3_global_settings *pa,
    This function uses retval->fwd and retval->rev and
    updates the oligos in these array.
 
-   This function posibly uses retval->intl and updates its
+   This function possibly uses retval->intl and updates its
    elements via choose_internal_oligo().
 
    This function examines primer pairs or triples to find
@@ -2057,14 +2055,6 @@ choose_pair_or_triple(p3retval *retval,
       if (!(product_size_range_index < pa->num_intervals)) {
         /* We ran out of product-size-ranges. Exit the while loop. */
         break;
-
-        /* Our bookkeeping was incorrect unless the assertion below is
-           true. If num_intervals > 1 or min_three_*_prime_distance >
-           -1 the assertion below might not be true. */
-        PR_ASSERT(!((pa->num_intervals == 1) && 
-                    ((pa->min_left_three_prime_distance == -1) ||
-                     (pa->min_right_three_prime_distance == -1)))
-                  || (best_pairs->num_pairs == pair_expl->ok));
       }
 
     } else {
@@ -2480,7 +2470,7 @@ add_pair(const primer_pair *pair,
 /*
  * Make lists of acceptable left and right primers.  After return, the
  * lists are stored in retval->fwd.oligo and retval->rev.oligo and the
- * coresponding list sizes are stored in retval->fwd.num_elem and
+ * corresponding list sizes are stored in retval->fwd.num_elem and
  * retval->rev.num_elem.  If primer pairs are picked, return 1 if one
  * of lists is empty or if leftmost left primer and rightmost right
  * primer do not provide sufficient product size.
@@ -2589,9 +2579,6 @@ make_detection_primer_lists(p3retval *retval,
     if (sa->right_input) {
       add_one_primer(sa->right_input, &right, &retval->rev,
                      pa, sa, dpal_arg_to_use, thal_arg_to_use, retval);
-      /*  pick_right_primers(start, length, &right, &retval->rev,
-          pa, sa, dpal_arg_to_use, retval);*/
-
     }
     /* Pick primers at one position */
     else if(sa->force_right_start != PR_NULL_FORCE_POSITION ||
@@ -2667,7 +2654,7 @@ make_internal_oligo_list(p3retval *retval,
 /*
  * Make lists of acceptable left and right primers.  After return, the
  * lists are stored in retval->fwd.oligo and retval->rev.oligo and the
- * coresponding list sizes are stored in retval->fwd.num_elem and
+ * corresponding list sizes are stored in retval->fwd.num_elem and
  * retval->rev.num_elem.  Return 1 if one of lists is empty or if
  * leftmost left primer and rightmost right primer do not provide
  * sufficient product size.
@@ -2761,7 +2748,7 @@ add_primers_to_check(p3retval *retval,
 /*
  * Make lists of acceptable left and right primers.  After return, the
  * lists are stored in retval->fwd.oligo and retval->rev.oligo and the
- * coresponding list sizes are stored in retval->fwd.num_elem and
+ * corresponding list sizes are stored in retval->fwd.num_elem and
  * retval->rev.num_elem.  Return 1 if one of lists is empty or if
  * leftmost left primer and rightmost right primer do not provide
  * sufficient product size.
@@ -2923,6 +2910,25 @@ add_oligo_to_oligo_array(oligo_array *oarray, primer_rec orec) {
   oarray->num_elem++;
 }
 
+/* Return 1 if s is already in x as a chunk of pr_append_new_chunk(). The
+   end is checked, because "1 - 118" is also the start of "1 - 1186". */
+static int
+_has_chunk(const pr_append_str *x, const char *s)
+{
+  size_t len = strlen(s);
+  const char *p;
+
+  if (x->data == NULL) {
+    return 0;
+  }
+  for (p = strstr(x->data, s); p != NULL; p = strstr(p + 1, s)) {
+    if (p[len] == '\0' || p[len] == ';') {
+      return 1;
+    }
+  }
+  return 0;
+}
+
 /* pick_primer_range picks all primers which have their 3' end in the range
  * from start to start+length-1 and store only the best *oligo  */
 static int
@@ -2938,9 +2944,9 @@ pick_only_best_primer(const int start,
   /* Variables for the loop */
   int i, j, primer_size_small, primer_size_large;
   int n, found_primer;
-  char number[20];
-  char *p_number = &number[0];
-  int temp_value;
+  char message[80];
+  const char *not_found;
+  int first_pos;
 
   /* Array to store one primer sequences in */
   char oligo_seq[MAX_PRIMER_LENGTH+1];
@@ -3049,17 +3055,17 @@ pick_only_best_primer(const int start,
     oligo->expl.ok = oligo->expl.ok + 1;
   } else {
     if (oligo->type == OT_RIGHT) {
-      pr_append_new_chunk(&retval->warnings, "No right primer found in range ");
+      not_found = "No right primer found in range";
     } else {
-      pr_append_new_chunk(&retval->warnings, "No left primer found in range ");
+      not_found = "No left primer found in range";
     }
-    temp_value = start + p3_get_first_base_index(pa, sa);
-    snprintf(p_number, 20, "%d", temp_value);
-    pr_append(&retval->warnings, p_number);
-    pr_append(&retval->warnings, " - ");
-    temp_value = start + length - 1 + p3_get_first_base_index(pa, sa);
-    snprintf(p_number, 20, "%d", temp_value);
-    pr_append(&retval->warnings, p_number);
+    first_pos = start + p3_get_first_base_index(pa, sa);
+    snprintf(message, sizeof(message), "%s %d - %d", not_found,
+             first_pos, first_pos + length - 1);
+    /* Positions moved to the same end of the sequence have the same range */
+    if (!_has_chunk(&retval->warnings, message)) {
+      pr_append_new_chunk(&retval->warnings, message);
+    }
   }
   if (oligo->num_elem == 0) return 1;
   else return 0;
@@ -3210,7 +3216,7 @@ pick_primer_range(const int start, const int length, int *extreme,
 } /* pick_primer_range */
 
 /* add_one_primer finds one primer in the trimmed sequence and stores
- * it in *oligo The main difference to the general fuction is that it
+ * it in *oligo The main difference to the general function is that it
  * calculates its length and it will add a primer of any length to the
  * list */
 static int
@@ -3339,7 +3345,7 @@ add_one_primer(const char *primer, int *extreme, oligo_array *oligo,
 }
 
 /* add_one_primer finds one primer in the trimmed sequence and stores
- * it in *oligo The main difference to the general fuction is that it
+ * it in *oligo The main difference to the general function is that it
  * calculates its length and it will add a primer of any length to the
  * list */
 static int
@@ -3360,7 +3366,7 @@ add_one_primer_by_position(int start, int length, int *extreme, oligo_array *oli
   primer_rec h;
   memset(&h, 0, sizeof(primer_rec));
 
-  /* Retun 1 for no primer found */
+  /* Return 1 for no primer found */
   found_primer = 1;
 
   PR_ASSERT(INT_MAX > (n=strlen(sa->trimmed_seq)));
@@ -3648,7 +3654,7 @@ calc_and_check_oligo_features(const p3_global_settings *pa,
       if (!must_use) return;
     }
   }
-  /* end T. Koressar's changes */
+  /* end T. Koressaar's changes */
 
   /* edited by A. Untergasser for forcing sequence use */
   if ((po_args->must_match_five_prime != NULL) or
@@ -3788,12 +3794,12 @@ calc_and_check_oligo_features(const p3_global_settings *pa,
 
   if (OT_LEFT == l || OT_RIGHT == l) {
     /* gc_clamp is applicable only to primers (as opposed
-       to primers and hybridzations oligos. */
+       to primers and hybridizations oligos. */
     for (i = 0; i < pa->gc_clamp; i++) {
       /* We want to look at the 3' end of the oligo being
          assessed, so we look in the 5' end of its reverse-complement */
       if (revc_oligo_seq[i] != 'G' && revc_oligo_seq[i] != 'C') {
-        op_set_no_gc_glamp(h);
+        op_set_no_gc_clamp(h);
         stats->gc_clamp++;
         if (!must_use) return; else break;
       }
@@ -3803,7 +3809,7 @@ calc_and_check_oligo_features(const p3_global_settings *pa,
   if (pa->max_end_gc < 5 
       && (OT_LEFT == l || OT_RIGHT == l)) {
     /* The CGs are only counted in the END of primers (as opposed
-       to primers and hybridzations oligos. */
+       to primers and hybridizations oligos. */
     gc_count=0;
     for (i = 0; i < 5; i++) {
       /* We want to look at the 3' end of the oligo being
@@ -4436,7 +4442,7 @@ p_obj_fn(const p3_global_settings *pa,
 
       return sum;
   } else {
-    PR_ASSERT(0); /* Programmig error. */
+    PR_ASSERT(0); /* Programming error. */
   }
 }
 
@@ -4593,7 +4599,7 @@ characterize_pair(p3retval *retval,
     return PAIR_FAILED;
   }
 
-  /* We must use the pair if the caller specifed
+  /* We must use the pair if the caller specified
      both the left and the right primer. */
   if (ppair->left->must_use != 0 &&
       ppair->right->must_use != 0) {
@@ -4742,7 +4748,7 @@ characterize_pair(p3retval *retval,
 
   if (retval->fwd.oligo[m].self_any == ALIGN_SCORE_UNDEF
       && pa->thermodynamic_oligo_alignment==0) {
-    /* We have not yet computed the 'self_any' paramter,
+    /* We have not yet computed the 'self_any' parameter,
        which is an estimate of self primer-dimer and secondary
        structure propensity. */
     oligo_compl(&retval->fwd.oligo[m], &pa->p_args,
@@ -4966,7 +4972,7 @@ characterize_pair(p3retval *retval,
          if (!must_use) return PAIR_FAILED;
       }
       ppair->compl_end = align_thermod(s1, s2_rev, thal_arg_to_use->end1);
-      compl_end        = align_thermod(s1, s2_rev, thal_arg_to_use->end2); /* Triinu Please check */
+      compl_end        = align_thermod(s1, s2_rev, thal_arg_to_use->end2);
       if (ppair->compl_end < compl_end) {
          ppair->compl_end = compl_end;
       }
@@ -5195,15 +5201,6 @@ align(const char *s1,
       const char *s2,
       const dpal_args *a) {
    dpal_results r;
-   if(a->flag == DPAL_LOCAL || a->flag == DPAL_LOCAL_END) {
-    if (strlen(s2) < 3) {
-      /* For extremely short alignments we simply
-         max out the score, because the dpal subroutines
-         for these cannot handle this case.
-         TO DO: this can probably be corrected in dpal. */
-      return strlen(s2);
-    }
-  }
   dpal((const unsigned char *) s1, (const unsigned char *) s2, a, DPM_FAST, &r);
   PR_ASSERT(r.score <= SHRT_MAX);
   check_dpal_result(&r);
@@ -5227,19 +5224,8 @@ align_thermod(const char *s1,
               const char *s2,
               const thal_args *a) 
 {  
-   int thal_trace=0;
    thal_results r;
    thal((const unsigned char *) s1, (const unsigned char *) s2, a, THL_FAST, &r);
-   if (thal_trace) {
-     fprintf(stdout, 
-             "thal, thal_args, type=%d maxLoop=%d mv=%f dv=%f "
-             "dntp=%f dna_conc=%f, temp=%f, mode=%d dimer=%d\n",
-             a->type, a->maxLoop, a->mv, a->dv, a->dntp, a->dna_conc, 
-             a->temp, DPM_FAST, a->dimer);
-     fprintf(stdout, 
-             "thal: s1=%s s2=%s temp=%f msg=%s end1=%d end2=%d\n", 
-             s1, s2, r.temp, r.msg, r.align_end_1, r.align_end_2);
-   }
    if (r.temp == THAL_ERROR_SCORE) {
      handle_thal_error(&r);
    }
@@ -5273,7 +5259,7 @@ handle_thal_error(const thal_results *r)
 
 /* Free the secondary structure strings for selected primers */
 void
-destroy_secundary_structures(const p3_global_settings *pa,
+destroy_secondary_structures(const p3_global_settings *pa,
                              p3retval *retval) {
   /* Pointers for the primer set just printing */
   int num_print;
@@ -5494,7 +5480,7 @@ recalc_template_mispriming_struct_th(primer_rec *h, oligo_type l,
 
 /* Calculate the secondary structures for selected primers */
 static void
-recalc_secundary_structures(const p3_global_settings *pa,
+recalc_secondary_structures(const p3_global_settings *pa,
                             const seq_args *sa,
                             const dpal_arg_holder *dpal_arg_to_use,
                             const thal_arg_holder *thal_arg_to_use,
@@ -5730,7 +5716,7 @@ recalc_pair_sec_struct(primer_pair *ppair,
       }
       ppair->compl_end = end1.temp;
       save_overwrite_sec_struct(&ppair->compl_end_struct, end1.sec_struct);
-      thal((const unsigned char *) s1, (const unsigned char *) s2_rev, thal_arg_to_use->end2, THL_STRUCT, &end2); /* Triinu Please check */
+      thal((const unsigned char *) s1, (const unsigned char *) s2_rev, thal_arg_to_use->end2, THL_STRUCT, &end2);
       if (end2.temp == THAL_ERROR_SCORE) {
         handle_thal_error(&end2);
       }
@@ -6203,7 +6189,7 @@ oligo_repeat_library_mispriming(primer_rec *h,
       if (w > SHRT_MAX || w < SHRT_MIN) {
         /* This check is necessary for the next 9 lines */
         pr_append_new_chunk( error,
-         "Out of range error occured calculating match to repeat library");
+         "Out of range error occurred calculating match to repeat library");
         return;
       }
       h->repeat_sim.score[i] = w;
@@ -6296,10 +6282,10 @@ pair_repeat_sim(primer_pair *ppair,
 
 static void
 set_retval_both_stop_codons(const seq_args *sa, p3retval *retval) {
-  /* The position of the intial base of the rightmost stop codon that
+  /* The position of the initial base of the rightmost stop codon that
    * is to the left of sa->start_codon_pos; valid only if
    * sa->start_codon_pos is "not null".  We will not want to include
-   * a stop codon to the right of the the start codon in the
+   * a stop codon to the right of the start codon in the
    * amplicon.
    * Both values are stored as positions in the full sequence (0-based);
    * PRIMER_STOP_CODON_POSITION prints them plus PRIMER_FIRST_BASE_INDEX.
@@ -6336,7 +6322,7 @@ set_retval_both_stop_codons(const seq_args *sa, p3retval *retval) {
  *
  * Note: we don't insist that the start codon be ATG, since in some
  * cases the caller will not have the full sequence in 's', nor even
- * know the postion of the start codon relative to s.
+ * know the position of the start codon relative to s.
  */
 static int
 find_stop_codon(const char* s,
@@ -6346,7 +6332,6 @@ find_stop_codon(const char* s,
   int increment = 3 * direction;
   int len = strlen(s);
 
-  PR_ASSERT(s != NULL);
   PR_ASSERT(direction == 1 || direction == -1);
   if (len < 3)
     return -1;  /* no codon fits */
@@ -6711,7 +6696,7 @@ _pr_need_pair_template_mispriming_thermod(const p3_global_settings *pa)
      || pa->pr_pair_weights.template_mispriming_th > 0.0;
 }
 
-/* Upcase a DNA string, s, in place.  If amibiguity_code_ok is false,
+/* Upcase a DNA string, s, in place.  If ambiguity_code_ok is false,
    then the characters acgtnACGTN are 'recognized' and upcased.  If
    ambiguity_code_ok is true, then the IUB/IUPAC ambiguity codes are
    also 'recognized' and upcased.
@@ -7111,7 +7096,7 @@ shift_force_position(int *pos, int first_base_index, int incl_s, int incl_l)
   return 0;
 }
 
-/* Fuction to set the included region and fix the start positions */
+/* Function to set the included region and fix the start positions */
 static void
 _adjust_seq_args(const p3_global_settings *pa,
                  seq_args *sa,
@@ -7148,6 +7133,12 @@ _adjust_seq_args(const p3_global_settings *pa,
     if (NULL == sa->sequence) {
       fake_a_sequence(sa, pa);
     }
+  }
+  /* With a template, too, a primer to check is needed */
+  if (pa->primer_task == check_primers && sa->left_input == NULL
+      && sa->right_input == NULL && sa->internal_input == NULL) {
+    pr_append_new_chunk(nonfatal_err, "No primers provided");
+    return;
   }
   if (pa->primer_task == pick_sequencing_primers && sa->incl_l != -1) {
     pr_append_new_chunk(nonfatal_err,
@@ -7192,7 +7183,8 @@ _adjust_seq_args(const p3_global_settings *pa,
   seq_len = strlen(sa->sequence);
 
   /* For pick_cloning_primers set the forced positions */
-  if (pa->primer_task == pick_cloning_primers) {
+  if (pa->primer_task == pick_cloning_primers
+      && seq_len > 0 && sa->incl_l != 0) {
     if(sa->incl_l == -1) {
       sa->force_left_start = first_base_index;
       sa->force_right_start
@@ -7282,11 +7274,11 @@ _adjust_seq_args(const p3_global_settings *pa,
   if (sa->incl_s > -1 && sa->incl_l > -1
       && sa->incl_s <= seq_len
       && sa->incl_l <= seq_len - sa->incl_s) {
-    /* Copies inluded region into trimmed_seq */
+    /* Copies included region into trimmed_seq */
     sa->trimmed_seq = (char *) pr_safe_malloc(sa->incl_l + 1);
     _pr_substr(sa->sequence, sa->incl_s, sa->incl_l, sa->trimmed_seq);
 
-    /* Copies inluded region into trimmed_orig_seq */
+    /* Copies included region into trimmed_orig_seq */
     /* edited by T. Koressaar for lowercase masking */
     sa->trimmed_orig_seq = (char *) pr_safe_malloc(sa->incl_l + 1);
     _pr_substr(sa->sequence, sa->incl_s, sa->incl_l, sa->trimmed_orig_seq);
@@ -7344,9 +7336,13 @@ _adjust_seq_args(const p3_global_settings *pa,
           one would leave the bytes behind it uninitialized. */
        if ((masked_fwd && strlen(masked_fwd) != (size_t) sa->incl_l)
            || (masked_rev && strlen(masked_rev) != (size_t) sa->incl_l)) {
-          pr_append_new_chunk(nonfatal_err,
-                              "Masking the template failed: masked sequence "
-                              "differs in length from the template");
+          /* After an error in read_and_mask_sequence() this is only its
+             consequence */
+          if (pr_is_empty(nonfatal_err)) {
+            pr_append_new_chunk(nonfatal_err,
+                                "Masking the template failed: masked sequence "
+                                "differs in length from the template");
+          }
        } else {
           if (masked_fwd) {
              sa->trimmed_masked_seq = (char *) pr_safe_malloc(sa->incl_l + 1);
@@ -7417,7 +7413,7 @@ _adjust_seq_args(const p3_global_settings *pa,
 /*
  * This function uses the max/min product size info and the max/min
  * oligo length in order to reduce the ranges of the ok regions. On
- * some imputs this improves speed dramatically.
+ * some inputs this improves speed dramatically.
  */
 static void
 _optimize_ok_regions_list(const p3_global_settings *pa,
@@ -7520,17 +7516,6 @@ _optimize_ok_regions_list(const p3_global_settings *pa,
       if (ls < 0) { ls = 0; }
       if (le > (signed) strlen(sa->sequence)) { le = strlen(sa->sequence); }
     }
-    /* Temporary testing fprintf: */
-    /* fprintf(stderr, "Adjusted range [%d,%d,%d,%d] to [%d,%d,%d,%d], \
-            pmin is %d, pmax is %d, omin is %d, omax is %d\n", \
-            sa->ok_regions.left_pairs[i][0], \
-            sa->ok_regions.left_pairs[i][0] + \
-            sa->ok_regions.left_pairs[i][1] - 1, \
-            sa->ok_regions.right_pairs[i][0], \
-            sa->ok_regions.right_pairs[i][0] + \
-            sa->ok_regions.right_pairs[i][1] - 1, ls, le, rs, re, \
-            pmin, pmax, omin, omax);
-    */
 
     /* The largest possible product, from ls to re, has re - ls + 1
        bases; it must be at least pmin long */
@@ -7836,7 +7821,8 @@ _pr_data_control(const p3_global_settings *pa,
       (pa->min_internal_three_prime_distance < -1) ||
       (pa->min_right_three_prime_distance < -1)) {
     pr_append_new_chunk(glob_err,
-                        "PRIMER_MIN_LEFT/INTERNAL/RIGHT_THREE_PRIME_DISTANCE must be >= -1");
+                        "PRIMER_MIN_LEFT_THREE_PRIME_DISTANCE, PRIMER_INTERNAL_MIN_THREE_PRIME_DISTANCE "
+                        "and PRIMER_MIN_RIGHT_THREE_PRIME_DISTANCE must be >= -1");
     return 1;
   }
 
@@ -8100,7 +8086,7 @@ _pr_data_control(const p3_global_settings *pa,
     return 1;
   }
 
-  /* Is the startodon ATG and in the incl. region */
+  /* Is the start codon ATG and in the incl. region */
   if (!PR_START_CODON_POS_IS_NULL(sa)) {
     if (!PR_POSITION_PENALTY_IS_NULL(pa)) {
       pr_append_new_chunk(nonfatal_err,
@@ -8968,22 +8954,23 @@ _check_and_adjust_intervals(seq_args *sa,
                             int first_index,
                             pr_append_str * nonfatal_err,
                             pr_append_str *warning) {
-  /* The left and the right OK regions give only one warning */
+  /* The left and the right OK regions give each warning only once */
   int ok_region_warned = 0;
+  int ok_region_before_warned = 0;
 
   if (_check_and_adjust_1_interval("SEQUENCE_TARGET",
                                    sa->tar2.count, 
                                    sa->tar2.pairs,
                                    seq_len,
                                    first_index,
-                                   nonfatal_err, sa, warning, 0, NULL)
+                                   nonfatal_err, sa, warning, 0, NULL, NULL)
       == 1) return 1;
   sa->start_codon_pos = clamp_to_int((long long) sa->start_codon_pos - sa->incl_s);
 
   if (_check_and_adjust_1_interval("SEQUENCE_EXCLUDED_REGION",
                                    sa->excl2.count, sa->excl2.pairs,
                                    seq_len, first_index, 
-                                   nonfatal_err, sa, warning, 0, NULL)
+                                   nonfatal_err, sa, warning, 0, NULL, NULL)
       == 1) return 1;
 
   if (_check_and_adjust_1_interval("SEQUENCE_INTERNAL_EXCLUDED_REGION",
@@ -8991,7 +8978,7 @@ _check_and_adjust_intervals(seq_args *sa,
                                    sa->excl_internal2.pairs,
                                    seq_len,
                                    first_index,
-                                   nonfatal_err, sa, warning, 0, NULL)
+                                   nonfatal_err, sa, warning, 0, NULL, NULL)
       == 1) return 1;
   if (_check_and_adjust_1_interval("SEQUENCE_PRIMER_PAIR_OK_REGION_LIST",
                                    sa->ok_regions.count, 
@@ -8999,7 +8986,8 @@ _check_and_adjust_intervals(seq_args *sa,
                                    seq_len,
                                    first_index,
                                    nonfatal_err, sa, warning, 1,
-                                   &ok_region_warned)
+                                   &ok_region_warned,
+                                   &ok_region_before_warned)
       == 1) return 1;
   if (_check_and_adjust_1_interval("SEQUENCE_PRIMER_PAIR_OK_REGION_LIST",
                                    sa->ok_regions.count, 
@@ -9007,7 +8995,8 @@ _check_and_adjust_intervals(seq_args *sa,
                                    seq_len,
                                    first_index,
                                    nonfatal_err, sa, warning, 1,
-                                   &ok_region_warned)
+                                   &ok_region_warned,
+                                   &ok_region_before_warned)
       == 1) return 1;
   return 0;
 }
@@ -9027,14 +9016,19 @@ _check_and_adjust_1_interval(const char *tag_name,
                              seq_args *sa,
                              pr_append_str *warning,
                              int empty_allowed,
-                             int *outside_warned)
+                             int *outside_warned,
+                             int *before_warned)
 {
   int i;
   int warned = 0;
+  int warned_before = 0;
 
   /* NULL: the tag is checked with this call only */
   if (outside_warned == NULL) {
     outside_warned = &warned;
+  }
+  if (before_warned == NULL) {
+    before_warned = &warned_before;
   }
 
   /* Subtract the first_index from the start positions in the interval
@@ -9051,6 +9045,19 @@ _check_and_adjust_1_interval(const char *tag_name,
     }
     intervals[i][0] = clamp_to_int((long long) intervals[i][0] - first_index);
     if (intervals[i][0] < 0) {
+      /* A negative length is reported below */
+      if (intervals[i][1] >= 0) {
+        if ((long long) intervals[i][0] + intervals[i][1] <= 0) {
+          pr_append_new_chunk(err, tag_name);
+          pr_append(err, " before start of sequence");
+          return 1;
+        }
+        if (!*before_warned) {
+          pr_append_new_chunk(warning, tag_name);
+          pr_append(warning, " starts before the sequence");
+          *before_warned = 1;
+        }
+      }
       /* Drop the part before the sequence */
       intervals[i][1] = clamp_to_int((long long) intervals[i][1] + intervals[i][0]);
       intervals[i][0] = 0;
@@ -9288,7 +9295,6 @@ print_list_header(FILE *fh,
      ret = fprintf(fh, "#               self  self");
    if (ret < 0) return 1;
    if (print_lib_sim)
-     /* ret = fprintf(fh, "#               self  self   lib  qual-\n"); */
      ret = fprintf(fh, "   lib");
    if (ret < 0) return 1;
    ret = fprintf(fh, "  qual-\n");
@@ -9866,7 +9872,7 @@ p3_set_gs_primer_self_any_th(p3_global_settings * p , double val)
 void
 p3_set_gs_primer_self_end(p3_global_settings * p , double val)
 {
-  p->p_args.max_self_end = val; /* (short) (val * 100); */
+  p->p_args.max_self_end = val;
 }
 
 void
@@ -10142,7 +10148,7 @@ p3_set_gs_primer_internal_oligo_self_any_th(p3_global_settings * p , double val)
 
 void
 p3_set_gs_primer_internal_oligo_self_end(p3_global_settings * p , double val) {
-  p->o_args.max_self_end = val; /* (short) (val * 100); */
+  p->o_args.max_self_end = val;
 }
 
 void
@@ -10758,7 +10764,7 @@ any_5_prime_ol_extension_has_problem(const primer_rec *oligo,
 }
 
 /*  
-    Return a string details the the problems in 'oligo', i.e. the
+    Return a string that details the problems in 'oligo', i.e. the
     constraints that 'oligo' violates.  WARNING: Returns a pointer to
     static storage, which is over-written on next call.
  */
@@ -10807,7 +10813,7 @@ p3_get_ol_problem_string(const primer_rec *oligo) {
     ADD_OP_STR(OP_HIGH_SELF_ANY,
                " Similarity to self too high;")
     ADD_OP_STR(OP_HIGH_SELF_END,
-               " Similary to 3' end of self too high;")
+               " Similarity to 3' end of self too high;")
     ADD_OP_STR(OP_HIGH_HAIRPIN,
                " Hairpin stability too high;")
     ADD_OP_STR(OP_NO_GC_CLAMP,
@@ -10990,7 +10996,7 @@ op_set_high_hairpin_th(primer_rec *oligo) {
 }
 
 static void
-op_set_no_gc_glamp(primer_rec *oligo) {
+op_set_no_gc_clamp(primer_rec *oligo) {
   oligo->problems.prob |= OP_NO_GC_CLAMP;
   oligo->problems.prob |= OP_PARTIALLY_WRITTEN;
 }

@@ -47,9 +47,6 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "masker.h"
 
 #include "p3_exit_codes.h"
-#define INIT_BUF_SIZE 1024
-#define INIT_LIB_SIZE  500
-#define PR_MAX_LIBRARY_WT 100.0
 
 char *thermodynamic_params_path = NULL;
 
@@ -107,7 +104,7 @@ static int saved_pick_left, saved_pick_right, saved_pick_intl;
  * See read_boulder.h for description.
  */
 #define COMPARE(TAG) (!strncmp(s, TAG, tag_len) \
-                      && ('=' == s[tag_len] || ' ' == s[tag_len]) \
+                      && '=' == s[tag_len] \
                       && '\0' == TAG[tag_len])
 
 #define COMPARE_AND_MALLOC(TAG,T)                  \
@@ -143,7 +140,7 @@ static int saved_pick_left, saved_pick_right, saved_pick_intl;
        continue;                                  \
    }
 
-/* This macro added 2011 08 28 to allow use of 
+/* This macro added 2011 08 28 to allow use
    of the 'setting' functions, such as 
    p3_set_gs_primer_self_end, in setting
    arguments. At this point, this macro is
@@ -213,7 +210,6 @@ read_boulder_record(FILE *file_input,
   pr_append_str *non_fatal_err;
   char *repeat_file_path = NULL, *int_repeat_file_path = NULL;
   int tmp_int;
-  /* int min_3_prime = 0, min_5_prime = 0; Removed 10/20/2010 */
   int min_3_prime_distance_global = 0;    /* needed to check if both global and specific*/
   int min_3_prime_distance_specific = 0;  /* are given in same boulder record */
   int min_three_prime_distance;           /* holder for the value of this tag */
@@ -231,8 +227,8 @@ read_boulder_record(FILE *file_input,
 
   while (((s = p3_read_line(file_input)) != NULL) && (strcmp(s,"="))) {
     /* If we are reading from a settings file, then skip every 
-       line except those begining "PRIMER_" or "P3_FILE_ID".
-       Hint: strncomp returns 0 if both strings are equal */
+       line except those beginning "PRIMER_" or "P3_FILE_ID".
+       Hint: strncmp returns 0 if both strings are equal */
      if (file_type == settings 
          && strncmp(s, "PRIMER_", 7) /* "s does not begin with 'PRIMER_'" */
          && strncmp(s, "P3_FILE_ID", 10) /* "s does not begin with
@@ -240,12 +236,6 @@ read_boulder_record(FILE *file_input,
          ) {
       continue;
     }
-    /* Silently ignore all primer3plus tags */
-    /* Removed 10/20/10 because P3P_ tags
-       are already ignored in settings files. */
-    /* if (!(strncmp(s, "P3P_", 4))) {
-      continue;
-      } */
 
     data_found = 1;
     /* Print out the input */
@@ -270,9 +260,8 @@ read_boulder_record(FILE *file_input,
       /* Process "Sequence" (i.e. Per-Record) Arguments". */
       parse_err = non_fatal_err;
               
-      /* COMPARE_AND_MALLOC("SEQUENCE", sa->sequence); */
-      if (COMPARE("SEQUENCE_TEMPLATE")) {   /* NEW WAY */
-        if (/* p3_get_seq_arg_sequence(sa) */ sa->sequence) {
+      if (COMPARE("SEQUENCE_TEMPLATE")) {
+        if (sa->sequence) {
           pr_append_new_chunk(parse_err, "Duplicate tag: ");
           pr_append(parse_err, "SEQUENCE_TEMPLATE"); 
         } else {
@@ -350,9 +339,7 @@ read_boulder_record(FILE *file_input,
           continue;
       }
       COMPARE_INT("SEQUENCE_START_CODON_POSITION", sa->start_codon_pos);
-      if ((!strncmp(s, "SEQUENCE_START_CODON_SEQUENCE", tag_len)
-          && ('=' == s[tag_len] || ' ' == s[tag_len])
-          && '\0' == "SEQUENCE_START_CODON_SEQUENCE"[tag_len])) {
+      if (COMPARE("SEQUENCE_START_CODON_SEQUENCE")) {
         if (read_start_codon) {
            pr_append_new_chunk(parse_err, "Duplicate tag: SEQUENCE_START_CODON_SEQUENCE");
         } else {
@@ -453,13 +440,7 @@ read_boulder_record(FILE *file_input,
       }
       COMPARE_FLOAT("PRIMER_MAX_SELF_ANY", pa->p_args.max_self_any);
 
-      /* COMPARE_FLOAT("PRIMER_MAX_SELF_END", pa->p_args.max_self_end); */
-      /* NEW */ COMPARE_FLOAT_USE_FN("PRIMER_MAX_SELF_END", p3_set_gs_primer_self_end)
-        /* if (COMPARE("PRIMER_MAX_SELF_END")) {
-          parse_double("PRIMER_MAX_SELF_END", datum, &tmp_double, parse_err);
-          p3_set_gs_primer_self_end(pa, tmp_double);
-          continue;
-          } */
+      COMPARE_FLOAT_USE_FN("PRIMER_MAX_SELF_END", p3_set_gs_primer_self_end)
 
       COMPARE_FLOAT("PRIMER_MAX_SELF_ANY_TH", pa->p_args.max_self_any_th);
       COMPARE_FLOAT("PRIMER_MAX_SELF_END_TH", pa->p_args.max_self_end_th);
@@ -493,7 +474,8 @@ read_boulder_record(FILE *file_input,
         /* check if specific tag also specified - error in this case */
         if (min_3_prime_distance_specific == 1) {
           pr_append_new_chunk(glob_err,
-                              "Both PRIMER_MIN_THREE_PRIME_DISTANCE and PRIMER_MIN_{LEFT/INTERNAL/RIGHT}_THREE_PRIME_DISTANCE specified");
+                              "Both PRIMER_MIN_THREE_PRIME_DISTANCE and PRIMER_MIN_LEFT_THREE_PRIME_DISTANCE, "
+                              "PRIMER_INTERNAL_MIN_THREE_PRIME_DISTANCE or PRIMER_MIN_RIGHT_THREE_PRIME_DISTANCE specified");
         } else {
           min_3_prime_distance_global = 1;
           /* set up individual flags */
@@ -606,15 +588,8 @@ read_boulder_record(FILE *file_input,
       COMPARE_FLOAT("PRIMER_INTERNAL_MAX_SELF_ANY",
                     pa->o_args.max_self_any);
 
-      /* COMPARE_FLOAT("PRIMER_INTERNAL_MAX_SELF_END", 
-         pa->o_args.max_self_end); */
-      /* NEW  */ COMPARE_FLOAT_USE_FN("PRIMER_INTERNAL_MAX_SELF_END", 
-                                      p3_set_gs_primer_internal_oligo_self_end);
-      /* if (COMPARE("PRIMER_INTERNAL_MAX_SELF_END")) { 
-         parse_double("PRIMER_INTERNAL_MAX_SELF_END", datum, &tmp_double, parse_err);
-         p3_set_gs_primer_internal_oligo_self_end(pa, tmp_double);
-         continue;
-         } */
+      COMPARE_FLOAT_USE_FN("PRIMER_INTERNAL_MAX_SELF_END",
+                           p3_set_gs_primer_internal_oligo_self_end);
 
       COMPARE_FLOAT("PRIMER_INTERNAL_MAX_SELF_ANY_TH",
                            pa->o_args.max_self_any_th);
@@ -859,7 +834,6 @@ read_boulder_record(FILE *file_input,
      if (*strict_tags == 1) {
         pr_append_new_chunk(glob_err, "Unrecognized tag: ");
         pr_append(glob_err, s);
-        fprintf(stderr, "Unrecognized tag: %s\n", s);
      }
   }  /* while ((s = p3_read_line(stdin)) != NULL && strcmp(s,"=")) { */
 
@@ -954,18 +928,10 @@ read_boulder_record(FILE *file_input,
     int_repeat_file_path = NULL;
   }
 
-  if (pa->primer_task == pick_pcr_primers_and_hyb_probe) {
-    PR_ASSERT(pa->pick_internal_oligo);
-  }
-
-  /* Removed 10/20/2010 as excessively compulsive, especially in the context
-     of taking input from web pages.
-     if ((min_3_prime || min_5_prime) && (sa->primer_overlap_junctions_count == 0)) {
-     pr_append_new_chunk(warnings,
-                         "SEQUENCE_OVERLAP_JUNCTION_LIST not given, but "
-                         "PRIMER_MIN_3_PRIME_OVERLAP_OF_JUNCTION or "
-                         "PRIMER_MIN_5_PRIME_OVERLAP_OF_JUNCTION specified");
-                         } */
+  /* PRIMER_MIN_3_PRIME_OVERLAP_OF_JUNCTION or
+     PRIMER_MIN_5_PRIME_OVERLAP_OF_JUNCTION without
+     SEQUENCE_OVERLAP_JUNCTION_LIST gives no warning on purpose: it was
+     excessively compulsive, especially for input from web pages. */
 
   return 1;
 }
@@ -1392,7 +1358,7 @@ parse_2_interval_list(const char *tag_name,
       pr_append_new_chunk(err, "Too many elements for tag ");
       pr_append(err, tag_name); return;
     } else if (ret == 2) {
-      pr_append_new_chunk(err, "Invalid range at tag  ");
+      pr_append_new_chunk(err, "Invalid range at tag ");
       pr_append(err, tag_name); return;
     }
   }

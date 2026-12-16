@@ -6,7 +6,7 @@ All rights reserved.
 
     This file is part of primer3 software suite.
 
-    This software suite is is free software;
+    This software suite is free software;
     you can redistribute it and/or modify it under the terms
     of the GNU General Public License as published by the Free
     Software Foundation; either version 2 of the License, or (at
@@ -659,26 +659,6 @@ _dpal_long_nopath_generic(const unsigned char *X,
         }
     }
            
-    /* Initialize the 0th row of the score matrix. 
-    for(j=0; j<ylen; j++) { 
-        score = in->ssm[X[0]][Y[j]]; 
-
-        if(DPAL_LOCAL == in->flag){
-            if (score < 0) score = 0;
-            if(score > smax){
-                smax = score;
-                I=0; J=j;
-            }
-        }
-        S[0][j] = score;
-    }   
-    
-    if(DPAL_GLOBAL == in->flag&&S[0][ylen-1]>smax){
-                smax = S[0][ylen-1];
-                I=0; J=ylen-1;
-    }
-    */
-
     /* Further is the solution for dynamic programming problem. */
     for(j=1; j<ylen; j++) {
         mgy=(max_gap+1>j||max_gap<0)?j:max_gap+1;
@@ -813,7 +793,6 @@ _dpal_long_nopath_maxgap1_local(const unsigned char *X,
         score = in->ssm[X[0]][Y[j]]; 
         if (score < 0) score = 0;
         else if (score > smax) smax = score;
-        /*S[0][j] = score;*/
         S0[j] = score;
     }   
 
@@ -1018,7 +997,6 @@ print_align(const unsigned char *X,
   for(i=k;i<n;i++){
     sx[m] = X[JX[i]];
     sy[m] = Y[JY[i]];
-    /* if(sx[m]==sy[m]&&sx[m]!='N') sxy[m] = '|'; */
     if (dargs->ssm[(unsigned char)sx[m]][(unsigned char)sy[m]] > 0)
       sxy[m] = '|';
     else sxy[m]=' ';
@@ -1195,7 +1173,6 @@ _dpal_long_nopath_maxgap1_local_end(const unsigned char *X,
   for(j=0; j < ylen; j++) { 
     score = in->ssm[X[0]][Y[j]]; 
     if (score < 0) score = 0;
-    /*S[0][j] = score;*/
     S0[j] = score;
   }   
 

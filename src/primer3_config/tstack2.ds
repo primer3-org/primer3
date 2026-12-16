@@ -21,7 +21,7 @@
 # For these entries XY_ZW and WZ_YX are different motifs and may have different values.
 # All other entries are not allowed (0 / inf).
 
-# Values are read by order, the basepares are ignored and only present for your orientation
+# Values are read by order, the base pairs are ignored and only present for your orientation
 
 AA_AA inf
 AA_AC inf

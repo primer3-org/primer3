@@ -9,7 +9,7 @@ double atpS[5][5]; AT penalty
 double atpH[5][5];  AT penalty 
 int numTriloops;  hairpin triloop penalties 
 int numTetraloops;  hairpin tetraloop penalties 
-double dangleEntropies3[5][5][5]; thermodynamic paramteres for 3' dangling ends 
+double dangleEntropies3[5][5][5]; thermodynamic parameters for 3' dangling ends
 double dangleEnthalpies3[5][5][5];  ther params for 3' dangling ends 
 double dangleEntropies5[5][5][5];   ther params for 5' dangling ends 
 double dangleEnthalpies5[5][5][5];  ther params for 5' dangling ends 
@@ -19,7 +19,7 @@ double stackint2Entropies[5][5][5][5]; ther params for perfect match and interna
 double stackint2Enthalpies[5][5][5][5];  ther params for perfect match and internal mm
 double interiorLoopEntropies[30];  interior loop params according to length of the loop 
 double bulgeLoopEntropies[30];  bulge loop params according to length of the loop 
-double hairpinLoopEntropies[30];  hairpin loop params accordint to length of the loop 
+double hairpinLoopEntropies[30];  hairpin loop params according to length of the loop
 double interiorLoopEnthalpies[30];  same as interiorLoopEntropies but values of entropy 
 double bulgeLoopEnthalpies[30];  same as bulgeLoopEntropies but values of entropy 
 double hairpinLoopEnthalpies[30];  same as hairpinLoopEntropies but values of entropy 

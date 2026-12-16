@@ -113,7 +113,7 @@ tm_ret long_seq_tm(const char *seq,
    sequences of length <= nn_max_len, and long_seq_tm(), a G+C% based
    formula, for longer sequences.
 
-   We use the folowing typedefs:
+   We use the following typedefs:
 */
 typedef enum tm_method_type {
         breslauer_auto      = 0,
@@ -148,9 +148,9 @@ typedef enum salt_correction_type {
    amplification in vitro", Nucleic Acids Res 18:6409-12
    http://www.pubmedcentral.nih.gov/articlerender.fcgi?tool=pubmed&pubmedid=2243783].
    and the thermodynamic parameters in the paper [Breslauer KJ, Frank
-   R, Bl�cker H and Marky LA (1986) "Predicting DNA duplex stability
-   from the base sequence" Proc Natl Acad Sci 83:4746-50
-   http://dx.doi.org/10.1073/pnas.83.11.3746], are is used.  This is
+   R, Bloecker H and Marky LA (1986) "Predicting DNA duplex stability
+   from the base sequence" Proc Natl Acad Sci 83:3746-50
+   http://dx.doi.org/10.1073/pnas.83.11.3746], are used.  This is
    the method and the table that primer3 used up to and including
    version 1.0.1
  
@@ -159,7 +159,9 @@ typedef enum salt_correction_type {
    "Dependence of the melting temperature of DNA on salt
    concentration", Biopolymers 3:195-208 (not available on-line)] is
    used.  This is the formula that primer3 used up to and including
-   version 1.0.1.
+   version 1.0.1.  Self-complementary oligos are calculated like all
+   others here.  They are useless as PCR primers, so the old formula is
+   kept.
 
    If salt_corrections==santalucia, then formula for
    salt correction suggested by the paper [SantaLucia JR (1998) "A

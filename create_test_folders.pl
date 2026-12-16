@@ -42,25 +42,25 @@ use strict;
 
 if (-d "test") {
     if (-d "test/primer_list_tmp") {
-        print "Folder excists: test/primer_list_tmp\n";
+        print "Folder exists: test/primer_list_tmp\n";
     } else {
         mkdir "test/primer_list_tmp" or die "mkdir test/primer_list_tmp: $!\n";
         print "Created folder: test/primer_list_tmp\n";
     }
     if (-d "test/primer1_list_tmp") {
-        print "Folder excists: test/primer1_list_tmp\n";
+        print "Folder exists: test/primer1_list_tmp\n";
     } else {
         mkdir "test/primer1_list_tmp" or die "mkdir test/primer1_list_tmp: $!\n";
         print "Created folder: test/primer1_list_tmp\n";
     }
     if (-d "test/primer1_th_list_tmp") {
-        print "Folder excists: test/primer1_th_list_tmp\n";
+        print "Folder exists: test/primer1_th_list_tmp\n";
     } else {
         mkdir "test/primer1_th_list_tmp" or die "mkdir test/primer1_th_list_tmp: $!\n";
         print "Created folder: test/primer1_th_list_tmp\n";
     }
     if (-d "test/th-w-other-tasks_list_tmp") {
-        print "Folder excists: test/th-w-other-tasks_list_tmp\n";
+        print "Folder exists: test/th-w-other-tasks_list_tmp\n";
     } else {
         mkdir "test/th-w-other-tasks_list_tmp" or die "mkdir test/th-w-other-tasks_list_tmp: $!\n";
         print "Created folder: test/th-w-other-tasks_list_tmp\n";

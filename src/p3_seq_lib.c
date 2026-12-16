@@ -79,7 +79,6 @@ add_seq_to_seq_lib(seq_lib *sl,
     sl->storage_size = ss;
     sl->names = (char**) p3sl_safe_realloc(sl->names, ss*sizeof(*sl->names));
     sl->seqs  = (char**) p3sl_safe_realloc(sl->seqs , ss*sizeof(*sl->seqs));
-    /* sl->rev_compl_seqs  = p3sl_safe_realloc(sl->seqs , ss*sizeof(*sl->rev_compl_seqs)); */
     sl->weight= (double*) p3sl_safe_realloc(sl->weight,
                                    ss*sizeof(*sl->weight));
   }
@@ -135,7 +134,6 @@ create_empty_seq_lib(void) {
   lib->names          = (char**) p3sl_safe_malloc(INIT_LIB_SIZE*sizeof(*lib->names));
   lib->seqs           = (char**) p3sl_safe_malloc(INIT_LIB_SIZE*sizeof(*lib->seqs));
   /* FIX ME Can we get rid of rev_compl_seqs? */
-  /* lib->rev_compl_seqs = p3sl_safe_malloc(INIT_LIB_SIZE*sizeof(*lib->seqs)); */
   lib->weight         = (double*) p3sl_safe_malloc(INIT_LIB_SIZE*sizeof(*lib->weight));
   lib->seq_num        = 0;
   lib->storage_size   = INIT_LIB_SIZE;
@@ -291,8 +289,7 @@ read_and_create_seq_lib(const char * filename, const char *errfrag) {
 
 
 /* 
- * Free exogenous storage associated with a seq_lib (but not the seq_lib
- * itself).  Silently ignore NULL p.  Set *p to 0 bytes.
+ * Free a seq_lib and all its storage.  Silently ignore NULL p.
  */
 void
 destroy_seq_lib(seq_lib *p)

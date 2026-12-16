@@ -293,7 +293,7 @@ install: $(EXES) $(LIBRARIES)
 #  
 # $ make clean
 # 
-# Re-complile without optimization and run the normal tests, does
+# Re-compile without optimization and run the normal tests, does
 # _not_ valgrind them:
 #
 # $ make O_OPTS=-O0 test  # The value of O_OPTS is Minus Oh Zero 

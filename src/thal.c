@@ -7,7 +7,7 @@
 
        This file is part of primer3 software suite.
 
-       This software suite is is free software;
+       This software suite is free software;
        you can redistribute it and/or modify it under the terms
        of the GNU General Public License as published by the Free
        Software Foundation; either version 2 of the License, or (at
@@ -145,8 +145,8 @@ static void traceback_monomer(int*, int, const struct dpt_entry* const *dpt, dou
 //=====================================================================================
 //Misc helper functions
 //=====================================================================================
-static int comp3loop(const void*, const void*); /* checks if sequnece consists of specific triloop */
-static int comp4loop(const void*, const void*); /* checks if sequnece consists of specific tetraloop */
+static int comp3loop(const void*, const void*); /* checks if sequence consists of specific triloop */
+static int comp4loop(const void*, const void*); /* checks if sequence consists of specific tetraloop */
 static int equal(double a, double b);
 
 //=====================================================================================
@@ -319,7 +319,7 @@ thal(const unsigned char *oligo_f,
       free(oligo2);
       dpt_dump_close();
       return;
-   } else if(a->type!=4) { /* Hybridization of two moleculs */
+   } else if(a->type!=4) { /* Hybridization of two molecules */
       int bestI;
       int bestJ;
       double G1, bestG;
@@ -388,7 +388,6 @@ thal(const unsigned char *oligo_f,
          }
       } else  {
          o->temp = 0.0;
-         /* fputs("No secondary structure could be calculated\n",stderr); */
       }
       free(ps1);
       free(ps2);
@@ -503,7 +502,7 @@ calc_bulge_internal_dimer(int i, int j, int ii, int jj, double* EntropyEnthalpy,
              stackEnthalpies[numSeq1[i]][numSeq1[ii]][numSeq2[j]][numSeq2[jj]];
          S = bulgeLoopEntropies[loopSize] +
              stackEntropies[numSeq1[i]][numSeq1[ii]][numSeq2[j]][numSeq2[jj]];
-      } else { /* we have _not_ implemented Jacobson-Stockaymayer equation; the maximum bulgeloop size is 30 */
+      } else { /* we have _not_ implemented Jacobson-Stockmayer equation; the maximum bulgeloop size is 30 */
          H = bulgeLoopEnthalpies[loopSize] + atpH[numSeq1[i]][numSeq2[j]] + atpH[numSeq1[ii]][numSeq2[jj]];
          S = bulgeLoopEntropies[loopSize] + atpS[numSeq1[i]][numSeq2[j]] + atpS[numSeq1[ii]][numSeq2[jj]];
       }
@@ -535,7 +534,7 @@ calc_bulge_internal_dimer(int i, int j, int ii, int jj, double* EntropyEnthalpy,
 
 /*Each time the DPTs are modified, the traceback matrix stores the i and j values of the last
 complementary pair used in the S and H calculations. To find the alignment, just start at the
-i and j with the lowest dG and follow the tracback matrix.
+i and j with the lowest dG and follow the traceback matrix.
 Example: if the terminal i and j are 10,10 you go to traceback_matrix[10][10] to see
 what the previous pairing is. If there is not an internal loop it would be 9,9. If it
 was 7,9 that would mean that there was a bulge loop, etc.
@@ -843,7 +842,6 @@ calc_bulge_internal_monomer(int i, int j, int ii, int jj, double* EntropyEnthalp
 {
    int loopSize1, loopSize2, loopSize;
    double S,H;
-   /* int N, N_loop; Triinu, please review */
    S = -1.0;
    H = _INFINITY;
    loopSize1 = ii - i - 1;
@@ -856,7 +854,7 @@ calc_bulge_internal_monomer(int i, int j, int ii, int jj, double* EntropyEnthalp
             stackEnthalpies[numSeq1[i]][numSeq1[ii]][numSeq1[j]][numSeq1[jj]];
          S = bulgeLoopEntropies[loopSize] +
             stackEntropies[numSeq1[i]][numSeq1[ii]][numSeq1[j]][numSeq1[jj]];
-      } else { /* we have _not_ implemented Jacobson-Stockaymayer equation; the maximum bulgeloop size is 30 */
+      } else { /* we have _not_ implemented Jacobson-Stockmayer equation; the maximum bulgeloop size is 30 */
          H = bulgeLoopEnthalpies[loopSize] + atpH[numSeq1[i]][numSeq1[j]] + atpH[numSeq1[ii]][numSeq1[jj]];
          S = bulgeLoopEntropies[loopSize] + atpS[numSeq1[i]][numSeq1[j]] + atpS[numSeq1[ii]][numSeq1[jj]];
       }
@@ -981,7 +979,9 @@ calc_terminal_bp(const struct dpt_entry* const *dpt, double *send5, double *hend
 
    /* The hairpin with the highest melting temperature is taken, whatever
       this temperature is. There is no test for stability at 37 C, so the
-      result can be far below 37 C, as for dimers. */
+      result can be far below 37 C, as for dimers. The inside of each stem
+      was already chosen by dG at 37 C, so a hairpin with another inside
+      can melt a little higher. */
    double max_tm, S_max, H_max, H, S, T1;
    double SH[2];
    for (i = 2; i <= oligo1_len; i++){
@@ -1146,7 +1146,6 @@ traceback_monomer(int* bp, int maxLoop, const struct dpt_entry* const *dpt,
             push(&stack, i + 1, j - 1, 0, _jmp_buf, o);
          }
          else{
-            //calc_hairpin(i, j, SH, 1, entropyDPT, enthalpyDPT, RC, numSeq1, oligo1_len); // 1 means that we use this method in traceback
             int d, done;
             for (done = 0, d = j - i - 3; d >= min_hrpn_loop + 1 && d >= j - i - 2 - maxLoop && !done; --d)
               for (ii = i + 1; ii < j - d; ++ii) {

@@ -18,7 +18,7 @@
 
 #include "libprimer3.h"
 
-unsigned int glistmaker_code_match = 'G' << 24 | 'T' << 16 | '4' << 8 | 'C';
+static const unsigned int glistmaker_code_match = 'G' << 24 | 'T' << 16 | '4' << 8 | 'C';
 
 /*==================================================================================
  * 
@@ -116,7 +116,7 @@ delete_input_sequence (input_sequence *input_seq)
   if (input_seq->sequence_file && input_seq->sequence_file != stdin) {
     fclose (input_seq->sequence_file);
   }
-  if (input_seq) free ((void *) input_seq);
+  free ((void *) input_seq);
   return;
 }
 
@@ -171,7 +171,7 @@ create_formula_parameters_from_list_file_name (const char *list_file_name, pr_ap
   strcpy(fp->list_file_name, list_file_name);
   data = mmap_by_filename (fp->list_file_name, &size);
   if (!data) {
-    pr_append_new_chunk_external (parse_err, "List file not found: ");
+    pr_append_new_chunk_external (parse_err, "Cannot read list file: ");
     pr_append_external (parse_err, fp->list_file_name);
     pr_append_external (parse_err, ". Lists can be specified by names or prefixes from the commandline or text file.");
     free(fp);
@@ -472,6 +472,12 @@ read_formula_parameters_from_file (const char *lists_file_name, unsigned int *nl
     pr_append_new_chunk_external (parse_err, "Memory allocation for lists file line failed!");
     goto error;
   }
+  /* A read error, for example of a directory, looks like the end of the file */
+  if (ferror(lists)) {
+    pr_append_new_chunk_external (parse_err, "Cannot read lists file: ");
+    pr_append_external (parse_err, lists_file_name);
+    goto error;
+  }
   free(line);
   fclose(lists);
   return pbuilder->fp_array;
@@ -748,8 +754,6 @@ get_frequency_of_canonical_oligo (formula_parameters *fp, unsigned long long wor
   freq_fwd = binary_search (fp, word);
   if (!freq_fwd) {
     freq_rev = binary_search (fp, get_reverse_complement (word, fp->oligo_length));
-    
-    //fprintf (stderr, "rev %u\n", freq_rev);
     if(freq_rev==0){ /*heuristics is used, by default, for speed and memory issues, 
           kmer lists are generated with kmers freq >1*/
        freq_rev=1;
@@ -757,11 +761,6 @@ get_frequency_of_canonical_oligo (formula_parameters *fp, unsigned long long wor
     return freq_rev;
   }
   
-  //fprintf (stderr, "fwd %u\n", freq_fwd);
-  if(freq_fwd==0){ /*heuristics is used, by default, for speed and memory issues,
-               kmer lists are generated with kmers freq >1*/
-         freq_fwd=1;
-        }
   return freq_fwd;
 }
 
@@ -859,14 +858,9 @@ calculate_scores (oligo_pair *h, const masker_parameters *mp, unsigned int word_
     } else {
       if (mp->mdir != rev) {
         get_oligo_frequencies (&oc, fp, h->fwd, mm, FWD);
-        
-        //fprintf (stderr, "oc.count.fwd %u\n", oc.count_mm0_fwd);
-        
         if (oc.count_mm0_fwd) h->score_fwd += fp->mm0 * log(oc.count_mm0_fwd) + fp->mm0_2 * log(oc.count_mm0_fwd) * log(oc.count_mm0_fwd);
         if (oc.count_mm1_fwd) h->score_fwd += fp->mm1 * log(oc.count_mm1_fwd) + fp->mm1_2 * log(oc.count_mm1_fwd) * log(oc.count_mm1_fwd);
         if (oc.count_mm2_fwd) h->score_fwd += fp->mm2 * log(oc.count_mm2_fwd) + fp->mm2_2 * log(oc.count_mm2_fwd) * log(oc.count_mm2_fwd);
-        
-        //fprintf (stderr, "1: sõnad: %s %s, skoorid %f %f, abs_skoor %u\n", word_to_string(h->fwd, word_length), word_to_string(h->rev, word_length), h->score_fwd, h->score_rev, h->abs_score);
       }
       if (mp->mdir != fwd) {
         get_oligo_frequencies (&oc, fp, h->rev, mm, REV);
@@ -883,8 +877,6 @@ calculate_scores (oligo_pair *h, const masker_parameters *mp, unsigned int word_
   if (h->score_rev) {
     h->score_rev = 1.0 / (1.0 + exp(-(h->score_rev + mp->formula_intercept)));
   }
-  
-  //fprintf (stderr, "2: sõnad: %s %s, skoorid %f %f, abs_skoor %u\n", word_to_string(h->fwd, word_length), word_to_string(h->rev, word_length), h->score_fwd, h->score_rev, h->abs_score);
   
   return;
 }
@@ -1211,24 +1203,6 @@ string_to_word (const char *s, unsigned int string_length, unsigned int word_len
     word |= get_nucl_value (s[i]);
   }
   return word;
-}
-
-char * 
-word_to_string (unsigned long long word, unsigned int wordlength)
-{
-  char *s = (char *) malloc (wordlength + 1);
-  if (s == NULL) {
-    return NULL;
-  }
-  unsigned int i, temp;
-
-  for (i = 0; i < wordlength; i++) {
-    temp = word & 3;
-    s[wordlength - i - 1] = ALPHABET[temp];
-    word >>= 2;
-  }
-  s[wordlength] = 0;
-  return s;
 }
 
 char **
