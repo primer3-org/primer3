@@ -255,8 +255,9 @@ print_summary(FILE *f, const p3_global_settings *pa,
     print_pair_array(f, "EXCLUDED REGIONS", sa->excl2.count, sa->excl2.pairs, pa, sa);
     print_pair_array(f, "INTERNAL OLIGO EXCLUDED REGIONS",
                      sa->excl_internal2.count, sa->excl_internal2.pairs, pa, sa);
-    print_2_pair_array(f, "PAIR_OK_REGIONS", sa->ok_regions.count, sa->ok_regions.left_pairs, 
-                     sa->ok_regions.right_pairs, pa, sa);
+    print_2_pair_array(f, "PAIR_OK_REGIONS", sa->ok_regions_given.count,
+                       sa->ok_regions_given.left_pairs,
+                       sa->ok_regions_given.right_pairs, pa, sa);
 }
 
 /* Print column headers for lines printed by print_oligo(). */
@@ -1003,8 +1004,9 @@ format_oligos(FILE *f,
     print_pair_array(f, "EXCLUDED REGIONS", sa->excl2.count, sa->excl2.pairs, pa, sa);
     print_pair_array(f, "INTERNAL OLIGO EXCLUDED REGIONS",
             sa->excl_internal2.count, sa->excl_internal2.pairs, pa, sa);
-    print_2_pair_array(f, "PAIR_OK_REGIONS", sa->ok_regions.count, sa->ok_regions.left_pairs, 
-                       sa->ok_regions.right_pairs, pa, sa);
+    print_2_pair_array(f, "PAIR_OK_REGIONS", sa->ok_regions_given.count,
+                       sa->ok_regions_given.left_pairs,
+                       sa->ok_regions_given.right_pairs, pa, sa);
   }
   if (pa->primer_task != pick_primer_list ) {
     if (print_seq(f, pa, sa, retval, best_left, best_intl, best_right,

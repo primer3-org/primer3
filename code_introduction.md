@@ -115,7 +115,7 @@ Tags starting with `SEQUENCE_` describe this one record; tags starting with `PRI
 ```
 PRIMER_LEFT_EXPLAIN=considered 168, low tm 122, high tm 5, high 3' stability 8, ok 33
 PRIMER_RIGHT_EXPLAIN=considered 149, low tm 47, high tm 36, high 3' stability 16, ok 50
-PRIMER_PAIR_EXPLAIN=considered 279, unacceptable product size 275, primer in pair overlaps a primer in a better pair 589, ok 4
+PRIMER_PAIR_EXPLAIN=considered 279, unacceptable product size 275, primer in pair overlaps a primer in a better pair 552, ok 4
 PRIMER_PAIR_NUM_RETURNED=4
 PRIMER_PAIR_0_PENALTY=1.226509
 PRIMER_LEFT_0_PENALTY=0.976641
@@ -139,7 +139,7 @@ The basic idea can be read from these lines:
 
 - **Candidates and rejection.** 168 candidates were generated for the left primer. 122 had a Tm that was too low, 5 one that was too high, 8 a 3' end that binds too stably (`PRIMER_MAX_END_STABILITY`), and 33 remained.
 - **Scoring.** The penalty of the left primer is `0.976641`. That is the deviation of its Tm (`59.023`) from the optimum of 60 °C. Its length of 20 is the optimum and costs nothing.
-- **Forming pairs.** The penalty of the pair is the sum of the two primers. 33 left and 50 right candidates could form 1,650 pairs. The program looked at 279 of them; for 275 the product was outside the range of 75 to 150 bases. After each chosen pair, primers whose 3' end lies less than 3 bases from that of a chosen primer are blocked (Section 3.9). The counter "primer in pair overlaps a primer in a better pair" counts how often the search ran into such a primer (589 times); it does not count distinct pairs. No fifth pair was left, so 4 pairs were returned instead of 5.
+- **Forming pairs.** The penalty of the pair is the sum of the two primers. 33 left and 50 right candidates could form 1,650 pairs. The program looked at 279 of them; for 275 the product was outside the range of 75 to 150 bases. After each chosen pair, primers whose 3' end lies less than 3 bases from that of a chosen primer are blocked (Section 3.9). The counter "primer in pair overlaps a primer in a better pair" (552) adds up two things: 520 pairs whose left primer was blocked, and 32 blocked right primers, each counted once. No fifth pair was left, so 4 pairs were returned instead of 5.
 - **Positions.** `PRIMER_LEFT_0=3,20` means: start at position 3, length 20. Positions count from 0. For the right primer the position is its 5' end, that is, its *rightmost* base in the template (`108,20`).
 - **Structures.** The values with `_TH` are melting temperatures of the most stable unwanted structure. The left primer can form a hairpin that melts at 38.35 °C. That is below the limit of 47 °C and well below the annealing temperature, so it does no harm.
 

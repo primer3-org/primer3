@@ -147,7 +147,8 @@ typedef enum amp_tm_method_type {
    PNAS 48:1390 (1962) as presented in Sambrook, Fritsch and Maniatis,
    Molecular Cloning, p 11.46 (1989, CSHL Press).
 
-   Tm = 81.5 + 16.6*(log10([Na+] + sqrt([Mg++])*3.795)) + 0.41*(%GC) - 600/length
+   Tm = 81.5 + 16.6*(log10([Na+] + sqrt([Mg++])*120/sqrt(1000)))
+             + 0.41*(%GC) - 600/length
              - [DMSO] * dmso_fact
              + (0.453 * GC_fract - 2.88) * [formamide]
 

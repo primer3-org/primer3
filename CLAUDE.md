@@ -127,7 +127,7 @@ Primer settings are in `pa->p_args` and internal-oligo (probe) settings are in `
 - **Errors.**
   - In `read_boulder.c`, a bad `SEQUENCE_*` tag is a per-record error: that record prints `PRIMER_ERROR` and the next record runs. A bad global tag is fatal: primer3_core prints the error and exits with 4.
   - In `p3retval`, `glob_err` is fatal, `per_sequence_err` ends only the current record, and `warnings` are printed as `PRIMER_WARNING`.
-- **Exit codes.** All programs end with the codes in `src/p3_exit_codes.h` (0 success, 1 invalid command line, 2 out of memory, 3 no input record, 4 input that cannot be read or used, 5 output that cannot be written); the header explains each one. Each code means the same in every program. Chapter 28 "EXIT STATUS CODES" of the manual documents them for users.
+- **Exit codes.** All programs end with the codes in `src/p3_exit_codes.h` (0 success, 1 invalid command line, 2 out of memory, 3 no input record, 4 input that cannot be read or used, 5 output that cannot be written); the header explains each one. Each code means the same in every program. Chapter 27 "EXIT STATUS CODES" of the manual documents them for users.
   - Call `exit()` only with these constants, never with a literal or a negative value. The golden files and `cmdline_test.pl` check the values, and callers depend on them.
   - Library code (`dpal.c`, `thal*.c`, `oligotm.c`, `masker.c`, `libprimer3.cc`) never calls `exit()`. It returns an error, and the `*_main.c` program picks the code.
   - When a program checks the same condition as another one, use the same code. For example, a salt concentration too low for the salt correction is 1 in `oligotm`, `ntthal` and `amplicon3_core`.

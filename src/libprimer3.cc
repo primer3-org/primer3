@@ -963,6 +963,10 @@ create_p3retval(void)
 
   memset(&state->best_pairs.expl, 0, sizeof(state->best_pairs.expl));
 
+  /* No stop codon; after an error choose_primers() does not set them */
+  state->stop_codon_pos = -1;
+  state->upstream_stop_codon = -1;
+
   return state;
 }
 /* ============================================================ */
@@ -1116,10 +1120,28 @@ static thal_arg_holder *thal_oligo_arg_to_use = NULL;
 void
 destroy_p3retval(p3retval *state)
 {
+  int i;
+
   if (!state)
     return;
 
   free_repeat_sim_score(state);
+
+  /* The structure texts that destroy_secondary_structures() has not
+     freed already */
+  for (i = 0; i < state->fwd.num_elem; i++) {
+    destroy_primer_sec_struct(&state->fwd.oligo[i]);
+  }
+  for (i = 0; i < state->rev.num_elem; i++) {
+    destroy_primer_sec_struct(&state->rev.oligo[i]);
+  }
+  for (i = 0; i < state->intl.num_elem; i++) {
+    destroy_primer_sec_struct(&state->intl.oligo[i]);
+  }
+  for (i = 0; i < state->best_pairs.num_pairs; i++) {
+    destroy_pair_sec_struct(&state->best_pairs.pairs[i]);
+  }
+
   free(state->fwd.oligo);
   free(state->rev.oligo);
   free(state->intl.oligo);
@@ -1358,13 +1380,6 @@ choose_primers(const p3_global_settings *pa,
   }
 
   if (!pr_is_empty(&retval->per_sequence_err)) return retval;
-
-  /* TO DO -- move the check below to pr_data_control and issue a
-     warning if it fails. */
-  /* if (pa->p_args.min_quality != 0
-     && pa->p_args.min_end_quality < pa->p_args.min_quality)
-       ... issue warning ...
-     pa->p_args.min_end_quality = pa->p_args.min_quality; */
 
   /* Check if the input in sa and pa makes sense */
   if (_pr_data_control(pa, sa,
@@ -1731,16 +1746,15 @@ choose_pair_or_triple(p3retval *retval,
       }
 
       if (retval->rev.oligo[i].overlaps) {
-        /* The stats will not keep track of the pair correctly
-           after the first pass, because an oligo might
-           have been legal on one pass but become illegal on
-           a subsequent pass. */
-        if (update_stats) {
+        /* Count a right primer only once, not in every pass: after
+           that all its pairs count as seen. */
+        if (max_j_seen[i] < retval->fwd.num_elem) {
           if (trace_me)
             fprintf(stderr,
                     "i=%d, j=%d, overlaps_oligo_in_better_pair++\n",
                     i, j);
           pair_expl->overlaps_oligo_in_better_pair++;
+          max_j_seen[i] = retval->fwd.num_elem;
         }
         /* Can free the memory used by the hmap associated to this reverse primer */
         if (hmap) {
@@ -7398,6 +7412,9 @@ _adjust_seq_args(const p3_global_settings *pa,
     return;
   }
 
+  /* The report prints the regions as given, not the narrowed ones */
+  sa->ok_regions_given = sa->ok_regions;
+
   /* Update ok regions, if non empty. Only for primer pairs: primer lists
      have no product size. An invalid included region (trimmed_seq not
      set) is reported by _pr_data_control(). */
@@ -7472,6 +7489,9 @@ _optimize_ok_regions_list(const p3_global_settings *pa,
     return;
   }
 
+  /* The regions are relative to the included region: its last position */
+  int last = (int) strlen(sa->trimmed_seq) - 1;
+
   /* Update each region */
   for (int i=0; i<sa->ok_regions.count; i++) {
     int ls = -1, le = -1, rs = -1, re = -1;
@@ -7502,7 +7522,7 @@ _optimize_ok_regions_list(const p3_global_settings *pa,
       if ((!have_r || (new_rs > rs)) && ((new_rs < re - omin) || (re < omin))) { rs = new_rs; }
       if ((!have_r || (new_re < re)) && (rs < new_re)) { re = new_re; }
       if (rs < 0) { rs = 0; }
-      if (re > (signed) strlen(sa->sequence)) { re = strlen(sa->sequence); }
+      if (re > last) { re = last; }
       have_r = 1;
     }
     /* Compute new left region based on right range and min/max values
@@ -7514,7 +7534,7 @@ _optimize_ok_regions_list(const p3_global_settings *pa,
       if ((!have_l || (new_ls > ls)) && ((new_ls < le - omin) || (le < omin))) { ls = new_ls; }
       if ((!have_l || (new_le < le)) && (ls < new_le)) { le = new_le; }
       if (ls < 0) { ls = 0; }
-      if (le > (signed) strlen(sa->sequence)) { le = strlen(sa->sequence); }
+      if (le > last) { le = last; }
     }
 
     /* The largest possible product, from ls to re, has re - ls + 1
@@ -7826,9 +7846,11 @@ _pr_data_control(const p3_global_settings *pa,
     return 1;
   }
 
-  if ((pa->p_args.min_quality != 0 || pa->o_args.min_quality != 0)
-      && sa->n_quality == 0)
+  if ((pa->p_args.min_quality != 0 || pa->p_args.min_end_quality != 0
+       || pa->o_args.min_quality != 0)
+      && sa->n_quality == 0) {
     pr_append_new_chunk(nonfatal_err, "Sequence quality data missing");
+  }
 
   /* PR_NULL_FORCE_POSITION marks an unset forced position, so it must
      not be a valid position */
@@ -7853,9 +7875,17 @@ _pr_data_control(const p3_global_settings *pa,
     pr_append_new_chunk(glob_err, "Value too large at tag PRIMER_MAX_LIBRARY_MISPRIMING");
     return 1;
   }
+  if (pa->p_args.max_repeat_compl < 0) {
+    pr_append_new_chunk(glob_err, "Value too small at tag PRIMER_MAX_LIBRARY_MISPRIMING");
+    return 1;
+  }
 
   if (pa->o_args.max_repeat_compl > SHRT_MAX) {
     pr_append_new_chunk(glob_err, "Value too large at tag PRIMER_INTERNAL_MAX_LIBRARY_MISHYB");
+    return 1;
+  }
+  if (pa->o_args.max_repeat_compl < 0) {
+    pr_append_new_chunk(glob_err, "Value too small at tag PRIMER_INTERNAL_MAX_LIBRARY_MISHYB");
     return 1;
   }
 
@@ -8070,7 +8100,8 @@ _pr_data_control(const p3_global_settings *pa,
     if (pa->primer_task == check_primers) {
       pr_append_new_chunk(warning,
                           "SEQUENCE_INCLUDED_REGION length < min PRIMER_PRODUCT_SIZE_RANGE");
-    } else if (pa->primer_task != pick_primer_list) {
+    } else if (pa->primer_task != pick_primer_list
+               && pa->primer_task != pick_sequencing_primers) {
       pr_append_new_chunk(nonfatal_err,
                           "SEQUENCE_INCLUDED_REGION length < min PRIMER_PRODUCT_SIZE_RANGE");
     }
@@ -8129,6 +8160,16 @@ _pr_data_control(const p3_global_settings *pa,
     if (pa->p_args.min_quality != 0 && pa->p_args.min_quality > pa->quality_range_max) {
       pr_append_new_chunk(glob_err,
                           "PRIMER_MIN_QUALITY > PRIMER_QUALITY_RANGE_MAX");
+      return 1;
+    }
+    if (pa->p_args.min_end_quality != 0 && pa->p_args.min_end_quality < pa->quality_range_min) {
+      pr_append_new_chunk(glob_err,
+                          "PRIMER_MIN_END_QUALITY < PRIMER_QUALITY_RANGE_MIN");
+      return 1;
+    }
+    if (pa->p_args.min_end_quality != 0 && pa->p_args.min_end_quality > pa->quality_range_max) {
+      pr_append_new_chunk(glob_err,
+                          "PRIMER_MIN_END_QUALITY > PRIMER_QUALITY_RANGE_MAX");
       return 1;
     }
     if (pa->o_args.min_quality != 0 && pa->o_args.min_quality <pa->quality_range_min) {
@@ -8482,6 +8523,17 @@ _pr_data_control(const p3_global_settings *pa,
     pr_append(warning,
               "has no effect when number of targets is 0");
   }
+  /* check_primers uses the given primers without these flags */
+  if (pa->primer_task != check_primers) {
+    if (pa->pick_left_primer != 1 && sa->left_input) {
+      pr_append_new_chunk(warning,
+                          "SEQUENCE_PRIMER has no effect without PRIMER_PICK_LEFT_PRIMER=1");
+    }
+    if (pa->pick_right_primer != 1 && sa->right_input) {
+      pr_append_new_chunk(warning,
+                          "SEQUENCE_PRIMER_REVCOMP has no effect without PRIMER_PICK_RIGHT_PRIMER=1");
+    }
+  }
   if (pa->pick_internal_oligo != 1 && sa->internal_input) {
     pr_append_new_chunk(nonfatal_err,
                         "Not specified to pick internal oligos");
@@ -8596,12 +8648,32 @@ _pr_data_control(const p3_global_settings *pa,
       pr_append_new_chunk(nonfatal_err,
                           "Specified right primer not in Included Region");
     } else if (sa->left_input) {
-      if (strcmp(sa->left_input, s1) == 0)
+      if (strcmp_nocase(sa->left_input, s1) == 0) {
         pr_append_new_chunk(nonfatal_err,
                           "Specified left and right primer are reverse complementary");
-      if (strcmp(sa->left_input, sa->right_input) == 0)
+      }
+      if (strcmp_nocase(sa->left_input, sa->right_input) == 0) {
         pr_append_new_chunk(warning,
                           "Specified left and right primer are identical");
+      }
+    }
+  }
+
+  /* make_complete_primer_lists() and pick_sequencing_primer_list() do
+     not use given oligos and forced positions */
+  if (pa->primer_task == pick_primer_list
+      || pa->primer_task == pick_sequencing_primers) {
+    if (sa->left_input != NULL || sa->right_input != NULL
+        || sa->internal_input != NULL) {
+      pr_append_new_chunk(warning,
+                          "SEQUENCE_PRIMER, SEQUENCE_PRIMER_REVCOMP and SEQUENCE_INTERNAL_OLIGO have no effect with this PRIMER_TASK");
+    }
+    if (sa->force_left_start != PR_NULL_FORCE_POSITION
+        || sa->force_left_end != PR_NULL_FORCE_POSITION
+        || sa->force_right_start != PR_NULL_FORCE_POSITION
+        || sa->force_right_end != PR_NULL_FORCE_POSITION) {
+      pr_append_new_chunk(warning,
+                          "SEQUENCE_FORCE_* positions have no effect with this PRIMER_TASK");
     }
   }
 

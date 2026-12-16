@@ -206,14 +206,15 @@ amplicon_result amplicontm(const  char *inseq,
 
     if (tm_formula == bolton_amp) {
         /* Only the divalent cations not bound by dNTPs count, as in
-           divalent_to_monovalent() used by long_seq_tm() in primer3 */
+           divalent_to_monovalent() used by long_seq_tm() in primer3. Its
+           factor is 120 for mM, that is 120 / sqrt(1000) for mol/l. */
         double free_dv = 0.0;
         if (dv > dntp) {
             free_dv = dv - dntp;
         }
         ret.melt_points[0] = 81.5 - ret.dmso * ret.dmso_fact
                                   + (0.453 * ret.seq_gc / 100.0 - 2.88) * ret.formamid
-                                  + 16.6 * (log10(mv + sqrt(free_dv) * 3.795))
+                                  + 16.6 * (log10(mv + sqrt(free_dv) * (120.0 / sqrt(1000.0))))
                                   + 0.41 * ret.seq_gc
                                   - 600.0 / ret.seq_len;
         ret.melt_len = 1;

@@ -892,6 +892,10 @@ typedef struct seq_args {
 
   interval_array_t4 ok_regions;
 
+  interval_array_t4 ok_regions_given;
+                          /* ok_regions before choose_primers() narrows
+                             them, for the report of --format_output */
+
   int primer_overlap_junctions[PR_MAX_INTERVAL_ARRAY]; 
   /* List of overlap junction positions. */
 
@@ -1017,7 +1021,8 @@ typedef struct p3retval {
 
 } p3retval;
 
-/* Deallocate a primer3 state */
+/* Deallocate a primer3 state. destroy_p3retval() frees everything,
+   destroy_secondary_structures() only the structure texts. */
 void destroy_secondary_structures(const p3_global_settings *pa, p3retval *retval);
 void destroy_p3retval(p3retval *);
 

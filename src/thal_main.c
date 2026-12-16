@@ -425,8 +425,16 @@ int main(int argc, char** argv)
      }
 
      while(NULL != fgets(oligo_str, buffer_size, stdin)) {
-       /* remove "\n" or "\r\n"; the last line may have neither */
-       oligo_str[strcspn(oligo_str, "\r\n")] = '\0';
+       /* remove "\n" or "\r\n"; the last line may have neither. Text
+          behind a "\r" are further lines that fgets() did not split. */
+       size_t line_end = strcspn(oligo_str, "\r\n");
+       size_t rest = line_end + strspn(oligo_str + line_end, "\r\n");
+       if (oligo_str[rest] != '\0') {
+         fprintf(stderr, "Error: line ends with a carriage return only; "
+                 "use LF or CRLF line ends\n");
+         exit(P3_EXIT_INPUT_ERROR);
+       }
+       oligo_str[line_end] = '\0';
        oligo1 = (const unsigned char*)oligo_str;
        if(a.dimer==0) {
          if (check_sequence(oligo1)) {
