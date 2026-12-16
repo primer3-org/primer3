@@ -282,7 +282,7 @@ void delete_formula_parameters (formula_parameters **fp, unsigned int nlists);
 output_sequence *create_output_sequence (unsigned long long seq_len, masking_direction mdir, pr_append_str *parse_err);
 void delete_output_sequence (output_sequence *output_seq);
 
-void write_header_to_output (output_sequence *output_seq, char *header_name, const masker_parameters *mp, pr_append_str *parse_err);
+void write_header_to_output (output_sequence *output_seq, const char *header_name, size_t header_len, const masker_parameters *mp, pr_append_str *parse_err);
 void write_char_to_output (output_sequence *output_seq, char c, char c_other, const masker_parameters *mp, pr_append_str *parse_err);
 
 /*

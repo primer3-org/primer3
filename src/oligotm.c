@@ -205,6 +205,13 @@ oligotm(const  char *s,
     ret.Tm = OLIGOTM_ERROR;
     return ret;
   }
+  /* The logarithms below need concentrations above 0; the negated tests
+     also reject NaN */
+  if (!(DNA_nM > 0.0) || !(K_mM >= 0.0)
+      || !(K_mM + divalent_to_monovalent(divalent_conc, dntp_conc) > 0.0)) {
+    ret.Tm = OLIGOTM_ERROR;
+    return ret;
+  }
   /** K_mM = K_mM + divalent_to_monovalent(divalent_conc, dntp_conc); **/
   if (tm_method != breslauer_auto && tm_method != santalucia_auto
       && tm_method != santalucia_2004) {
@@ -612,6 +619,10 @@ long_seq_tm(const char *s,
     return ret;
 
   salt_conc = salt_conc + divalent_to_monovalent(divalent_conc, dntp_conc);
+  /* log10() below; the negated test also rejects NaN */
+  if (!(salt_conc > 0.0)) {
+    return ret;
+  }
 
   if ((unsigned) (start + len) > strlen(s) || start < 0 || len <= 0)
     return ret;

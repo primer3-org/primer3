@@ -349,15 +349,9 @@ main (int argc, const char *argv[])
       memcpy (&values, &argv[pos], nvalues * sizeof(*argv));
 
       if (nvalues == 1) {
-        double ic;
-        double neg = 1.0;
-        if (values[0][0] == '-') {
-          values[0] += 1;
-          neg = -1.0;
-        }
-        ic = strtod (values[0], &end);
+        double ic = strtod (values[0], &end);
         if (end != values[0] && *end == 0 && isfinite (ic)) {
-          mp.formula_intercept = ic * neg;
+          mp.formula_intercept = ic;
           continue;
         }
       }

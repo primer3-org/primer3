@@ -211,8 +211,8 @@ sub perldiff($$) {
             $linErr = 1;
         }
         for my $i (0 .. $#arr1) {
-            # Deviations in both directions count
-            if (abs($arr1[$i] - $arr2[$i]) > 0.000003) {
+            # Deviations in both directions count, "nan" is an error, too
+            if (!(abs($arr1[$i] - $arr2[$i]) <= 0.000003)) {
                 $linErr = 1;
             }
             if (($arr1[$i] < 0.000003) || ($arr2[$i] < 0.000003)) {
@@ -282,8 +282,8 @@ sub perldifffloat($$) {
             $linErr = 1;
         }
         for my $i (0 .. $#arr1) {
-            # Deviations in both directions count
-            if (abs($arr1[$i] - $arr2[$i]) > 0.000003) {
+            # Deviations in both directions count, "nan" is an error, too
+            if (!(abs($arr1[$i] - $arr2[$i]) <= 0.000003)) {
                 $linErr = 1;
             }
             if (($arr1[$i] < 0.000003) || ($arr2[$i] < 0.000003)) {

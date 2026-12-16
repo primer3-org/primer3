@@ -18,7 +18,7 @@ def sortLoops(lines, fname):
 
 def cleanString(data):
     # Remove comments and empty lines
-    data = re.sub("#[^\n]*\n", "", data)
+    data = re.sub("#[^\n]*\n?", "", data)
     data = re.sub("\n\t+", "\n", data)
     data = re.sub("\n +", "\n", data)
     data = re.sub("\n\n+", "\n", data)
@@ -40,56 +40,76 @@ const double _INFINITY = INFINITY;
 
 """
 
-infile = open("./primer3_config/stack.ds", "r")
+infile = open("./primer3_config/stack.ds", "r", encoding="utf-8")
 stack_ds_values = cleanString(infile.read())
 stack_ds_values = removeFristColumn(stack_ds_values)
 infile.close()
-infile = open("./primer3_config/stack.dh", "r")
+infile = open("./primer3_config/stack.dh", "r", encoding="utf-8")
 stack_dh_values = cleanString(infile.read())
 stack_dh_values = removeFristColumn(stack_dh_values)
 infile.close()
-infile = open("./primer3_config/tstack2.ds", "r")
+infile = open("./primer3_config/tstack2.ds", "r", encoding="utf-8")
 tstack2_ds_values = cleanString(infile.read())
 tstack2_ds_values = removeFristColumn(tstack2_ds_values)
 infile.close()
-infile = open("./primer3_config/tstack2.dh", "r")
+infile = open("./primer3_config/tstack2.dh", "r", encoding="utf-8")
 tstack2_dh_values = cleanString(infile.read())
 tstack2_dh_values = removeFristColumn(tstack2_dh_values)
 infile.close()
-infile = open("./primer3_config/stackmm.ds", "r")
+infile = open("./primer3_config/stackmm.ds", "r", encoding="utf-8")
 stackmm_ds_values = cleanString(infile.read())
 stackmm_ds_values = removeFristColumn(stackmm_ds_values)
 infile.close()
-infile = open("./primer3_config/stackmm.dh", "r")
+infile = open("./primer3_config/stackmm.dh", "r", encoding="utf-8")
 stackmm_dh_values = cleanString(infile.read())
 stackmm_dh_values = removeFristColumn(stackmm_dh_values)
 infile.close()
-infile = open("./primer3_config/loops.dh", "r")
+infile = open("./primer3_config/loops.dh", "r", encoding="utf-8")
 loops_dh_values = cleanString(infile.read())
 infile.close()
-infile = open("./primer3_config/loops.ds", "r")
+infile = open("./primer3_config/loops.ds", "r", encoding="utf-8")
 loops_ds_values = cleanString(infile.read())
 infile.close()
-infile = open("./primer3_config/dangle.dh", "r")
+infile = open("./primer3_config/dangle.dh", "r", encoding="utf-8")
 dangle_dh_values = cleanString(infile.read())
 dangle_dh_values = removeFristColumn(dangle_dh_values)
 infile.close()
-infile = open("./primer3_config/dangle.ds", "r")
+infile = open("./primer3_config/dangle.ds", "r", encoding="utf-8")
 dangle_ds_values = cleanString(infile.read())
 dangle_ds_values = removeFristColumn(dangle_ds_values)
 infile.close()
-infile = open("./primer3_config/triloop.ds", "r")
+infile = open("./primer3_config/triloop.ds", "r", encoding="utf-8")
 triloop_ds_values = cleanString(infile.read())
 infile.close()
-infile = open("./primer3_config/triloop.dh", "r")
+infile = open("./primer3_config/triloop.dh", "r", encoding="utf-8")
 triloop_dh_values = cleanString(infile.read())
 infile.close()
-infile = open("./primer3_config/tetraloop.ds", "r")
+infile = open("./primer3_config/tetraloop.ds", "r", encoding="utf-8")
 tetraloop_ds_values = cleanString(infile.read())
 infile.close()
-infile = open("./primer3_config/tetraloop.dh", "r")
+infile = open("./primer3_config/tetraloop.dh", "r", encoding="utf-8")
 tetraloop_dh_values = cleanString(infile.read())
 infile.close()
+# The values are read by their position, so a line too many would put all
+# values behind it at the wrong place
+for values, number, fname in ((stack_ds_values, 256, "stack.ds"),
+                              (stack_dh_values, 256, "stack.dh"),
+                              (stackmm_ds_values, 256, "stackmm.ds"),
+                              (stackmm_dh_values, 256, "stackmm.dh"),
+                              (tstack2_ds_values, 256, "tstack2.ds"),
+                              (tstack2_dh_values, 256, "tstack2.dh"),
+                              (dangle_ds_values, 128, "dangle.ds"),
+                              (dangle_dh_values, 128, "dangle.dh"),
+                              (loops_ds_values, 30, "loops.ds"),
+                              (loops_dh_values, 30, "loops.dh")):
+    if len(values) != number:
+        sys.exit(f"{fname} must have {number} lines with values, found {len(values)}")
+# readLoop() in thal_params.c skips the size and reads the lines in their
+# order, so they must be sorted by size
+for values, fname in ((loops_ds_values, "loops.ds"), (loops_dh_values, "loops.dh")):
+    for n, line in enumerate(values, start=1):
+        if int(line.split("\t")[0]) != n:
+            sys.exit(f"{fname}: line {n} with values must be for loop size {n}")
 triloop_ds_values = sortLoops(triloop_ds_values, "triloop.ds")
 triloop_dh_values = sortLoops(triloop_dh_values, "triloop.dh")
 tetraloop_ds_values = sortLoops(tetraloop_ds_values, "tetraloop.ds")
@@ -454,7 +474,7 @@ struct triloop default...[], struct tetraloop default...[]: the built-in loop
   tables, to which destroy_thal_structures() returns
 */\n\n"""
 
-outfile = open("thal_default_params.h", "w+")
+outfile = open("thal_default_params.h", "w+", encoding="ascii", newline="\n")
 outfile.write(comment_str)
 outfile.write(outstr)
 outfile.close()

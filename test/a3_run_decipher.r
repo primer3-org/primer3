@@ -36,7 +36,8 @@ for (wCol in 1:nrow(allSeqs)){
     cat(paste("Processing ", allSeqs[wCol, 1], "...\n", sep = "",  collapse = ""))
     seq = allSeqs[wCol, 2]
     amp = DNAStringSet(seq)
-    temp = (600:950) / 10
+    # Same range as ret.temp_len in src/amplicontm.c
+    temp = (600:1000) / 10
 
     prob = MeltDNA(amp,type = "positional probabilities",temps = temp, ions = 0.150)
     probTab = prob[[1]]

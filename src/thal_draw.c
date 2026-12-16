@@ -293,9 +293,13 @@ drawHairpin(int *bp, double mh, double ms, const thal_mode mode, double temp,
       }
    } else {
       /* ms already holds the salt correction, see thal() */
-      t = (mh / ms) - ABSOLUTE_ZERO;
-      if (tm_corr != 0.0) {
-         t += tm_corr; /* DMSO and formamide, see tm_correction() in thal.c */
+      if (mh >= 0.0) {
+         t = 0.0; /* never forms, see thal() */
+      } else {
+         t = (mh / ms) - ABSOLUTE_ZERO;
+         if (tm_corr != 0.0) {
+            t += tm_corr; /* DMSO and formamide, see tm_correction() in thal.c */
+         }
       }
       mg = mh - (temp * ms);
       o->dg = mg;

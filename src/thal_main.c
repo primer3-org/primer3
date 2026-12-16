@@ -105,6 +105,15 @@ exit_on_thal_error(const thal_results *o)
    exit(P3_EXIT_INPUT_ERROR);
 }
 
+/* thal() prints a message if there is no hairpin, but not for a dimer */
+static void
+report_missing_dimer(const thal_args *a, const thal_results *o)
+{
+   if (a->dimer != 0 && o->align_end_1 == -1) {
+      fputs("No secondary structure could be calculated\n", stderr);
+   }
+}
+
 /* End the program after the output of --help or --version */
 static void
 exit_ok_after_output(void)
@@ -123,8 +132,9 @@ int main(int argc, char** argv)
    thal_results o;
    o.sec_struct=NULL;
    set_thal_default_args(&a);
-   thal_mode mode = THL_GENERAL; /* by default print only melting temperature, 
-                                    do not draw structure or print any additional parameters */
+   thal_mode mode = THL_GENERAL; /* by default thal() prints the values and
+                                    the structure; with -r only the melting
+                                    temperature is printed */
    int thal_only = 0;
 
    usage = "USAGE: %s OPTIONS\n"
@@ -443,8 +453,11 @@ int main(int argc, char** argv)
        if (o.temp == THAL_ERROR_SCORE) {
          exit_on_thal_error(&o);
        }
-       if(mode == THL_FAST)
+       if (mode == THL_FAST) {
          printf("%f\n",o.temp);
+       } else {
+         report_missing_dimer(&a, &o);
+       }
        free(o.sec_struct);
        o.sec_struct=NULL;
        if (fflush(stdout) == EOF || ferror(stdout)) {
@@ -466,8 +479,11 @@ int main(int argc, char** argv)
      if (o.temp == THAL_ERROR_SCORE) {
        exit_on_thal_error(&o);
      }
-     if(mode == THL_FAST)
+     if (mode == THL_FAST) {
        printf("%f\n",o.temp);
+     } else {
+       report_missing_dimer(&a, &o);
+     }
      free(o.sec_struct);
    }
    /* cleanup */

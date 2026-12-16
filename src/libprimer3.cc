@@ -201,7 +201,7 @@ static int    _check_and_adjust_1_interval(const char *,
                                            pr_append_str *err,
                                            seq_args *,
                                            pr_append_str
-                                           *warning, int);
+                                           *warning, int, int *);
 
 static void   sort_primer_array(oligo_array *);
 
@@ -408,7 +408,7 @@ static int    primer_rec_comp(const void *, const void *);
 static int    print_list_header(FILE *, oligo_type, int, int, int);
 static int    print_oligo(FILE *, const seq_args *, int, const primer_rec *,
                           oligo_type, int, int,int);
-static int    strstr_nocase(char *, char *);
+static int    oligo_in_sequence(const char *, const char *);
 
 static double p_obj_fn(const p3_global_settings *, primer_rec *, int );
 
@@ -1853,9 +1853,12 @@ choose_pair_or_triple(p3retval *retval,
             && !(retval->rev.oligo[i].overlaps_overlap_position
                  || retval->fwd.oligo[j].overlaps_overlap_position)
             ) {
-          if (update_stats) { 
-            pair_expl->considered++;
-            pair_expl->does_not_overlap_a_required_point++; 
+          if (update_stats) {
+            /* characterize_pair() counts a pair that must be used */
+            if (!must_use) {
+              pair_expl->considered++;
+            }
+            pair_expl->does_not_overlap_a_required_point++;
           }
           if (!must_use) continue;
         }
@@ -3243,10 +3246,12 @@ add_one_primer(const char *primer, int *extreme, oligo_array *oligo,
      as it was given. */
   intl_rev_comp = 0;
   if (oligo->type == OT_INTL && pa->rev_comp_internal_oligo_g_c > 0
-      && !strstr_nocase(sa->trimmed_seq, test_oligo)) {
+      && !oligo_in_sequence(sa->trimmed_seq, test_oligo)) {
     p3_reverse_complement(primer, test_oligo);
     intl_rev_comp = 1;
   }
+  /* Unrecognized bases count as N, as in trimmed_seq */
+  dna_to_upper(test_oligo, 0);
 
   PR_ASSERT(INT_MAX > (n=strlen(sa->trimmed_seq)));
 
@@ -4047,8 +4052,12 @@ calc_and_check_oligo_features(const p3_global_settings *pa,
   }
   /* Calculate failure rate */
   /* Added by M. Lepamets */
+  /* It stays 0 with an N in the window: like the masker, count no k-mer
+     across an N (string_to_word() would read it as a G) */
    h->failure_rate = 0.0;
-   if (pa->mask_template && h->length >= pa->mp.window_size) {
+   if (pa->mask_template && h->length >= pa->mp.window_size
+       && strspn(oligo_seq + h->length - pa->mp.window_size, "ACGT")
+          == (size_t) pa->mp.window_size) {
      op.fwd = string_to_word (oligo_seq, h->length, pa->mp.window_size);
      op.rev = op.fwd; /* not used in this calculation */
      calculate_scores (&op, &pa->mp, pa->mp.window_size);
@@ -4572,8 +4581,12 @@ characterize_pair(p3retval *retval,
   }
 
   /* Primers in reversed order cannot be analyzed as a pair, even if
-     the caller specified them (check_primers or must_use). */
-  if (ppair->product_size < 1) {
+     the caller specified them (check_primers or must_use). The same
+     applies to primers that run past each other: no product contains
+     both, the calculated one would be shorter than a primer. */
+  if (ppair->product_size < 1
+      || ppair->product_size < ppair->left->length
+      || ppair->product_size < ppair->right->length) {
     if (update_stats) {
       pair_expl->reversed++;
     }
@@ -6748,28 +6761,30 @@ dna_to_upper(char * s, int ambiguity_code_ok)
   return unrecognized_base;
 }
 
+/* Returns 1 if a given primer or internal oligo is part of seq,
+   otherwise 0. Case is ignored, and unrecognized bases count as N in
+   both, as in trimmed_seq. */
 static int
-strstr_nocase(char *s1, char *s2) {
-  int  n1, n2;
-  char *p, q, *tmp;
+oligo_in_sequence(const char *seq, const char *oligo)
+{
+  char *seq_copy, *oligo_copy;
+  int found = 0;
 
-  if(s1 == NULL || s2 == NULL) return 0;
-  n1 = strlen(s1); n2 = strlen(s2);
-  if(n1 < n2) return 0;
-
-  tmp = (char *) pr_safe_malloc(n1 + 1);
-  strcpy(tmp, s1);
-
-  q = *tmp; p = tmp;
-  while(q != '\0' && q != '\n'){
-    q = *(p + n2);
-    *(p + n2) = '\0';
-    if(strcmp_nocase(p, s2)){
-      *(p + n2) = q; p++; continue;
-    }
-    else {free(tmp); return 1;}
+  if (seq == NULL || oligo == NULL) {
+    return 0;
   }
-  free(tmp); return 0;
+  seq_copy = (char *) pr_safe_malloc(strlen(seq) + 1);
+  strcpy(seq_copy, seq);
+  dna_to_upper(seq_copy, 0);
+  oligo_copy = (char *) pr_safe_malloc(strlen(oligo) + 1);
+  strcpy(oligo_copy, oligo);
+  dna_to_upper(oligo_copy, 0);
+  if (strstr(seq_copy, oligo_copy) != NULL) {
+    found = 1;
+  }
+  free(seq_copy);
+  free(oligo_copy);
+  return found;
 }
 
 #define CHECK  if (r > bsize || r < 0) return "Internal error, not enough space for \"explain\" string";  bufp += r; bsize -= r
@@ -7714,6 +7729,31 @@ check_weights(const p3_global_settings *pa, pr_append_str *glob_err)
   return bad_weight;
 }
 
+/* Checks the letters of a given primer or internal oligo (NULL if there
+   is none); accepted holds the letters of the known bases. As in the
+   template, other letters count as N with PRIMER_LIBERAL_BASE=1 and give
+   a warning; with 0 they are an error. Returns 1 on error, otherwise 0. */
+static int
+check_given_oligo_bases(const p3_global_settings *pa,
+                        const char *oligo,
+                        const char *accepted,
+                        const char *tag,
+                        pr_append_str *nonfatal_err,
+                        pr_append_str *warning)
+{
+  if (oligo == NULL || strspn(oligo, accepted) == strlen(oligo)) {
+    return 0;
+  }
+  if (pa->liberal_base) {
+    pr_append_new_chunk(warning, "Unrecognized base in ");
+    pr_append(warning, tag);
+    return 0;
+  }
+  pr_append_new_chunk(nonfatal_err, "Unrecognized base in ");
+  pr_append(nonfatal_err, tag);
+  return 1;
+}
+
 /*
  * Return 1 on error, 0 on success.  Set sa->trimmed_seq and possibly modify
  * sa->tar.  Upcase and check all bases in sa->trimmed_seq.
@@ -7940,6 +7980,14 @@ _pr_data_control(const p3_global_settings *pa,
     return 1;
   }
 
+  /* PRIMER_MAX_END_GC=5 is no limit. Below 5, a longer GC clamp would
+     reject every primer. */
+  if (pa->max_end_gc < 5 && pa->gc_clamp > pa->max_end_gc) {
+    pr_append_new_chunk(glob_err,
+                        "PRIMER_GC_CLAMP > PRIMER_MAX_END_GC");
+    return 1;
+  }
+
   /* Product size must be provided */
   if (0 == pa->num_intervals) {
     pr_append_new_chunk( glob_err,
@@ -7961,6 +8009,15 @@ _pr_data_control(const p3_global_settings *pa,
   if (pa->product_opt_size > PR_MAX_PRODUCT_SIZE) {
     pr_append_new_chunk(glob_err, "Value too large at tag PRIMER_PRODUCT_OPT_SIZE (maximum "
                         MACRO_VALUE_AS_STRING(PR_MAX_PRODUCT_SIZE) ")");
+    return 1;
+  }
+
+  /* Compared only if both are limits, see PR_DEFAULT_PRODUCT_MIN_TM */
+  if (pa->product_min_tm > PR_DEFAULT_PRODUCT_MIN_TM
+      && pa->product_max_tm < PR_DEFAULT_PRODUCT_MAX_TM
+      && pa->product_min_tm > pa->product_max_tm) {
+    pr_append_new_chunk(glob_err,
+                        "PRIMER_PRODUCT_MIN_TM > PRIMER_PRODUCT_MAX_TM");
     return 1;
   }
 
@@ -8122,6 +8179,20 @@ _pr_data_control(const p3_global_settings *pa,
       pr_append_new_chunk(warning,
                           "PRIMER_WT_END_QUAL has no effect without SEQUENCE_QUALITY");
     }
+  }
+
+  /* Checked before the template, which was made from these oligos if
+     there is no SEQUENCE_TEMPLATE. p3_reverse_complement() reads a U in
+     the right primer as T, so U is accepted there. */
+  if (check_given_oligo_bases(pa, sa->left_input, "ACGTNacgtn",
+                              "SEQUENCE_PRIMER", nonfatal_err, warning)
+      || check_given_oligo_bases(pa, sa->right_input, "ACGTUNacgtun",
+                                 "SEQUENCE_PRIMER_REVCOMP",
+                                 nonfatal_err, warning)
+      || check_given_oligo_bases(pa, sa->internal_input, "ACGTNacgtn",
+                                 "SEQUENCE_INTERNAL_OLIGO",
+                                 nonfatal_err, warning)) {
+    return 1;
   }
 
   if ((offending_char = dna_to_upper(sa->trimmed_seq, 0))) {
@@ -8465,12 +8536,12 @@ _pr_data_control(const p3_global_settings *pa,
     char intl_rc[MAX_PRIMER_LENGTH + 1];
     int rc_ok = pa->rev_comp_internal_oligo_g_c > 0;
     p3_reverse_complement(sa->internal_input, intl_rc);
-    if (!strstr_nocase(sa->sequence, sa->internal_input)
-        && !(rc_ok && strstr_nocase(sa->sequence, intl_rc))) {
+    if (!oligo_in_sequence(sa->sequence, sa->internal_input)
+        && !(rc_ok && oligo_in_sequence(sa->sequence, intl_rc))) {
       pr_append_new_chunk(nonfatal_err,
                           "Specified internal oligo not in sequence");
-    } else if (!strstr_nocase(sa->trimmed_seq, sa->internal_input)
-               && !(rc_ok && strstr_nocase(sa->trimmed_seq, intl_rc))) {
+    } else if (!oligo_in_sequence(sa->trimmed_seq, sa->internal_input)
+               && !(rc_ok && oligo_in_sequence(sa->trimmed_seq, intl_rc))) {
       pr_append_new_chunk(nonfatal_err,
                           "Specified internal oligo not in Included Region");
     }
@@ -8499,12 +8570,13 @@ _pr_data_control(const p3_global_settings *pa,
       pr_append_new_chunk(warning,
                           "Specified left primer < PRIMER_MIN_SIZE");
     }
-    if (!strstr_nocase(sa->sequence, sa->left_input))
+    if (!oligo_in_sequence(sa->sequence, sa->left_input)) {
       pr_append_new_chunk(nonfatal_err,
                           "Specified left primer not in sequence");
-    else if (!strstr_nocase(sa->trimmed_seq, sa->left_input))
+    } else if (!oligo_in_sequence(sa->trimmed_seq, sa->left_input)) {
       pr_append_new_chunk(nonfatal_err,
                           "Specified left primer not in Included Region");
+    }
   }
   if (sa->right_input) {
     if (strlen(sa->right_input) > MAX_PRIMER_LENGTH) {
@@ -8531,13 +8603,13 @@ _pr_data_control(const p3_global_settings *pa,
       pr_append_new_chunk(warning,
                           "Specified right primer > PRIMER_MAX_SIZE");
     p3_reverse_complement(sa->right_input,s1);
-    if (!strstr_nocase(sa->sequence, s1))
+    if (!oligo_in_sequence(sa->sequence, s1)) {
       pr_append_new_chunk(nonfatal_err,
                           "Specified right primer not in sequence");
-    else if (!strstr_nocase(sa->trimmed_seq, s1))
+    } else if (!oligo_in_sequence(sa->trimmed_seq, s1)) {
       pr_append_new_chunk(nonfatal_err,
                           "Specified right primer not in Included Region");
-    else if (sa->left_input) {
+    } else if (sa->left_input) {
       if (strcmp(sa->left_input, s1) == 0)
         pr_append_new_chunk(nonfatal_err,
                           "Specified left and right primer are reverse complementary");
@@ -8829,7 +8901,7 @@ _check_and_adjust_overlap_pos(seq_args *sa,
 
     /* Check that intron positions are within the included region. */
     if (list[i] < 0 
-        || list[i] > sa->incl_l) {
+        || list[i] >= sa->incl_l) {
       if (!outside_warning_issued) {
         snprintf(buffer, 255, "%s outside of SEQUENCE_INCLUDED_REGION", tag);
         pr_append_new_chunk(warning, buffer);
@@ -8896,20 +8968,22 @@ _check_and_adjust_intervals(seq_args *sa,
                             int first_index,
                             pr_append_str * nonfatal_err,
                             pr_append_str *warning) {
+  /* The left and the right OK regions give only one warning */
+  int ok_region_warned = 0;
 
   if (_check_and_adjust_1_interval("SEQUENCE_TARGET",
                                    sa->tar2.count, 
                                    sa->tar2.pairs,
                                    seq_len,
                                    first_index,
-                                   nonfatal_err, sa, warning, 0)
+                                   nonfatal_err, sa, warning, 0, NULL)
       == 1) return 1;
   sa->start_codon_pos = clamp_to_int((long long) sa->start_codon_pos - sa->incl_s);
 
   if (_check_and_adjust_1_interval("SEQUENCE_EXCLUDED_REGION",
                                    sa->excl2.count, sa->excl2.pairs,
                                    seq_len, first_index, 
-                                   nonfatal_err, sa, warning, 0)
+                                   nonfatal_err, sa, warning, 0, NULL)
       == 1) return 1;
 
   if (_check_and_adjust_1_interval("SEQUENCE_INTERNAL_EXCLUDED_REGION",
@@ -8917,21 +8991,23 @@ _check_and_adjust_intervals(seq_args *sa,
                                    sa->excl_internal2.pairs,
                                    seq_len,
                                    first_index,
-                                   nonfatal_err, sa, warning, 0)
+                                   nonfatal_err, sa, warning, 0, NULL)
       == 1) return 1;
   if (_check_and_adjust_1_interval("SEQUENCE_PRIMER_PAIR_OK_REGION_LIST",
                                    sa->ok_regions.count, 
                                    sa->ok_regions.left_pairs,
                                    seq_len,
                                    first_index,
-                                   nonfatal_err, sa, warning, 1)
+                                   nonfatal_err, sa, warning, 1,
+                                   &ok_region_warned)
       == 1) return 1;
   if (_check_and_adjust_1_interval("SEQUENCE_PRIMER_PAIR_OK_REGION_LIST",
                                    sa->ok_regions.count, 
                                    sa->ok_regions.right_pairs,
                                    seq_len,
                                    first_index,
-                                   nonfatal_err, sa, warning, 1)
+                                   nonfatal_err, sa, warning, 1,
+                                   &ok_region_warned)
       == 1) return 1;
   return 0;
 }
@@ -8950,10 +9026,16 @@ _check_and_adjust_1_interval(const char *tag_name,
                              pr_append_str *err,
                              seq_args *sa,
                              pr_append_str *warning,
-                             int empty_allowed)
+                             int empty_allowed,
+                             int *outside_warned)
 {
   int i;
-  int outside_warning_issued = 0;
+  int warned = 0;
+
+  /* NULL: the tag is checked with this call only */
+  if (outside_warned == NULL) {
+    outside_warned = &warned;
+  }
 
   /* Subtract the first_index from the start positions in the interval
      array */
@@ -8987,11 +9069,11 @@ _check_and_adjust_1_interval(const char *tag_name,
     /* Check that intervals are within the included region. */
     if (intervals[i][0] < 0
         || (long long) intervals[i][0] + intervals[i][1] > sa->incl_l) {
-      if (!outside_warning_issued) {
+      if (!*outside_warned) {
         pr_append_new_chunk(warning, tag_name);
         pr_append(warning,
                   " outside of SEQUENCE_INCLUDED_REGION");
-        outside_warning_issued = 1;
+        *outside_warned = 1;
       }
     }
     if (intervals[i][1] < 0) {
@@ -11050,6 +11132,42 @@ p3_get_rv_stop_codon_pos(p3retval *r) {
 /* END functions for getting values from p3retvals            */
 /* ============================================================ */
 
+/* Return "" for NULL: printf("%s") must not get NULL. */
+static const char *
+_null_to_empty(const char *s)
+{
+  if (s == NULL) {
+    return "";
+  }
+  return s;
+}
+
+/* Return the file name of a mispriming library, "" without a library. */
+static const char *
+_lib_file_name(const seq_lib *lib)
+{
+  if (lib == NULL) {
+    return "";
+  }
+  return _null_to_empty(lib->repeat_file);
+}
+
+/* Print the intervals as start,length like in the input. */
+static void
+_print_intervals(const char *name, const interval_array_t2 *intervals)
+{
+  int i;
+
+  if (intervals->count > 0) {
+    printf("%s_count %i\n", name, intervals->count);
+    printf("%s_list [\n", name);
+    for (i = 0; i < intervals->count; i++) {
+      printf("   %i,%i\n", intervals->pairs[i][0], intervals->pairs[i][1]);
+    }
+    printf("]\n");
+  }
+}
+
 void 
 p3_print_args(const p3_global_settings *p, seq_args *s)
 {
@@ -11062,7 +11180,10 @@ p3_print_args(const p3_global_settings *p, seq_args *s)
     printf("  pick_left_primer %i\n", p->pick_left_primer);
     printf("  pick_right_primer %i\n", p->pick_right_primer);
     printf("  pick_internal_oligo %i\n", p->pick_internal_oligo);
+    printf("  rev_comp_internal_oligo_g_c %i\n", p->rev_comp_internal_oligo_g_c);
+    printf("  no_internal_oligo_5_G %i\n", p->no_internal_oligo_5_G);
     printf("  file_flag %i\n", p->file_flag) ;
+    printf("  explain_flag %i\n", p->explain_flag);
     printf("  first_base_index %i\n", p->first_base_index);
     printf("  liberal_base %i\n", p->liberal_base );
     printf("  num_return %i\n", p->num_return) ;
@@ -11081,6 +11202,14 @@ p3_print_args(const p3_global_settings *p, seq_args *s)
     printf("  lowercase_masking %i\n", p->lowercase_masking) ;
     printf("  thermodynamic_oligo_alignment %i\n", p->thermodynamic_oligo_alignment);
     printf("  thermodynamic_template_alignment %i\n", p->thermodynamic_template_alignment);
+    /* The path of loaded parameters is not stored */
+    printf("  thermodynamic_parameters loaded %i\n",
+           p->thermodynamic_parameters.stack_ds != NULL);
+    printf("  show_secondary_structure_alignment %i\n",
+           p->show_secondary_structure_alignment);
+    printf("  sequencing lead %i spacing %i interval %i accuracy %i\n",
+           p->sequencing.lead, p->sequencing.spacing,
+           p->sequencing.interval, p->sequencing.accuracy);
     printf("  outside_penalty %f\n", p->outside_penalty) ;
     printf("  inside_penalty %f\n", p->inside_penalty) ;
     printf("  number of product size ranges: %d\n", p->num_intervals);
@@ -11099,6 +11228,7 @@ p3_print_args(const p3_global_settings *p, seq_args *s)
     printf("  pair_compl_end %f\n", p->pair_compl_end) ;
     printf("  pair_compl_any_th %f\n", p->pair_compl_any_th) ;
     printf("  pair_compl_end_th %f\n", p->pair_compl_end_th) ;
+    printf("  max_diff_tm %f\n", p->max_diff_tm);
      
     printf("  min_left_three_prime_distance %i\n", p->min_left_three_prime_distance) ;
     printf("  min_internal_three_prime_distance %i\n", p->min_internal_three_prime_distance) ;
@@ -11122,6 +11252,7 @@ p3_print_args(const p3_global_settings *p, seq_args *s)
     printf("    compl_end %f\n", p->pr_pair_weights.compl_end) ;
     printf("    compl_any_th %f\n", p->pr_pair_weights.compl_any_th) ;
     printf("    compl_end_th %f\n", p->pr_pair_weights.compl_end_th) ;
+    printf("    temp_cutoff %f\n", p->pr_pair_weights.temp_cutoff);
     printf("    product_tm_lt %f\n", p->pr_pair_weights.product_tm_lt) ;
     printf("    product_tm_gt %f\n", p->pr_pair_weights.product_tm_gt) ;
     printf("    product_size_lt %f\n", p->pr_pair_weights.product_size_lt) ;
@@ -11147,6 +11278,7 @@ p3_print_args(const p3_global_settings *p, seq_args *s)
     printf("compl_any_th %f\n", p->p_args.weights.compl_any_th) ;
     printf("compl_end_th %f\n", p->p_args.weights.compl_end_th) ;
     printf("hairpin %f\n", p->p_args.weights.hairpin_th) ;
+    printf("temp_cutoff %f\n", p->p_args.weights.temp_cutoff);
     printf("repeat_sim %f\n", p->p_args.weights.repeat_sim) ;
     printf("length_lt %f\n", p->p_args.weights.length_lt) ;
     printf("length_gt %f\n", p->p_args.weights.length_gt) ;
@@ -11160,6 +11292,7 @@ p3_print_args(const p3_global_settings *p, seq_args *s)
     printf("failure_rate %f\n", p->p_args.weights.failure_rate) ;
     printf("end oligo_weights\n") ;
 
+    printf("repeat_lib %s\n", _lib_file_name(p->p_args.repeat_lib));
     printf("opt_tm %f\n", p->p_args.opt_tm) ;
     printf("min_tm %f\n", p->p_args.min_tm) ;
     printf("max_tm %f\n", p->p_args.max_tm) ;
@@ -11169,6 +11302,7 @@ p3_print_args(const p3_global_settings *p, seq_args *s)
     printf("opt_gc_content %f\n", p->p_args.opt_gc_content) ;
     printf("max_gc %f\n", p->p_args.max_gc) ;
     printf("min_gc %f\n", p->p_args.min_gc) ;
+    printf("salt_conc %f\n", p->p_args.salt_conc);
     printf("divalent_conc %f\n", p->p_args.divalent_conc) ;
     printf("dntp_conc %f\n", p->p_args.dntp_conc) ;
     printf("dna_conc %f\n", p->p_args.dna_conc) ;
@@ -11190,6 +11324,10 @@ p3_print_args(const p3_global_settings *p, seq_args *s)
     printf("max_repeat_compl %f\n", p->p_args.max_repeat_compl) ;
     printf("max_template_mispriming %f\n", p->p_args.max_template_mispriming) ;
     printf("max_template_mispriming_th %f\n", p->p_args.max_template_mispriming_th) ;
+    printf("must_match_five_prime %s\n",
+           _null_to_empty(p->p_args.must_match_five_prime));
+    printf("must_match_three_prime %s\n",
+           _null_to_empty(p->p_args.must_match_three_prime));
     printf("end primer args\n") ;
 
     printf("begin internal oligo args (p->o_args.)\n") ;
@@ -11206,6 +11344,7 @@ p3_print_args(const p3_global_settings *p, seq_args *s)
     printf("    compl_any_th %f\n", p->o_args.weights.compl_any_th) ;
     printf("    compl_end_th %f\n", p->o_args.weights.compl_end_th) ;
     printf("    hairpin %f\n", p->o_args.weights.hairpin_th) ;
+    printf("    temp_cutoff %f\n", p->o_args.weights.temp_cutoff);
     printf("    repeat_sim %f\n", p->o_args.weights.repeat_sim) ;
     printf("    length_lt %f\n", p->o_args.weights.length_lt) ;
     printf("    length_gt %f\n", p->o_args.weights.length_gt) ;
@@ -11214,8 +11353,12 @@ p3_print_args(const p3_global_settings *p, seq_args *s)
     printf("    pos_penalty %f\n", p->o_args.weights.pos_penalty) ;
     printf("    end_stability %f\n", p->o_args.weights.end_stability) ;
     printf("    num_ns %f\n", p->o_args.weights.num_ns) ;
+    printf("    template_mispriming %f\n", p->o_args.weights.template_mispriming);
+    printf("    template_mispriming_th %f\n", p->o_args.weights.template_mispriming_th);
+    printf("    failure_rate %f\n", p->o_args.weights.failure_rate);
     printf("  end internal oligo_weights\n") ;
 
+    printf("  repeat_lib %s\n", _lib_file_name(p->o_args.repeat_lib));
     printf("  opt_tm %f\n", p->o_args.opt_tm) ;
     printf("  min_tm %f\n", p->o_args.min_tm) ;
     printf("  max_tm %f\n", p->o_args.max_tm) ;
@@ -11225,6 +11368,7 @@ p3_print_args(const p3_global_settings *p, seq_args *s)
     printf("  opt_gc_content %f\n", p->o_args.opt_gc_content) ;
     printf("  max_gc %f\n", p->o_args.max_gc) ;
     printf("  min_gc %f\n", p->o_args.min_gc) ;
+    printf("  salt_conc %f\n", p->o_args.salt_conc);
     printf("  divalent_conc %f\n", p->o_args.divalent_conc) ;
     printf("  dntp_conc %f\n", p->o_args.dntp_conc) ;
     printf("  dna_conc %f\n", p->o_args.dna_conc) ;
@@ -11240,7 +11384,14 @@ p3_print_args(const p3_global_settings *p, seq_args *s)
     printf("  min_quality %i\n", p->o_args.min_quality) ;
     printf("  max_self_any %f\n", p->o_args.max_self_any) ;
     printf("  max_self_end %f\n", p->o_args.max_self_end) ;
+    printf("  max_self_any_th %f\n", p->o_args.max_self_any_th);
+    printf("  max_self_end_th %f\n", p->o_args.max_self_end_th);
+    printf("  max_hairpin %f\n", p->o_args.max_hairpin_th);
     printf("  max_repeat_compl %f\n", p->o_args.max_repeat_compl) ;
+    printf("  must_match_five_prime %s\n",
+           _null_to_empty(p->o_args.must_match_five_prime));
+    printf("  must_match_three_prime %s\n",
+           _null_to_empty(p->o_args.must_match_three_prime));
     printf("  end internal oligo args\n");
     printf("\n");
     printf("END GLOBAL ARGS\n");
@@ -11251,18 +11402,23 @@ p3_print_args(const p3_global_settings *p, seq_args *s)
   if (s != NULL) {
     printf("=============\n");
     printf("BEGIN SEQUENCE ARGS\n") ;
-    /* TO DO: complete the statments for dumping this data
-       printf("interval_array_t2 tar2 %i\n",
-       int pairs[PR_MAX_INTERVAL_ARRAY][2]) ;
-       int count) ;
-       printf("interval_array_t2 excl2 %i\n",
-       int pairs[PR_MAX_INTERVAL_ARRAY][2]) ;
-       int count) ;
-       printf("interval_array_t2 excl_internal2 %i\n",
-       int pairs[PR_MAX_INTERVAL_ARRAY][2]) ;
-       int count) ;
-       printf("ok_regions \n");
-    */
+    _print_intervals("tar2", &s->tar2);
+    _print_intervals("excl2", &s->excl2);
+    _print_intervals("excl_internal2", &s->excl_internal2);
+
+    if (s->ok_regions.count > 0) {
+      printf("ok_regions_count %i\n", s->ok_regions.count);
+      printf("ok_regions any_left %i any_right %i any_pair %i\n",
+             s->ok_regions.any_left, s->ok_regions.any_right,
+             s->ok_regions.any_pair);
+      printf("ok_regions_list [\n");
+      for (i = 0; i < s->ok_regions.count; i++) {
+        printf("   %i,%i,%i,%i\n",
+               s->ok_regions.left_pairs[i][0], s->ok_regions.left_pairs[i][1],
+               s->ok_regions.right_pairs[i][0], s->ok_regions.right_pairs[i][1]);
+      }
+      printf("]\n");
+    }
 
     if (s->primer_overlap_junctions_count > 0) {
       printf("primer_overlap_junctions_count %i\n",
@@ -11287,25 +11443,28 @@ p3_print_args(const p3_global_settings *p, seq_args *s)
     printf("incl_s %i\n", s->incl_s) ;
     printf("incl_l %i\n", s->incl_l) ;
     printf("start_codon_pos %i\n", s->start_codon_pos) ;
+    printf("start_codon_seq %s\n", s->start_codon_seq);
     printf("first_base_index %i\n", s->first_base_index) ;
     printf("n_quality %i\n", s->n_quality) ;
     /* TO DO printf("quality%i\", s->quality) ; */
     printf("quality_storage_size %i\n", s->quality_storage_size) ;
-    printf("*sequence %s\n", s->sequence) ;
-    printf("*sequence_name %s\n", s->sequence_name) ;
-    printf("*trimmed_seq %s\n", s->trimmed_seq) ;
-    printf("*trimmed_orig_seq %s\n", s->trimmed_orig_seq) ;
-    printf("*trimmed_masked_seq %s\n", s->trimmed_masked_seq) ;
-    printf("*trimmed_masked_seq_r %s\n", s->trimmed_masked_seq_r) ;
-    printf("*upcased_seq %s\n", s->upcased_seq) ;
-    printf("*upcased_seq_r %s\n", s->upcased_seq_r) ;
-    printf("*left_input %s\n", s->left_input) ;
-    printf("*right_input %s\n", s->right_input) ;
-    printf("*internal_input %s\n", s->internal_input) ;
+    printf("*sequence %s\n", _null_to_empty(s->sequence)) ;
+    printf("*sequence_name %s\n", _null_to_empty(s->sequence_name)) ;
+    printf("*trimmed_seq %s\n", _null_to_empty(s->trimmed_seq)) ;
+    printf("*trimmed_orig_seq %s\n", _null_to_empty(s->trimmed_orig_seq)) ;
+    printf("*trimmed_masked_seq %s\n", _null_to_empty(s->trimmed_masked_seq)) ;
+    printf("*trimmed_masked_seq_r %s\n", _null_to_empty(s->trimmed_masked_seq_r)) ;
+    printf("*upcased_seq %s\n", _null_to_empty(s->upcased_seq)) ;
+    printf("*upcased_seq_r %s\n", _null_to_empty(s->upcased_seq_r)) ;
+    printf("*left_input %s\n", _null_to_empty(s->left_input)) ;
+    printf("*right_input %s\n", _null_to_empty(s->right_input)) ;
+    printf("*internal_input %s\n", _null_to_empty(s->internal_input)) ;
     printf("force_left_start %i\n", s->force_left_start) ;
     printf("force_left_end %i\n", s->force_left_end) ;
     printf("force_right_start %i\n", s->force_right_start) ;
     printf("force_right_end %i\n", s->force_right_end) ;
+    printf("*overhang_left %s\n", _null_to_empty(s->overhang_left));
+    printf("*overhang_right %s\n", _null_to_empty(s->overhang_right));
     printf("END SEQUENCE ARGS\n") ;
     printf("=============\n");
     printf("\n");

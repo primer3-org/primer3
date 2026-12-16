@@ -83,6 +83,11 @@ double end_oligodg(const char *oligo, int len, int tm_method);
    This function takes salt_conc to be the millimolar (mM) concentration,
    since mM is the usual units in PCR applications.
 
+   It returns OLIGOTM_ERROR for a negative divalent_conc, for a negative
+   dntp_conc together with divalent cations, if there is no salt
+   (salt_conc together with the divalent cations 0 or less), and if start
+   and length are not within seq.
+
  */
 tm_ret long_seq_tm(const char *seq,
                    int start, 
@@ -100,9 +105,13 @@ tm_ret long_seq_tm(const char *seq,
    Both functions return the melting temperature of the given oligo
    calculated as specified by user.  oligotm() returns OLIGOTM_ERROR
    for sequences shorter than 2 or longer than MAX_PRIMER_LENGTH bases
-   (which is defined elsewhere).  seqtm() uses oligotm() for sequences
-   of length <= nn_max_len, and long_seq_tm(), a G+C% based formula,
-   for longer sequences.
+   (which is defined elsewhere), for letters other than A, C, G, T and
+   N, for a dna_conc of 0 or less, for a negative salt_conc or
+   divalent_conc, for a negative dntp_conc together with divalent
+   cations, and if there is no salt at all (salt_conc 0 and
+   divalent_conc not above dntp_conc).  seqtm() uses oligotm() for
+   sequences of length <= nn_max_len, and long_seq_tm(), a G+C% based
+   formula, for longer sequences.
 
    We use the folowing typedefs:
 */

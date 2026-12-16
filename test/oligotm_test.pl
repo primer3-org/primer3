@@ -109,10 +109,22 @@ while(<F>){
         . " -dv $tmp[4] -n $tmp[5] $tmp[0] |";
     open(CMD, $cmd); # execute the command and take the output
     my $tm=<CMD>;
+    my @rest=<CMD>;
+    my $closed=close(CMD); # false if the exit status is not 0
+    if (!defined $tm) {
+        $tm = '';
+    }
     chomp $tm;
-    close(CMD);
-    if($tm){
-        if(abs($tm-$tmp[6])>EPSILON) {
+    if (!$closed || @rest) {
+        my $status = 'exit status ' . ($? >> 8);
+        if ($? & 127) {
+            $status = 'signal ' . ($? & 127);
+        }
+        $failure++;
+        print "$cmd [FAILED] ($status, " . scalar(@rest) . " extra line(s))\n";
+    } elsif ($tm) {
+        # Written this way "nan" is a failure, too
+        if (!(abs($tm-$tmp[6]) <= EPSILON)) {
             $failure++;
             print "$cmd [FAILED] (expected $tmp[6], got $tm)\n";
         }

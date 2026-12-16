@@ -44,6 +44,7 @@
 use warnings 'all';
 use strict;
 use Cwd;
+use File::Spec;
 use Getopt::Long;
 use POSIX; # For testing wait / system return value, e.g. WIFSIGNALED, WTERMSIG.....
 use Config; # To get the number for SIGINT
@@ -419,6 +420,17 @@ sub main() {
             # go down into primer|primer1 list_tmp directory
             if (!chdir $list_tmp) { die "chdir $list_tmp: $!\n" }
 
+            # A relative path to the executable starts in the test
+            # directory, one level above $list_tmp
+            my $list_exe = $exe;
+            if (!File::Spec->file_name_is_absolute($exe)) {
+                if ($winFlag) {
+                    $list_exe = '..\\' . $exe;
+                } else {
+                    $list_exe = '../' . $exe;
+                }
+            }
+
             my $tmpCmd;
             # generate the necc. files; If $winFlag is 
             # set, run command with Windows backslashes
@@ -429,12 +441,12 @@ sub main() {
                 if ($test eq 'th-w-other-tasks') {
                     $settings = '--p3_settings ..\\th-w-other-tasks-settings.txt --echo_settings';
                 }
-                $tmpCmd = "..\\$exe --strict_tags $settings ../$input >../$tmp";
+                $tmpCmd = "$list_exe --strict_tags $settings ../$input >../$tmp";
                     }  else {
                 if ($test eq 'th-w-other-tasks') {
                     $settings = '--p3_settings ../th-w-other-tasks-settings.txt --echo_settings';
                 }
-                $tmpCmd = "$valgrind_prefix ../$exe --strict_tags $settings ../$input >../$tmp";
+                $tmpCmd = "$valgrind_prefix $list_exe --strict_tags $settings ../$input >../$tmp";
             }
             $r = _nowarn_system($tmpCmd);
             # back to main directory
@@ -572,8 +584,15 @@ sub main() {
 # othewise return 1;
 sub perldiff($$) {
     my ($f1, $f2) = @_;
-    open F1, $f1 or die "open $f1: $!"; 
-    open F2, $f2 or die "open $f2: $!";
+    # A missing file is a failed test
+    if (!open(F1, $f1)) {
+        print "\n   Cannot open $f1: $!\n\n";
+        return 1;
+    }
+    if (!open(F2, $f2)) {
+        print "\n   Cannot open $f2: $!\n\n";
+        return 1;
+    }
     my @f1 = <F1>;
     my @f2 = <F2>;
     # If different number of lines, return FAIL.
@@ -689,6 +708,9 @@ sub test_fatal_errors() {
             }
         }
 
+        # With --output and --error the program creates the files: don't
+        # compare those of an earlier run
+        unlink "$root.tmp", "$root.tmp2";
         $r = _nowarn_system($cmd);
         if ($winFlag) {
             $r = $r >> 8;

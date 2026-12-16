@@ -307,7 +307,9 @@ read_boulder_record(FILE *file_input,
         if (tmp_int == -1) {
           pr_append_new_chunk(parse_err,
                               "Too many elements for tag SEQUENCE_OVERLAP_JUNCTION_LIST");
-        } else if (tmp_int == 0) {
+        } else if (tmp_int == 0
+                   && datum[strspn(datum, " \t")] != '\0') {
+          /* No values, but the tag is not empty */
           pr_append_new_chunk(parse_err,
                               "Error in SEQUENCE_OVERLAP_JUNCTION_LIST");
         }
@@ -320,7 +322,9 @@ read_boulder_record(FILE *file_input,
         if (tmp_int == -1) {
           pr_append_new_chunk(parse_err,
                               "Too many elements for tag SEQUENCE_INTERNAL_OVERLAP_JUNCTION_LIST");
-        } else if (tmp_int == 0) {
+        } else if (tmp_int == 0
+                   && datum[strspn(datum, " \t")] != '\0') {
+          /* No values, but the tag is not empty */
           pr_append_new_chunk(parse_err,
                               "Error in SEQUENCE_INTERNAL_OVERLAP_JUNCTION_LIST");
         }
@@ -332,6 +336,13 @@ read_boulder_record(FILE *file_input,
         if (NULL == p) /* An error; the message is already
                         * in parse_err.  */
           continue;
+        /* A length of -1 would mean "no included region" */
+        if (sa->incl_l < 0) {
+          pr_append_new_chunk(parse_err,
+                              "Illegal value for SEQUENCE_INCLUDED_REGION");
+          sa->incl_l = -1;
+          continue;
+        }
         while (' ' == *p || '\t' == *p) p++;
         if (*p != '\n' && *p != '\0')
             tag_syntax_error("SEQUENCE_INCLUDED_REGION", datum,
@@ -1387,8 +1398,8 @@ parse_2_interval_list(const char *tag_name,
   }
 }
 
-/* Returns the number of values read, 0 on a syntax error, and -1 if
-   the list has more than max_count values. */
+/* Returns the number of values read, 0 on a syntax error and for an
+   empty list, and -1 if the list has more than max_count values. */
 static int
 parse_intron_list(char *s,
                   int *list,

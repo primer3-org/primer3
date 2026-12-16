@@ -112,13 +112,23 @@ typedef struct {
    double formamide_conc; /* formamide in mol/l; 0 by default */
 } thal_args;
 
-/* Structure for receiving results from the thermodynamic alignment calculation */
+/* Structure for receiving results from the thermodynamic alignment
+   calculation. If there is no structure, or if a dimer never forms
+   (dH >= 0), temp, dg, ds and dh are 0 and align_end_1 and align_end_2
+   are -1. For a hairpin that never forms only temp is 0. After an error
+   temp is THAL_ERROR_SCORE, msg holds the reason and sec_struct is NULL;
+   do not use the other fields. */
 typedef struct {
    char msg[255];
-   double temp;
-   double dg;
-   double ds;
-   double dh;
+   double temp; /* melting temperature in C */
+   double dg;   /* cal/mol, at the temperature temp of thal_args */
+   double ds;   /* cal/(mol*K) */
+   double dh;   /* cal/mol */
+   /* The terminal base pair of a dimer, counted from 1; -1 for a
+      hairpin. align_end_1 counts from the 5' end of the first sequence,
+      align_end_2 from the 3' end of the second one. With thal_end2 the
+      sequences are swapped: align_end_1 counts from the 5' end of the
+      second sequence, align_end_2 from the 3' end of the first one. */
    int align_end_1;
    int align_end_2;
    char *sec_struct; /* Drawn structure (THL_STRUCT) or NULL; set by
@@ -151,12 +161,16 @@ struct tetraloop {
   char loop[6];
   double value; };
 
-/* 
- * THL_FAST    = 0 - score only with optimized functions (fast)
- * THL_GENERAL = 1 - use general function without debug (slow)
- * THL_DEBUG_F = 2 - debug mode with fast, print alignments on STDERR
- * THL_DEBUG   = 3 - debug mode print alignments on STDERR
- * THL_STRUCT  = 4 - calculate secondary structures as string
+/*
+ * What thal() does with the structure, besides filling thal_results:
+ * THL_FAST    = 0 - nothing
+ * THL_GENERAL = 1 - prints the values and the drawing to stdout (ntthal)
+ * THL_DEBUG_F = 2 - prints the values of a dimer to stdout
+ * THL_DEBUG   = 3 - prints the values to stdout, for a hairpin also the
+ *                   drawing
+ * THL_STRUCT  = 4 - returns the drawing in sec_struct, prints nothing
+ * If there is no hairpin, THL_GENERAL and THL_DEBUG print a message to
+ * stderr. A missing dimer is not reported, see align_end_1.
  */
 typedef enum thal_mode { 
   THL_FAST    = 0,
@@ -213,7 +227,9 @@ void thal_restore_default_values(void);
 /* Central method for finding the best alignment.  On error, o->temp
    is set to THAL_ERROR_SCORE and a message is put in o->msg.  If thal
    ran out of memory, o->msg is "Out of memory" and errno is ENOMEM
-   (thal sets errno to 0 at the start).
+   (thal sets errno to 0 at the start). An empty sequence is no error:
+   the result is that without a structure, and o->msg names the empty
+   sequence.
    With a->type == thal_hairpin only oligo1 is folded and may have at
    most THAL_MAX_ALIGN bases. oligo2 is checked like any sequence (not
    empty, at most THAL_MAX_SEQ bases) but is otherwise not used;

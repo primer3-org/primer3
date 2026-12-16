@@ -358,7 +358,8 @@ typedef struct p3_global_settings {
 
   int    liberal_base;   /* 
                           * If non-0 then turn characters other than
-                          * [ATGCNatgcn] into N.
+                          * [ATGCNatgcn] into N, in the template and in
+                          * given primers and internal oligos.
                           */
 
   int    num_return; /* The number of best primer pairs to return. */
@@ -842,8 +843,9 @@ typedef struct pair_stats {
      PRIMER_PAIR_OK_REGION_LIST. */
   int not_in_any_ok_region;
 
-  /* Left primer to the right of right right primer. This can occur when
-     the primers are provided by the caller. */
+  /* Left primer to the right of the right primer, or the two primers run
+     past each other. This can occur when the primers are provided by the
+     caller. */
   int reversed;
 
   int ok;                  /* Number that were ok.                          */
@@ -895,6 +897,7 @@ typedef struct seq_args {
   int incl_l;             /* 
                            * The length of the included region, which is
                            * also the length of the trimmed_seq field.
+                           * -1 means that no included region is given.
                            */
   int  start_codon_pos;   /* Index of first base of the start codon. */
   char start_codon_seq[4];  /* Sequence of the start codon, usually ATG\0 */
@@ -1283,7 +1286,8 @@ int  p3_add_to_gs_product_size_range(p3_global_settings *, int, int);
 args_for_one_oligo_or_primer *p3_get_gs_p_args(p3_global_settings * p);
 args_for_one_oligo_or_primer *p3_get_gs_o_args(p3_global_settings * p);
 
-/* max_end_gc must be >= 0 and <= 5 */
+/* max_end_gc must be >= 0 and <= 5; 5 is no limit, a smaller value must
+   not be below gc_clamp */
 void p3_set_gs_max_end_gc(p3_global_settings *p, int max_end_gc);
 
 void p3_set_gs_max_end_stability(p3_global_settings * p , double max_end_stability);

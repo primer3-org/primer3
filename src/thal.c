@@ -201,6 +201,12 @@ thal(const unsigned char *oligo_f,
    if (NULL == o) return; /* Leave it to the caller to crash */
    strcpy(o->msg, "");
    o->temp = THAL_ERROR_SCORE;
+   /* These values stay if there is no structure */
+   o->dg = 0.0;
+   o->ds = 0.0;
+   o->dh = 0.0;
+   o->align_end_1 = -1;
+   o->align_end_2 = -1;
    /* Set only if a structure is drawn (THL_STRUCT); NULL on every other
       return, also after an error. The caller frees it. */
    o->sec_struct = NULL;
@@ -285,9 +291,6 @@ thal(const unsigned char *oligo_f,
       send5_dump(send5, hend5, oligo1_len, "after calc_terminal_bp");
       mh = hend5[oligo1_len];
       ms = send5[oligo1_len];
-      /* A hairpin has no terminal base pair of two sequences */
-      o->align_end_1 = -1;
-      o->align_end_2 = -1;
       for (int i = 0; i < oligo1_len; ++i) bp[i] = 0;
       if(isFinite(mh)) {
         traceback_monomer(bp, a->maxLoop, (const struct dpt_entry **) dpt,
@@ -362,17 +365,27 @@ thal(const unsigned char *oligo_f,
          o->dh = dpt[bestI][bestJ].h+ SH[1] + dplx_init_H_dimer;
          o->ds = (dpt[bestI][bestJ].s + SH[0] + dplx_init_S_dimer) + sym_dS;
          o->dg = (o->dh) - (a->temp * o->ds);
-         o->temp = ((o->dh) / (o->ds + RC)) - ABSOLUTE_ZERO;
-         /* ps1 marks the bases of oligo1 that pair with oligo2; before
-            drawDimer(), so that the drawing shows the corrected Tm */
-         double tm_corr = tm_correction(a, oligo1, ps1, oligo1_len);
-         if (tm_corr != 0.0) {
-            o->temp += tm_corr;
+         if (o->dh >= 0.0 || (o->ds + RC) >= 0.0) {
+            /* Never forms: the formula would give a temperature below
+               absolute zero. Same result as without a structure. */
+            o->temp = 0.0;
+            o->dg = 0.0;
+            o->ds = 0.0;
+            o->dh = 0.0;
+         } else {
+            o->temp = ((o->dh) / (o->ds + RC)) - ABSOLUTE_ZERO;
+            /* ps1 marks the bases of oligo1 that pair with oligo2; before
+               drawDimer(), so that the drawing shows the corrected Tm */
+            double tm_corr = tm_correction(a, oligo1, ps1, oligo1_len);
+            if (tm_corr != 0.0) {
+               o->temp += tm_corr;
+            }
+            o->align_end_1=bestI;
+            o->align_end_2=bestJ;
+            if (mode != THL_FAST) {
+               o->sec_struct=drawDimer(ps1, ps2, mode, a->temp, oligo1, oligo2, oligo1_len, oligo2_len, _jmp_buf, o);
+            }
          }
-         o->align_end_1=bestI;
-         o->align_end_2=bestJ;
-         if(mode != THL_FAST)
-            o->sec_struct=drawDimer(ps1, ps2, mode, a->temp, oligo1, oligo2, oligo1_len, oligo2_len, _jmp_buf, o);
       } else  {
          o->temp = 0.0;
          /* fputs("No secondary structure could be calculated\n",stderr); */
@@ -1273,8 +1286,6 @@ thal_check_errors(const unsigned char *oligo_f, const unsigned char *oligo_r, in
       strcpy(o->msg, "Salt concentration too low for the salt correction");
       return 1;
    }
-   o->align_end_1 = -1;
-   o->align_end_2 = -1;
    if (oligo_f && '\0' == *oligo_f) {
       strcpy(o->msg, "Empty first sequence");
       o->temp = 0.0;
@@ -1322,8 +1333,8 @@ set_thal_oligo_default_args(thal_args *a)
    a->type = thal_any; /* thal_alignment_type THAL_ANY */
    a->maxLoop = MAX_LOOP;
    a->mv = 50; /* mM */
-   a->dv = 0.0; /* mM */
-   a->dntp = 0.0; /* mM */
+   a->dv = 1.5; /* mM, as in primer3_core */
+   a->dntp = 0.6; /* mM */
    a->dna_conc = 50; /* nM */
    a->temp = TEMP_KELVIN; /* Kelvin */
    a->dimer = 1; /* by default dimer structure is calculated */

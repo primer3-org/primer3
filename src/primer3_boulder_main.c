@@ -435,7 +435,8 @@ main(int argc, char *argv[])
       format_warning(stdout, sarg->sequence_name, warnings.data);
     }
 
-    if (read_boulder_record_res.file_flag && sarg->sequence_name == NULL) {
+    if (read_boulder_record_res.file_flag
+        && (sarg->sequence_name == NULL || sarg->sequence_name[0] == '\0')) {
       /* We will not have a base name for the files */
       if (format_output) {
         format_error(stdout, NULL,

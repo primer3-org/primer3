@@ -244,6 +244,7 @@ amplicon_result amplicontm(const  char *inseq,
         }
     }
 
+    // Keep the range in step with temp in test/a3_run_decipher.r
     ret.temp_len = 1000 - 600 + 1;  // Max Temp, Min Temp, incl. last
     ret.temp = (double *) malloc(sizeof(double) * ret.temp_len);
     if ((ret.seq == NULL) || (ret.temp == NULL)) {

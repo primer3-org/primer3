@@ -570,12 +570,27 @@ print_seq_lines(FILE *f, const char *s, const char *n, int seq_size,
                 int first_base_index)
 {
     int i = 0;
+    /* Width of the positions: that of the first or the last line, at
+       least 5. The notes get the same margin, so that they stand below
+       their bases. */
+    char pos[16];
+    int last_index = first_base_index
+        + ((seq_size - 1) / line_size) * line_size;
+    int first_width = snprintf(pos, sizeof(pos), "%d", first_base_index);
+    int last_width = snprintf(pos, sizeof(pos), "%d", last_index);
+    int width = 5;
+    if (first_width > width) {
+        width = first_width;
+    }
+    if (last_width > width) {
+        width = last_width;
+    }
     while (seq_size > line_size) {
-        fprintf(f, "%5d ", i + first_base_index);
+        fprintf(f, "%*d ", width, i + first_base_index);
         fwrite(s, sizeof(*s), line_size, f);
         fputc('\n', f);
         if (something_found) {
-            fprintf(f, "      ");
+            fprintf(f, "%*s ", width, "");
             fwrite(n, sizeof(*n), line_size, f);
             fprintf(f, "\n\n");
         }
@@ -584,10 +599,12 @@ print_seq_lines(FILE *f, const char *s, const char *n, int seq_size,
         n += line_size;
         i += line_size;
     }
-    if (something_found)
-        fprintf(f, "%5d %s\n      %s\n\n", i + first_base_index, s, n);
-    else
-        fprintf(f, "%5d %s\n\n", i + first_base_index, s);
+    if (something_found) {
+        fprintf(f, "%*d %s\n%*s %s\n\n", width, i + first_base_index, s,
+                width, "", n);
+    } else {
+        fprintf(f, "%*d %s\n\n", width, i + first_base_index, s);
+    }
 }
 
 static void

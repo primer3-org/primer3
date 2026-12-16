@@ -277,6 +277,9 @@ sub runtest($$$$) {
     
     print "Test $i... ";
   
+    # With --output and --error the program creates the file: don't
+    # compare the one of an earlier run
+    unlink "cmd_test$i.tmp";
     $r = _nowarn_system($cmd);
     if ($winFlag) {
         $r = $r >> 8;
@@ -304,8 +307,15 @@ sub runtest($$$$) {
 # othewise return 1;
 sub perldiff($$) {
     my ($f1, $f2) = @_;
-    open F1, $f1 or die "open $f1: $!"; 
-    open F2, $f2 or die "open $f2: $!";
+    # A missing file is a failed test
+    if (!open(F1, $f1)) {
+        print "Cannot open $f1: $!\n";
+        return 1;
+    }
+    if (!open(F2, $f2)) {
+        print "Cannot open $f2: $!\n";
+        return 1;
+    }
     my @f1 = <F1>;
     my @f2 = <F2>;
     # If different number of lines, return FAIL.

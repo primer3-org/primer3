@@ -308,30 +308,36 @@ add_variable_to_formula_parameters (char **list_values, unsigned int nvalues, pa
     double coef = DEFAULT_COEF;
     char *end = NULL;
     if (nvalues > 1) {
-      const char *s = list_values[1];
-      double sign = 1.0;
-      if (s[0] == '-') {
-        s += 1;
-        sign = -1.0;
-      }
-      coef = strtod (s, &end) * sign;
-      if (end == s || *end != 0 || !isfinite (coef)) {
+      coef = strtod (list_values[1], &end);
+      if (end == list_values[1] || *end != 0 || !isfinite (coef)) {
         pr_append_new_chunk_external (parse_err, "Invalid coefficient value: ");
         pr_append_external (parse_err, list_values[1]);
         return 2;
       }
     }
     if (nvalues > 2) {
-      mm = strtol (list_values[2], &end, 10);
-      if (end == list_values[2] || *end != 0 || mm > 2) {
+      /* Checked as long: a large value could become 0, 1 or 2 in mm */
+      long m = strtol (list_values[2], &end, 10);
+      if (end == list_values[2] || *end != 0 || m < 0 || m > 2) {
         pr_append_new_chunk_external (parse_err, "Invalid mismatches value specified: ");
         pr_append_external (parse_err, list_values[2]);
         pr_append_external (parse_err, ". Must be 0, 1 or 2.");
         return 3;
       }
+      mm = (unsigned int) m;
     }
     if (nvalues > 3) {
-      if (!strcmp(list_values[3], "sq")) squared = 1;
+      if (strcmp (list_values[3], "sq")) {
+        pr_append_new_chunk_external (parse_err, "Invalid value in formula term: ");
+        pr_append_external (parse_err, list_values[3]);
+        return 4;
+      }
+      squared = 1;
+    }
+    if (nvalues > 4) {
+      pr_append_new_chunk_external (parse_err, "Too many values in formula term: ");
+      pr_append_external (parse_err, list_values[4]);
+      return 4;
     }
     switch (mm) {
       case 0:
@@ -448,17 +454,10 @@ read_formula_parameters_from_file (const char *lists_file_name, unsigned int *nl
       continue;
     }
     if (nvalues == 1) {
-      double ic;
-      double neg = 1.0;
-      const char *s = values[0];
       char *end = NULL;
-      if (s[0] == '-') {
-        s += 1;
-        neg = -1.0;
-      }
-      ic = strtod (s, &end);
-      if (end != s && *end == 0 && isfinite (ic)) {
-        *intercept = ic * neg;
+      double ic = strtod (values[0], &end);
+      if (end != values[0] && *end == 0 && isfinite (ic)) {
+        *intercept = ic;
         free_split_string(values, nvalues);
         continue;
       }
@@ -561,24 +560,20 @@ delete_output_sequence (output_sequence *output_seq)
   return;
 }
 
+/* Writes all header_len bytes: a damaged header may contain a NUL */
 void 
-write_header_to_output (output_sequence *output_seq, char *header_name, const masker_parameters *mp, pr_append_str *parse_err)
+write_header_to_output (output_sequence *output_seq, const char *header_name, size_t header_len, const masker_parameters *mp, pr_append_str *parse_err)
 {
-  void *v = NULL;
-  if (mp->print_sequence) 
-    fprintf (stdout, "%s", header_name);
-  else if (output_seq) {
+  if (mp->print_sequence) {
+    fwrite (header_name, 1, header_len, stdout);
+  } else if (output_seq) {
     if (mp->mdir == both_separately) {
-      v = memcpy (output_seq->sequence_fwd + output_seq->pos, header_name, strlen(header_name));
-      if (v) v = memcpy (output_seq->sequence_rev + output_seq->pos, header_name, strlen(header_name));
+      memcpy (output_seq->sequence_fwd + output_seq->pos, header_name, header_len);
+      memcpy (output_seq->sequence_rev + output_seq->pos, header_name, header_len);
     } else {
-      v = memcpy (output_seq->sequence + output_seq->pos, header_name, strlen(header_name));
-    }  
-    if (!v) {
-      pr_append_new_chunk_external (parse_err, "Writing header to output failed!");
-      return;
+      memcpy (output_seq->sequence + output_seq->pos, header_name, header_len);
     }
-    output_seq->pos += strlen(header_name);
+    output_seq->pos += header_len;
   }
   return;
 }
@@ -881,8 +876,13 @@ calculate_scores (oligo_pair *h, const masker_parameters *mp, unsigned int word_
       }
     }
   }
-  if (h->score_fwd) h->score_fwd = exp(h->score_fwd + mp->formula_intercept) / (1 + exp(h->score_fwd + mp->formula_intercept));
-  if (h->score_rev) h->score_rev = exp(h->score_rev + mp->formula_intercept) / (1 + exp(h->score_rev + mp->formula_intercept));
+  /* Not as exp(x) / (1 + exp(x)), which is NaN if exp(x) overflows */
+  if (h->score_fwd) {
+    h->score_fwd = 1.0 / (1.0 + exp(-(h->score_fwd + mp->formula_intercept)));
+  }
+  if (h->score_rev) {
+    h->score_rev = 1.0 / (1.0 + exp(-(h->score_rev + mp->formula_intercept)));
+  }
   
   //fprintf (stderr, "2: sõnad: %s %s, skoorid %f %f, abs_skoor %u\n", word_to_string(h->fwd, word_length), word_to_string(h->rev, word_length), h->score_fwd, h->score_rev, h->abs_score);
   
@@ -1010,7 +1010,7 @@ read_and_mask_sequence (input_sequence *input_seq, output_sequence *output_seq, 
         } else {
           empty_buffer (output_seq, mp, mbuffer, FLUSH_ALL, parse_err);
         }
-        write_header_to_output (output_seq, header, mp, parse_err);
+        write_header_to_output (output_seq, header, header_len, mp, parse_err);
         initialize_masking_buffer (mbuffer, word_length + mp->nucl_masked_in_3p_direction);
         init_round = 1;
         is_header = 0;
@@ -1079,7 +1079,7 @@ read_and_mask_sequence (input_sequence *input_seq, output_sequence *output_seq, 
     empty_buffer (output_seq, mp, mbuffer, FLUSH_ALL, parse_err);
   }
   if (is_header && header_len > 0) {
-    write_header_to_output (output_seq, header, mp, parse_err);
+    write_header_to_output (output_seq, header, header_len, mp, parse_err);
   }
   delete_masking_buffer (mbuffer);
   free (header);

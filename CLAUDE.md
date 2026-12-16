@@ -141,7 +141,7 @@ Primer settings are in `pa->p_args` and internal-oligo (probe) settings are in `
 
 Follow the pattern of commit 010c4e8:
 1. Add a field in `libprimer3.h`: to `seq_args` if it applies to one record, to `p3_global_settings` if it should persist.
-2. Set its default in `pr_set_default_global_args`.
+2. Set its default in `pr_set_default_global_args` and print the field in `p3_print_args()` (`--Dump_args`).
 3. Parse it in `read_boulder.c`.
 4. Validate it in `_pr_data_control()`, including the allowed range of enum-like integers.
 5. Implement the logic in `libprimer3.cc`.
