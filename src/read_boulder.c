@@ -272,7 +272,9 @@ read_boulder_record(FILE *file_input,
         continue;
       }
       if (COMPARE("SEQUENCE_QUALITY")) {
-        if ((sa->n_quality = parse_seq_quality(datum, sa)) == 0) {
+        if ((sa->n_quality = parse_seq_quality(datum, sa)) == 0
+            && datum[strspn(datum, " \t")] != '\0') {
+          /* No values, but the tag is not empty */
           pr_append_new_chunk(parse_err,
                               "Error in sequence quality data");
         }

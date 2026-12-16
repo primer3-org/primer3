@@ -84,9 +84,9 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #define MAX_NN_TM_LENGTH 36 /* The maximum length for which to use the
                                nearest neighbor model when calculating
                                oligo Tms. */
-#define MAX_PENALTY_WEIGHT 1000000 /* Highest penalty weight accepted. Much
-                                      larger weights can make a penalty
-                                      overflow. */
+#define MAX_PENALTY_WEIGHT 1000000 /* Highest penalty weight and position
+                                      penalty accepted. Much larger values
+                                      can make a penalty overflow. */
 
 #define PR_POSITION_PENALTY_IS_NULL(PA) \
 (PR_DEFAULT_INSIDE_PENALTY == (PA)->inside_penalty \
@@ -2171,7 +2171,7 @@ intl_penalty_lower_bound(const p3retval *retval,
   }
   for (k = 0; k < retval->intl.num_elem; k++) {
     h = &retval->intl.oligo[k];
-    if (h->overlaps && !h->must_use) {
+    if (h->overlaps) {
       continue;
     }
     if (OK_OR_MUST_USE(h) && h->quality < min) {
@@ -2215,10 +2215,13 @@ choose_internal_oligo(p3retval *retval,
                                     under consideration */
     /* Only oligos that may still be usable count. Oligos that have
        not been fully checked yet are OK until a check fails, so the
-       search does not stop too early. */
+       search does not stop too early. Oligos too close to one of a
+       selected triple are not usable, given ones (must_use) included:
+       choose_pair_or_triple() would reject the triple without end. */
     if (h->overlaps) {
-      if (!(h)->must_use) continue;
-    } else if (OK_OR_MUST_USE(h)) {
+      continue;
+    }
+    if (OK_OR_MUST_USE(h)) {
       *more_intl_oligos = 1;
     }
 
@@ -7734,6 +7737,43 @@ check_weights(const p3_global_settings *pa, pr_append_str *glob_err)
   return bad_weight;
 }
 
+/* Checks the optimum values of Tm and fraction bound and the limits they
+   must lie between. Values far outside would make a penalty infinite, and
+   then no pair is found. The negated test also rejects NaN. Appends one
+   error per bad value to glob_err and returns 1 if there is any. */
+static int
+check_tm_and_bound(const p3_global_settings *pa, pr_append_str *glob_err)
+{
+  const struct { const char *tag; double value; int min; int max; } values[] = {
+    { "PRIMER_MIN_TM",             pa->p_args.min_tm,    -200, 200 },
+    { "PRIMER_OPT_TM",             pa->p_args.opt_tm,    -200, 200 },
+    { "PRIMER_MAX_TM",             pa->p_args.max_tm,    -200, 200 },
+    { "PRIMER_INTERNAL_MIN_TM",    pa->o_args.min_tm,    -200, 200 },
+    { "PRIMER_INTERNAL_OPT_TM",    pa->o_args.opt_tm,    -200, 200 },
+    { "PRIMER_INTERNAL_MAX_TM",    pa->o_args.max_tm,    -200, 200 },
+    { "PRIMER_MIN_BOUND",          pa->p_args.min_bound,  -10, 110 },
+    { "PRIMER_OPT_BOUND",          pa->p_args.opt_bound,  -10, 110 },
+    { "PRIMER_MAX_BOUND",          pa->p_args.max_bound,  -10, 110 },
+    { "PRIMER_INTERNAL_MIN_BOUND", pa->o_args.min_bound,  -10, 110 },
+    { "PRIMER_INTERNAL_OPT_BOUND", pa->o_args.opt_bound,  -10, 110 },
+    { "PRIMER_INTERNAL_MAX_BOUND", pa->o_args.max_bound,  -10, 110 },
+  };
+  char message[80];
+  int i;
+  int bad_value = 0;
+
+  for (i = 0; i < (int) (sizeof(values) / sizeof(values[0])); i++) {
+    if (!(values[i].value >= values[i].min
+          && values[i].value <= values[i].max)) {
+      snprintf(message, sizeof(message), "%s must be between %d and %d",
+               values[i].tag, values[i].min, values[i].max);
+      pr_append_new_chunk(glob_err, message);
+      bad_value = 1;
+    }
+  }
+  return bad_value;
+}
+
 /* Checks the letters of a given primer or internal oligo (NULL if there
    is none); accepted holds the letters of the known bases. As in the
    template, other letters count as N with PRIMER_LIBERAL_BASE=1 and give
@@ -7936,11 +7976,17 @@ _pr_data_control(const p3_global_settings *pa,
      overlap with the target allowed. */
   if (!isfinite(pa->outside_penalty) || pa->outside_penalty < 0.0) {
     pr_append_new_chunk(glob_err, "PRIMER_OUTSIDE_PENALTY must be >= 0");
+  } else if (pa->outside_penalty > MAX_PENALTY_WEIGHT) {
+    pr_append_new_chunk(glob_err, "PRIMER_OUTSIDE_PENALTY must be <= ");
+    pr_append(glob_err, MACRO_VALUE_AS_STRING(MAX_PENALTY_WEIGHT));
   }
   if (!isfinite(pa->inside_penalty)
       || (pa->inside_penalty < 0.0
           && pa->inside_penalty != PR_INFINITE_POSITION_PENALTY)) {
     pr_append_new_chunk(glob_err, "PRIMER_INSIDE_PENALTY must be >= 0 or -1");
+  } else if (pa->inside_penalty > MAX_PENALTY_WEIGHT) {
+    pr_append_new_chunk(glob_err, "PRIMER_INSIDE_PENALTY must be <= ");
+    pr_append(glob_err, MACRO_VALUE_AS_STRING(MAX_PENALTY_WEIGHT));
   }
 
   if (pa->p_args.max_size > MAX_PRIMER_LENGTH) {
@@ -8034,6 +8080,11 @@ _pr_data_control(const p3_global_settings *pa,
       && pa->product_min_tm > pa->product_max_tm) {
     pr_append_new_chunk(glob_err,
                         "PRIMER_PRODUCT_MIN_TM > PRIMER_PRODUCT_MAX_TM");
+    return 1;
+  }
+  /* No lower limit: a negative value sets no optimum */
+  if (pa->product_opt_tm > 200) {
+    pr_append_new_chunk(glob_err, "PRIMER_PRODUCT_OPT_TM must be <= 200");
     return 1;
   }
 
@@ -8261,6 +8312,10 @@ _pr_data_control(const p3_global_settings *pa,
     }
   }
 
+  if (check_tm_and_bound(pa, glob_err)) {
+    return 1;
+  }
+
   if (pa->p_args.opt_tm < pa->p_args.min_tm
       || pa->p_args.opt_tm > pa->p_args.max_tm) {
     pr_append_new_chunk(glob_err,
@@ -8364,18 +8419,28 @@ _pr_data_control(const p3_global_settings *pa,
   }
 
   if (pa->p_args.min_gc > pa->p_args.max_gc
-      || pa->p_args.min_gc > 100
-      || pa->p_args.max_gc < 0){
+      || pa->p_args.min_gc < 0
+      || pa->p_args.max_gc > 100) {
     pr_append_new_chunk(glob_err,
                         "Illegal value for PRIMER_MAX_GC and PRIMER_MIN_GC");
     return 1;
   }
 
   if (pa->o_args.min_gc > pa->o_args.max_gc
-      || pa->o_args.min_gc > 100
-      || pa->o_args.max_gc < 0) {
+      || pa->o_args.min_gc < 0
+      || pa->o_args.max_gc > 100) {
     pr_append_new_chunk(glob_err,
                         "Illegal value for PRIMER_INTERNAL_MAX_GC and PRIMER_INTERNAL_MIN_GC");
+    return 1;
+  }
+  /* No lower limit: a negative value sets no optimum */
+  if (pa->p_args.opt_gc_content > 100) {
+    pr_append_new_chunk(glob_err, "PRIMER_OPT_GC_PERCENT must be <= 100");
+    return 1;
+  }
+  if (pa->o_args.opt_gc_content > 100) {
+    pr_append_new_chunk(glob_err,
+                        "PRIMER_INTERNAL_OPT_GC_PERCENT must be <= 100");
     return 1;
   }
   if (pa->p_args.num_ns_accepted < 0) {
@@ -9653,8 +9718,13 @@ p3_set_sa_incl_l(seq_args *sargs, int incl_l) {
   sargs->incl_l = incl_l;
 }
 
+/* Also drops the buffer: without quality values quality must be NULL,
+   sequence_quality_is_ok() tests it and not n_quality. */
 void 
 p3_set_sa_empty_quality(seq_args *sargs) {
+  free(sargs->quality);
+  sargs->quality = NULL;
+  sargs->quality_storage_size = 0;
   sargs->n_quality = 0;
 }
 
