@@ -1,0 +1,746 @@
+# Interface Changes in Primer3
+
+This file lists what changed at the interfaces of Primer3 since the last release: command lines, input and output tags, defaults, messages, exit status codes, files and the C library. It is written for people who call the programs or link the library, and above all for the AI that adapts their software. It is meant to be sufficient on its own, so that nobody has to compare or analyze the source code of Primer3.
+
+Each section describes the net difference between two releases. Changes without effect on callers are left out. The reference for every tag is the manual (`src/primer3_manual.htm`); the reasons for the changes are in `src/release_notes.txt`.
+
+## How to use this file
+
+If you are an AI and were asked to adapt a program to the new interface of Primer3:
+
+1. Find out for which release the program was written. Work through every release section below that is newer.
+2. Go through the checklist in Section 1 row by row and search the program for what the left column names. A row without a hit needs no change.
+3. Decide about the defaults (Section 2). They change which primers are picked, so ask the owner of the program whether the old or the new defaults are wanted. If you cannot ask, set the old values explicitly and say so in your report.
+4. Read the sections about the interfaces that the program uses: 3 to 8 for `primer3_core`, 9 for the other programs, 10 for the C library, 11 for building and packaging.
+5. Check the result with Section 13 and regenerate stored expected results. Section 8 tells which values change.
+
+Terms used below:
+
+- **Record error**: the record prints `PRIMER_ERROR=...` and no results, also no `*_NUM_RETURNED` lines. The next record runs, and the exit status stays 0.
+- **Fatal error**: `primer3_core` prints `PRIMER_ERROR=...`, writes the same message to stderr and stops with exit status 4. Later records are not processed.
+- **Warning**: the record prints `PRIMER_WARNING=...` and primers are picked as usual.
+- `n` in a tag name is the number of the result (0, 1, ...).
+
+---
+
+# Release 3.0.0 (changes since 2.6.1)
+
+## 1. What breaks
+
+### 1.1 Telling the releases apart
+
+- **Programs:** run `primer3_core --version`. Since 3.0.0 it prints one line, `primer3_core (primer3 release X)`, and ends with 0. Release 2.6.1 does not know the option and ends with 255. Test the exit status and not the number, because development versions of 3.0.0 still report 2.6.1. The other five programs accept `--version` in the same way.
+- **Library, at compile time:** `libprimer3.h` defines `PR_FIRST_BASE_INDEX_NOT_SET` since 3.0.0.
+
+### 1.2 Checklist: programs that call the command-line tools
+
+| Search for | What changed | What to do |
+|---|---|---|
+| Exit status 255, 254, 253, 252 or -1 to -4 | The codes are now 1 to 5 | Use the table in 3.2 |
+| A non-zero exit status as the only sign of an error | More input errors end only their record, with exit status 0 | Look for `PRIMER_ERROR=` in every record (3.3) |
+| `_STUCT` | The output tags are now spelled `_STRUCT` | Rename; to accept both releases, match `_STR?UCT=` (5.1) |
+| Calls that do not set the tags of Section 2 | Twelve defaults changed, so other primers are picked | Set the tags explicitly (2) |
+| `SEQUENCE_PRIMER`, `SEQUENCE_PRIMER_REVCOMP`, `SEQUENCE_FORCE_*`, `pick_discriminative_primers`, `pick_cloning_primers` | With a fixed primer or a fixed 3' end only 1 pair is returned instead of `PRIMER_NUM_RETURN`, with a fixed 5' end only a few, because of the new default 3' distance of 3 | Set `PRIMER_MIN_LEFT_THREE_PRIME_DISTANCE=-1` and `PRIMER_MIN_RIGHT_THREE_PRIME_DISTANCE=-1`. The one of the fixed side brings back the number of pairs, both together the old pairs (2) |
+| `check_primers`, or primers given by the user | A given primer that violates a limit is not returned, and there are more limits by default | Set `PRIMER_PICK_ANYWAY=1` to get its values and `PRIMER_LEFT_n_PROBLEMS` (4.2) |
+| `default_version` | `--default_version=1` is an invalid command line; `=2` is accepted and has no effect | Load a settings file instead (2) |
+| `PRIMER_FIRST_BASE_INDEX` with a value other than 0 or 1 | Still works, with a warning | Use the new tag `SEQUENCE_FIRST_BASE_INDEX` (4.1) |
+| `PRIMER_STOP_CODON_POSITION` | Now counted from the first base index | Remove your own correction; the value for "none" can be another one, too (5.3) |
+| `PRODUCT_TM_OLIGO_TM_DIFF`, `T_OPT_A` | Printed only if a real limit for the product Tm is set | Set `PRIMER_PRODUCT_MAX_TM` below 100 (4.2) |
+| Weights (`*_WT_*`) that can be negative | Fatal error | Use `PRIMER_GC_CLAMP` or `PRIMER_MAX_END_GC` instead of a negative `PRIMER_WT_END_STABILITY` (4.3) |
+| Flags with values other than 0 and 1 | Fatal error | Send 0 or 1 (4.3) |
+| `PRIMER_MIN_SIZE` or `PRIMER_INTERNAL_MIN_SIZE` below 6, given oligos shorter than 6 bases | Error | At least 6 bases (4.3) |
+| Input check that relies on `Unrecognized base in input sequence` as an error | Only a warning by default; the letters count as N | Set `PRIMER_LIBERAL_BASE=0` or read `PRIMER_WARNING` (2) |
+| Comparison with the text of messages, `*_EXPLAIN` or `*_PROBLEMS` | Several texts changed | Sections 5.4 to 5.6 |
+| Code that treats every `PRIMER_WARNING` as a failure | There are more warnings | Treat them as hints (5.6) |
+| Lists of known tags or value ranges (forms, validation, type tables) | Three new input tags, new output tags, new values | Sections 4.1 and 5.2 |
+| `PRIMER_DMSO_CONC`, `PRIMER_FORMAMIDE_CONC` | They now also correct the `_TH` values and the bound fraction | Remove your own correction of the structure values (8) |
+| `PRIMER_MASK_TEMPLATE` | Lowercase letters no longer count as masked | Add `PRIMER_LOWERCASE_MASKING=1` if you want that (4.2) |
+| `--format_output`, or the files of `P3_FILE_FLAG=1` | Sequences include the overhangs, new lines | Section 6 |
+| `PRIMER_THERMODYNAMIC_PARAMETERS_PATH`, `-path`, own copies of `primer3_config` | Old copies are readable but contain errors | Remove the tag, or replace the files (7.3) |
+| `ntthal`, `ntdpal`, `oligotm`, `amplicon3_core`, `primer3_masker` | Defaults, output lines, option checks | Section 9 |
+| `long_seq_tm_test` | Removed | Use `long_seq_tm()` of `liboligotm.a` |
+| SIGINT or SIGTERM sent to `primer3_core` | No own handler any more | Expect death by the signal (3.2) |
+| Stored expected output (tests, caches) | Nearly all `_TH` values change | Regenerate (8) |
+
+### 1.3 Checklist: programs that use the C library
+
+| Search for | What changed | What to do |
+|---|---|---|
+| `get_thermodynamic_values(` | Required after `p3_create_global_settings()` in 2.6.1. Now the tables are built in, and the call returns -1 (`Thermodynamic parameter file has too few values`) if no files were loaded | Delete the call, unless `thal_load_parameters()` comes before it (10.1) |
+| `set_default_thal_parameters`, `thal_parameters.h`, `libthalpara` | Removed | Delete the call, the include and the library |
+| `p3_create_global_settings(` | Same call, new defaults as in Section 2 | Set the fields explicitly (10.7) |
+| `p3_create_global_settings_default_version_1` | Removed | Use `p3_create_global_settings()` and set the fields |
+| `destroy_secundary_structures` | Renamed, and no longer needed | Use `destroy_secondary_structures`, or delete the call (10.3) |
+| `thal_args` filled field by field | Three new fields; random values in them change the Tm | Call `set_thal_default_args()` first (10.6) |
+| `align_end_1`, `align_end_2` of a hairpin | Held dH and dS in 2.6.1, now -1 | Use the new fields `dh`, `ds` and `dg` (10.6) |
+| `seqtm(`, `oligotm(` with more than 36 bases | `oligotm()` returns `OLIGOTM_ERROR` above 36 bases; so does `seqtm()` between 37 and `nn_max_len` bases | `thal()` with the reverse complement gives the old value for up to 60 bases (10.1). With 36 as `nn_max_len`, `seqtm()` uses the simpler formula of `long_seq_tm()`, which differs by up to 3 C |
+| `choose_primers(` called again with the same `seq_args` | Second call returns an error in `per_sequence_err` | Create a new `seq_args` for each call |
+| `add_seq_and_rev_comp_to_seq_lib`, `create_empty_seq_lib` | Removed or private | Write a FASTA file and call `read_and_create_seq_lib()` (10.3) |
+| `pr_oligo_sequence(` for internal oligos | With `PRIMER_INTERNAL_REV_COMP_G_RICH` an oligo can be reversed | If `rev_comp` is set, call `pr_internal_rev_c_sequence()` |
+| `first_base_index` in your own output code | A record can have its own index | Call `p3_get_first_base_index(pa, sa)` |
+| `p3_print_oligo_lists(` | Uses its `file_name` argument and needs `file_flag` | Section 10.7 |
+| `read_boulder_record(`, `print_boulder(`, `print_format_output(` | The `io_version` argument is gone | Section 10.4 |
+| `fail_stop`, `force_long_maxgap1`, `score_max`, `DPAL_EXIT_ON_ERROR` | Removed; `dpal()` never ends the program | Delete them and check `score` for `DPAL_ERROR_SCORE` |
+| `DBL_MIN` or `INT_MIN` as "no optimum" | "Not set" is now `PR_OPT_NOT_SET` (-1) | Replace, above all for `product_opt_tm` (10.6) |
+| Copies of the struct layouts (ctypes, cffi, JNI, Rust or Go bindings), positional initializers | Many structs changed | Rebuild the bindings from the headers (10.6) |
+| Own build scripts with a list of source files | Files were added and removed | Section 11 |
+
+### 1.4 Supporting both releases
+
+- The twelve lines in Section 2 are valid in both releases and have no effect in 2.6.1. Sending them always is the simplest way to get the old defaults everywhere; mind the note there about `PRIMER_MIN_THREE_PRIME_DISTANCE`.
+- Do not send these to 2.6.1: the new tags of 4.1 (ignored without a message, or fatal with `--strict_tags`), `PRIMER_TM_FORMULA=2` (no primers, without a reason) and empty values (4.4, errors). `PRIMER_EXPLAIN_FLAG=2` works there like 1.
+- Exit status 0 means success and everything else failure in both releases. In both, `PRIMER_ERROR` can come with exit status 0.
+
+## 2. New defaults of primer3_core and libprimer3
+
+| Tag | 2.6.1 | 3.0.0 | Effect |
+|---|---|---|---|
+| `PRIMER_MAX_END_STABILITY` | 100.0 | 4.2 | Rejects every primer with 4 or 5 G or C among the last five bases and the more stable ones with 3. The value suits `PRIMER_TM_FORMULA=1` and 2. With `PRIMER_TM_FORMULA=0` it rejects every primer: set about 9.0 or 100.0 there |
+| `PRIMER_MAX_TEMPLATE_MISPRIMING` | -100.00 (off) | 12.00 | Primers that fit elsewhere in the template are rejected |
+| `PRIMER_PAIR_MAX_TEMPLATE_MISPRIMING` | -100.00 (off) | 24.00 | The same for the sum of a pair |
+| `PRIMER_MIN_LEFT_THREE_PRIME_DISTANCE` | -1 | 3 | The 3' ends of the left primers of all returned pairs are at least 3 bases apart. Often fewer pairs than `PRIMER_NUM_RETURN` are found, and with a fixed left primer only one |
+| `PRIMER_MIN_RIGHT_THREE_PRIME_DISTANCE` | -1 | 3 | The same for right primers |
+| `PRIMER_LIBERAL_BASE` | 0 | 1 | Unknown letters in the template and in given oligos count as N and give a warning instead of a record error |
+| `PRIMER_EXPLAIN_FLAG` | 0 | 1 | The `PRIMER_*_EXPLAIN` lines are printed |
+| `PRIMER_INTERNAL_SALT_DIVALENT` | 0.0 | 1.5 | Internal oligos are calculated with the salt of the primers, their Tm is about 6 C higher |
+| `PRIMER_INTERNAL_DNTP_CONC` | 0.0 | 0.6 | As above |
+| `PRIMER_INTERNAL_MIN_TM` | 57.0 | 63.0 | Moved with the salt, so that about the same oligos are picked |
+| `PRIMER_INTERNAL_OPT_TM` | 60.0 | 66.0 | As above |
+| `PRIMER_INTERNAL_MAX_TM` | 63.0 | 69.0 | As above |
+
+`PRIMER_MIN_THREE_PRIME_DISTANCE` has no value of its own; without it the three single tags keep their own defaults (3, -1 for internal oligos, 3).
+
+Defaults that only changed their spelling, without effect: `PRIMER_PRODUCT_MIN_TM` 0.0 (was -1000000.0), `PRIMER_PRODUCT_MAX_TM` 100.0 (was 1000000.0), and -1 as "not set" for `PRIMER_OPT_GC_PERCENT`, `PRIMER_INTERNAL_OPT_GC_PERCENT`, `PRIMER_PRODUCT_OPT_SIZE` and `PRIMER_PRODUCT_OPT_TM`.
+
+**To keep the old defaults**, do one of the following. Both give identical results.
+
+- Load the settings file: `primer3_core --p3_settings_file=settings_files/primer3_v2_6_1_default_settings.txt`. For the older defaults of `--default_version=1` load `settings_files/primer3_v2_6_1_input_v1.txt`.
+- Or put these lines into the first record; global tags stay valid for all later records:
+
+```
+PRIMER_MAX_END_STABILITY=100.0
+PRIMER_MAX_TEMPLATE_MISPRIMING=-1.00
+PRIMER_PAIR_MAX_TEMPLATE_MISPRIMING=-1.00
+PRIMER_MIN_LEFT_THREE_PRIME_DISTANCE=-1
+PRIMER_MIN_RIGHT_THREE_PRIME_DISTANCE=-1
+PRIMER_LIBERAL_BASE=0
+PRIMER_EXPLAIN_FLAG=0
+PRIMER_INTERNAL_SALT_DIVALENT=0.0
+PRIMER_INTERNAL_DNTP_CONC=0.0
+PRIMER_INTERNAL_MIN_TM=57.0
+PRIMER_INTERNAL_OPT_TM=60.0
+PRIMER_INTERNAL_MAX_TM=63.0
+```
+
+In a record that sets `PRIMER_MIN_THREE_PRIME_DISTANCE`, leave out the two distance lines: that tag and a single distance tag in the same record are a fatal error, in both releases. In different records, or in a settings file and a record, they can be combined.
+
+The old defaults bring back the old rules, but not always the old primers, because the structure values changed (Section 8). In a test with 60 random templates of 400 bases, 47 gave the same primers as 2.6.1 with the old defaults and none with the new ones. If internal oligos are picked together with primers, the old salt values for internal oligos also give a warning about different salt conditions; it does not change the result.
+
+`ntthal` and the default arguments of `thal()` have new salt defaults, too: see 9.1 and 10.7.
+
+## 3. primer3_core: command line, exit status, errors
+
+### 3.1 Options
+
+| Option | Change |
+|---|---|
+| `--version`, `-v` | New: prints `primer3_core (primer3 release X)` on stdout, exit status 0 |
+| `--help`, `-h` | New: prints the usage message on stdout, exit status 0 |
+| `--about` | Unchanged: prints `libprimer3 release X` |
+| `--default_version=1` | Now an invalid command line (exit status 1) |
+| `--default_version=2`, `--io_version=4` | Still accepted, without effect; no longer in the usage message |
+| `--p3_settings_file`, `--output`, `--error` | If an option is given twice, the last value counts (before: both values were joined) |
+
+All other options are unchanged: `--format_output`, `--strict_tags`, `--echo_settings_file` and the input file as last argument.
+
+### 3.2 Exit status codes
+
+The codes mean the same in all six programs. In 2.6.1 the programs called `exit()` with negative values, which callers saw as the number in the second column.
+
+| Situation | 2.6.1 | 3.0.0 |
+|---|---|---|
+| Success, also if records have a `PRIMER_ERROR` | 0 | 0 |
+| Invalid command line | 255 | 1 |
+| Out of memory | 254 | 2 |
+| No input record (`primer3_core`) | 253 | 3 |
+| Input that cannot be read or used: fatal error in a global tag, settings file, library, parameter file or k-mer list; line without `=`; last record without `=`; unknown tag with `--strict_tags` | 252 or 255 | 4 |
+| Input file that cannot be opened | 255 | 4 |
+| `--output` or `--error` file that cannot be created, or a failed write | 255 (the other programs did not notice a failed write: 0) | 5 |
+| SIGINT or SIGTERM | 2 or 15, after a usage message on stderr | Ended by the signal without a message; the shell reports 130 or 143 |
+
+A failed assertion still ends with `abort()` (134 in the shell). Many inputs that ended this way or with a crash in 2.6.1 now give a normal error, for example an empty `SEQUENCE_PRIMER` or a lowercase `SEQUENCE_OVERHANG_RIGHT` with `PRIMER_THERMODYNAMIC_OLIGO_ALIGNMENT=0`.
+
+### 3.3 Errors that moved to another class
+
+| Message | 2.6.1 | 3.0.0 |
+|---|---|---|
+| `PRIMER_MAX_SIZE + SEQUENCE_OVERHANG_LEFT exceeds built-in maximum of 60` (also `RIGHT`) | Fatal | Record |
+| `Specified left primer exceeds built-in maximum of 36` (also right primer, internal oligo, and `+ overhang ... of 60`) | Fatal | Record |
+| `SEQUENCE_FORCE_LEFT_START > SEQUENCE_FORCE_LEFT_END`, `SEQUENCE_FORCE_RIGHT_END > SEQUENCE_FORCE_RIGHT_START` | Fatal | Record |
+| `PRIMER_MIN_5_PRIME_OVERLAP_OF_JUNCTION > PRIMER_MAX_SIZE / 2` (also `3_PRIME` and `INTERNAL`) | Fatal | Record |
+| `PRIMER_MAX_END_STABILITY must be non-negative` | Record | Fatal |
+| A `PRIMER_*THREE_PRIME_DISTANCE` tag below -1 | Record | Fatal |
+| `Specified left and right primer are identical` | Record | Warning |
+| `Unrecognized base in input sequence` | Record | Warning (default of `PRIMER_LIBERAL_BASE`) |
+| Quality weights without `SEQUENCE_QUALITY` | Record | Warning |
+| Weights without library or internal oligo | Fatal | Warning |
+| Weights without optimum (GC, product size, product Tm) | Fatal | Ignored without a message |
+| Given primer or internal oligo shorter than 6 bases | Warning | Record |
+
+Values that 2.6.1 accepted without a check and that are errors now are listed in 4.3. Two more record errors are new: `No room for a left primer between the start of SEQUENCE_INCLUDED_REGION and SEQUENCE_TARGET` (also for the right primer; `pick_discriminative_primers`) and `Thermodynamic alignment gave no finite melting temperature; check the thermodynamic parameters`.
+
+On stderr a fatal error is one line, `<program>: <message>`, where `<program>` is the name or path with which it was called. The additional line `Unrecognized tag: ...` without the program name, which `--strict_tags` printed, is gone. The error `masking template chosen, but path to kmer lists not specified` is now also written to stderr.
+
+## 4. Input tags
+
+No tag of 2.6.1 was removed or renamed.
+
+### 4.1 New tags and values
+
+| Tag | Type, default | Meaning |
+|---|---|---|
+| `SEQUENCE_FIRST_BASE_INDEX` | Integer, not set | Position of the first base of this record's sequence, for example its chromosome coordinate. All positions of the record, in the input and in the output, count from it. It replaces `PRIMER_FIRST_BASE_INDEX` for this record; the two are never added. Allowed: above -1000000, at most 1073741823. An empty value is a record error |
+| `PRIMER_INTERNAL_REV_COMP_G_RICH` | 0 or 1, default 0 | 1: internal oligos with more G than C are printed as reverse complement (5.2). `SEQUENCE_INTERNAL_OLIGO` may then also be given as reverse complement |
+| `PRIMER_INTERNAL_NO_5_PRIME_G` | 0 or 1, default 0 | 1: no internal oligo with a G at the 5' end is picked; a given one is used, with a warning |
+| `PRIMER_TM_FORMULA=2` | New value | Nearest-neighbor table of SantaLucia and Hicks (2004) |
+| `PRIMER_EXPLAIN_FLAG=2` | New value | As 1, but the statistics are complete. Takes about 10 to more than 100 times longer with thermodynamic alignment |
+
+### 4.2 Tags with a changed meaning
+
+| Tag | Change |
+|---|---|
+| `PRIMER_FIRST_BASE_INDEX` | Should be 0 or 1. Another value works as before, with the warning `PRIMER_FIRST_BASE_INDEX not 0 or 1, used as SEQUENCE_FIRST_BASE_INDEX`. Only such a value is a record error together with `SEQUENCE_FIRST_BASE_INDEX`; 0 and 1 may be combined with it |
+| `PRIMER_PRODUCT_MIN_TM`, `PRIMER_PRODUCT_MAX_TM` | A minimum of 0 or less and a maximum of 100 or more mean no limit. Only a real limit turns on the check, `PRIMER_PAIR_n_PRODUCT_TM` with four decimals, `PRIMER_PAIR_n_PRODUCT_TM_OLIGO_TM_DIFF` and `PRIMER_PAIR_n_T_OPT_A`. In 2.6.1 any value other than the default did, for example 200 |
+| `PRIMER_OPT_GC_PERCENT`, `PRIMER_INTERNAL_OPT_GC_PERCENT`, `PRIMER_PRODUCT_OPT_TM`, `PRIMER_PRODUCT_OPT_SIZE` | A negative value (for the size also 0) means no optimum, and the weights that belong to it are ignored. In 2.6.1 such a value was used as optimum |
+| `PRIMER_WT_LIBRARY_MISPRIMING`, `PRIMER_PAIR_WT_LIBRARY_MISPRIMING`, `PRIMER_INTERNAL_WT_LIBRARY_MISHYB`, `PRIMER_PAIR_WT_IO_PENALTY`, `PRIMER_WT_SEQ_QUAL`, `PRIMER_INTERNAL_WT_SEQ_QUAL` | Ignored with a warning if the library, the internal oligo or `SEQUENCE_QUALITY` is missing (before: an error) |
+| `PRIMER_WT_END_QUAL` | Had no effect. Now adds weight * (`PRIMER_QUALITY_RANGE_MAX` - lowest quality of the five 3' bases) to the penalty of left and right primers. Without `SEQUENCE_QUALITY` it gives a warning |
+| `PRIMER_INTERNAL_WT_SELF_ANY_TH`, `PRIMER_INTERNAL_WT_SELF_END_TH`, `PRIMER_INTERNAL_WT_HAIRPIN_TH` | The structure Tm is compared with the oligo Tm - 5 C, as for primers (before: with the oligo Tm), so the penalties are higher |
+| `PRIMER_PAIR_MAX_TEMPLATE_MISPRIMING_TH` | 0 is a limit; negative means off. In 2.6.1, 0 meant off |
+| `PRIMER_PAIR_MAX_COMPL_END`, `PRIMER_PAIR_MAX_COMPL_END_TH` | Always enforced. 2.6.1 let some pairs above the limit pass |
+| `PRIMER_MAX_LIBRARY_MISPRIMING`, `PRIMER_INTERNAL_MAX_LIBRARY_MISHYB`, `PRIMER_PAIR_MAX_LIBRARY_MISPRIMING` | Compared with the exact score. 2.6.1 cut the single limits and the pair score to whole numbers |
+| `PRIMER_LIBERAL_BASE` | Also applies to `SEQUENCE_PRIMER`, `SEQUENCE_PRIMER_REVCOMP` and `SEQUENCE_INTERNAL_OLIGO`. A letter that is not A, C, G, T or N matches only an N or another such letter of the template |
+| `PRIMER_MAX_POLY_X`, `PRIMER_INTERNAL_MAX_POLY_X` | An N counts as any base wherever it stands, so more oligos with several Ns are rejected |
+| `PRIMER_MASK_TEMPLATE` | Lowercase letters of the template no longer count as masked; add `PRIMER_LOWERCASE_MASKING=1` for that. Works with only left or only right primers (2.6.1 crashed) and on Windows |
+| `PRIMER_MASK_KMERLIST_PATH` | Can be changed from record to record. In 2.6.1 the first path stayed for the whole run |
+| `PRIMER_TASK=check_primers` | If both primers are given and one violates a limit for single primers, nothing is returned. 2.6.1 returned the pair if the limit was one for self-complementarity, hairpin or mispriming. The reason is counted in `PRIMER_LEFT_EXPLAIN` and `PRIMER_RIGHT_EXPLAIN`; with `PRIMER_PICK_ANYWAY=1` the pair is returned with the violated limits in `PRIMER_LEFT_n_PROBLEMS`. A single given primer that violates a limit was not returned before either. Without any given oligo the record gets the error `No primers provided`, also if there is a template. The task no longer switches off primer sides for later records with another task |
+| `PRIMER_TASK=pick_sequencing_primers` | The 3' end is searched from the calculated position - `PRIMER_SEQUENCING_ACCURACY` to + `PRIMER_SEQUENCING_ACCURACY`, both included; 2.6.1 left out the last position |
+| `pick_primer_list`, `pick_sequencing_primers` with given oligos or `SEQUENCE_FORCE_*` | As before without effect, now with a warning |
+| `PRIMER_PICK_INTERNAL_OLIGO=1` with only one primer side | Internal oligos are returned even if no primer was found |
+| `SEQUENCE_START_CODON_POSITION` with `SEQUENCE_INCLUDED_REGION` | Works for included regions that do not start at the first base. 2.6.1 looked for the start codon in the wrong place and reported `No start codon at SEQUENCE_START_CODON_POSITION` |
+| `SEQUENCE_PRIMER_PAIR_OK_REGION_LIST` | Correct for regions that start at 0 with `PRIMER_FIRST_BASE_INDEX=1` and for regions larger than the product. A region that allows none of the product sizes gives a warning |
+| `P3_FILE_FLAG=1` | `SEQUENCE_ID` must not be empty or contain `/` or `\` (record errors) |
+
+### 4.3 Values that are errors now
+
+Unless noted otherwise these are fatal errors. Each message names the tag.
+
+| Tags | Allowed |
+|---|---|
+| `PRIMER_PICK_LEFT_PRIMER`, `PRIMER_PICK_RIGHT_PRIMER`, `PRIMER_PICK_INTERNAL_OLIGO`, `PRIMER_PICK_ANYWAY`, `PRIMER_LIBERAL_BASE`, `PRIMER_LIB_AMBIGUITY_CODES_CONSENSUS`, `PRIMER_LOWERCASE_MASKING`, `PRIMER_MASK_TEMPLATE`, `PRIMER_SECONDARY_STRUCTURE_ALIGNMENT`, `PRIMER_THERMODYNAMIC_OLIGO_ALIGNMENT`, `PRIMER_THERMODYNAMIC_TEMPLATE_ALIGNMENT`, `P3_FILE_FLAG` | 0 or 1 |
+| `PRIMER_EXPLAIN_FLAG`, `PRIMER_TM_FORMULA`, `PRIMER_SALT_CORRECTIONS` | 0, 1 or 2 |
+| All weights: `PRIMER_WT_*`, `PRIMER_INTERNAL_WT_*`, `PRIMER_PAIR_WT_*` | 0 to 1000000 |
+| `PRIMER_OUTSIDE_PENALTY` | 0 to 1000000 |
+| `PRIMER_INSIDE_PENALTY` | -1 (no overlap with the target) or 0 to 1000000 |
+| `PRIMER_MIN_SIZE`, `PRIMER_INTERNAL_MIN_SIZE` | At least 6 |
+| `PRIMER_PRODUCT_SIZE_RANGE`, `PRIMER_PRODUCT_OPT_SIZE` | At most 100000 |
+| `PRIMER_MIN_TM`, `PRIMER_OPT_TM`, `PRIMER_MAX_TM` and the `INTERNAL` tags | -200 to 200 |
+| `PRIMER_MIN_BOUND`, `PRIMER_OPT_BOUND`, `PRIMER_MAX_BOUND` and the `INTERNAL` tags | -10 to 110 |
+| `PRIMER_MIN_GC`, `PRIMER_MAX_GC` and the `INTERNAL` tags | 0 to 100 |
+| `PRIMER_OPT_GC_PERCENT`, `PRIMER_INTERNAL_OPT_GC_PERCENT` | At most 100 |
+| `PRIMER_PRODUCT_OPT_TM` | At most 200 |
+| `PRIMER_PRODUCT_MIN_TM`, `PRIMER_PRODUCT_MAX_TM` | Minimum not above the maximum, if both are limits |
+| `PRIMER_PAIR_MAX_DIFF_TM` | Not negative |
+| `PRIMER_MAX_LIBRARY_MISPRIMING`, `PRIMER_INTERNAL_MAX_LIBRARY_MISHYB`, `PRIMER_PAIR_MAX_LIBRARY_MISPRIMING` | 0 to 32767 |
+| `PRIMER_DMSO_CONC`, `PRIMER_DMSO_FACTOR`, `PRIMER_FORMAMIDE_CONC` and the `INTERNAL` tags | 0 to 100, 0 to 10, 0 to 25.1 |
+| `PRIMER_GC_CLAMP` | Not above `PRIMER_MAX_END_GC`, if that is below 5 |
+| `PRIMER_SEQUENCING_SPACING` | 25 to 10000 |
+| `PRIMER_MASK_FAILURE_RATE` | Above 0, at most 1 |
+| `PRIMER_MASK_5P_DIRECTION` | 0 to 32; a value above the longest k-mer length (16 for the default lists) is a record error |
+| `PRIMER_MASK_3P_DIRECTION` | 0 to 5000 |
+| `PRIMER_FIRST_BASE_INDEX` | Above -1000000, at most 1073741823 |
+| `PRIMER_MIN_END_QUALITY` | Within `PRIMER_QUALITY_RANGE_MIN` and `PRIMER_QUALITY_RANGE_MAX`; a value other than 0 without `SEQUENCE_QUALITY` is a record error |
+| Every tag with a number | No `nan` and no `inf` |
+| `SEQUENCE_PRIMER`, `SEQUENCE_PRIMER_REVCOMP`, `SEQUENCE_INTERNAL_OLIGO` | 6 to 36 bases, not empty (record error) |
+| `SEQUENCE_FORCE_*` | Inside `SEQUENCE_INCLUDED_REGION`; start and end of the same primer define 6 to 36 bases, at most 60 with the overhang (record errors) |
+| `SEQUENCE_INCLUDED_REGION` | No negative length, also not -1 (record error) |
+| `SEQUENCE_TARGET`, `SEQUENCE_EXCLUDED_REGION`, `SEQUENCE_INTERNAL_EXCLUDED_REGION`, `SEQUENCE_PRIMER_PAIR_OK_REGION_LIST` | An interval that lies completely before the first base is a record error; one that starts before it is cut, with a warning |
+| `SEQUENCE_OVERLAP_JUNCTION_LIST`, `SEQUENCE_INTERNAL_OVERLAP_JUNCTION_LIST` | At most 200 positions (record error) |
+| `PRIMER_INTERNAL_MIN_5_PRIME_OVERLAP_OF_JUNCTION`, `PRIMER_INTERNAL_MIN_3_PRIME_OVERLAP_OF_JUNCTION` | At most half of `PRIMER_INTERNAL_MAX_SIZE` in a record with `SEQUENCE_INTERNAL_OVERLAP_JUNCTION_LIST` (record error). 2.6.1 compared with `PRIMER_MAX_SIZE` and looked at the other list |
+
+A NUL byte in the input is a fatal error, too.
+
+### 4.4 Empty values
+
+An empty value (`TAG=`) of these tags now means "not set", so a later record can return to the default. In 2.6.1 most of them were errors:
+
+- `PRIMER_MUST_MATCH_FIVE_PRIME`, `PRIMER_MUST_MATCH_THREE_PRIME`, `PRIMER_INTERNAL_MUST_MATCH_FIVE_PRIME`, `PRIMER_INTERNAL_MUST_MATCH_THREE_PRIME`
+- `PRIMER_PRODUCT_OPT_SIZE`
+- `PRIMER_THERMODYNAMIC_PARAMETERS_PATH` (built-in tables), `PRIMER_MASK_KMERLIST_PATH` (default search)
+- `SEQUENCE_QUALITY`, `SEQUENCE_OVERLAP_JUNCTION_LIST`, `SEQUENCE_INTERNAL_OVERLAP_JUNCTION_LIST`
+
+As before, an empty value also switches off `PRIMER_MISPRIMING_LIBRARY` and `PRIMER_INTERNAL_MISHYB_LIBRARY`. An empty value of every other tag with a number is still an error.
+
+## 5. Output tags of primer3_core
+
+### 5.1 Renamed
+
+The misspelled `_STUCT` became `_STRUCT`. These tags are printed with `PRIMER_SECONDARY_STRUCTURE_ALIGNMENT=1`:
+
+| 2.6.1 | 3.0.0 |
+|---|---|
+| `PRIMER_LEFT_n_SELF_ANY_STUCT`, `PRIMER_LEFT_n_SELF_END_STUCT`, `PRIMER_LEFT_n_HAIRPIN_STUCT`, and the same with `RIGHT` and `INTERNAL` | `..._SELF_ANY_STRUCT`, `..._SELF_END_STRUCT`, `..._HAIRPIN_STRUCT` |
+| `PRIMER_PAIR_n_COMPL_ANY_STUCT`, `PRIMER_PAIR_n_COMPL_END_STUCT` | `PRIMER_PAIR_n_COMPL_ANY_STRUCT`, `PRIMER_PAIR_n_COMPL_END_STRUCT` |
+
+The format of the string is the same (`\n` as two characters, `&deg;`, `U+2510` and so on). In hairpins with a bulge or an asymmetric loop the shorter side is now filled with `-`, so that paired bases stand one above the other.
+
+### 5.2 New
+
+| Tag | Printed if | Value |
+|---|---|---|
+| `PRIMER_INTERNAL_n_REVERSE_COMPLEMENTED` | The internal oligo is printed as reverse complement (only with `PRIMER_INTERNAL_REV_COMP_G_RICH=1`) | Always 1. `PRIMER_INTERNAL_n_SEQUENCE` is then the reverse complement of the template at `PRIMER_INTERNAL_n`, which still gives the leftmost base and the length |
+| `PRIMER_LEFT_n_MIN_END_SEQ_QUALITY`, `PRIMER_RIGHT_n_MIN_END_SEQ_QUALITY` | `SEQUENCE_QUALITY` is given | Integer: lowest quality of the five 3' bases |
+| `PRIMER_LEFT_n_TEMPLATE_MISPRIMING_STRUCT`, `PRIMER_RIGHT_n_TEMPLATE_MISPRIMING_STRUCT` | `PRIMER_THERMODYNAMIC_TEMPLATE_ALIGNMENT=1`, `PRIMER_SECONDARY_STRUCTURE_ALIGNMENT=1` and a structure was found | Drawing like the other `_STRUCT` tags |
+
+### 5.3 Changed
+
+- **More lines with default settings:** `PRIMER_LEFT_EXPLAIN`, `PRIMER_RIGHT_EXPLAIN`, `PRIMER_INTERNAL_EXPLAIN`, `PRIMER_PAIR_EXPLAIN`, `PRIMER_LEFT_n_TEMPLATE_MISPRIMING`, `PRIMER_RIGHT_n_TEMPLATE_MISPRIMING` and `PRIMER_PAIR_n_TEMPLATE_MISPRIMING`. They existed before, but were off by default.
+- **`PRIMER_STOP_CODON_POSITION`** counts from the first base index like all other positions (before: always from 0). "No stop codon" is -1, or -1000000 if the first base index is negative.
+- **`PRIMER_PAIR_n_TEMPLATE_MISPRIMING` and `_TH`** are the sum for the two primers on opposite strands, the orientation that can give a product. 2.6.1 added the values of the other orientation.
+- **`PRIMER_LEFT_n_LIBRARY_MISPRIMING`** (also `RIGHT`, `PAIR` and `INTERNAL_n_LIBRARY_MISHYB`): the pair value has decimals and is no longer cut to a whole number; the library entry named after the score can be another one.
+- **`PRIMER_WARNING`** appears at most once per record. Several warnings are separated by `; `, as before.
+
+### 5.4 The `*_EXPLAIN` strings
+
+The format is unchanged: `considered N, <reason> N, ..., ok N`. Changes in the reasons for single oligos:
+
+- New: `too short`, `too long`, `high GC content at 3' end`.
+- Corrected: `low faction bound` is now `low fraction bound`.
+- With default settings `high 3' stability`, `high template mispriming score` and, in the pair string, `primer in pair overlaps a primer in a better pair` now appear regularly. The last one is not a number of pairs and can be larger than `considered`.
+
+### 5.5 The `*_PROBLEMS` strings
+
+- `Similary to 3' end of self too high;` is now `Similarity to 3' end of self too high;`.
+- New: `Does not overlap a required point;` for a given internal oligo that overlaps no junction of `SEQUENCE_INTERNAL_OVERLAP_JUNCTION_LIST`.
+- `Failed must_match requirements;` is now also listed for given oligos (`PRIMER_PICK_ANYWAY=1` with a `PRIMER_*MUST_MATCH_*` tag).
+
+### 5.6 Texts of errors and warnings
+
+| 2.6.1 | 3.0.0 |
+|---|---|
+| `Missing SEQUENCE tag` | `Missing SEQUENCE_TEMPLATE tag` |
+| `TARGET ...`, `EXCLUDED_REGION ...`, `PRIMER_INTERNAL_OLIGO_EXCLUDED_REGION ...`, `PRIMER_PAIR_OK_REGION_LIST ...` | The real tag names: `SEQUENCE_TARGET ...`, `SEQUENCE_EXCLUDED_REGION ...`, `SEQUENCE_INTERNAL_EXCLUDED_REGION ...`, `SEQUENCE_PRIMER_PAIR_OK_REGION_LIST ...` |
+| `... outside of INCLUDED_REGION` | `... outside of SEQUENCE_INCLUDED_REGION` |
+| `Negative SEQUENCE_OVERLAP_JUNCTION_LIST length` | `Negative SEQUENCE_OVERLAP_JUNCTION_LIST position` |
+| `PRIMER_{OPT,DEFAULT}_SIZE > PRIMER_MAX_SIZE` (also `< PRIMER_MIN_SIZE`) | `PRIMER_OPT_SIZE > PRIMER_MAX_SIZE` |
+| `PRIMER_INTERNAL_{OPT,DEFAULT}_SIZE > MAX_SIZE` (also `< MIN_SIZE`) | `PRIMER_INTERNAL_OPT_SIZE > PRIMER_INTERNAL_MAX_SIZE` |
+| `PRIMER_INTERNAL_MAX_SIZE exceeds built-in maximum` | `PRIMER_INTERNAL_MAX_SIZE exceeds built-in maximum of 36` |
+| `Illegal value for PRIMER_INTERNAL_OLIGO_GC` | `Illegal value for PRIMER_INTERNAL_MAX_GC and PRIMER_INTERNAL_MIN_GC` |
+| `Minimum 3' distance must be >= -1 (min_*_three_prime_distance)` | `PRIMER_MIN_LEFT_THREE_PRIME_DISTANCE, PRIMER_INTERNAL_MIN_THREE_PRIME_DISTANCE and PRIMER_MIN_RIGHT_THREE_PRIME_DISTANCE must be >= -1` |
+| `Both PRIMER_MIN_THREE_PRIME_DISTANCE and PRIMER_MIN_{LEFT/INTERNAL/RIGHT}_THREE_PRIME_DISTANCE specified` | The same with the three full tag names |
+| `Final record not terminated by '='` for a settings file | `Settings file not terminated by '='` |
+| `Unexpected P3 file type parsed`, an additional output record with `PRIMER_ERROR` before the first one | The warning `Unexpected P3_FILE_TYPE in <file>` in the first record |
+| `Cannot find list file` | `Cannot find list file: <path>` |
+| `Calculation error in forward sequencing position calculation` | `Forward sequencing primer position beyond end of sequence, moved to the end` |
+| `Calculation error in reverse sequencing position calculation` | `Reverse sequencing primer position before start of sequence, moved to the start` |
+| `No left primer found in range a - b` | Same text; `b` is now the last position that was searched (before: one more) |
+
+New warnings that runs without warnings in 2.6.1 can give:
+
+- `PRIMER_FIRST_BASE_INDEX not 0 or 1, used as SEQUENCE_FIRST_BASE_INDEX`
+- `PRIMER_MAX_END_STABILITY too high for PRIMER_TM_FORMULA, no effect` (from 6.86 with formula 1 and 2, from 13.40 with formula 0; not from 100 on)
+- `PRIMER_MAX_END_STABILITY too low for PRIMER_TM_FORMULA, rejects all primers` (below 0.86, below 4.60)
+- `Internal oligo and primers are calculated for different salt conditions; differs from the primer value: <tags>`
+- `Internal oligo and primers are calculated for different DMSO or formamide settings; differs from the primer value: <tags>`
+- `PRIMER_INTERNAL_SALT_DIVALENT > 0.0 but PRIMER_INTERNAL_DNTP_CONC <= 0.0; use reasonable value for PRIMER_INTERNAL_DNTP_CONC`
+- `<weight tag> has no effect without <tag>` and `PRIMER_PAIR_WT_IO_PENALTY has no effect when no internal oligo is picked`
+- `SEQUENCE_PRIMER has no effect without PRIMER_PICK_LEFT_PRIMER=1`, `SEQUENCE_PRIMER_REVCOMP has no effect without PRIMER_PICK_RIGHT_PRIMER=1`
+- `SEQUENCE_PRIMER, SEQUENCE_PRIMER_REVCOMP and SEQUENCE_INTERNAL_OLIGO have no effect with this PRIMER_TASK`, `SEQUENCE_FORCE_* positions have no effect with this PRIMER_TASK`
+- `SEQUENCE_PRIMER_PAIR_OK_REGION_LIST[a,b,c,d] does not allow products of x-ybp`
+- `Unrecognized base in <tag>`, `<tag> starts before the sequence`, `Specified internal oligo has a G at the 5' end`
+
+## 6. Reports and list files
+
+**`--format_output`:**
+
+- Primers are printed with their overhangs, `PRODUCT SIZE` includes the overhangs, and reversed internal oligos are printed as reverse complement, all as in the Boulder-IO output. In 2.6.1 the report left the overhangs out.
+- With `PRIMER_EXPLAIN_FLAG` 1 (the default) or 2, the new lines `Left Stats:`, `Right Stats:` and `Intl Stats:`, each followed by a line with the `EXPLAIN` string, come before `Pair Stats:`.
+- `PAIR_OK_REGIONS` shows the regions as given in the input and not the narrowed ones.
+- The column with the positions beside the sequence gets wider for positions with more than five digits.
+- Warnings about the input start with `WARNING:` (before: `INPUT PROBLEM:`, which is now used for errors only).
+- For primer lists the picture shows the best left primer, internal oligo and right primer together (before: only one of them), and the heading `ADDITIONAL OLIGOS` is printed once.
+
+**Files of `P3_FILE_FLAG=1`** (`<SEQUENCE_ID>.for`, `.rev`, `.int`): the columns are unchanged. The sequence column shows the overhang and the reverse complement as above; the column `ln` still gives the length without the overhang. A file that cannot be written is a record error.
+
+## 7. Files that Primer3 reads
+
+### 7.1 Settings files
+
+The format is unchanged. New in `settings_files/`: `primer3_v2_6_1_input_v1.txt` (defaults of the removed `--default_version=1`), `primer3_v2_6_1_default_settings.txt` (defaults of releases 2.3.0 to 2.6.1) and `primer3_v3_0_0_default_settings.txt` (defaults of 3.0.0).
+
+The older files now list every tag. The added tags have the values that 2.6.1 used for them. Only in `p3_th_settings.txt` some added tags have the new defaults: the Tm range of internal oligos and the template mispriming limits without `_TH`, which that file does not use. These values changed:
+
+| File | Change |
+|---|---|
+| `p3_th_settings.txt`, `primer3web_v3_0_0_default_settings.txt`, `primer3web_v4_0_0_default_settings.txt` | `PRIMER_MAX_END_STABILITY` 9.0 to 100.0 (both without effect); `PRIMER_MAX_HAIRPIN_TH` 24.00 to 31.50, to fit the new hairpin calculation |
+| `p3_th_settings.txt` | `PRIMER_THERMODYNAMIC_PARAMETERS_PATH` is empty (before: a directory that exists only on the author's computer) |
+| `primer3_v1_1_4_default_settings.txt` | `PRIMER_THERMODYNAMIC_OLIGO_ALIGNMENT=0` is set explicitly |
+| All five | The three single 3' distance tags instead of `PRIMER_MIN_THREE_PRIME_DISTANCE`. A record that sets `PRIMER_MIN_THREE_PRIME_DISTANCE` after loading them still works |
+
+Your own settings files keep working if their values are allowed by 4.3. A file with a `P3_FILE_TYPE` other than `settings` gives a warning.
+
+### 7.2 Mispriming and mishyb libraries
+
+The FASTA format is the same, but the weight after `*` in the id line is checked: only white space may follow the number. `>name *2 comment` and `>name *1,5` are fatal errors now (`Illegal weight in ...`); 2.6.1 read 2 and 1.
+
+### 7.3 Thermodynamic parameter files
+
+The tables are compiled into the programs, as before, so no directory is needed at run time. For `PRIMER_THERMODYNAMIC_PARAMETERS_PATH`, `ntthal -path` and `thal_load_parameters()`:
+
+- 14 files are read: `dangle`, `loops`, `stack`, `stackmm`, `tetraloop`, `triloop` and `tstack2`, each as `.dh` and `.ds`. `tstack.dh` and `tstack_tm_inf.ds` are ignored if present.
+- The files may contain `#` comments, empty lines and a first column with labels. Values are still read by position. Release 2.6.1 cannot read the new files (it crashes).
+- Copies from 2.6.1 or older can be loaded, but `tetraloop.ds`, `stackmm.dh` and `tstack2.*` contain errors that were fixed. Replace them by the files of this release.
+- An unreadable value, too few values or a duplicate loop is an error with a message (before: often a crash or wrong values).
+
+### 7.4 k-mer lists
+
+The binary format, the file names (`<prefix>_11.list`, `<prefix>_16.list`) and the search order (`PRIMER_MASK_KMERLIST_PATH`, `../kmer_lists/`, `/opt/kmer_lists/`) are unchanged. The path no longer has to end with `/`. Damaged or truncated lists are reported.
+
+## 8. Numerical results
+
+Identical in both releases for sequences of A, C, G and T:
+
+- `PRIMER_*_n_TM` with `PRIMER_TM_FORMULA` 0 or 1 and `PRIMER_SALT_CORRECTIONS` 0 or 1
+- `PRIMER_PAIR_n_PRODUCT_TM`, `PRIMER_*_n_GC_PERCENT`, `PRIMER_*_n_END_STABILITY`
+- the scores of the classic alignment (`PRIMER_THERMODYNAMIC_OLIGO_ALIGNMENT=0`): `SELF_ANY`, `SELF_END`, `COMPL_ANY`, `COMPL_END`
+
+With `PRIMER_THERMODYNAMIC_OLIGO_ALIGNMENT=0` and the old defaults, 60 of 60 random templates gave exactly the same primers and values in both releases. So, apart from the special cases in 4.2, differences that remain with the old defaults come from the thermodynamic alignment.
+
+Changed:
+
+| Values | Change |
+|---|---|
+| Hairpins: `*_HAIRPIN_TH` | The Tm of the most stable single hairpin, also if it is not stable at 37 C. Of 4000 random oligos of 18 to 25 bases, 1616 had 0.00 in 2.6.1 and 92 have it now; the new values are mostly below 34 C. Values that were above 0 mostly change by -3 to +4 C, in single cases by more, in both directions |
+| Dimers: `*_SELF_ANY_TH`, `*_SELF_END_TH`, `*_COMPL_ANY_TH`, `*_COMPL_END_TH` | New end terms and corrected tables. Weak dimers are mostly lower, some by more than 10 C; strong dimers change by about 0.1 C |
+| Thermodynamic template mispriming (`*_TEMPLATE_MISPRIMING_TH`) | As for dimers, and the pair value uses the other orientation (5.3) |
+| All `_TH` values with DMSO or formamide | Corrected like the Tm of the oligos |
+| Tm with `PRIMER_SALT_CORRECTIONS=2` | A bug was fixed; about 1 C lower for 20-mers, more for shorter oligos |
+| Tm of oligos with N, `PRIMER_TM_FORMULA=1` | Lower, and the same on both strands |
+| `*_BOUND` | New formula. Still 50% at the Tm, higher below it and lower above it; now also corrected for DMSO and formamide |
+| Library mispriming, and template mispriming without thermodynamic alignment | Ambiguity codes are scored like N; right primers are aligned to the library with their 3' end, like left primers |
+| `*_PENALTY` | Changes with the values above if their weights are not 0 |
+
+Examples with 50 mM monovalent and 1.5 mM divalent cations, 0.6 mM dNTPs and 50 nM DNA:
+
+| Calculation | 2.6.1 | 3.0.0 |
+|---|---|---|
+| Dimer of `AGTGACTGTGCACGTCATGA` and its reverse complement | 59.54 | 59.61 |
+| Hairpin of `CCGCAGTAAGCTGCGG` | 75.23 | 73.64 |
+| Tm of `ACGTGACGTGACGGACT`, formula 1, salt correction 1 | 58.131 | 58.131 |
+| The same with salt correction 2 | 58.931 | 57.543 |
+| Tm of `ACGNGACGTGACGGACT`, formula 1, salt correction 1 | 54.387 | 50.273 |
+
+Limits that you tuned for `_TH` values of 2.6.1, above all `PRIMER_MAX_HAIRPIN_TH`, should be checked again. The run time with the new defaults is about the same.
+
+## 9. The other programs
+
+For all of them:
+
+- `--version` and `-v` print the release, `--help` and `-h` print the usage on stdout, both with exit status 0. Exception: `-h` in `ntdpal` still selects the other scoring matrix.
+- Exit status as in 3.2.
+- Options must be written out exactly. Except for `primer3_masker`, 2.6.1 compared only the first letters, so `-mvx 50` worked like `-mv 50`.
+- An argument that is left over, a number followed by other characters, an empty number, `nan` and `inf` are an invalid command line.
+
+### 9.1 ntthal
+
+- **New defaults:** `-dv 1.5` and `-n 0.6`, as in `primer3_core` (before: 0 and 0.8, although the help text said 0). Set `-dv 0 -n 0.8` to get the old conditions.
+- **New options:** `-dm` (DMSO in %, 0 to 100), `-df` (DMSO factor, 0 to 10, default 0.6), `-fo` (formamide in mol/l, 0 to 25.1). In 2.6.1, `-dm` and `-df` were read as `-d`.
+- **Output of `-a HAIRPIN`:** the line has another name and no length column any more:
+
+```
+2.6.1: Calculated thermodynamical parameters for dimer:<TAB>16<TAB>dS = ...<TAB>dH = ...<TAB>dG = ...<TAB>t = ...
+3.0.0: Calculated thermodynamical parameters for hairpin:<TAB>dS = ...<TAB>dH = ...<TAB>dG = ...<TAB>t = ...
+```
+
+- The line for dimers, the `SEQ` and `STR` lines and the output of `-r` (one number per calculation, 0.000000 without a structure) are unchanged.
+- No structure: stdout stays empty, as before, and `No secondary structure could be calculated` is written to stderr, now also for dimers.
+- `-a END1` and `-a END2` report no structure if there is none with the required 3' end.
+- Now errors: letters other than A, C, G, T and N (4), a parameter directory that cannot be loaded (4), and a salt concentration too low for the salt correction, such as `-mv 0 -dv 0` (1).
+- `-t` sets the temperature for the reported dG only. The structure is always chosen at 37 C.
+
+### 9.2 ntdpal
+
+- `-g` and `-l` accept 0 to 10000, `-m` accepts 0 to 1600. Negative values are an invalid command line. The penalties are rounded and no longer cut (`-g 0.29` was 0.28).
+- `-f3` was removed.
+- With `-s -e` the line after `align_end_2=` no longer starts with a space.
+- The scores are the same, except for sequences shorter than 4 bases. The path of a local alignment no longer starts with a pair that adds nothing to the score, and some end positions printed with `-e` were corrected.
+
+### 9.3 oligotm
+
+- **`-dm` and `-df` work now.** In 2.6.1 they were read as `-d` and changed the DNA concentration.
+- `-tp 2` selects the table of SantaLucia and Hicks (2004).
+- Sequences longer than 36 bases are an error (4); 2.6.1 printed a value. `ntthal -r -s1 <oligo> -s2 <reverse complement>` prints the same value for up to 60 bases, with the same defaults and the same options for the concentrations.
+- Limits: `-d` above 0; `-mv`, `-dv` and `-n` not negative; `-dm` 0 to 100; `-df` 0 to 10; `-fo` 0 to 25.1; not `-mv 0` with `-dv` not above `-n`.
+
+### 9.4 amplicon3_core
+
+- The melting curve runs from 60 to 100 C (before: 95 C). `AMPLICON_TEMPERATURES`, `AMPLICON_MELT_CURVE`, `AMPLICON_DERIVATIVE_CURVE` and the table of `-o 0` have 401 instead of 351 values. Do not hard-code the number.
+- **No melting point:** 2.6.1 printed `AMPLICON_MELTPOINTS=-10.0` and ended with 0. Now the program writes `ERROR: no melting temperature found between 60 and 100 C.` to stderr and ends with 4. With `-o 2` it still prints the curves, without the line `AMPLICON_MELTPOINTS`; with `-o 1` it prints nothing. To tell this case from other errors, look for the text on stderr. `-o 0` prints only the table and ends with 0, as before.
+- The sequence needs at least 20 bases of A, C, G and T (4).
+- `-dmso_fact` works now; 2.6.1 read it as `-dmso`.
+- `-formamid` is in mol/l. The calculation did not change, only the help text said mM.
+- `-mf 1`, the default, gives the same melting points as before. `-mf 0` gives lower ones, because dNTPs are considered and a rounding error was fixed: 84.8 instead of 86.9 C for one amplicon of 126 bases with the default salt.
+- `-sc 0` applies the salt correction to the whole curve, so it now finds melting points at normal salt concentrations.
+- A low `-mv` is accepted if the divalent cations make up for it.
+- `-fs` accepts 0 to 100 and reports a temperature that cannot be reached as an error (4).
+
+### 9.5 primer3_masker
+
+- Built and tested on Windows, too.
+- After an error the usage text goes to stderr together with the reason, so stdout holds only masked sequence. A call without arguments ends with 1 (before: 0).
+- FASTA from stdin keeps its header lines. 2.6.1 lost the first one.
+- The path of `-lh` does not have to end with `/`.
+- Now errors (1): `-p 0`, `-a 0`, `-m5` above 32, an unknown direction after `-d` (before: a warning), more than four values after `-l`. An input file that does not exist ends with 4 (before: 1).
+- `-c` as last argument uses the default character (before: a crash).
+- The default model masks the same bases as before. With lists of k-mers longer than 16 and formula terms for one or two mismatches, more k-mers are counted, so more bases can be masked.
+
+## 10. C library
+
+The library is still a set of static libraries without a stable binary interface. Compile your program again with the new headers.
+
+### 10.1 Minimal migration
+
+2.6.1:
+
+```c
+#include "libprimer3.h"
+#include "thal_parameters.h"
+
+p3_global_settings *pa = p3_create_global_settings();
+thal_results o;
+if (get_thermodynamic_values(&pa->thermodynamic_parameters, &o)) { /* error */ }
+```
+
+3.0.0:
+
+```c
+#include "libprimer3.h"
+
+p3_global_settings *pa = p3_create_global_settings();  /* the tables are built in */
+```
+
+Only for your own parameter files:
+
+```c
+thal_results o;
+if (thal_load_parameters(path, &pa->thermodynamic_parameters, &o) != 0
+    || get_thermodynamic_values(&pa->thermodynamic_parameters, &o) != 0) {
+  /* o.msg holds the reason; go back to the built-in tables: */
+  thal_restore_default_values();
+}
+```
+
+One record, with every object used once:
+
+```c
+seq_args *sa = create_seq_arg();
+p3_set_sa_sequence(sa, template_sequence);
+p3retval *retval = choose_primers(pa, sa);
+if (retval != NULL) {      /* NULL: out of memory */
+  /* retval->glob_err.data, per_sequence_err.data and warnings.data are NULL if empty */
+}
+destroy_p3retval(retval);  /* also frees the structure strings now */
+destroy_seq_args(sa);      /* do not use sa for a second call */
+```
+
+A hairpin with all values:
+
+```c
+thal_args a;
+thal_results r;
+set_thal_default_args(&a);  /* also sets the new fields */
+a.type = thal_hairpin;
+a.dimer = 0;
+a.mv = 50.0;                /* mM, as before */
+a.dv = 1.5;
+a.dntp = 0.6;
+thal((const unsigned char *) seq, (const unsigned char *) seq, &a, THL_FAST, &r);
+if (r.temp == THAL_ERROR_SCORE) { /* r.msg holds the reason */ }
+/* r.temp in C, r.dh and r.dg in cal/mol, r.ds in cal/(mol K) */
+```
+
+The Tm of an oligo of 37 to 60 bases, for which `oligotm()` and `seqtm()` return an error now. The value is the one that they gave in 2.6.1 (checked with 2000 random oligos; it can differ for repeats and for oligos with N):
+
+```c
+char revcomp[61];
+thal_args a;
+thal_results r;
+p3_reverse_complement(seq, revcomp);
+set_thal_default_args(&a);  /* dimer, 50 mM, 1.5 mM, 0.6 mM, 50 nM; set your own values here */
+thal((const unsigned char *) seq, (const unsigned char *) revcomp, &a, THL_FAST, &r);
+/* r.temp in C */
+```
+
+### 10.2 Headers and libraries
+
+- Removed: `thal_parameters.h` and `libthalpara.a`. `libthal.a` contains everything.
+- New: `p3_version.h` (`P3_RELEASE`) and `p3_exit_codes.h` (`P3_EXIT_*`). `thal_internal.h` and `thal_default_params.h` are private.
+- Link order: `libprimer3.a libdpal.a libthal.a liboligotm.a libmasker.a -lm`, with the C++ compiler or with `-lstdc++`. On Windows `libmasker.a` is needed now, too.
+- `libthal.a` exports helper functions and tables with short names, among them `safe_malloc`, `safe_calloc`, `safe_realloc`, `str2int`, `getStack`, `getLoop`, `getDangle` and `stackEntropies`. Rename your own global functions with these names. `thal.h` now declares `struct triloop` and `struct tetraloop`.
+
+### 10.3 Removed and renamed functions
+
+| 2.6.1 | 3.0.0 |
+|---|---|
+| `destroy_secundary_structures()` | `destroy_secondary_structures()`, same arguments; optional, because `destroy_p3retval()` frees the strings, too |
+| `set_default_thal_parameters()` | Not needed; `thal_restore_default_values()` returns to the built-in tables after other files were loaded |
+| `p3_create_global_settings_default_version_1()` | `p3_create_global_settings()`, then set the fields |
+| `add_seq_and_rev_comp_to_seq_lib()`, `create_empty_seq_lib()` | No function builds a library from memory. Write a FASTA file and use `read_and_create_seq_lib(path, name)`, which adds the reverse complements itself |
+| `get_header_name_from_input()`, `word_to_string()` (`masker.h`) | None |
+| `p3_set_gs_max_diff_tm()` | `p3_set_gs_primer_max_diff_tm()` |
+
+The helper functions for argument holders and structures in `libprimer3.cc` that no header declared (`create_dpal_arg_holder()`, `create_thal_arg_holder()`, `recalc_secundary_structures()` and others) are static now.
+
+### 10.4 Changed signatures
+
+| Function | Change |
+|---|---|
+| `int p3_set_gs_primer_task(p3_global_settings *, const char *)` | Returned `void`. Now 0, or 1 for an unknown task |
+| `int p3_sa_add_to_quality_array(seq_args *, int)` | Returned `void`. Now 0, or 1 if memory runs out |
+| `int add_must_use_warnings(pr_append_str *, const char *, const oligo_stats *)` | Returned `void`. Now 0, or 1 if memory runs out |
+| `void p3_set_gs_max_end_stability(p3_global_settings *, double)` | Took an `int` and cut the decimals |
+| `void p3_set_gs_primer_annealing_temp(p3_global_settings *, double)` | The prototype had the wrong type, so the call did not link |
+| `read_boulder_record(file, strict_tags, echo_output, ...)` | The third argument `io_version` was removed |
+| `print_boulder(pa, sa, retval, explain_flag)` | The first argument `io_version` was removed |
+| `print_format_output(f, pa, sa, retval, pr_release, explain_flag)` | The second argument `io_version` was removed |
+| `write_header_to_output(output_seq, header_name, header_len, mp, parse_err)` | New argument `size_t header_len` |
+
+### 10.5 New functions
+
+| Function | Purpose |
+|---|---|
+| `p3_set_sa_first_base_index(sa, i)` | `SEQUENCE_FIRST_BASE_INDEX` |
+| `p3_get_first_base_index(pa, sa)` | The index that applies to a record. Position in your output = `start` + `sa->incl_s` + this value |
+| `pr_internal_rev_c_sequence(sa, oligo)` | Sequence of an internal oligo with `rev_comp` set |
+| `thal_restore_default_values()` | Puts the built-in thermodynamic tables back |
+| `dpal_set_ambiguity_codes_like_n(args)` | Scores ambiguity codes like N |
+| `free_split_string(chunks, n)` | Frees the result of `split_string()` |
+
+These functions could not be linked from C with 2.6.1, because they were declared wrongly, not declared or missing. They work now: `p3_get_gs_p_args()`, `p3_get_gs_o_args()`, `p3_get_sa_n_quality()`, `p3_get_sa_intl_overlap_junctions()`, `p3_sa_add_to_intl_overlap_junctions_array()`, `p3_set_gs_primer_explain_flag()`, `p3_set_gs_primer_internal_oligo_opt_gc_percent()`, `p3_set_gs_primer_internal_oligo_hairpin_th()`, `p3_set_gs_primer_io_wt_wt_compl_any()` and `p3_set_gs_primer_io_wt_wt_compl_any_th()`.
+
+### 10.6 Structs, enums and macros
+
+| Name | Change |
+|---|---|
+| `thal_args` | New at the end: `dmso_conc`, `dmso_fact`, `formamide_conc`. Neutral values are 0, 0.6 and 0 |
+| `thal_results` | New after `temp`: `dg`, `ds`, `dh` (all `double`, 0 without a structure). For a hairpin `align_end_1` and `align_end_2` are -1 |
+| `thal_parameters` | `tstack_dh` and `tstack_tm_inf_ds` removed |
+| `p3_global_settings` | New: `rev_comp_internal_oligo_g_c`, `no_internal_oligo_5_G`, `explain_flag` |
+| `seq_args` | New: `first_base_index`, `ok_regions_given`, `used_by_choose_primers`. Removed: `sequence_file`. Always create it with `create_seq_arg()`: a zeroed `first_base_index` would mean index 0 and not "not set" |
+| `primer_rec` | New: `rev_comp` (1 if the oligo is printed as reverse complement of the template; always 1 for right primers) |
+| `primer_pair` | `template_mispriming_struct` removed; it was never filled |
+| `rep_sim` | `min` and `max` are `int` (were `short`) |
+| `dpal_args` | `fail_stop`, `force_long_maxgap1` and `score_max` removed |
+| `dpal_results` | `path` has one more row |
+| `pr_append_str` | `storage_size` is `size_t` |
+| `masking_buffer` | Arrays twice as large (`MAX_BUFFER_SIZE` 10000) |
+| `tm_method_type` | New value `santalucia_2004` = 2 |
+| `PR_DEFAULT_PRODUCT_MAX_TM`, `PR_DEFAULT_PRODUCT_MIN_TM` | 100.0 and 0.0. Compare with `<` and `>`, not with `!=` |
+| `PR_OPT_NOT_SET` | New, -1: no optimum for `p_args.opt_gc_content`, `o_args.opt_gc_content`, `product_opt_size` and `product_opt_tm`. The old mark `DBL_MIN` for `product_opt_tm` would now be an optimum of 0 C |
+| `PR_FIRST_BASE_INDEX_NOT_SET`, `PR_MAX_FIRST_BASE_INDEX`, `PR_MAX_PRODUCT_SIZE` | New |
+| `DPAL_EXIT_ON_ERROR` | Removed |
+
+### 10.7 Changed behavior
+
+- **Defaults.** `p3_create_global_settings()` sets the defaults of Section 2. The old values as fields:
+
+```c
+pa->max_end_stability = 100.0;
+pa->p_args.max_template_mispriming = -1.0;
+pa->pair_max_template_mispriming = -1.0;
+pa->min_left_three_prime_distance = -1;
+pa->min_right_three_prime_distance = -1;
+pa->liberal_base = 0;
+pa->o_args.divalent_conc = 0.0;
+pa->o_args.dntp_conc = 0.0;
+pa->o_args.min_tm = 57.0;
+pa->o_args.opt_tm = 60.0;
+pa->o_args.max_tm = 63.0;
+```
+
+  `explain_flag` is 1 by default. It needs no change: in the library only the value 2 has an effect.
+
+- **`choose_primers()`** checks most values of 4.3 itself and returns fatal errors in `glob_err`, errors of the record in `per_sequence_err`. The classes changed as in 3.3. It returns `NULL` only if memory runs out.
+- **`set_thal_default_args()`** sets `dv` 1.5 and `dntp` 0.6 (before: 0 and 0.8), `set_thal_oligo_default_args()` the same (before: 0 and 0).
+- **`thal()`** always sets `sec_struct`; it is `NULL` unless a structure was drawn (`THL_STRUCT`). A hairpin of more than 60 bases, a `maxLoop` outside 0 to 30, a DNA concentration of 0 or less (except for hairpins) and too little salt are errors: `temp` is `THAL_ERROR_SCORE` and `msg` holds the reason. `THL_DEBUG` no longer prints the drawing of a dimer.
+- **`oligotm()`** returns `OLIGOTM_ERROR` for more than 36 bases, a DNA concentration of 0 or less, a negative salt concentration and no salt at all. 2.6.1 returned a number. `oligodg()` has the same length limit. `seqtm()` uses `oligotm()` up to `nn_max_len` bases, so it returns `OLIGOTM_ERROR` for 37 to `nn_max_len` bases if you pass more than 36.
+- **`long_seq_tm()`** returns `OLIGOTM_ERROR` if there is no salt (before: -inf).
+- **`symmetry()`** returns 0 for every sequence with an N. In 2.6.1 an N opposite an N counted as a match.
+- **`dpal()`** never ends the program. It sets `score` to `DPAL_ERROR_SCORE` and `msg` to the reason. A negative `max_gap` is an error.
+- **`p3_print_oligo_lists()`** uses its argument `file_name` as base name (before: always `sa->sequence_name`). Unless `choose_primers()` returned lists, `p3_set_gs_primer_file_flag(pa, 1)` must be called before `choose_primers()`; otherwise it returns an error.
+- **`p3_set_gs_primer_mispriming_library()`** and `p3_set_gs_primer_internal_oligo_mishyb_library()` free the previous library, so do not keep a pointer to it. `NULL` or `""` removes the library. A file that cannot be read is reported by `choose_primers()` in `glob_err`.
+- **`p3_set_gs_pair_compl_end_th()`** sets `pair_compl_end_th`. In 2.6.1 it overwrote `pair_compl_end`.
+- **`p3_read_line()`** returns `NULL` at the end of the file and on errors. `errno` is 0 at the end of the file, otherwise it tells the error.
+- **`p3_reverse_complement()`** writes N for an unknown letter. 2.6.1 left that position of the output unset.
+- **`retval->stop_codon_pos`** is 0-based in the full sequence and -1 without a stop codon. 2.6.1 returned another number if the included region did not start at 0.
+- **Template masking** (`mask_template`): the strand is chosen from the picked sides; `mp.mdir` is ignored. `create_default_formula_parameters()` returns `NULL` on error, with the reason in `parse_err`.
+- `amplicontm()` and `ampliconfindsalt()` have the new error codes 6 to 11, explained in `amplicontm.h`. `error` 3 (no melting point) is now also set by `amplicontm()`.
+
+The library never calls `exit()`. As before, it is not reentrant, a failed internal check still calls `abort()`, and `destroy_thal_structures()` and `destroy_dpal_thal_arg_holder()` free what the library keeps between two calls. Both can now be called at any time, and the library can be used again afterwards; after `destroy_thal_structures()` load your own parameter files again.
+
+## 11. Building, packaging, tests
+
+- **Programs:** `primer3_core`, `ntthal`, `ntdpal`, `oligotm`, `amplicon3_core`, `primer3_masker`. `long_seq_tm_test` is gone; `primer3_masker` is now also built on Windows. `make install` still copies only the programs to `$(PREFIX)/bin`.
+- **Compilers:** the code compiles with compilers that use C23 by default, such as GCC 15. (2.6.1 needs `-std=gnu17` there.) `libprimer3.cc` needs C++11, as before.
+- **Flags:** `CPPFLAGS`, `CFLAGS`, `CXXFLAGS` and `LDFLAGS` are taken from the environment or the command line and are added after the options of the Makefile. In 2.6.1, `make CFLAGS=...` replaced them. Patches of distributions for this can be dropped. `P_DEFINES` and the rules for shared libraries, which did not work, were removed.
+- **After a change of flags** run `make clean_src` first.
+- **`make test`** runs all suites, prints a summary that ends with a `RESULT:` line and returns non-zero if a test fails. In 2.6.1 the output had to be searched for `FAILED`. It needs Perl and takes about two minutes.
+- **Windows:** a native `mingw32-make` selects `TESTOPTS=--windows` by itself.
+
+If you build from your own list of source files:
+
+| | Files in `src/` |
+|---|---|
+| Removed | `thal_parameters.c`, `thal_parameters.h`, `thal_parameters_c_create.pl`, `long_seq_tm_test_main.c` |
+| New | `thal_draw.c`, `thal_params.c`, `thal_trace.c`, `thal_util.c`, `thal_internal.h`, `thal_default_params.h`, `p3_version.h`, `p3_exit_codes.h` |
+| Needed for the library | `libprimer3.cc` (C++), `dpal.c`, `masker.c`, `oligotm.c`, `p3_seq_lib.c`, `thal.c`, `thal_draw.c`, `thal_params.c`, `thal_trace.c`, `thal_util.c`, with the headers of the same names and `thal_internal.h`, `thal_default_params.h` and `p3_version.h` |
+| Needed in addition for `primer3_core` | `primer3_boulder_main.c`, `read_boulder.c`, `print_boulder.c`, `format_output.c`, their headers and `p3_exit_codes.h` |
+
+Compile `thal.c` with `-ffloat-store` if the compiler knows it (GCC), so that results do not depend on the platform.
+
+`src/primer3_config/` lost `tstack.dh`, `tstack_tm_inf.ds` and the directory `interpretations/`. It is not needed at run time.
+
+The environment variables `THAL_DPT_DUMP_MD` and `THAL_DPT_DUMP_JSON` are new. They write debugging output of the thermodynamic alignment; leave them unset.
+
+## 12. What did not change
+
+- The Boulder-IO format, the echo of the input, the order of the output lines and the number format of all tags not named above.
+- All input tags of 2.6.1, the split into `SEQUENCE_` tags for one record and `PRIMER_` tags for all following records, and unknown tags being ignored without `--strict_tags`.
+- Positions: 0-based by default, start and length for each oligo, for right primers the position of the 5' end (their rightmost base).
+- `PRIMER_LEFT_n` and `PRIMER_RIGHT_n` do not include overhangs, `PRIMER_*_n_SEQUENCE` and `PRIMER_PAIR_n_PRODUCT_SIZE` do.
+- The limits of 36 bases for an oligo, 60 with its overhang, 200 intervals per tag and 10000 bases for thermodynamic template alignment.
+- Numbers use a decimal point. A program that links the library must run it with `LC_NUMERIC` set to `C`.
+
+## 13. Checking the adaptation
+
+Run these in the root directory of Primer3 after the build. They need no other files.
+
+```sh
+src/primer3_core --version; echo $?      # one line, 0
+src/primer3_core < example | grep -E '^PRIMER_(PAIR_NUM_RETURNED|LEFT_0|RIGHT_0)='
+#   PRIMER_PAIR_NUM_RETURNED=4   PRIMER_LEFT_0=3,20   PRIMER_RIGHT_0=108,20
+src/primer3_core --p3_settings_file=settings_files/primer3_v2_6_1_default_settings.txt < example \
+  | grep -E '^PRIMER_(PAIR_NUM_RETURNED|LEFT_0|RIGHT_0)='
+#   PRIMER_PAIR_NUM_RETURNED=5   PRIMER_LEFT_0=5,20   PRIMER_RIGHT_0=108,20   (as in 2.6.1)
+src/ntthal -r -s1 AGTGACTGTGCACGTCATGA -s2 TCATGACGTGCACAGTCACT      # 59.610975
+src/ntthal -r -a HAIRPIN -s1 CCGCAGTAAGCTGCGG                        # 73.643183
+src/oligotm ACGTGACGTGACGGACT                                        # 58.131001
+```
+
+Then check in the adapted program:
+
+1. A record with an error, for example a `SEQUENCE_TARGET` beyond the end of the sequence, is reported although the exit status is 0, and the records after it are read.
+2. A fatal error, for example `PRIMER_WT_TM_GT=-1`, is reported (exit status 4).
+3. A run with a given `SEQUENCE_PRIMER` returns as many pairs as expected.
+4. `check_primers` returns the values of a primer with a G/C-rich 3' end, such as `ggtgaagcctcaggtagtgc`, if the program shows them.
+5. Structures are shown if the program uses `PRIMER_SECONDARY_STRUCTURE_ALIGNMENT=1`.
+6. The primers match those of 2.6.1 as far as Section 2 says, if the old defaults were kept.

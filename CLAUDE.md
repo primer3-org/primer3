@@ -9,6 +9,8 @@ Primer3 picks PCR primers, hybridization probes ("internal oligos") and sequenci
 - `src/primer3_manual.htm` is the reference for every input and output tag. Output tags are parsed by other tools, so renaming one is a breaking change.
 - The manual is maintained in a separate repository, and the copy here is only updated from there. Don't edit `src/primer3_manual.htm`; write the proposed text into `claude/handbuch.md` (local, not in git; without that file into the report), and the maintainer carries it over.
 - User-visible changes get an entry at the top of `src/release_notes.txt`, under the unreleased version heading.
+- `code_introduction.md` (in the root directory) explains to programmers how Primer3 works, how the code is organized and which functions do the work. Keep it up to date: every change of a function, file, data structure, formula, limit or default that it describes updates it in the same change. Its examples show real output; if a change alters it, run the command given there again and update the numbers. It describes the principle, so don't add every tag or special rule.
+- `interface_changes.md` (in the root directory) lists every change at the interfaces since the last release, so that the AI of people who call the programs or link the library can adapt their software without analyzing our code. Keep it up to date in the same way: every change of an option, tag, default, allowed value, message, exit code, output format, file that Primer3 reads, header or library function updates it in the same change. Describe the net difference to the last release there, not the single fix; after a release, start a new section at the top.
 - The release number is set only in `src/p3_version.h` (`P3_RELEASE`). All programs print it with `--version`, and `libprimer3_release()` returns it. The heading in the release notes and the title of the manual are changed by hand.
 
 ## Build
@@ -146,7 +148,7 @@ Follow the pattern of commit 010c4e8:
 4. Validate it in `_pr_data_control()`, including the allowed range of enum-like integers.
 5. Implement the logic in `libprimer3.cc`.
 6. If the tag affects output, update `print_boulder.c` and `format_output.c`. In `print_boulder.c`, guard every per-oligo line with `go_fwd`, `go_rev` or `go_int`, because list output can leave the oligo arrays empty.
-7. Propose a test (input and output), an entry in the release notes and the text for the manual (see Overview). Add the test and the entry only after the maintainer confirms them.
+7. Add the tag to `interface_changes.md`, and update `code_introduction.md` if it describes the changed part. Propose a test (input and output), an entry in the release notes and the text for the manual (see Overview). Add the test and the entry only after the maintainer confirms them.
 
 When you add a value to an existing enum, update every place that checks it. For Tm methods (`tm_method_type`) that means `oligotm()`, `oligodg()`, `end_oligodg()` and `seqtm()`, the input validation, and the `-tp` check in `oligotm_main.c`. Salt corrections (`salt_correction_type`) work the same way with `-sc`.
 

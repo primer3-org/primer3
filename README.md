@@ -27,3 +27,17 @@ Read the complete Primer3 manual
 [Primer3 Manual](http://primer3.org/manual.html)
 
 or see /src/primer3_manual.htm
+
+
+Adapt your software to a new release
+------------------------------------
+[Interface Changes in Primer3](interface_changes.md) lists for each release,
+starting with 3.0.0, what changed for software that calls the programs or links
+the library: options, tags, defaults, messages, output and functions. It is
+written so that an AI can adapt your software without analyzing our source code.
+
+
+Understand the source code
+--------------------------
+[An Introduction to Primer3 for Programmers](code_introduction.md) explains how
+Primer3 works, how the source code is organized and which functions do the work.
