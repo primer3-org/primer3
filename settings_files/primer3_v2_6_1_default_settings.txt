@@ -1,7 +1,7 @@
 Primer3 File - http://primer3.org
 P3_FILE_TYPE=settings
 
-P3_FILE_ID=Defaults of primer3_core (former default version 2, release 2.3.0 to 2.6.1)
+P3_FILE_ID=Defaults of primer3_core (former default version 2, release 2.3.5 to 2.6.1)
 PRIMER_TASK=generic
 PRIMER_PICK_LEFT_PRIMER=1
 PRIMER_PICK_INTERNAL_OLIGO=0

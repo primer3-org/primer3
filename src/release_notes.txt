@@ -225,7 +225,7 @@ Minor fixes:
 3. New files in settings_files: primer3_v2_6_1_input_v1.txt,
    primer3_v2_6_1_default_settings.txt and
    primer3_v3_0_0_default_settings.txt hold the defaults of release
-   2.6.1 with --default_version=1, of releases 2.3.0 to 2.6.1 and of
+   2.6.1 with --default_version=1, of releases 2.3.5 to 2.6.1 and of
    this release. All files list all tags in the same order, a tag that
    is not set with an empty value, and the three single tags instead of
    PRIMER_MIN_THREE_PRIME_DISTANCE. They set the same values as before,

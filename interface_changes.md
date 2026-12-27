@@ -40,13 +40,13 @@ Terms used below:
 | A non-zero exit status as the only sign of an error | More input errors end only their record, with exit status 0 | Look for `PRIMER_ERROR=` in every record (3.3) |
 | `_STUCT` | The output tags are now spelled `_STRUCT` | Rename; to accept both releases, match `_STR?UCT=` (5.1) |
 | Calls that do not set the tags of Section 2 | Twelve defaults changed, so other primers are picked | Set the tags explicitly (2) |
-| `SEQUENCE_PRIMER`, `SEQUENCE_PRIMER_REVCOMP`, `SEQUENCE_FORCE_*`, `pick_discriminative_primers`, `pick_cloning_primers` | With a fixed primer or a fixed 3' end only 1 pair is returned instead of `PRIMER_NUM_RETURN`, with a fixed 5' end only a few, because of the new default 3' distance of 3 | Set `PRIMER_MIN_LEFT_THREE_PRIME_DISTANCE=-1` and `PRIMER_MIN_RIGHT_THREE_PRIME_DISTANCE=-1`. The one of the fixed side brings back the number of pairs, both together the old pairs (2) |
+| `SEQUENCE_PRIMER`, `SEQUENCE_PRIMER_REVCOMP`, `SEQUENCE_FORCE_*`, `pick_discriminative_primers`, `pick_cloning_primers` | With a fixed primer or a fixed 3' end only 1 pair is returned instead of `PRIMER_NUM_RETURN`, with a fixed 5' end only a few, because of the new default 3' distance of 3 | Set `PRIMER_MIN_LEFT_THREE_PRIME_DISTANCE=-1` and `PRIMER_MIN_RIGHT_THREE_PRIME_DISTANCE=-1`. The one of the fixed side brings back the number of pairs; the old pairs need all twelve lines of Section 2 |
 | `check_primers`, or primers given by the user | A given primer that violates a limit is not returned, and there are more limits by default | Set `PRIMER_PICK_ANYWAY=1` to get its values and `PRIMER_LEFT_n_PROBLEMS` (4.2) |
 | `default_version` | `--default_version=1` is an invalid command line; `=2` is accepted and has no effect | Load a settings file instead (2) |
 | `PRIMER_FIRST_BASE_INDEX` with a value other than 0 or 1 | Still works, with a warning | Use the new tag `SEQUENCE_FIRST_BASE_INDEX` (4.1) |
 | `PRIMER_STOP_CODON_POSITION` | Now counted from the first base index | Remove your own correction; the value for "none" can be another one, too (5.3) |
 | `PRODUCT_TM_OLIGO_TM_DIFF`, `T_OPT_A` | Printed only if a real limit for the product Tm is set | Set `PRIMER_PRODUCT_MAX_TM` below 100 (4.2) |
-| Weights (`*_WT_*`) that can be negative | Fatal error | Use `PRIMER_GC_CLAMP` or `PRIMER_MAX_END_GC` instead of a negative `PRIMER_WT_END_STABILITY` (4.3) |
+| Weights (`*_WT_*`) that can be negative | Fatal error | Use `PRIMER_GC_CLAMP` instead of a negative `PRIMER_WT_END_STABILITY` (4.3) |
 | Flags with values other than 0 and 1 | Fatal error | Send 0 or 1 (4.3) |
 | `PRIMER_MIN_SIZE` or `PRIMER_INTERNAL_MIN_SIZE` below 6, given oligos shorter than 6 bases | Error | At least 6 bases (4.3) |
 | Input check that relies on `Unrecognized base in input sequence` as an error | Only a warning by default; the letters count as N | Set `PRIMER_LIBERAL_BASE=0` or read `PRIMER_WARNING` (2) |
@@ -98,7 +98,7 @@ Terms used below:
 | `PRIMER_MAX_END_STABILITY` | 100.0 | 4.2 | Rejects every primer with 4 or 5 G or C among the last five bases and the more stable ones with 3. The value suits `PRIMER_TM_FORMULA=1` and 2. With `PRIMER_TM_FORMULA=0` it rejects every primer: set about 9.0 or 100.0 there |
 | `PRIMER_MAX_TEMPLATE_MISPRIMING` | -100.00 (off) | 12.00 | Primers that fit elsewhere in the template are rejected |
 | `PRIMER_PAIR_MAX_TEMPLATE_MISPRIMING` | -100.00 (off) | 24.00 | The same for the sum of a pair |
-| `PRIMER_MIN_LEFT_THREE_PRIME_DISTANCE` | -1 | 3 | The 3' ends of the left primers of all returned pairs are at least 3 bases apart. Often fewer pairs than `PRIMER_NUM_RETURN` are found, and with a fixed left primer only one |
+| `PRIMER_MIN_LEFT_THREE_PRIME_DISTANCE` | -1 | 3 | The 3' ends of the left primers of all returned pairs are at least 3 bases apart. With short templates or narrow regions fewer pairs than `PRIMER_NUM_RETURN` are found, and with a fixed left primer only one |
 | `PRIMER_MIN_RIGHT_THREE_PRIME_DISTANCE` | -1 | 3 | The same for right primers |
 | `PRIMER_LIBERAL_BASE` | 0 | 1 | Unknown letters in the template and in given oligos count as N and give a warning instead of a record error |
 | `PRIMER_EXPLAIN_FLAG` | 0 | 1 | The `PRIMER_*_EXPLAIN` lines are printed |
@@ -155,7 +155,7 @@ All other options are unchanged: `--format_output`, `--strict_tags`, `--echo_set
 
 ### 3.2 Exit status codes
 
-The codes mean the same in all six programs. In 2.6.1 the programs called `exit()` with negative values, which callers saw as the number in the second column.
+The codes mean the same in all six programs. In 2.6.1 the programs called `exit()` with negative values, which callers saw as the number in the second column. Only `primer3_masker` ended most invalid command lines with 1 already.
 
 | Situation | 2.6.1 | 3.0.0 |
 |---|---|---|
@@ -222,17 +222,19 @@ No tag of 2.6.1 was removed or renamed.
 | `PRIMER_MAX_POLY_X`, `PRIMER_INTERNAL_MAX_POLY_X` | An N counts as any base wherever it stands, so more oligos with several Ns are rejected |
 | `PRIMER_MASK_TEMPLATE` | Lowercase letters of the template no longer count as masked; add `PRIMER_LOWERCASE_MASKING=1` for that. Works with only left or only right primers (2.6.1 crashed) and on Windows |
 | `PRIMER_MASK_KMERLIST_PATH` | Can be changed from record to record. In 2.6.1 the first path stayed for the whole run |
-| `PRIMER_TASK=check_primers` | If both primers are given and one violates a limit for single primers, nothing is returned. 2.6.1 returned the pair if the limit was one for self-complementarity, hairpin or mispriming. The reason is counted in `PRIMER_LEFT_EXPLAIN` and `PRIMER_RIGHT_EXPLAIN`; with `PRIMER_PICK_ANYWAY=1` the pair is returned with the violated limits in `PRIMER_LEFT_n_PROBLEMS`. A single given primer that violates a limit was not returned before either. Without any given oligo the record gets the error `No primers provided`, also if there is a template. The task no longer switches off primer sides for later records with another task |
+| `PRIMER_TASK=check_primers` | If both primers are given and one violates a limit for single primers, nothing is returned. 2.6.1 returned the pair if the limit was one for self-complementarity, hairpin or mispriming. The reason is counted in `PRIMER_LEFT_EXPLAIN` and `PRIMER_RIGHT_EXPLAIN`; with `PRIMER_PICK_ANYWAY=1` the pair is returned with the violated limits in `PRIMER_LEFT_n_PROBLEMS`. Without `SEQUENCE_TEMPLATE` and `PRIMER_PRODUCT_OPT_SIZE` the product is as long as the middle of the first range in `PRIMER_PRODUCT_SIZE_RANGE` (112 for 75-150; 2.6.1 used the width of the range, 75), so `PRIMER_RIGHT_n`, the product size and the product Tm change. A single given primer that violates a limit was not returned before either. Without any given oligo the record gets the error `No primers provided`, also if there is a template. The task no longer switches off primer sides for later records with another task |
 | `PRIMER_TASK=pick_sequencing_primers` | The 3' end is searched from the calculated position - `PRIMER_SEQUENCING_ACCURACY` to + `PRIMER_SEQUENCING_ACCURACY`, both included; 2.6.1 left out the last position |
 | `pick_primer_list`, `pick_sequencing_primers` with given oligos or `SEQUENCE_FORCE_*` | As before without effect, now with a warning |
 | `PRIMER_PICK_INTERNAL_OLIGO=1` with only one primer side | Internal oligos are returned even if no primer was found |
 | `SEQUENCE_START_CODON_POSITION` with `SEQUENCE_INCLUDED_REGION` | Works for included regions that do not start at the first base. 2.6.1 looked for the start codon in the wrong place and reported `No start codon at SEQUENCE_START_CODON_POSITION` |
-| `SEQUENCE_PRIMER_PAIR_OK_REGION_LIST` | Correct for regions that start at 0 with `PRIMER_FIRST_BASE_INDEX=1` and for regions larger than the product. A region that allows none of the product sizes gives a warning |
+| `PRIMER_INTERNAL_MIN_THREE_PRIME_DISTANCE` with `SEQUENCE_INTERNAL_OVERLAP_JUNCTION_LIST` | If the internal oligo of a pair is too close to one that was already returned, the pair gets another internal oligo. 2.6.1 dropped the pair, so other pairs and internal oligos can be returned |
+| `SEQUENCE_START_CODON_POSITION`, `PRIMER_RIGHT_n_POSITION_PENALTY` | The position penalty of a right primer is 0 if its 5' end is on the last base of the stop codon (2.6.1: on the first base), so other right primers can be picked |
+| `SEQUENCE_PRIMER_PAIR_OK_REGION_LIST` | Correct for regions that start at 0 with `PRIMER_FIRST_BASE_INDEX=1`; 2.6.1 allowed every position there. A region that allows none of the product sizes gives a warning |
 | `P3_FILE_FLAG=1` | `SEQUENCE_ID` must not be empty or contain `/` or `\` (record errors) |
 
 ### 4.3 Values that are errors now
 
-Unless noted otherwise these are fatal errors. Each message names the tag.
+Unless noted otherwise these are fatal errors. Most messages name the tag.
 
 | Tags | Allowed |
 |---|---|
@@ -299,7 +301,7 @@ The format of the string is the same (`\n` as two characters, `&deg;`, `U+2510` 
 |---|---|---|
 | `PRIMER_INTERNAL_n_REVERSE_COMPLEMENTED` | The internal oligo is printed as reverse complement (only with `PRIMER_INTERNAL_REV_COMP_G_RICH=1`) | Always 1. `PRIMER_INTERNAL_n_SEQUENCE` is then the reverse complement of the template at `PRIMER_INTERNAL_n`, which still gives the leftmost base and the length |
 | `PRIMER_LEFT_n_MIN_END_SEQ_QUALITY`, `PRIMER_RIGHT_n_MIN_END_SEQ_QUALITY` | `SEQUENCE_QUALITY` is given | Integer: lowest quality of the five 3' bases |
-| `PRIMER_LEFT_n_TEMPLATE_MISPRIMING_STRUCT`, `PRIMER_RIGHT_n_TEMPLATE_MISPRIMING_STRUCT` | `PRIMER_THERMODYNAMIC_TEMPLATE_ALIGNMENT=1`, `PRIMER_SECONDARY_STRUCTURE_ALIGNMENT=1` and a structure was found | Drawing like the other `_STRUCT` tags |
+| `PRIMER_LEFT_n_TEMPLATE_MISPRIMING_STRUCT`, `PRIMER_RIGHT_n_TEMPLATE_MISPRIMING_STRUCT` | `PRIMER_THERMODYNAMIC_TEMPLATE_ALIGNMENT=1`, `PRIMER_SECONDARY_STRUCTURE_ALIGNMENT=1`, one of the limits or weights `PRIMER_*TEMPLATE_MISPRIMING_TH` is set (they are off by default) and a structure was found | Drawing like the other `_STRUCT` tags |
 
 ### 5.3 Changed
 
@@ -330,16 +332,20 @@ The format is unchanged: `considered N, <reason> N, ..., ok N`. Changes in the r
 | `Missing SEQUENCE tag` | `Missing SEQUENCE_TEMPLATE tag` |
 | `TARGET ...`, `EXCLUDED_REGION ...`, `PRIMER_INTERNAL_OLIGO_EXCLUDED_REGION ...`, `PRIMER_PAIR_OK_REGION_LIST ...` | The real tag names: `SEQUENCE_TARGET ...`, `SEQUENCE_EXCLUDED_REGION ...`, `SEQUENCE_INTERNAL_EXCLUDED_REGION ...`, `SEQUENCE_PRIMER_PAIR_OK_REGION_LIST ...` |
 | `... outside of INCLUDED_REGION` | `... outside of SEQUENCE_INCLUDED_REGION` |
-| `Negative SEQUENCE_OVERLAP_JUNCTION_LIST length` | `Negative SEQUENCE_OVERLAP_JUNCTION_LIST position` |
+| `Negative SEQUENCE_OVERLAP_JUNCTION_LIST length` (also `INTERNAL`) | `Negative SEQUENCE_OVERLAP_JUNCTION_LIST position` |
 | `PRIMER_{OPT,DEFAULT}_SIZE > PRIMER_MAX_SIZE` (also `< PRIMER_MIN_SIZE`) | `PRIMER_OPT_SIZE > PRIMER_MAX_SIZE` |
 | `PRIMER_INTERNAL_{OPT,DEFAULT}_SIZE > MAX_SIZE` (also `< MIN_SIZE`) | `PRIMER_INTERNAL_OPT_SIZE > PRIMER_INTERNAL_MAX_SIZE` |
 | `PRIMER_INTERNAL_MAX_SIZE exceeds built-in maximum` | `PRIMER_INTERNAL_MAX_SIZE exceeds built-in maximum of 36` |
+| `PRIMER_MIN_SIZE must be >= 1` | `PRIMER_MIN_SIZE must be >= 6` |
+| `PRIMER_INTERNAL_MIN_5_PRIME_OVERLAP_OF_JUNCTION > PRIMER_MAX_SIZE / 2` (also `3_PRIME`) | `PRIMER_INTERNAL_MIN_5_PRIME_OVERLAP_OF_JUNCTION > PRIMER_INTERNAL_MAX_SIZE / 2` |
 | `Illegal value for PRIMER_INTERNAL_OLIGO_GC` | `Illegal value for PRIMER_INTERNAL_MAX_GC and PRIMER_INTERNAL_MIN_GC` |
 | `Minimum 3' distance must be >= -1 (min_*_three_prime_distance)` | `PRIMER_MIN_LEFT_THREE_PRIME_DISTANCE, PRIMER_INTERNAL_MIN_THREE_PRIME_DISTANCE and PRIMER_MIN_RIGHT_THREE_PRIME_DISTANCE must be >= -1` |
 | `Both PRIMER_MIN_THREE_PRIME_DISTANCE and PRIMER_MIN_{LEFT/INTERNAL/RIGHT}_THREE_PRIME_DISTANCE specified` | The same with the three full tag names |
 | `Final record not terminated by '='` for a settings file | `Settings file not terminated by '='` |
 | `Unexpected P3 file type parsed`, an additional output record with `PRIMER_ERROR` before the first one | The warning `Unexpected P3_FILE_TYPE in <file>` in the first record |
 | `Cannot find list file` | `Cannot find list file: <path>` |
+| `List file not found: <path>...` | `Cannot read list file: <path>...` |
+| `Unknown file type in at line 2 ...` | `Unknown file type at line 2 ...` |
 | `Calculation error in forward sequencing position calculation` | `Forward sequencing primer position beyond end of sequence, moved to the end` |
 | `Calculation error in reverse sequencing position calculation` | `Reverse sequencing primer position before start of sequence, moved to the start` |
 | `No left primer found in range a - b` | Same text; `b` is now the last position that was searched (before: one more) |
@@ -366,7 +372,7 @@ New warnings that runs without warnings in 2.6.1 can give:
 - With `PRIMER_EXPLAIN_FLAG` 1 (the default) or 2, the new lines `Left Stats:`, `Right Stats:` and `Intl Stats:`, each followed by a line with the `EXPLAIN` string, come before `Pair Stats:`.
 - `PAIR_OK_REGIONS` shows the regions as given in the input and not the narrowed ones.
 - The column with the positions beside the sequence gets wider for positions with more than five digits.
-- Warnings about the input start with `WARNING:` (before: `INPUT PROBLEM:`, which is now used for errors only).
+- Messages that are warnings now (3.3) start with `WARNING:` instead of `INPUT PROBLEM:`. With `PRIMER_PICK_ANYWAY=1` the warning `... is unacceptable: ...` has three new reasons: `Too many GCs at 3' end`, `High template mispriming score` and `Does not overlap a required point`.
 - For primer lists the picture shows the best left primer, internal oligo and right primer together (before: only one of them), and the heading `ADDITIONAL OLIGOS` is printed once.
 
 **Files of `P3_FILE_FLAG=1`** (`<SEQUENCE_ID>.for`, `.rev`, `.int`): the columns are unchanged. The sequence column shows the overhang and the reverse complement as above; the column `ln` still gives the length without the overhang. A file that cannot be written is a record error.
@@ -375,7 +381,7 @@ New warnings that runs without warnings in 2.6.1 can give:
 
 ### 7.1 Settings files
 
-The format is unchanged. New in `settings_files/`: `primer3_v2_6_1_input_v1.txt` (defaults of the removed `--default_version=1`), `primer3_v2_6_1_default_settings.txt` (defaults of releases 2.3.0 to 2.6.1) and `primer3_v3_0_0_default_settings.txt` (defaults of 3.0.0).
+The format is unchanged. New in `settings_files/`: `primer3_v2_6_1_input_v1.txt` (defaults of the removed `--default_version=1`), `primer3_v2_6_1_default_settings.txt` (defaults of releases 2.3.5 to 2.6.1) and `primer3_v3_0_0_default_settings.txt` (defaults of 3.0.0).
 
 The older files now list every tag. The added tags have the values that 2.6.1 used for them. Only in `p3_th_settings.txt` some added tags have the new defaults: the Tm range of internal oligos and the template mispriming limits without `_TH`, which that file does not use. These values changed:
 
@@ -420,11 +426,12 @@ Changed:
 | Values | Change |
 |---|---|
 | Hairpins: `*_HAIRPIN_TH` | The Tm of the most stable single hairpin, also if it is not stable at 37 C. Of 4000 random oligos of 18 to 25 bases, 1616 had 0.00 in 2.6.1 and 92 have it now; the new values are mostly below 34 C. Values that were above 0 mostly change by -3 to +4 C, in single cases by more, in both directions |
-| Dimers: `*_SELF_ANY_TH`, `*_SELF_END_TH`, `*_COMPL_ANY_TH`, `*_COMPL_END_TH` | New end terms and corrected tables. Weak dimers are mostly lower, some by more than 10 C; strong dimers change by about 0.1 C |
+| Dimers: `*_SELF_ANY_TH`, `*_SELF_END_TH`, `*_COMPL_ANY_TH`, `*_COMPL_END_TH` | New end terms and corrected tables. Weak dimers are mostly lower, some by more than 10 C; strong dimers change by about 0.1 C. `PRIMER_PAIR_n_COMPL_END_TH` is the larger value of the two 3' ends; 2.6.1 also counted the 5' ends and could report a higher one |
 | Thermodynamic template mispriming (`*_TEMPLATE_MISPRIMING_TH`) | As for dimers, and the pair value uses the other orientation (5.3) |
 | All `_TH` values with DMSO or formamide | Corrected like the Tm of the oligos |
 | Tm with `PRIMER_SALT_CORRECTIONS=2` | A bug was fixed; about 1 C lower for 20-mers, more for shorter oligos |
 | Tm of oligos with N, `PRIMER_TM_FORMULA=1` | Lower, and the same on both strands |
+| `*_END_STABILITY` with N, `PRIMER_TM_FORMULA=1` | Lower by 0.17 for each `CN` in the five 3' bases |
 | `*_BOUND` | New formula. Still 50% at the Tm, higher below it and lower above it; now also corrected for DMSO and formamide |
 | Library mispriming, and template mispriming without thermodynamic alignment | Ambiguity codes are scored like N; right primers are aligned to the library with their 3' end, like left primers |
 | `*_PENALTY` | Changes with the values above if their weights are not 0 |
@@ -464,7 +471,8 @@ For all of them:
 - The line for dimers, the `SEQ` and `STR` lines and the output of `-r` (one number per calculation, 0.000000 without a structure) are unchanged.
 - No structure: stdout stays empty, as before, and `No secondary structure could be calculated` is written to stderr, now also for dimers.
 - `-a END1` and `-a END2` report no structure if there is none with the required 3' end.
-- Now errors: letters other than A, C, G, T and N (4), a parameter directory that cannot be loaded (4), and a salt concentration too low for the salt correction, such as `-mv 0 -dv 0` (1).
+- Now errors: letters other than A, C, G, T and N (4), an empty sequence, also as an empty line with `-i -a HAIRPIN` (4; 2.6.1 printed 0), a parameter directory that cannot be loaded (4), and a salt concentration too low for the salt correction, such as `-mv 0 -dv 0` (1).
+- With `-i` the last line needs no line end; 2.6.1 cut the last base of such a line.
 - `-t` sets the temperature for the reported dG only. The structure is always chosen at 37 C.
 
 ### 9.2 ntdpal
@@ -472,13 +480,13 @@ For all of them:
 - `-g` and `-l` accept 0 to 10000, `-m` accepts 0 to 1600. Negative values are an invalid command line. The penalties are rounded and no longer cut (`-g 0.29` was 0.28).
 - `-f3` was removed.
 - With `-s -e` the line after `align_end_2=` no longer starts with a space.
-- The scores are the same, except for sequences shorter than 4 bases. The path of a local alignment no longer starts with a pair that adds nothing to the score, and some end positions printed with `-e` were corrected.
+- The scores are the same, except for sequences shorter than 4 bases. The path of a local alignment no longer starts with a pair that adds nothing to the score, and some end positions printed with `-e` were corrected. In mode `L`, `-s -e` prints no end positions if nothing aligns (score 0).
 
 ### 9.3 oligotm
 
 - **`-dm` and `-df` work now.** In 2.6.1 they were read as `-d` and changed the DNA concentration.
 - `-tp 2` selects the table of SantaLucia and Hicks (2004).
-- Sequences longer than 36 bases are an error (4); 2.6.1 printed a value. `ntthal -r -s1 <oligo> -s2 <reverse complement>` prints the same value for up to 60 bases, with the same defaults and the same options for the concentrations.
+- Sequences longer than 36 bases and single bases are an error (4); 2.6.1 printed a value. `ntthal -r -s1 <oligo> -s2 <reverse complement>` prints the same value for up to 60 bases, with the same defaults and the same options for the concentrations.
 - Limits: `-d` above 0; `-mv`, `-dv` and `-n` not negative; `-dm` 0 to 100; `-df` 0 to 10; `-fo` 0 to 25.1; not `-mv 0` with `-dv` not above `-n`.
 
 ### 9.4 amplicon3_core
@@ -488,7 +496,7 @@ For all of them:
 - The sequence needs at least 20 bases of A, C, G and T (4).
 - `-dmso_fact` works now; 2.6.1 read it as `-dmso`.
 - `-formamid` is in mol/l. The calculation did not change, only the help text said mM.
-- `-mf 1`, the default, gives the same melting points as before. `-mf 0` gives lower ones, because dNTPs are considered and a rounding error was fixed: 84.8 instead of 86.9 C for one amplicon of 126 bases with the default salt.
+- `-mf 1`, the default, gives the same melting points as before, except at the end of the old curve: points between 95 and 100 C are new and come first in the list, and a point of 2.6.1 just below 95 C can be missing. `-mf 0` gives lower ones, because dNTPs are considered and a rounding error was fixed: 84.8 instead of 86.9 C for one amplicon of 126 bases with the default salt.
 - `-sc 0` applies the salt correction to the whole curve, so it now finds melting points at normal salt concentrations.
 - A low `-mv` is accepted if the divalent cations make up for it.
 - `-fs` accepts 0 to 100 and reports a temperature that cannot be reached as an error (4).
@@ -497,9 +505,9 @@ For all of them:
 
 - Built and tested on Windows, too.
 - After an error the usage text goes to stderr together with the reason, so stdout holds only masked sequence. A call without arguments ends with 1 (before: 0).
-- FASTA from stdin keeps its header lines. 2.6.1 lost the first one.
+- FASTA from a pipe keeps its header lines. 2.6.1 lost all of them; with a file name or `<` it kept them.
 - The path of `-lh` does not have to end with `/`.
-- Now errors (1): `-p 0`, `-a 0`, `-m5` above 32, an unknown direction after `-d` (before: a warning), more than four values after `-l`. An input file that does not exist ends with 4 (before: 1).
+- Now errors (1): `-p 0`, `-a 0`, `-m5` above 32, `-m3` above 5000 (before: a crash), an unknown direction after `-d` (before: a warning), more than four values after `-l`. An input file that does not exist ends with 4 (before: 1), and so does `-m5` above the longest k-mer length, 16 with the default lists (before: 0).
 - `-c` as last argument uses the default character (before: a crash).
 - The default model masks the same bases as before. With lists of k-mers longer than 16 and formula terms for one or two mismatches, more k-mers are counted, so more bases can be masked.
 
@@ -671,8 +679,8 @@ pa->o_args.max_tm = 63.0;
 
 - **`choose_primers()`** checks most values of 4.3 itself and returns fatal errors in `glob_err`, errors of the record in `per_sequence_err`. The classes changed as in 3.3. It returns `NULL` only if memory runs out.
 - **`set_thal_default_args()`** sets `dv` 1.5 and `dntp` 0.6 (before: 0 and 0.8), `set_thal_oligo_default_args()` the same (before: 0 and 0).
-- **`thal()`** always sets `sec_struct`; it is `NULL` unless a structure was drawn (`THL_STRUCT`). A hairpin of more than 60 bases, a `maxLoop` outside 0 to 30, a DNA concentration of 0 or less (except for hairpins) and too little salt are errors: `temp` is `THAL_ERROR_SCORE` and `msg` holds the reason. `THL_DEBUG` no longer prints the drawing of a dimer.
-- **`oligotm()`** returns `OLIGOTM_ERROR` for more than 36 bases, a DNA concentration of 0 or less, a negative salt concentration and no salt at all. 2.6.1 returned a number. `oligodg()` has the same length limit. `seqtm()` uses `oligotm()` up to `nn_max_len` bases, so it returns `OLIGOTM_ERROR` for 37 to `nn_max_len` bases if you pass more than 36.
+- **`thal()`** always sets `sec_struct`; it is `NULL` unless a structure was drawn (`THL_STRUCT`). A hairpin of more than 60 bases, a `maxLoop` outside 0 to 30, a DNA concentration of 0 or less (except for hairpins) and too little salt are errors: `temp` is `THAL_ERROR_SCORE` and `msg` holds the reason. For a dimer `THL_DEBUG_F` now prints the line with the values to stdout (before: nothing), and `THL_DEBUG` no longer prints the drawing.
+- **`oligotm()`** returns `OLIGOTM_ERROR` for a single base, more than 36 bases, a DNA concentration of 0 or less, a negative salt concentration and no salt at all. 2.6.1 returned a number. `oligodg()` has the same length limit. `seqtm()` uses `oligotm()` up to `nn_max_len` bases, so it returns `OLIGOTM_ERROR` for 37 to `nn_max_len` bases if you pass more than 36.
 - **`long_seq_tm()`** returns `OLIGOTM_ERROR` if there is no salt (before: -inf).
 - **`symmetry()`** returns 0 for every sequence with an N. In 2.6.1 an N opposite an N counted as a match.
 - **`dpal()`** never ends the program. It sets `score` to `DPAL_ERROR_SCORE` and `msg` to the reason. A negative `max_gap` is an error.
@@ -701,7 +709,7 @@ If you build from your own list of source files:
 | | Files in `src/` |
 |---|---|
 | Removed | `thal_parameters.c`, `thal_parameters.h`, `thal_parameters_c_create.pl`, `long_seq_tm_test_main.c` |
-| New | `thal_draw.c`, `thal_params.c`, `thal_trace.c`, `thal_util.c`, `thal_internal.h`, `thal_default_params.h`, `p3_version.h`, `p3_exit_codes.h` |
+| New | `thal_draw.c`, `thal_params.c`, `thal_trace.c`, `thal_util.c`, `thal_internal.h`, `thal_default_params.h`, `thal_default_params_create.py` (writes `thal_default_params.h`), `p3_version.h`, `p3_exit_codes.h` |
 | Needed for the library | `libprimer3.cc` (C++), `dpal.c`, `masker.c`, `oligotm.c`, `p3_seq_lib.c`, `thal.c`, `thal_draw.c`, `thal_params.c`, `thal_trace.c`, `thal_util.c`, with the headers of the same names and `thal_internal.h`, `thal_default_params.h` and `p3_version.h` |
 | Needed in addition for `primer3_core` | `primer3_boulder_main.c`, `read_boulder.c`, `print_boulder.c`, `format_output.c`, their headers and `p3_exit_codes.h` |
 

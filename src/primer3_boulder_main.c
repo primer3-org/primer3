@@ -156,7 +156,7 @@ main(int argc, char *argv[])
     case 'd': /* default_version */
       /* Only 2 is accepted. The option has no effect and is not in the
          usage list; it is kept so that old scripts still run. It does not
-         restore the defaults of releases 2.3.0 to 2.6.1, see
+         restore the defaults of releases 2.3.5 to 2.6.1, see
          settings_files/primer3_v2_6_1_default_settings.txt. */
       if (!strcmp(optarg, "2")) {
         default_version = 2;
