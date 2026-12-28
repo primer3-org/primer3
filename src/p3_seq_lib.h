@@ -76,6 +76,33 @@ read_and_create_seq_lib(const char *filename, const char* errfrag);
 void
 destroy_seq_lib(seq_lib *lib);
 
+/*
+ * A library without a file. The next three functions are for
+ * p3_init_library() and p3_add_library_sequence() in read_boulder.h,
+ * which programs should call instead.
+ *
+ * Create an empty library. Returns NULL if memory runs out.
+ */
+seq_lib *
+create_empty_seq_lib(void);
+
+/*
+ * Add a sequence. name can end with a weight ("ALU*2.5"); errfrag names
+ * the library in a warning. Returns P3_EXIT_OK, P3_EXIT_OUT_OF_MEMORY or,
+ * for a wrong entry, P3_EXIT_INPUT_ERROR; then the message is in
+ * lib->error, and the entry is not added.
+ */
+int
+seq_lib_add_seq(seq_lib *lib, const char *name, const char *seq,
+                const char *errfrag);
+
+/*
+ * Add the reverse complements after the last sequence; choose_primers()
+ * needs them. Returns P3_EXIT_OK or P3_EXIT_OUT_OF_MEMORY.
+ */
+int
+seq_lib_add_rev_compl(seq_lib *lib);
+
 /* number of sequences in a seq_lib* */
 int
 seq_lib_num_seq(const seq_lib* lib);

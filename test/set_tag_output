@@ -247,3 +247,29 @@ nonfatal: Need SEQUENCE_ID if P3_FILE_FLAG is not 0
 0  masked template: tag error 0, masked 281 left and 457 right
 left 21,22 CTCTAGAGGATCCCCCTACATT
 right 148,20 CATGGCATTCAGTGCGTCTC
+--- library from sequences
+0  init
+0  add
+0  add the same with a weight
+0  record, 4 sequences with the reverse complements
+PRIMER_LEFT_0_LIBRARY_MISPRIMING=9.00, heavy*1.5
+PRIMER_RIGHT_0_LIBRARY_MISPRIMING=1.50, heavy*1.5
+PRIMER_PAIR_0_LIBRARY_MISPRIMING=10.50, heavy*1.5
+0  delete
+0  record, 0 sequences with the reverse complements
+0  init
+0  add
+0  init again
+0  record, 0 sequences with the reverse complements
+4  add without init
+4  no tag
+4  wrong tag
+0  init
+4  empty sequence
+4  wrong weight
+4  record, 0 sequences with the reverse complements
+PRIMER_ERROR=p3_init_library() missing for PRIMER_MISPRIMING_LIBRARY; Unknown library ""; Unknown library "PRIMER_OPT_SIZE"; Empty sequence in PRIMER_MISPRIMING_LIBRARY, entry b; Illegal weight in PRIMER_MISPRIMING_LIBRARY, entry c*-1
+0  init
+0  also a file
+4  record, 8 sequences with the reverse complements
+PRIMER_ERROR=PRIMER_MISPRIMING_LIBRARY is given both as a file and as sequences

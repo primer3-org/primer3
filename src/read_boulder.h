@@ -152,6 +152,23 @@ p3_record_state *p3_begin_record(p3_global_settings *pa,
 
 int  p3_set_tag(p3_record_state *rec, const char *tag, const char *value);
 
+/* A mispriming library without a file; tag is "PRIMER_MISPRIMING_LIBRARY" or
+   "PRIMER_INTERNAL_MISHYB_LIBRARY".
+   p3_init_library() deletes the old library and creates an empty one.
+   p3_add_library_sequence() adds a sequence to it. name is what follows
+   '>' in a file and can have a weight ("ALU*2.5"). p3_end_record() adds
+   the reverse complements. As with a file, the library also applies to
+   later records.
+   p3_delete_library() deletes the library, so that there is none.
+   All return P3_EXIT_OK, P3_EXIT_OUT_OF_MEMORY or P3_EXIT_INPUT_ERROR; the
+   message is appended to fatal_err. */
+int  p3_init_library(p3_record_state *rec, const char *tag);
+int  p3_delete_library(p3_record_state *rec, const char *tag);
+int  p3_add_library_sequence(p3_record_state *rec,
+                             const char *tag,
+                             const char *name,
+                             const char *sequence);
+
 /* The same from a file: read the lines up to "=" and call p3_set_tag() for
    each. Return 0 if there was no record any more, 1 otherwise (also after
    an error, which p3_run_record() reports) and P3_EXIT_OUT_OF_MEMORY (2).

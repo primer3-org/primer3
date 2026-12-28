@@ -86,6 +86,9 @@ struct p3_record_state {
 static int    store_tag(p3_record_state *rec, const char *tag,
                         const char *datum);
 static int    finish_record(p3_record_state *rec);
+static seq_lib **find_library(p3_record_state *rec, const char *tag);
+static int    complete_library(p3_record_state *rec, const char *tag,
+                               char **file_path, seq_lib **lib);
 static int    load_kmer_lists(p3_record_state *rec);
 static int    find_kmer_lists(void);
 static p3retval *retval_with_error(const char *glob_err,
@@ -216,7 +219,7 @@ static int    parse_seq_quality(const char *, seq_args *);
 
 /* c-basic-offset in emacs is set to 2 */
 
-/* See read_boulder.h for this function and the next four */
+/* See read_boulder.h for this function and the next seven */
 p3_record_state *
 p3_begin_record(p3_global_settings *pa,
                 seq_args *sa,
@@ -271,6 +274,87 @@ p3_set_tag(p3_record_state *rec, const char *tag, const char *value)
   status = store_tag(rec, tag, value);
   if (length_of_messages(rec) > old_length) {
     status = P3_EXIT_INPUT_ERROR;
+  }
+  return check_memory(rec, status);
+}
+
+int
+p3_delete_library(p3_record_state *rec, const char *tag)
+{
+  seq_lib **lib;
+
+  if (NULL == rec || rec->out_of_memory) {
+    return P3_EXIT_OUT_OF_MEMORY;
+  }
+  lib = find_library(rec, tag);
+  if (NULL == lib) {
+    return check_memory(rec, P3_EXIT_INPUT_ERROR);
+  }
+  destroy_seq_lib(*lib);
+  *lib = NULL;
+  return P3_EXIT_OK;
+}
+
+int
+p3_init_library(p3_record_state *rec, const char *tag)
+{
+  seq_lib **lib;
+  int status = p3_delete_library(rec, tag);
+
+  if (status != P3_EXIT_OK) {
+    return status;
+  }
+  lib = find_library(rec, tag);
+  *lib = create_empty_seq_lib();
+  if (NULL == *lib) {
+    return check_memory(rec, P3_EXIT_OUT_OF_MEMORY);
+  }
+  /* The report prints it after "Using mispriming library" */
+  return check_memory(rec, copy_value(&(*lib)->repeat_file,
+                                      "given as sequences"));
+}
+
+int
+p3_add_library_sequence(p3_record_state *rec,
+                        const char *tag,
+                        const char *name,
+                        const char *sequence)
+{
+  seq_lib **lib;
+  const char *library = "mispriming library";
+  int status;
+
+  if (NULL == rec || rec->out_of_memory) {
+    return P3_EXIT_OUT_OF_MEMORY;
+  }
+  lib = find_library(rec, tag);
+  if (NULL == lib) {
+    return check_memory(rec, P3_EXIT_INPUT_ERROR);
+  }
+  /* A library with reverse complements is complete: it comes from a file
+     or an earlier record */
+  if (NULL == *lib || NULL != (*lib)->rev_compl_seqs) {
+    pr_append_new_chunk(rec->glob_err, "p3_init_library() missing for ");
+    pr_append(rec->glob_err, tag);
+    return check_memory(rec, P3_EXIT_INPUT_ERROR);
+  }
+  if (NULL == name || NULL == sequence) {
+    pr_append_new_chunk(rec->glob_err, "Name or sequence missing in ");
+    pr_append(rec->glob_err, tag);
+    return check_memory(rec, P3_EXIT_INPUT_ERROR);
+  }
+  if (lib == &rec->pa->o_args.repeat_lib) {
+    library = "internal oligo mishyb library";
+  }
+  status = seq_lib_add_seq(*lib, name, sequence, library);
+  if (status == P3_EXIT_INPUT_ERROR) {
+    /* "Empty sequence" or "Illegal weight" */
+    pr_append_new_chunk(rec->glob_err, (*lib)->error.data);
+    pr_append(rec->glob_err, " in ");
+    pr_append(rec->glob_err, tag);
+    pr_append(rec->glob_err, ", entry ");
+    pr_append(rec->glob_err, name);
+    destroy_pr_append_str_data(&(*lib)->error);
   }
   return check_memory(rec, status);
 }
@@ -991,6 +1075,16 @@ finish_record(p3_record_state *rec)
     pa->pick_internal_oligo = (sa->internal_input != NULL);
   }
 
+  /* Libraries given as sequences */
+  if (complete_library(rec, "PRIMER_MISPRIMING_LIBRARY",
+                       &rec->repeat_file_path,
+                       &pa->p_args.repeat_lib) != P3_EXIT_OK
+      || complete_library(rec, "PRIMER_INTERNAL_MISHYB_LIBRARY",
+                          &rec->int_repeat_file_path,
+                          &pa->o_args.repeat_lib) != P3_EXIT_OK) {
+    return P3_EXIT_OUT_OF_MEMORY;
+  }
+
   /* 
    * WARNING: read_and_create_seq_lib uses p3_read_line, so repeat
    * library files cannot be read inside the 
@@ -1047,6 +1141,51 @@ finish_record(p3_record_state *rec)
      excessively compulsive, especially for input from web pages. */
   return P3_EXIT_OK;
 } /* finish_record */
+
+/* The library in the settings that tag names. Any other tag is an error;
+   returns NULL then. */
+static seq_lib **
+find_library(p3_record_state *rec, const char *tag)
+{
+  if (NULL != tag && !strcmp(tag, "PRIMER_MISPRIMING_LIBRARY")) {
+    return &rec->pa->p_args.repeat_lib;
+  }
+  if (NULL != tag && !strcmp(tag, "PRIMER_INTERNAL_MISHYB_LIBRARY")) {
+    return &rec->pa->o_args.repeat_lib;
+  }
+  pr_append_new_chunk(rec->glob_err, "Unknown library \"");
+  if (NULL != tag) {
+    pr_append(rec->glob_err, tag);
+  }
+  pr_append(rec->glob_err, "\"");
+  return NULL;
+}
+
+/* Add the reverse complements to a library from p3_init_library(). An
+   empty library means no library. file_path is the value of the tag, NULL
+   without it. Returns P3_EXIT_OK or P3_EXIT_OUT_OF_MEMORY. */
+static int
+complete_library(p3_record_state *rec, const char *tag,
+                 char **file_path, seq_lib **lib)
+{
+  if (NULL == *lib || NULL != (*lib)->rev_compl_seqs) {
+    return P3_EXIT_OK;  /* No library, or one that is complete */
+  }
+  if (NULL != *file_path && '\0' != **file_path) {
+    pr_append_new_chunk(rec->glob_err, tag);
+    pr_append(rec->glob_err, " is given both as a file and as sequences");
+    return P3_EXIT_OK;
+  }
+  /* An empty tag would delete the new library */
+  free(*file_path);
+  *file_path = NULL;
+  if (seq_lib_num_seq(*lib) == 0) {
+    destroy_seq_lib(*lib);
+    *lib = NULL;
+    return P3_EXIT_OK;
+  }
+  return seq_lib_add_rev_compl(*lib);
+}
 
 /* Load the k-mer lists if the template is masked and they are not loaded
    yet or a tag changed them. Lists that the program loaded itself are kept.

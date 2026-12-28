@@ -8861,6 +8861,15 @@ _pr_data_control(const p3_global_settings *pa,
     pr_append_new_chunk(glob_err, pa->o_args.repeat_lib->error.data);
     return 1;
   }
+  /* p3_end_record() adds the reverse complements */
+  if ((pa->p_args.repeat_lib != NULL
+       && pa->p_args.repeat_lib->rev_compl_seqs == NULL)
+      || (pa->o_args.repeat_lib != NULL
+          && pa->o_args.repeat_lib->rev_compl_seqs == NULL)) {
+    pr_append_new_chunk(glob_err,
+                        "p3_end_record() missing after p3_init_library()");
+    return 1;
+  }
 
   if (pa->p_args.weights.repeat_sim && (!seq_lib_num_seq(pa->p_args.repeat_lib))) {
     pr_append_new_chunk(warning,

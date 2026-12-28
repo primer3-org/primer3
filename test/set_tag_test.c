@@ -635,6 +635,106 @@ test_run_record(void)
   run_record("masked template", masked);
 }
 
+/* ============================================================ */
+/* A mispriming library without a file                          */
+/* ============================================================ */
+
+#define LIBRARY "PRIMER_MISPRIMING_LIBRARY"
+
+static p3_record_state *
+begin_library_record(p3_global_settings *pa, seq_args *sa)
+{
+  p3_record_state *rec = p3_begin_record(pa, sa, NULL, NULL);
+
+  p3_set_tag(rec, "SEQUENCE_TEMPLATE", TEMPLATE);
+  p3_set_tag(rec, "PRIMER_PRODUCT_SIZE_RANGE", "100-250");
+  p3_set_tag(rec, "PRIMER_NUM_RETURN", "1");
+  return rec;
+}
+
+/* Run the record and print the errors and the matches in the library */
+static void
+run_library_record(p3_global_settings *pa, seq_args *sa, p3_record_state *rec)
+{
+  p3retval *retval = p3_run_record(rec);
+  char *text, *line;
+
+  p3_destroy_record(rec);
+  text = p3_get_boulder_text(pa, sa, retval);
+  if (NULL == text) {
+    fail("out of memory");
+  }
+  printf("%d  record, %d sequences with the reverse complements\n",
+         p3_get_rv_error_code(retval),
+         seq_lib_num_seq(pa->p_args.repeat_lib));
+  for (line = strtok(text, "\n"); line != NULL; line = strtok(NULL, "\n")) {
+    if (strstr(line, "LIBRARY") != NULL) {
+      printf("%s\n", line);
+    }
+  }
+  free(text);
+  destroy_p3retval(retval);
+}
+
+static void
+test_library(void)
+{
+  p3_global_settings *pa = new_settings();
+  seq_args *sa = new_sequence();
+  p3_record_state *rec;
+
+  printf("--- library from sequences\n");
+  rec = begin_library_record(pa, sa);
+  printf("%d  init\n", p3_init_library(rec, LIBRARY));
+  printf("%d  add\n",
+         p3_add_library_sequence(rec, LIBRARY, "light", "agagga"));
+  printf("%d  add the same with a weight\n",
+         p3_add_library_sequence(rec, LIBRARY, "heavy*1.5", "agagga"));
+  run_library_record(pa, sa, rec);
+  destroy_seq_args(sa);
+
+  /* The library would also apply to this record */
+  sa = new_sequence();
+  rec = begin_library_record(pa, sa);
+  printf("%d  delete\n", p3_delete_library(rec, LIBRARY));
+  run_library_record(pa, sa, rec);
+  destroy_seq_args(sa);
+
+  /* An empty library means no library */
+  sa = new_sequence();
+  rec = begin_library_record(pa, sa);
+  printf("%d  init\n", p3_init_library(rec, LIBRARY));
+  printf("%d  add\n", p3_add_library_sequence(rec, LIBRARY, "a", "ACGT"));
+  printf("%d  init again\n", p3_init_library(rec, LIBRARY));
+  run_library_record(pa, sa, rec);
+  destroy_seq_args(sa);
+
+  sa = new_sequence();
+  rec = begin_library_record(pa, sa);
+  printf("%d  add without init\n",
+         p3_add_library_sequence(rec, LIBRARY, "a", "ACGT"));
+  printf("%d  no tag\n", p3_init_library(rec, ""));
+  printf("%d  wrong tag\n", p3_delete_library(rec, "PRIMER_OPT_SIZE"));
+  printf("%d  init\n", p3_init_library(rec, LIBRARY));
+  printf("%d  empty sequence\n",
+         p3_add_library_sequence(rec, LIBRARY, "b", " "));
+  printf("%d  wrong weight\n",
+         p3_add_library_sequence(rec, LIBRARY, "c*-1", "ACGT"));
+  run_library_record(pa, sa, rec);
+  destroy_seq_args(sa);
+  p3_destroy_global_settings(pa);
+
+  pa = new_settings();
+  sa = new_sequence();
+  rec = begin_library_record(pa, sa);
+  printf("%d  init\n", p3_init_library(rec, LIBRARY));
+  printf("%d  also a file\n",
+         p3_set_tag(rec, LIBRARY, "not_for_production.lib"));
+  run_library_record(pa, sa, rec);
+  destroy_seq_args(sa);
+  p3_destroy_global_settings(pa);
+}
+
 int
 main(void)
 {
@@ -649,6 +749,7 @@ main(void)
   test_output_pairs();
   test_output_lists();
   test_run_record();
+  test_library();
 
   /* Free everything, so that valgrind and AddressSanitizer find leaks */
   free(kmer_lists_path);

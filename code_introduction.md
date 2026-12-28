@@ -287,7 +287,7 @@ COMPARE_AND_MALLOC("SEQUENCE_PRIMER", sa->left_input);
 
 Each macro checks whether it is the right tag, converts the value and stores it in the named field. Tags starting with `SEQUENCE_` end up in `sa`, tags starting with `PRIMER_` in `pa`. The result says whether the value was stored (0), the tag is unknown (`P3_UNKNOWN_TAG`), memory ran out or the value is wrong (`P3_EXIT_INPUT_ERROR`, with a message). With `--strict_tags` an unknown tag is an error; otherwise the line is skipped.
 
-`p3_end_record()` does two more things. It translates `PRIMER_TASK` into the task type and the three switches "pick a left primer", "pick a right primer", "pick a probe". For `check_primers` the switches follow from the oligos in the record; the values of the user are kept in the settings, and `p3_begin_record()` restores them for the next record. And it loads library files if a tag names one.
+`p3_end_record()` does two more things. It translates `PRIMER_TASK` into the task type and the three switches "pick a left primer", "pick a right primer", "pick a probe". For `check_primers` the switches follow from the oligos in the record; the values of the user are kept in the settings, and `p3_begin_record()` restores them for the next record. And it loads library files if a tag names one, or completes a library whose sequences a program has added with `p3_add_library_sequence()`.
 
 `p3_read_record()` returns 1 for a record, 0 at the end of the input and `P3_EXIT_OUT_OF_MEMORY` if memory runs out.
 

@@ -75,7 +75,7 @@ Terms used below:
 | `align_end_1`, `align_end_2` of a hairpin | Held dH and dS in 2.6.1, now -1 | Use the new fields `dh`, `ds` and `dg` (10.6) |
 | `seqtm(`, `oligotm(` with more than 36 bases | `oligotm()` returns `OLIGOTM_ERROR` above 36 bases; so does `seqtm()` between 37 and `nn_max_len` bases | Pass 36 as `nn_max_len`; the nearest-neighbor model does not hold for longer sequences. For them `seqtm()` then uses the simpler formula of `long_seq_tm()`, which differs by up to 3 C |
 | `choose_primers(` called again with the same `seq_args` | Second call returns an error in `per_sequence_err` | Create a new `seq_args` for each call |
-| `add_seq_and_rev_comp_to_seq_lib`, `create_empty_seq_lib` | Removed or private | Write a FASTA file and call `read_and_create_seq_lib()` (10.3) |
+| `add_seq_and_rev_comp_to_seq_lib`, `create_empty_seq_lib` | Removed or only for the library | Call `p3_init_library()` and `p3_add_library_sequence()` (10.1) |
 | `pr_oligo_sequence(` for internal oligos | With `PRIMER_INTERNAL_REV_COMP_G_RICH` an oligo can be reversed | If `rev_comp` is set, call `pr_internal_rev_c_sequence()` |
 | `first_base_index` in your own output code | A record can have its own index | Call `p3_get_first_base_index(pa, sa)`, or replace your code by `p3_output_tags()` (10.1) |
 | `p3_print_oligo_lists(` | Uses its `file_name` argument and needs `file_flag` | Section 10.7 |
@@ -595,6 +595,15 @@ destroy_seq_args(sa);
 
 `p3_run_record()` does everything that `primer3_core` does between reading and printing a record. It checks the tags, loads the k-mer lists for `PRIMER_MASK_TEMPLATE=1`, calls `choose_primers()` and writes the list files for `P3_FILE_FLAG=1`. After an error in a tag it calculates nothing, and the message is in the result: in `retval->glob_err` for `PRIMER_` tags (do not use `pa` any more), in `retval->per_sequence_err` for `SEQUENCE_` tags. To see these errors before the calculation, give two empty `pr_append_str` for them to `p3_begin_record()` instead of `NULL` and call `p3_end_record(rec)`, which returns 0 or 4.
 
+A mispriming library from sequences in memory, between `p3_begin_record()` and `p3_run_record()` (new in 3.0.0). `p3_init_library()` deletes the old library and creates an empty one. The name can have a weight, as in a FASTA file:
+
+```c
+p3_init_library(rec, "PRIMER_MISPRIMING_LIBRARY");   /* or "PRIMER_INTERNAL_MISHYB_LIBRARY" */
+p3_add_library_sequence(rec, "PRIMER_MISPRIMING_LIBRARY", "ALU*2.5", alu_sequence);  /* for each sequence */
+```
+
+The library also applies to later records; `p3_delete_library(rec, tag)` deletes it, so that there is none. The three functions return 0, 2 (out of memory) or 4 (error); the message is in the result.
+
 The results as values, without printing or parsing text (new in 3.0.0). `p3_output_tags()` calls one of your functions for each output tag of `primer3_core`, in the same order. There is one function for each type of value; numbers are not rounded:
 
 ```c
@@ -677,7 +686,7 @@ if (r.temp == THAL_ERROR_SCORE) { /* r.msg holds the reason */ }
 | `destroy_secundary_structures()` | `destroy_secondary_structures()`, same arguments; optional, because `destroy_p3retval()` frees the strings, too |
 | `set_default_thal_parameters()` | Not needed; `thal_restore_default_values()` returns to the built-in tables after other files were loaded |
 | `p3_create_global_settings_default_version_1()` | `p3_create_global_settings()`, then set the fields |
-| `add_seq_and_rev_comp_to_seq_lib()`, `create_empty_seq_lib()` | No function builds a library from memory. Write a FASTA file and use `read_and_create_seq_lib(path, name)`, which adds the reverse complements itself |
+| `add_seq_and_rev_comp_to_seq_lib()`, `create_empty_seq_lib()` | `p3_init_library()` and `p3_add_library_sequence()` in `read_boulder.h`, see 10.1; the reverse complements are added automatically |
 | `get_header_name_from_input()`, `word_to_string()` (`masker.h`) | None |
 | `p3_set_gs_max_diff_tm()` | `p3_set_gs_primer_max_diff_tm()` |
 
@@ -705,6 +714,7 @@ The helper functions for argument holders and structures in `libprimer3.cc` that
 | Function | Purpose |
 |---|---|
 | `p3_begin_record()`, `p3_set_tag()`, `p3_run_record()`, `p3_destroy_record()` | One record as pairs of tag and value: set the tags and calculate the result, see the example in 10.1 and `read_boulder.h` |
+| `p3_init_library(rec, tag)`, `p3_add_library_sequence(rec, tag, name, sequence)`, `p3_delete_library(rec, tag)` | A mispriming library from sequences instead of a file, see 10.1 |
 | `p3_read_record(file, rec, strict_tags, echo_input)` | Sets the tags of the next record of a Boulder-IO file. Returns 0 if there is none any more, 1 otherwise, 2 if memory runs out |
 | `p3_end_record(rec)` | Only needed to check the tags before `p3_run_record()`, which otherwise calls it itself. Returns 0, 2 if memory runs out or 4 after an error in a tag |
 | `create_p3retval()` | An empty result, to report an error of your own without `choose_primers()` |

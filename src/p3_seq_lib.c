@@ -48,8 +48,8 @@ static void *p3sl_safe_realloc(void *p, size_t x);
 static void  p3sl_append_new_chunk(pr_append_str *x, const char *s);
 static void  p3sl_append(pr_append_str *x, const char *s);
 static int   add_seq_to_seq_lib(seq_lib *sl,
-                                char *seq, 
-                                char *seq_id_plus, 
+                                const char *seq,
+                                const char *seq_id_plus,
                                 const char *errfrag);
 
 static P3_THREAD_LOCAL jmp_buf _jmp_buf;
@@ -65,8 +65,8 @@ static void   reverse_complement_seq_lib(seq_lib  *lib);
 
 static int
 add_seq_to_seq_lib(seq_lib *sl,
-                   char *seq, 
-                   char *seq_id_plus, 
+                   const char *seq,
+                   const char *seq_id_plus,
                    const char *errfrag) {
 
   int  i = sl->seq_num;
@@ -120,7 +120,8 @@ add_seq_to_seq_lib(seq_lib *sl,
   return 0;
 }
 
-static seq_lib *
+/* See comments in p3_seq_lib.h */
+seq_lib *
 create_empty_seq_lib(void) {
   seq_lib *lib;
 
@@ -327,6 +328,11 @@ reverse_complement_seq_lib(seq_lib  *lib)
         lib->weight = (double*) p3sl_safe_realloc(lib->weight, 2*n*sizeof(*lib->weight));
         lib->rev_compl_seqs = (char**) p3sl_safe_malloc(2*n*sizeof(*lib->seqs));
 
+        /* destroy_seq_lib() frees these also if memory runs out below */
+        for (i = n; i < 2*n; i++) {
+            lib->names[i] = NULL;
+            lib->seqs[i] = NULL;
+        }
         lib->seq_num *= 2;
         lib->storage_size = lib->seq_num;
         for(i=n; i<lib->seq_num; i++){
@@ -342,6 +348,34 @@ reverse_complement_seq_lib(seq_lib  *lib)
        }
     }
     return;
+}
+
+/* See comments in p3_seq_lib.h. If memory runs out, the functions above
+   leave through longjmp(); this one and the next return a code. */
+int
+seq_lib_add_seq(seq_lib *lib, const char *name, const char *seq,
+                const char *errfrag)
+{
+  if (setjmp(_jmp_buf) != 0) {
+    return P3_EXIT_OUT_OF_MEMORY;
+  }
+  if (add_seq_to_seq_lib(lib, seq, name, errfrag)) {
+    lib->seq_num--;
+    free(lib->names[lib->seq_num]);
+    free(lib->seqs[lib->seq_num]);
+    return P3_EXIT_INPUT_ERROR;
+  }
+  return P3_EXIT_OK;
+}
+
+int
+seq_lib_add_rev_compl(seq_lib *lib)
+{
+  if (setjmp(_jmp_buf) != 0) {
+    return P3_EXIT_OUT_OF_MEMORY;
+  }
+  reverse_complement_seq_lib(lib);
+  return P3_EXIT_OK;
 }
 
 int
