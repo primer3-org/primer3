@@ -80,6 +80,8 @@ static int    check_memory(p3_record_state *rec, int status);
 static size_t length_of_messages(const p3_record_state *rec);
 static int    copy_value(char **target, const char *value);
 static int    read_line_error(pr_append_str *err, const char *file_name);
+static void   add_bad_line(pr_append_str *err, const char *message,
+                           const char *line);
 
 static void   parse_double(const char *, const char *, double *,
                            pr_append_str *);
@@ -955,6 +957,13 @@ finish_record(p3_record_state *rec)
   return P3_EXIT_OK;
 } /* finish_record */
 
+/* Of the lines of a record that cannot be read, only the first ones are
+   listed, and only the start of each; the others are counted. Otherwise a
+   file in another format, such as FASTA, would be repeated completely,
+   in quadratic time. */
+#define MAX_LISTED_LINES 10
+#define MAX_LISTED_LENGTH 200
+
 /* 
  * See read_boulder.h for description.
  */
@@ -974,6 +983,8 @@ read_boulder_record(FILE *file_input,
   int tag_status;
   int read_status;
   int data_found = 0;
+  int num_bad_lines = 0;  /* Lines without '=' or with an unknown tag */
+  char summary[100];
   char *s, *datum;
 
   rec = p3_begin_record(pa, sa, glob_err, nonfatal_parse_err);
@@ -1000,8 +1011,10 @@ read_boulder_record(FILE *file_input,
       /* The input line is illegal because it has no
        * "=" in it, but we still will read to the end
        * of the record. */
-      pr_append_new_chunk(glob_err, "Input line with no '=': ");
-      pr_append(glob_err, s);
+      num_bad_lines++;
+      if (num_bad_lines <= MAX_LISTED_LINES) {
+        add_bad_line(glob_err, "Input line with no '=': ", s);
+      }
       continue;
     } 
     /* Cut the line at the "=": s is now the tag, datum the value */
@@ -1019,10 +1032,11 @@ read_boulder_record(FILE *file_input,
     }
     /*  Complain about unrecognized tags */
     if (tag_status == P3_UNKNOWN_TAG && *strict_tags == 1) {
-      pr_append_new_chunk(glob_err, "Unrecognized tag: ");
-      pr_append(glob_err, s);
-      pr_append(glob_err, "=");
-      pr_append(glob_err, datum);
+      num_bad_lines++;
+      if (num_bad_lines <= MAX_LISTED_LINES) {
+        *(datum - 1) = '=';  /* s is the whole line again */
+        add_bad_line(glob_err, "Unrecognized tag: ", s);
+      }
     }
     /* These two are also returned in res */
     if (!strcmp(s, "P3_FILE_FLAG")) {
@@ -1051,10 +1065,39 @@ read_boulder_record(FILE *file_input,
       read_status = P3_EXIT_OUT_OF_MEMORY;
     }
   }
+  if (num_bad_lines > MAX_LISTED_LINES) {
+    snprintf(summary, sizeof(summary),
+             "only the first %d of %d bad lines are listed",
+             MAX_LISTED_LINES, num_bad_lines);
+    pr_append_new_chunk(glob_err, summary);
+  }
   read_status = check_memory(rec, read_status);
 
   p3_destroy_record(rec);
   return read_status;
+}
+
+/* Add a message with the start of the line to err */
+static void
+add_bad_line(pr_append_str *err, const char *message, const char *line)
+{
+  char start[MAX_LISTED_LENGTH + 1];
+  size_t length = strlen(line);
+
+  pr_append_new_chunk(err, message);
+  if (length <= MAX_LISTED_LENGTH) {
+    pr_append(err, line);
+    return;
+  }
+  length = MAX_LISTED_LENGTH;
+  /* Do not cut inside a UTF-8 character */
+  while (length > 0 && ((unsigned char) line[length] & 0xC0) == 0x80) {
+    length--;
+  }
+  memcpy(start, line, length);
+  start[length] = '\0';
+  pr_append(err, start);
+  pr_append(err, "...");
 }
 
 static void
@@ -1166,6 +1209,23 @@ read_open_p3_file(FILE *file,
                                 nonfatal_err, warnings, 
                                 read_boulder_record_res);
   if (echo_output) printf("P3_SETTINGS_FILE_END=\n");
+  /* The end of the file came before any setting and without "=" */
+  if (ret_par == 0 && pr_is_empty(fatal_err)) {
+    pr_append_new_chunk(fatal_err, "Settings file not terminated by '='");
+  }
+  /* A second record would be ignored */
+  if (ret_par == 1 && expected_file_type == settings
+      && pr_is_empty(fatal_err)) {
+    const char *rest = p3_read_line(file);
+    while (rest != NULL && strspn(rest, " \t") == strlen(rest)) {
+      rest = p3_read_line(file);
+    }
+    if (rest != NULL) {
+      pr_append_new_chunk(fatal_err, "Settings file has data after '='");
+    } else {
+      read_line_error(fatal_err, file_name);
+    }
+  }
   
   return ret_par;
 }

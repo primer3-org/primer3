@@ -9544,6 +9544,18 @@ print_oligo(FILE *fh,
  */
 #define INIT_BUF_SIZE 1024
 
+/* Return the line without the UTF-8 byte order mark that some Windows
+   editors write at the start of a file */
+static char *
+skip_byte_order_mark(char *line)
+{
+  if (!strncmp(line, "\xEF\xBB\xBF", 3)) {
+    return line + 3;
+  }
+  return line;
+}
+
+
 char*
 p3_read_line(FILE *file)
 {
@@ -9579,7 +9591,7 @@ p3_read_line(FILE *file)
         err = 0;
         goto release_buffer;
       }
-      return s; /* Last line without a newline */
+      return skip_byte_order_mark(s); /* Last line without a newline */
     }
     if ((n = strchr(p, '\n')) != NULL) {
       *n = '\0';
@@ -9589,7 +9601,7 @@ p3_read_line(FILE *file)
       if ((n > s) && (*(n - 1) == '\r')) {
         *(n - 1) = '\0';
       }
-      return s;
+      return skip_byte_order_mark(s);
     }
 
     /* fgets() stops at a newline, at the end of the file or when the
@@ -9597,7 +9609,7 @@ p3_read_line(FILE *file)
        and strchr() did not see the rest of the line. */
     if (strlen(p) < remaining_size - 1) {
       if (feof(file)) {
-        return s; /* Last line without a newline */
+        return skip_byte_order_mark(s); /* Last line without a newline */
       }
       err = EILSEQ;
       goto release_buffer;

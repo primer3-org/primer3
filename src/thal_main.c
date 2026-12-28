@@ -425,6 +425,10 @@ int main(int argc, char** argv)
      }
 
      while(NULL != fgets(oligo_str, buffer_size, stdin)) {
+       /* Skip the UTF-8 byte order mark that some Windows editors write */
+       if (!strncmp(oligo_str, "\xEF\xBB\xBF", 3)) {
+         memmove(oligo_str, oligo_str + 3, strlen(oligo_str + 3) + 1);
+       }
        /* remove "\n" or "\r\n"; the last line may have neither. Text
           behind a "\r" are further lines that fgets() did not split. */
        size_t line_end = strcspn(oligo_str, "\r\n");

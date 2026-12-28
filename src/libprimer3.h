@@ -1196,7 +1196,9 @@ void p3_set_gs_primer_product_max_tm(p3_global_settings * p , double val);
 void p3_set_gs_primer_product_min_tm(p3_global_settings * p , double val);
 void p3_set_gs_primer_product_opt_tm(p3_global_settings * p , double val);
 /* Returns 0 on success, 1 if primer_task is not a known task name
-   (the settings stay unchanged). */
+   (the settings stay unchanged). With "check_primers", also set the three
+   flags below for every record: 1 for each given oligo, 0 for the others.
+   p3_end_record() (read_boulder.h) does this itself. */
 int p3_set_gs_primer_task(p3_global_settings * p , const char * primer_task);
 void p3_set_gs_primer_pick_left_primer(p3_global_settings * p , int pick_left_primer);
 void p3_set_gs_primer_pick_right_primer(p3_global_settings * p , int pick_right_primer);
@@ -1422,7 +1424,8 @@ p3_set_program_name(const char *name);
 /* 
  * Utility function for C clients -- will not overflow
  * buffer.  Warning: points to static storage that is over-written
- * on the next call.
+ * on the next call. A UTF-8 byte order mark at the start of the line is
+ * skipped.
  * Returns NULL at end of file and on error, and sets errno:
  *   0          end of file
  *   ENOMEM     out of memory

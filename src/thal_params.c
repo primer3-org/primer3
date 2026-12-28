@@ -383,6 +383,10 @@ readParamFile(const char *dirname, const char *fname, jmp_buf _jmp_buf, thal_res
    }
    ret[i] = '\0';
    fclose(file);
+   /* Skip the UTF-8 byte order mark that some Windows editors write */
+   if (!strncmp(ret, "\xEF\xBB\xBF", 3)) {
+      memmove(ret, ret + 3, i - 2);  /* with the '\0' */
+   }
    removeComments(ret);
    return ret;
 }

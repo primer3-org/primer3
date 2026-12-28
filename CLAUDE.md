@@ -138,6 +138,7 @@ Primer settings are in `pa->p_args` and internal-oligo (probe) settings are in `
   - Call `exit()` only with these constants, never with a literal or a negative value. The golden files and `cmdline_test.pl` check the values, and callers depend on them.
   - Library code (`dpal.c`, `thal*.c`, `oligotm.c`, `masker.c`, `libprimer3.cc`) and `read_boulder.c` never call `exit()`. They return an error, and the `*_main.c` program picks the code.
   - When a program checks the same condition as another one, use the same code. For example, a salt concentration too low for the salt correction is 1 in `oligotm`, `ntthal` and `amplicon3_core`.
+- **Text files.** Every program skips a UTF-8 byte order mark at the start of a text file or of standard input. `p3_read_line()` does it for its callers; code that reads text in another way has to do it itself.
 - **Failure values.** Calculations signal failure with sentinel values instead of status codes: `OLIGOTM_ERROR` (−999999.9999) from the Tm and ΔG functions, `THAL_ERROR_SCORE` from thal, and `DPAL_ERROR_SCORE` from dpal. `ALIGN_SCORE_UNDEF` marks a score that hasn't been computed yet. Check for them before using a value.
 - **Fixed limits.** `PR_MAX_INTERVAL_ARRAY` (200 entries per interval or junction list), `MAX_PRIMER_LENGTH` (36), `THAL_MAX_ALIGN` (60) and `DPAL_MAX_ALIGN` (1600) size fixed arrays. When filling them from input, use the bounds-checked helpers such as `p3_add_to_interval_array()` and `p3_sa_add_to_overlap_junctions_array()`.
 - **Shared buffers and process-wide state.**

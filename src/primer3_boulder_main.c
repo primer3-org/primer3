@@ -138,6 +138,13 @@ main(int argc, char *argv[])
       version = 1;
       break;
     case 'p':
+      /* An empty name, for example from an unset shell variable, would
+         silently run with the defaults */
+      if (optarg[0] == '\0') {
+        fprintf(stderr, "%s: --p3_settings_file needs a file name\n",
+                pr_program_name);
+        exit(P3_EXIT_USAGE);
+      }
       /* A repeated option replaces the earlier value */
       pr_set_empty(&p3_settings_path);
       if (pr_append_external(&p3_settings_path, optarg)) {

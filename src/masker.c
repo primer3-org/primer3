@@ -66,6 +66,31 @@ create_input_sequence_from_string (char *input_string, pr_append_str *parse_err)
   return input_seq;
 }
 
+/* Skip the UTF-8 byte order mark that some Windows editors write at the
+   start of a file. Call it before the first character is read. */
+static void
+skip_byte_order_mark (FILE *file)
+{
+  int c = fgetc (file);
+
+  if (c != 0xEF) {
+    ungetc (c, file);
+    return;
+  }
+  c = fgetc (file);
+  if (c == 0xBB) {
+    c = fgetc (file);
+    if (c == 0xBF) {
+      return;
+    }
+    ungetc (c, file);
+    c = 0xBB;
+  }
+  /* Another character that starts with the same byte */
+  ungetc (c, file);
+  ungetc (0xEF, file);
+}
+
 int
 get_next_char_from_input (input_sequence *input_seq, unsigned long long *current_pos) 
 {
@@ -73,6 +98,9 @@ get_next_char_from_input (input_sequence *input_seq, unsigned long long *current
   /* The position is counted, not taken from ftell(), because the
      file can be a pipe (stdin). */
   if (input_seq->sequence_file) {
+    if (input_seq->current_pos == 0) {
+      skip_byte_order_mark (input_seq->sequence_file);
+    }
     *current_pos = input_seq->current_pos;
     c = fgetc (input_seq->sequence_file);
     if (c != EOF) {
@@ -424,6 +452,7 @@ read_formula_parameters_from_file (const char *lists_file_name, unsigned int *nl
     pr_append_external (parse_err, lists_file_name);
     return NULL;
   }
+  skip_byte_order_mark (lists);
 
   /* Read until the end of the file, empty lines are skipped */
   while ((line_read = read_line(lists, &line, &line_length)) > 0) {

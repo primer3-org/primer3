@@ -150,6 +150,7 @@ The old defaults bring back the old rules, but not always the old primers, becau
 | `--default_version=1` | Now an invalid command line (exit status 1) |
 | `--default_version=2`, `--io_version=4` | Still accepted, without effect; no longer in the usage message |
 | `--p3_settings_file`, `--output`, `--error` | If an option is given twice, the last value counts (before: both values were joined) |
+| `--p3_settings_file=` without a name | Invalid command line, exit code 1. 2.6.1 used the defaults without a message; this happens easily with an unset variable in a script |
 
 All other options are unchanged: `--format_output`, `--strict_tags`, `--echo_settings_file` and the input file as last argument.
 
@@ -189,7 +190,7 @@ A failed assertion still ends with `abort()` (134 in the shell). Many inputs tha
 
 Values that 2.6.1 accepted without a check and that are errors now are listed in 4.3. Two more record errors are new: `No room for a left primer between the start of SEQUENCE_INCLUDED_REGION and SEQUENCE_TARGET` (also for the right primer; `pick_discriminative_primers`) and `Thermodynamic alignment gave no finite melting temperature; check the thermodynamic parameters`.
 
-On stderr a fatal error is one line, `<program>: <message>`, where `<program>` is the name or path with which it was called. The additional line `Unrecognized tag: ...` without the program name, which `--strict_tags` printed, is gone. The error `masking template chosen, but path to kmer lists not specified` is now also written to stderr.
+On stderr a fatal error is one line, `<program>: <message>`, where `<program>` is the name or path with which it was called. The additional line `Unrecognized tag: ...` without the program name, which `--strict_tags` printed, is gone. Of the lines without `=` and, with `--strict_tags`, the unknown tags of a record, only the first 10 are listed, each with at most 200 characters. If there are more, the message says so: `only the first 10 of 30001 bad lines are listed`. The error `masking template chosen, but path to kmer lists not specified` is now also written to stderr.
 
 ## 4. Input tags
 
@@ -379,6 +380,13 @@ New warnings that runs without warnings in 2.6.1 can give:
 
 ## 7. Files that Primer3 reads
 
+A UTF-8 byte order mark at the start, as some Windows editors write it, is skipped in every text file and in standard input, by all programs. In 2.6.1 `primer3_core` did not recognize the first tag then, and other files gave an error or wrong values.
+
+**Encoding (as in 2.6.1).** Primer3 handles text as bytes and understands only ASCII. Names, comments and file names can be UTF-8 and come back unchanged. Tags, numbers and sequences must be ASCII: in a sequence each byte of another character counts as one unknown base, for example two for `ü`. A UTF-16 file gives the error `Input line contains a NUL byte`. In Python:
+
+- **Programs:** `subprocess.run([...], input=text, capture_output=True, encoding="utf-8", errors="replace")`
+- **Library:** pass strings as `value.encode("utf-8")` and read results with `.decode("utf-8", errors="replace")`
+
 ### 7.1 Settings files
 
 The format is unchanged. New in `settings_files/`: `primer3_v2_6_1_input_v1.txt` (defaults of the removed `--default_version=1`), `primer3_v2_6_1_default_settings.txt` (defaults of releases 2.3.5 to 2.6.1) and `primer3_v3_0_0_default_settings.txt` (defaults of 3.0.0).
@@ -392,7 +400,7 @@ The older files now list every tag. The added tags have the values that 2.6.1 us
 | `primer3_v1_1_4_default_settings.txt` | `PRIMER_THERMODYNAMIC_OLIGO_ALIGNMENT=0` is set explicitly |
 | All five | The three single 3' distance tags instead of `PRIMER_MIN_THREE_PRIME_DISTANCE`. A record that sets `PRIMER_MIN_THREE_PRIME_DISTANCE` after loading them still works |
 
-Your own settings files keep working if their values are allowed by 4.3. A file with a `P3_FILE_TYPE` other than `settings` gives a warning.
+Your own settings files keep working if their values are allowed by 4.3. A file with a `P3_FILE_TYPE` other than `settings` gives a warning. A file holds one record and ends with `=`; two errors that 2.6.1 ignored without a message are now fatal (exit code 4): a file that ends after the header lines (`Settings file not terminated by '='`), and anything but empty lines behind the `=`, for example a second file (`Settings file has data after '='`).
 
 ### 7.2 Mispriming and mishyb libraries
 
@@ -560,7 +568,7 @@ destroy_p3retval(retval);  /* also frees the structure strings now */
 destroy_seq_args(sa);      /* do not use sa for a second call */
 ```
 
-The same with tags and values, as in a Boulder-IO record but without a file or text (new in 3.0.0). The values are checked as in `primer3_core`:
+The same with tags and values, as in a Boulder-IO record but without a file or text (new in 3.0.0). The values are checked as in `primer3_core`; for strings with other letters than ASCII see Encoding in Section 7:
 
 ```c
 #include "read_boulder.h"

@@ -61,8 +61,8 @@ extern char *kmer_lists_path; /* path to kmer lists files */
  * Read data from file_input until a "=" line occurs.  Assign
  * parameter values for primer picking to pa and sarg. Perform initial
  * data checking. Return 0 if no records or no _more_ records were
- * found, and 1 otherwise.  If nonfatal_err->data is not NULL or
- * fatal_err->data is not NULL then the data is erroneous and should
+ * found, and 1 otherwise.  If nonfatal_err or fatal_err is not empty
+ * (see pr_is_empty()) then the data is erroneous and should
  * not be processed. Echo the input lines to stdout.
  * Return P3_EXIT_OUT_OF_MEMORY (2) if memory runs out. The values are
  * incomplete then: destroy pa and sarg, and do not read on.
@@ -116,7 +116,9 @@ int read_p3_file(const char *file_name,
  * stored in sa, which must be new for each record (create_seq_arg()).
  * The two error texts must be empty at the start of a record
  * (pr_set_empty()). P3_FILE_FLAG sets pa->file_flag. The strings are not
- * changed and can be freed after the call.
+ * changed and can be freed after the call. They are bytes: names,
+ * comments and file names can be UTF-8 and come back unchanged; tags,
+ * numbers and sequences must be ASCII.
  *
  * Each function returns one of these values:
  *   P3_EXIT_OK (0)
