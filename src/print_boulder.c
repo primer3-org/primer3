@@ -42,9 +42,74 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "p3_exit_codes.h"
 static const char *pr_program_name = "Program name is probably primer3_core";
 
-static void   print_all_explain(const p3_global_settings *,
+/* For a tag without a number, such as PRIMER_WARNING */
+#define NO_NUMBER (-1)
+
+static void   print_all_explain(FILE *out,
+                                const p3_global_settings *,
                                 const seq_args *, 
                                 const p3retval *);
+
+/* The functions output_...() print one tag with its value to out, one
+   function for each type of value. The tag consists of group, number and
+   field, joined by '_': "PRIMER_LEFT", 0 and "TM" give PRIMER_LEFT_0_TM.
+   number is the number of the pair or oligo, field can be empty. */
+
+static void
+output_tag(FILE *out, const char *group, int number, const char *field)
+{
+  fprintf(out, "%s", group);
+  if (number != NO_NUMBER) {
+    fprintf(out, "_%d", number);
+  }
+  if (field[0] != '\0') {
+    fprintf(out, "_%s", field);
+  }
+  fprintf(out, "=");
+}
+
+static void
+output_text(FILE *out, const char *group, int number, const char *field,
+            const char *text)
+{
+  output_tag(out, group, number, field);
+  fprintf(out, "%s\n", text);
+}
+
+static void
+output_integer(FILE *out, const char *group, int number, const char *field,
+               int value)
+{
+  output_tag(out, group, number, field);
+  fprintf(out, "%d\n", value);
+}
+
+/* decimals is the number of digits after the decimal point */
+static void
+output_number(FILE *out, const char *group, int number, const char *field,
+              int decimals, double value)
+{
+  output_tag(out, group, number, field);
+  fprintf(out, "%.*f\n", decimals, value);
+}
+
+/* Start and length of an oligo */
+static void
+output_position(FILE *out, const char *group, int number, const char *field,
+                int start, int length)
+{
+  output_tag(out, group, number, field);
+  fprintf(out, "%d,%d\n", start, length);
+}
+
+/* The best match in a mispriming library */
+static void
+output_library_hit(FILE *out, const char *group, int number,
+                   const char *field, double score, const char *name)
+{
+  output_tag(out, group, number, field);
+  fprintf(out, "%.2f, %s\n", score, name);
+}
 
 /* Print the data for chosen primer pairs to stdout in "boulderio" format. */
 void
@@ -52,17 +117,13 @@ print_boulder(const p3_global_settings *pa,
               const seq_args *sa,
               const p3retval *retval,
               int   explain_flag) {
+  FILE *out = stdout;
+
   /* The pointers to warning tag */
   char *warning;
 
   /* A place to put a string containing all error messages */
   pr_append_str *combined_retval_err = NULL;
-
-  /* A small spacer; WARNING this is a fixed size
-     buffer, but plenty bigger than
-     log(2^64, 10), the longest character
-     string that is needed for a 64 bit integer. */
-  char suffix [100];
 
   /* Pointers for the primer set just printing */
   primer_rec *fwd, *rev, *intl;
@@ -85,10 +146,6 @@ print_boulder(const p3_global_settings *pa,
   int i, incl_s = sa->incl_s;
   /* SEQUENCE_FIRST_BASE_INDEX or PRIMER_FIRST_BASE_INDEX */
   int first_base_index = p3_get_first_base_index(pa, sa);
-    
-  /* This deals with the renaming of the internal oligo */
-  const char *new_oligo_name = "INTERNAL";
-  char *int_oligo = (char*) new_oligo_name;
 
   /* Check: are all pointers linked to something*/
   PR_ASSERT(NULL != pa);
@@ -96,7 +153,7 @@ print_boulder(const p3_global_settings *pa,
         
   /* Check if there are warnings and print them */
   if ((warning = p3_get_rv_and_gs_warnings(retval, pa)) != NULL) { 
-    printf("PRIMER_WARNING=%s\n", warning);
+    output_text(out, "PRIMER_WARNING", NO_NUMBER, "", warning);
     free(warning);
   }
 
@@ -134,7 +191,7 @@ print_boulder(const p3_global_settings *pa,
 
   /* Prints out statistics about the primers */
   if (explain_flag) {
-    print_all_explain(pa, sa, retval);
+    print_all_explain(out, pa, sa, retval);
   }
     
   /* Print out the stop codon if a reading frame was specified */
@@ -145,7 +202,7 @@ print_boulder(const p3_global_settings *pa,
     } else if (first_base_index < 0) {
       stop = PR_NULL_START_CODON_POS;   /* -1000000: below every position */
     }
-    printf("PRIMER_STOP_CODON_POSITION=%d\n", stop);
+    output_integer(out, "PRIMER_STOP_CODON_POSITION", NO_NUMBER, "", stop);
   }
     
   /* How often has the loop to be done? */
@@ -185,10 +242,11 @@ print_boulder(const p3_global_settings *pa,
     }
   }
 
-  printf("PRIMER_LEFT_NUM_RETURNED=%d\n", print_fwd);
-  printf("PRIMER_RIGHT_NUM_RETURNED=%d\n", print_rev);
-  printf("PRIMER_%s_NUM_RETURNED=%d\n", int_oligo, print_int);
-  printf("PRIMER_PAIR_NUM_RETURNED=%d\n", num_pair);
+  output_integer(out, "PRIMER_LEFT_NUM_RETURNED", NO_NUMBER, "", print_fwd);
+  output_integer(out, "PRIMER_RIGHT_NUM_RETURNED", NO_NUMBER, "", print_rev);
+  output_integer(out, "PRIMER_INTERNAL_NUM_RETURNED", NO_NUMBER, "",
+                 print_int);
+  output_integer(out, "PRIMER_PAIR_NUM_RETURNED", NO_NUMBER, "", num_pair);
   
   /* --------------------------------------- */
   /* Start of the loop printing all pairs or primers or oligos */
@@ -236,271 +294,344 @@ print_boulder(const p3_global_settings *pa,
       }
     }
       
-    /* Get the number for primer counting in suffix[0] */
-    snprintf(suffix, 100, "_%d", i);
-    
     /* Print out the Pair Penalties */
     if (retval->output_type == primer_pairs) {
-      printf("PRIMER_PAIR%s_PENALTY=%f\n", suffix,
-             retval->best_pairs.pairs[i].pair_quality);
+      output_number(out, "PRIMER_PAIR", i, "PENALTY", 6,
+                    retval->best_pairs.pairs[i].pair_quality);
     }
 
     /* Print single primer penalty */
-    if (go_fwd == 1)
-      printf("PRIMER_LEFT%s_PENALTY=%f\n", suffix, fwd->quality);
-    if (go_rev == 1)
-      printf("PRIMER_RIGHT%s_PENALTY=%f\n", suffix, rev->quality);
-    if (go_int == 1)
-      printf("PRIMER_%s%s_PENALTY=%f\n", int_oligo, suffix, intl->quality);
+    if (go_fwd == 1) {
+      output_number(out, "PRIMER_LEFT", i, "PENALTY", 6, fwd->quality);
+    }
+    if (go_rev == 1) {
+      output_number(out, "PRIMER_RIGHT", i, "PENALTY", 6, rev->quality);
+    }
+    if (go_int == 1) {
+      output_number(out, "PRIMER_INTERNAL", i, "PENALTY", 6, intl->quality);
+    }
 
     /* Print the oligo_problems */
     if (go_fwd == 1 && p3_ol_has_any_problem(fwd)) {
-      printf("PRIMER_LEFT%s_PROBLEMS=%s\n", suffix, p3_get_ol_problem_string(fwd));
+      output_text(out, "PRIMER_LEFT", i, "PROBLEMS",
+                  p3_get_ol_problem_string(fwd));
     }
     if (go_rev == 1 && p3_ol_has_any_problem(rev)) {
-      printf("PRIMER_RIGHT%s_PROBLEMS=%s\n", suffix, p3_get_ol_problem_string(rev));
+      output_text(out, "PRIMER_RIGHT", i, "PROBLEMS",
+                  p3_get_ol_problem_string(rev));
     }
     if (go_int == 1 && p3_ol_has_any_problem(intl)) {
-      printf("PRIMER_%s%s_PROBLEMS=%s\n", int_oligo, suffix, p3_get_ol_problem_string(intl));
+      output_text(out, "PRIMER_INTERNAL", i, "PROBLEMS",
+                  p3_get_ol_problem_string(intl));
     }
 
     /* Print primer sequences. */
-    if (go_fwd == 1)
-      printf("PRIMER_LEFT%s_SEQUENCE=%s\n", suffix,
-             pr_oligo_overhang_sequence(sa, fwd));
-    if (go_rev == 1)
-      printf("PRIMER_RIGHT%s_SEQUENCE=%s\n", suffix,
-             pr_oligo_rev_c_overhang_sequence(sa, rev));
+    if (go_fwd == 1) {
+      output_text(out, "PRIMER_LEFT", i, "SEQUENCE",
+                  pr_oligo_overhang_sequence(sa, fwd));
+    }
+    if (go_rev == 1) {
+      output_text(out, "PRIMER_RIGHT", i, "SEQUENCE",
+                  pr_oligo_rev_c_overhang_sequence(sa, rev));
+    }
     if(go_int == 1) {
       if (intl->rev_comp > 0) {
-        printf("PRIMER_%s%s_SEQUENCE=%s\n", int_oligo, suffix, pr_internal_rev_c_sequence(sa,intl));
-        printf("PRIMER_%s%s_REVERSE_COMPLEMENTED=%d\n", int_oligo, suffix, intl->rev_comp);
+        output_text(out, "PRIMER_INTERNAL", i, "SEQUENCE",
+                    pr_internal_rev_c_sequence(sa,intl));
+        output_integer(out, "PRIMER_INTERNAL", i, "REVERSE_COMPLEMENTED",
+                       intl->rev_comp);
       } else {
-        printf("PRIMER_%s%s_SEQUENCE=%s\n", int_oligo, suffix, pr_oligo_sequence(sa,intl));
+        output_text(out, "PRIMER_INTERNAL", i, "SEQUENCE",
+                    pr_oligo_sequence(sa,intl));
       }
     }
     /* Print primer start and length */
-    if (go_fwd == 1)
-      printf("PRIMER_LEFT%s=%d,%d\n", suffix,
-             fwd->start + incl_s + first_base_index,
-             fwd->length);
-    if (go_rev == 1)
-      printf("PRIMER_RIGHT%s=%d,%d\n", suffix,
-             rev->start + incl_s + first_base_index,
-             rev->length);
-    if (go_int == 1)
-      printf("PRIMER_%s%s=%d,%d\n", int_oligo, suffix,
-             intl->start + incl_s + first_base_index,
-             intl->length);
+    if (go_fwd == 1) {
+      output_position(out, "PRIMER_LEFT", i, "",
+                      fwd->start + incl_s + first_base_index, fwd->length);
+    }
+    if (go_rev == 1) {
+      output_position(out, "PRIMER_RIGHT", i, "",
+                      rev->start + incl_s + first_base_index, rev->length);
+    }
+    if (go_int == 1) {
+      output_position(out, "PRIMER_INTERNAL", i, "",
+                      intl->start + incl_s + first_base_index, intl->length);
+    }
 
     /* Print primer Tm */
-    if (go_fwd == 1)
-      printf("PRIMER_LEFT%s_TM=%.3f\n", suffix, fwd->temp);
-    if (go_rev == 1)
-      printf("PRIMER_RIGHT%s_TM=%.3f\n", suffix, rev->temp);
-    if (go_int == 1)
-      printf("PRIMER_%s%s_TM=%.3f\n", int_oligo, suffix, intl->temp);
+    if (go_fwd == 1) {
+      output_number(out, "PRIMER_LEFT", i, "TM", 3, fwd->temp);
+    }
+    if (go_rev == 1) {
+      output_number(out, "PRIMER_RIGHT", i, "TM", 3, rev->temp);
+    }
+    if (go_int == 1) {
+      output_number(out, "PRIMER_INTERNAL", i, "TM", 3, intl->temp);
+    }
 
     /* Print fraction bound at the annealing temperature */
     if ((pa->annealing_temp > 0.0) && (pa->salt_corrections != 2)) {
-      if ((go_fwd == 1) && (fwd->bound > 0.0))
-        printf("PRIMER_LEFT%s_BOUND=%.3f\n", suffix, fwd->bound);
-      if ((go_rev == 1) && (rev->bound > 0.0))
-        printf("PRIMER_RIGHT%s_BOUND=%.3f\n", suffix, rev->bound);
-      if ((go_int == 1) && (intl->bound > 0.0))
-        printf("PRIMER_%s%s_BOUND=%.3f\n", int_oligo, suffix, intl->bound);
+      if ((go_fwd == 1) && (fwd->bound > 0.0)) {
+        output_number(out, "PRIMER_LEFT", i, "BOUND", 3, fwd->bound);
+      }
+      if ((go_rev == 1) && (rev->bound > 0.0)) {
+        output_number(out, "PRIMER_RIGHT", i, "BOUND", 3, rev->bound);
+      }
+      if ((go_int == 1) && (intl->bound > 0.0)) {
+        output_number(out, "PRIMER_INTERNAL", i, "BOUND", 3, intl->bound);
+      }
     }
 
     /* Print primer GC content */
-    if (go_fwd == 1)
-      printf("PRIMER_LEFT%s_GC_PERCENT=%.3f\n", suffix, fwd->gc_content);
-    if (go_rev == 1)
-      printf("PRIMER_RIGHT%s_GC_PERCENT=%.3f\n", suffix, rev->gc_content);
-    if (go_int == 1)
-      printf("PRIMER_%s%s_GC_PERCENT=%.3f\n", int_oligo, suffix,
-             intl->gc_content);
+    if (go_fwd == 1) {
+      output_number(out, "PRIMER_LEFT", i, "GC_PERCENT", 3, fwd->gc_content);
+    }
+    if (go_rev == 1) {
+      output_number(out, "PRIMER_RIGHT", i, "GC_PERCENT", 3, rev->gc_content);
+    }
+    if (go_int == 1) {
+      output_number(out, "PRIMER_INTERNAL", i, "GC_PERCENT", 3,
+                    intl->gc_content);
+    }
 
     /* Print primer self_any*/
-    if (go_fwd == 1 && pa->thermodynamic_oligo_alignment==0)
-      printf("PRIMER_LEFT%s_SELF_ANY=%.2f\n", suffix, fwd->self_any);
-    if (go_rev == 1 && pa->thermodynamic_oligo_alignment==0)
-      printf("PRIMER_RIGHT%s_SELF_ANY=%.2f\n", suffix, rev->self_any);
-    if (go_int == 1 && pa->thermodynamic_oligo_alignment==0)
-      printf("PRIMER_%s%s_SELF_ANY=%.2f\n", int_oligo, suffix, intl->self_any);
+    if (go_fwd == 1 && pa->thermodynamic_oligo_alignment==0) {
+      output_number(out, "PRIMER_LEFT", i, "SELF_ANY", 2, fwd->self_any);
+    }
+    if (go_rev == 1 && pa->thermodynamic_oligo_alignment==0) {
+      output_number(out, "PRIMER_RIGHT", i, "SELF_ANY", 2, rev->self_any);
+    }
+    if (go_int == 1 && pa->thermodynamic_oligo_alignment==0) {
+      output_number(out, "PRIMER_INTERNAL", i, "SELF_ANY", 2, intl->self_any);
+    }
     /* Print primer self_any thermodynamical approach */
-    if (go_int == 1 && pa->thermodynamic_oligo_alignment==1)
-      printf("PRIMER_%s%s_SELF_ANY_TH=%.2f\n", int_oligo, suffix, intl->self_any);
-    if (go_fwd == 1 && pa->thermodynamic_oligo_alignment==1)
-      printf("PRIMER_LEFT%s_SELF_ANY_TH=%.2f\n", suffix, fwd->self_any);
-    if (go_rev == 1 && pa->thermodynamic_oligo_alignment==1)
-      printf("PRIMER_RIGHT%s_SELF_ANY_TH=%.2f\n", suffix, rev->self_any);
+    if (go_int == 1 && pa->thermodynamic_oligo_alignment==1) {
+      output_number(out, "PRIMER_INTERNAL", i, "SELF_ANY_TH", 2,
+                    intl->self_any);
+    }
+    if (go_fwd == 1 && pa->thermodynamic_oligo_alignment==1) {
+      output_number(out, "PRIMER_LEFT", i, "SELF_ANY_TH", 2, fwd->self_any);
+    }
+    if (go_rev == 1 && pa->thermodynamic_oligo_alignment==1) {
+      output_number(out, "PRIMER_RIGHT", i, "SELF_ANY_TH", 2, rev->self_any);
+    }
     /* Print primer secondary structures*/
-    if (go_fwd == 1 && pa->show_secondary_structure_alignment==1 && fwd->self_any_struct != NULL)
-      printf("PRIMER_LEFT%s_SELF_ANY_STRUCT=%s\n", suffix, fwd->self_any_struct);
-    if (go_rev == 1 && pa->show_secondary_structure_alignment==1 && rev->self_any_struct != NULL)
-      printf("PRIMER_RIGHT%s_SELF_ANY_STRUCT=%s\n", suffix, rev->self_any_struct);
-    if (go_int == 1 && pa->show_secondary_structure_alignment==1 && intl->self_any_struct != NULL)
-      printf("PRIMER_%s%s_SELF_ANY_STRUCT=%s\n", int_oligo, suffix, intl->self_any_struct);
+    if (go_fwd == 1 && pa->show_secondary_structure_alignment==1 && fwd->self_any_struct != NULL) {
+      output_text(out, "PRIMER_LEFT", i, "SELF_ANY_STRUCT",
+                  fwd->self_any_struct);
+    }
+    if (go_rev == 1 && pa->show_secondary_structure_alignment==1 && rev->self_any_struct != NULL) {
+      output_text(out, "PRIMER_RIGHT", i, "SELF_ANY_STRUCT",
+                  rev->self_any_struct);
+    }
+    if (go_int == 1 && pa->show_secondary_structure_alignment==1 && intl->self_any_struct != NULL) {
+      output_text(out, "PRIMER_INTERNAL", i, "SELF_ANY_STRUCT",
+                  intl->self_any_struct);
+    }
 
     /* Print primer self_end and secondary structures*/
-    if (go_fwd == 1 && pa->thermodynamic_oligo_alignment==0)
-      printf("PRIMER_LEFT%s_SELF_END=%.2f\n", suffix, fwd->self_end);
-    if (go_rev == 1 && pa->thermodynamic_oligo_alignment==0)
-      printf("PRIMER_RIGHT%s_SELF_END=%.2f\n", suffix, rev->self_end);
-    if (go_int == 1 && pa->thermodynamic_oligo_alignment==0)
-      printf("PRIMER_%s%s_SELF_END=%.2f\n", int_oligo, suffix, intl->self_end);
+    if (go_fwd == 1 && pa->thermodynamic_oligo_alignment==0) {
+      output_number(out, "PRIMER_LEFT", i, "SELF_END", 2, fwd->self_end);
+    }
+    if (go_rev == 1 && pa->thermodynamic_oligo_alignment==0) {
+      output_number(out, "PRIMER_RIGHT", i, "SELF_END", 2, rev->self_end);
+    }
+    if (go_int == 1 && pa->thermodynamic_oligo_alignment==0) {
+      output_number(out, "PRIMER_INTERNAL", i, "SELF_END", 2, intl->self_end);
+    }
     /* Print primer self_end thermodynamical approach */
-    if (go_int == 1 && pa->thermodynamic_oligo_alignment==1)
-      printf("PRIMER_%s%s_SELF_END_TH=%.2f\n", int_oligo, suffix, intl->self_end);
-    if (go_fwd == 1 && pa->thermodynamic_oligo_alignment==1)
-      printf("PRIMER_LEFT%s_SELF_END_TH=%.2f\n", suffix, fwd->self_end);
-    if (go_rev == 1 && pa->thermodynamic_oligo_alignment==1)
-      printf("PRIMER_RIGHT%s_SELF_END_TH=%.2f\n", suffix, rev->self_end);
+    if (go_int == 1 && pa->thermodynamic_oligo_alignment==1) {
+      output_number(out, "PRIMER_INTERNAL", i, "SELF_END_TH", 2,
+                    intl->self_end);
+    }
+    if (go_fwd == 1 && pa->thermodynamic_oligo_alignment==1) {
+      output_number(out, "PRIMER_LEFT", i, "SELF_END_TH", 2, fwd->self_end);
+    }
+    if (go_rev == 1 && pa->thermodynamic_oligo_alignment==1) {
+      output_number(out, "PRIMER_RIGHT", i, "SELF_END_TH", 2, rev->self_end);
+    }
     /* Print primer secondary structures*/
-    if (go_fwd == 1 && pa->show_secondary_structure_alignment==1 && fwd->self_end_struct != NULL)
-      printf("PRIMER_LEFT%s_SELF_END_STRUCT=%s\n", suffix, fwd->self_end_struct);
-    if (go_rev == 1 && pa->show_secondary_structure_alignment==1 && rev->self_end_struct != NULL)
-      printf("PRIMER_RIGHT%s_SELF_END_STRUCT=%s\n", suffix, rev->self_end_struct);
-    if (go_int == 1 && pa->show_secondary_structure_alignment==1 && intl->self_end_struct != NULL)
-      printf("PRIMER_%s%s_SELF_END_STRUCT=%s\n", int_oligo, suffix, intl->self_end_struct);
+    if (go_fwd == 1 && pa->show_secondary_structure_alignment==1 && fwd->self_end_struct != NULL) {
+      output_text(out, "PRIMER_LEFT", i, "SELF_END_STRUCT",
+                  fwd->self_end_struct);
+    }
+    if (go_rev == 1 && pa->show_secondary_structure_alignment==1 && rev->self_end_struct != NULL) {
+      output_text(out, "PRIMER_RIGHT", i, "SELF_END_STRUCT",
+                  rev->self_end_struct);
+    }
+    if (go_int == 1 && pa->show_secondary_structure_alignment==1 && intl->self_end_struct != NULL) {
+      output_text(out, "PRIMER_INTERNAL", i, "SELF_END_STRUCT",
+                  intl->self_end_struct);
+    }
 
     /* Print primer hairpin */
-    if (go_fwd == 1 && pa->thermodynamic_oligo_alignment==1)
-      printf("PRIMER_LEFT%s_HAIRPIN_TH=%.2f\n", suffix, fwd->hairpin_th);
-    if (go_rev == 1 && pa->thermodynamic_oligo_alignment==1)
-      printf("PRIMER_RIGHT%s_HAIRPIN_TH=%.2f\n", suffix, rev->hairpin_th);
-    if (go_int == 1 && pa->thermodynamic_oligo_alignment==1)
-      printf("PRIMER_%s%s_HAIRPIN_TH=%.2f\n", int_oligo, suffix, intl->hairpin_th);
+    if (go_fwd == 1 && pa->thermodynamic_oligo_alignment==1) {
+      output_number(out, "PRIMER_LEFT", i, "HAIRPIN_TH", 2, fwd->hairpin_th);
+    }
+    if (go_rev == 1 && pa->thermodynamic_oligo_alignment==1) {
+      output_number(out, "PRIMER_RIGHT", i, "HAIRPIN_TH", 2, rev->hairpin_th);
+    }
+    if (go_int == 1 && pa->thermodynamic_oligo_alignment==1) {
+      output_number(out, "PRIMER_INTERNAL", i, "HAIRPIN_TH", 2,
+                    intl->hairpin_th);
+    }
     /* Print primer secondary structures*/
-    if (go_fwd == 1 && pa->show_secondary_structure_alignment==1 && fwd->hairpin_struct != NULL)
-      printf("PRIMER_LEFT%s_HAIRPIN_STRUCT=%s\n", suffix, fwd->hairpin_struct);
-    if (go_rev == 1 && pa->show_secondary_structure_alignment==1 && rev->hairpin_struct != NULL)
-      printf("PRIMER_RIGHT%s_HAIRPIN_STRUCT=%s\n", suffix, rev->hairpin_struct);
-    if (go_int == 1 && pa->show_secondary_structure_alignment==1 && intl->hairpin_struct != NULL)
-      printf("PRIMER_%s%s_HAIRPIN_STRUCT=%s\n", int_oligo, suffix, intl->hairpin_struct);
+    if (go_fwd == 1 && pa->show_secondary_structure_alignment==1 && fwd->hairpin_struct != NULL) {
+      output_text(out, "PRIMER_LEFT", i, "HAIRPIN_STRUCT",
+                  fwd->hairpin_struct);
+    }
+    if (go_rev == 1 && pa->show_secondary_structure_alignment==1 && rev->hairpin_struct != NULL) {
+      output_text(out, "PRIMER_RIGHT", i, "HAIRPIN_STRUCT",
+                  rev->hairpin_struct);
+    }
+    if (go_int == 1 && pa->show_secondary_structure_alignment==1 && intl->hairpin_struct != NULL) {
+      output_text(out, "PRIMER_INTERNAL", i, "HAIRPIN_STRUCT",
+                  intl->hairpin_struct);
+    }
 
     /*Print out primer mispriming scores */
      if (seq_lib_num_seq(pa->p_args.repeat_lib) > 0) {
-       if (go_fwd == 1)
-         printf("PRIMER_LEFT%s_LIBRARY_MISPRIMING=%.2f, %s\n", suffix,
-                fwd->repeat_sim.score[fwd->repeat_sim.max],
-                fwd->repeat_sim.name);
-       if (go_rev == 1)
-         printf("PRIMER_RIGHT%s_LIBRARY_MISPRIMING=%.2f, %s\n", suffix,
-                rev->repeat_sim.score[rev->repeat_sim.max],
-                rev->repeat_sim.name);
-       if (retval->output_type == primer_pairs)
-         printf("PRIMER_PAIR%s_LIBRARY_MISPRIMING=%.2f, %s\n", suffix,
-                retval->best_pairs.pairs[i].repeat_sim,
-                retval->best_pairs.pairs[i].rep_name);
+       if (go_fwd == 1) {
+         output_library_hit(out, "PRIMER_LEFT", i, "LIBRARY_MISPRIMING",
+                            fwd->repeat_sim.score[fwd->repeat_sim.max],
+                            fwd->repeat_sim.name);
+       }
+       if (go_rev == 1) {
+         output_library_hit(out, "PRIMER_RIGHT", i, "LIBRARY_MISPRIMING",
+                            rev->repeat_sim.score[rev->repeat_sim.max],
+                            rev->repeat_sim.name);
+       }
+       if (retval->output_type == primer_pairs) {
+         output_library_hit(out, "PRIMER_PAIR", i, "LIBRARY_MISPRIMING",
+                            retval->best_pairs.pairs[i].repeat_sim,
+                            retval->best_pairs.pairs[i].rep_name);
+       }
      }
                 
      /* Print out internal oligo mispriming scores */
-     if (go_int == 1 && seq_lib_num_seq(pa->o_args.repeat_lib) > 0)
-       printf("PRIMER_%s%s_LIBRARY_MISHYB=%.2f, %s\n", int_oligo, suffix,
-              intl->repeat_sim.score[intl->repeat_sim.max],
-              intl->repeat_sim.name);
+     if (go_int == 1 && seq_lib_num_seq(pa->o_args.repeat_lib) > 0) {
+       output_library_hit(out, "PRIMER_INTERNAL", i, "LIBRARY_MISHYB",
+                          intl->repeat_sim.score[intl->repeat_sim.max],
+                          intl->repeat_sim.name);
+     }
 
     /* If a sequence quality was provided, print it*/
     if (NULL != sa->quality){
       if (go_fwd == 1) {
-        printf("PRIMER_LEFT%s_MIN_SEQ_QUALITY=%d\n", suffix,
-               fwd->seq_quality);
-        printf("PRIMER_LEFT%s_MIN_END_SEQ_QUALITY=%d\n", suffix,
-               fwd->seq_end_quality);
+        output_integer(out, "PRIMER_LEFT", i, "MIN_SEQ_QUALITY",
+                       fwd->seq_quality);
+        output_integer(out, "PRIMER_LEFT", i, "MIN_END_SEQ_QUALITY",
+                       fwd->seq_end_quality);
       }
       if (go_rev == 1) {
-        printf("PRIMER_RIGHT%s_MIN_SEQ_QUALITY=%d\n", suffix,
-               rev->seq_quality);
-        printf("PRIMER_RIGHT%s_MIN_END_SEQ_QUALITY=%d\n", suffix,
-               rev->seq_end_quality);
+        output_integer(out, "PRIMER_RIGHT", i, "MIN_SEQ_QUALITY",
+                       rev->seq_quality);
+        output_integer(out, "PRIMER_RIGHT", i, "MIN_END_SEQ_QUALITY",
+                       rev->seq_end_quality);
       }
-      if (go_int == 1 && (retval->output_type == primer_list)) 
-        printf("PRIMER_%s%s_MIN_SEQ_QUALITY=%d\n", int_oligo, suffix,
-               intl->seq_quality);
+      if (go_int == 1 && (retval->output_type == primer_list)) {
+        output_integer(out, "PRIMER_INTERNAL", i, "MIN_SEQ_QUALITY",
+                       intl->seq_quality);
+      }
       /* Has to be here and in primer pairs for backward compatibility */
     }
         
     /* Print position penalty, this is for backward compatibility */
     if (!_PR_DEFAULT_POSITION_PENALTIES(pa)
         || !PR_START_CODON_POS_IS_NULL(sa)){
-      if (go_fwd == 1)
-        printf("PRIMER_LEFT%s_POSITION_PENALTY=%f\n", suffix,
-               fwd->position_penalty);
-      if (go_rev == 1)
-        printf("PRIMER_RIGHT%s_POSITION_PENALTY=%f\n", suffix,
-               rev->position_penalty);
+      if (go_fwd == 1) {
+        output_number(out, "PRIMER_LEFT", i, "POSITION_PENALTY", 6,
+                      fwd->position_penalty);
+      }
+      if (go_rev == 1) {
+        output_number(out, "PRIMER_RIGHT", i, "POSITION_PENALTY", 6,
+                      rev->position_penalty);
+      }
     }
         
     /* Print primer end stability */
-    if (go_fwd == 1)
-      printf("PRIMER_LEFT%s_END_STABILITY=%.4f\n",
-             suffix, fwd->end_stability);
-    if (go_rev == 1)
-      printf("PRIMER_RIGHT%s_END_STABILITY=%.4f\n",
-             suffix, rev->end_stability);
+    if (go_fwd == 1) {
+      output_number(out, "PRIMER_LEFT", i, "END_STABILITY", 4,
+                    fwd->end_stability);
+    }
+    if (go_rev == 1) {
+      output_number(out, "PRIMER_RIGHT", i, "END_STABILITY", 4,
+                    rev->end_stability);
+    }
 
     /* Print primer template mispriming */
     if ( (pa->thermodynamic_template_alignment == 0) && (go_fwd == 1) && 
-         (oligo_max_template_mispriming(fwd) != ALIGN_SCORE_UNDEF))
-      printf("PRIMER_LEFT%s_TEMPLATE_MISPRIMING=%.4f\n", suffix,
-             oligo_max_template_mispriming(fwd));
+         (oligo_max_template_mispriming(fwd) != ALIGN_SCORE_UNDEF)) {
+      output_number(out, "PRIMER_LEFT", i, "TEMPLATE_MISPRIMING", 4,
+                    oligo_max_template_mispriming(fwd));
+    }
     if ( (pa->thermodynamic_template_alignment == 0) && (go_rev == 1) && 
-         (oligo_max_template_mispriming(rev) != ALIGN_SCORE_UNDEF))
-      printf("PRIMER_RIGHT%s_TEMPLATE_MISPRIMING=%.4f\n", suffix,
-             oligo_max_template_mispriming(rev));
+         (oligo_max_template_mispriming(rev) != ALIGN_SCORE_UNDEF)) {
+      output_number(out, "PRIMER_RIGHT", i, "TEMPLATE_MISPRIMING", 4,
+                    oligo_max_template_mispriming(rev));
+    }
 
     /* Print primer template mispriming, thermodynamical approach*/
     if ( (pa->thermodynamic_template_alignment == 1) && (go_fwd == 1) &&
          (oligo_max_template_mispriming_thermod(fwd) != ALIGN_SCORE_UNDEF)) {
-      printf("PRIMER_LEFT%s_TEMPLATE_MISPRIMING_TH=%.4f\n", suffix,
-             oligo_max_template_mispriming_thermod(fwd));
+      output_number(out, "PRIMER_LEFT", i, "TEMPLATE_MISPRIMING_TH", 4,
+                    oligo_max_template_mispriming_thermod(fwd));
     }
     if ( (pa->thermodynamic_template_alignment == 1) && (go_rev == 1) &&
          (oligo_max_template_mispriming_thermod(rev) != ALIGN_SCORE_UNDEF)) {
-      printf("PRIMER_RIGHT%s_TEMPLATE_MISPRIMING_TH=%.4f\n", suffix,
-             oligo_max_template_mispriming_thermod(rev));
+      output_number(out, "PRIMER_RIGHT", i, "TEMPLATE_MISPRIMING_TH", 4,
+                    oligo_max_template_mispriming_thermod(rev));
     }
     /* Print primer secondary structures*/
     if ((go_fwd == 1) && (pa->show_secondary_structure_alignment==1) && 
-        (oligo_max_template_mispriming_struct(fwd) != NULL))
-      printf("PRIMER_LEFT%s_TEMPLATE_MISPRIMING_STRUCT=%s\n", suffix, 
-             oligo_max_template_mispriming_struct(fwd));
+        (oligo_max_template_mispriming_struct(fwd) != NULL)) {
+      output_text(out, "PRIMER_LEFT", i, "TEMPLATE_MISPRIMING_STRUCT",
+                  oligo_max_template_mispriming_struct(fwd));
+    }
     if ((go_rev == 1) && (pa->show_secondary_structure_alignment==1) &&
-        (oligo_max_template_mispriming_struct(rev) != NULL))
-      printf("PRIMER_RIGHT%s_TEMPLATE_MISPRIMING_STRUCT=%s\n", suffix, 
-             oligo_max_template_mispriming_struct(rev));
+        (oligo_max_template_mispriming_struct(rev) != NULL)) {
+      output_text(out, "PRIMER_RIGHT", i, "TEMPLATE_MISPRIMING_STRUCT",
+                  oligo_max_template_mispriming_struct(rev));
+    }
 
      /************************************************************************************/
      /* Print the pair parameters*/
     if (retval->output_type == primer_pairs) {
-      if (go_int == 1 && NULL != sa->quality) /* FIX ME - Update the tests */
-        printf("PRIMER_%s%s_MIN_SEQ_QUALITY=%d\n", int_oligo,
-               suffix, intl->seq_quality);
+      if (go_int == 1 && NULL != sa->quality) { /* FIX ME - Update the tests */
+        output_integer(out, "PRIMER_INTERNAL", i, "MIN_SEQ_QUALITY",
+                       intl->seq_quality);
+      }
       /* Print pair comp_any */
-       if(pa->thermodynamic_oligo_alignment==0)
-         printf("PRIMER_PAIR%s_COMPL_ANY=%.2f\n", suffix,
-                retval->best_pairs.pairs[i].compl_any);
-       if(pa->thermodynamic_oligo_alignment==1)
-         printf("PRIMER_PAIR%s_COMPL_ANY_TH=%.2f\n", suffix,
-                retval->best_pairs.pairs[i].compl_any);
+       if(pa->thermodynamic_oligo_alignment==0) {
+         output_number(out, "PRIMER_PAIR", i, "COMPL_ANY", 2,
+                       retval->best_pairs.pairs[i].compl_any);
+       }
+       if(pa->thermodynamic_oligo_alignment==1) {
+         output_number(out, "PRIMER_PAIR", i, "COMPL_ANY_TH", 2,
+                       retval->best_pairs.pairs[i].compl_any);
+       }
        /* Print primer secondary structures*/
        if (pa->show_secondary_structure_alignment==1 && 
-           retval->best_pairs.pairs[i].compl_any_struct != NULL)
-         printf("PRIMER_PAIR%s_COMPL_ANY_STRUCT=%s\n", suffix, 
-                retval->best_pairs.pairs[i].compl_any_struct);
+           retval->best_pairs.pairs[i].compl_any_struct != NULL) {
+         output_text(out, "PRIMER_PAIR", i, "COMPL_ANY_STRUCT",
+                     retval->best_pairs.pairs[i].compl_any_struct);
+       }
        /* Print pair comp_end */
-       if(pa->thermodynamic_oligo_alignment==0)
-         printf("PRIMER_PAIR%s_COMPL_END=%.2f\n", suffix,
-                retval->best_pairs.pairs[i].compl_end);
-       if(pa->thermodynamic_oligo_alignment==1)
-         printf("PRIMER_PAIR%s_COMPL_END_TH=%.2f\n", suffix,
-                retval->best_pairs.pairs[i].compl_end);
+       if(pa->thermodynamic_oligo_alignment==0) {
+         output_number(out, "PRIMER_PAIR", i, "COMPL_END", 2,
+                       retval->best_pairs.pairs[i].compl_end);
+       }
+       if(pa->thermodynamic_oligo_alignment==1) {
+         output_number(out, "PRIMER_PAIR", i, "COMPL_END_TH", 2,
+                       retval->best_pairs.pairs[i].compl_end);
+       }
        /* Print primer secondary structures*/
        if (pa->show_secondary_structure_alignment==1 && 
-           retval->best_pairs.pairs[i].compl_end_struct != NULL)
-         printf("PRIMER_PAIR%s_COMPL_END_STRUCT=%s\n", suffix, 
-                retval->best_pairs.pairs[i].compl_end_struct);
+           retval->best_pairs.pairs[i].compl_end_struct != NULL) {
+         output_text(out, "PRIMER_PAIR", i, "COMPL_END_STRUCT",
+                     retval->best_pairs.pairs[i].compl_end_struct);
+       }
        /* Print product size */
        int product_size = retval->best_pairs.pairs[i].product_size;
        if (NULL != sa->overhang_left) {
@@ -509,32 +640,33 @@ print_boulder(const p3_global_settings *pa,
        if (NULL != sa->overhang_right) {
          product_size += strlen(sa->overhang_right);
        }
-       printf("PRIMER_PAIR%s_PRODUCT_SIZE=%d\n", suffix,
-              product_size);
+       output_integer(out, "PRIMER_PAIR", i, "PRODUCT_SIZE", product_size);
        /* Print the product Tm if a Tm range is defined */
        if (pa->product_max_tm < PR_DEFAULT_PRODUCT_MAX_TM ||
            pa->product_min_tm > PR_DEFAULT_PRODUCT_MIN_TM) {
-         printf("PRIMER_PAIR%s_PRODUCT_TM=%.4f\n", suffix,
-                retval->best_pairs.pairs[i].product_tm);
+         output_number(out, "PRIMER_PAIR", i, "PRODUCT_TM", 4,
+                       retval->best_pairs.pairs[i].product_tm);
          
-         printf("PRIMER_PAIR%s_PRODUCT_TM_OLIGO_TM_DIFF=%.4f\n", suffix,
-                retval->best_pairs.pairs[i].product_tm_oligo_tm_diff);
+         output_number(out, "PRIMER_PAIR", i, "PRODUCT_TM_OLIGO_TM_DIFF", 4,
+                       retval->best_pairs.pairs[i].product_tm_oligo_tm_diff);
          
-         printf("PRIMER_PAIR%s_T_OPT_A=%.4f\n", suffix,
-                retval->best_pairs.pairs[i].t_opt_a);
+         output_number(out, "PRIMER_PAIR", i, "T_OPT_A", 4,
+                       retval->best_pairs.pairs[i].t_opt_a);
        } else {
-         printf("PRIMER_PAIR%s_PRODUCT_TM=%.1f\n", suffix,
-                retval->best_pairs.pairs[i].product_tm);
+         output_number(out, "PRIMER_PAIR", i, "PRODUCT_TM", 1,
+                       retval->best_pairs.pairs[i].product_tm);
        }
       
       /* Print the primer pair template mispriming */
-      if ((pa->thermodynamic_template_alignment == 0) && (retval->best_pairs.pairs[i].template_mispriming != ALIGN_SCORE_UNDEF))
-        printf("PRIMER_PAIR%s_TEMPLATE_MISPRIMING=%.2f\n", suffix,
-               retval->best_pairs.pairs[i].template_mispriming);
+      if ((pa->thermodynamic_template_alignment == 0) && (retval->best_pairs.pairs[i].template_mispriming != ALIGN_SCORE_UNDEF)) {
+        output_number(out, "PRIMER_PAIR", i, "TEMPLATE_MISPRIMING", 2,
+                      retval->best_pairs.pairs[i].template_mispriming);
+      }
        /* Print the primer pair template mispriming. Thermodynamic approach.  */
-       if ((pa->thermodynamic_template_alignment == 1) && (retval->best_pairs.pairs[i].template_mispriming != ALIGN_SCORE_UNDEF))
-         printf("PRIMER_PAIR%s_TEMPLATE_MISPRIMING_TH=%.2f\n", suffix,
-                retval->best_pairs.pairs[i].template_mispriming);
+       if ((pa->thermodynamic_template_alignment == 1) && (retval->best_pairs.pairs[i].template_mispriming != ALIGN_SCORE_UNDEF)) {
+         output_number(out, "PRIMER_PAIR", i, "TEMPLATE_MISPRIMING_TH", 2,
+                       retval->best_pairs.pairs[i].template_mispriming);
+       }
 
     } /* End of print parameters of primer pairs */
         
@@ -551,7 +683,8 @@ print_boulder(const p3_global_settings *pa,
 void
 print_boulder_error(const char *err) 
 {
-  printf("PRIMER_ERROR=%s\n=\n", err);
+  output_text(stdout, "PRIMER_ERROR", NO_NUMBER, "", err);
+  printf("=\n");
   if (fflush(stdout) == EOF) {
     perror("fflush(stdout) failed");
     exit(P3_EXIT_OUTPUT_ERROR);
@@ -561,7 +694,7 @@ print_boulder_error(const char *err)
 void
 print_boulder_warning(const char *err) 
 {
-  printf("PRIMER_WARNING=%s\n", err);
+  output_text(stdout, "PRIMER_WARNING", NO_NUMBER, "", err);
   if (fflush(stdout) == EOF) {
     perror("fflush(stdout) failed");
     exit(P3_EXIT_OUTPUT_ERROR);
@@ -569,28 +702,32 @@ print_boulder_warning(const char *err)
 }
 
 static void
-print_all_explain(const p3_global_settings *pa,
+print_all_explain(FILE *out,
+                  const p3_global_settings *pa,
                   const seq_args *sa, 
                   const p3retval *retval)
 {
   if (pa->pick_left_primer == 1
-      && !(pa->pick_anyway && sa->left_input))
-    printf("PRIMER_LEFT_EXPLAIN=%s\n",
-           p3_get_oligo_array_explain_string(p3_get_rv_fwd(retval)));
+      && !(pa->pick_anyway && sa->left_input)) {
+    output_text(out, "PRIMER_LEFT_EXPLAIN", NO_NUMBER, "",
+                p3_get_oligo_array_explain_string(p3_get_rv_fwd(retval)));
+  }
 
   if (pa->pick_right_primer == 1
-      && !(pa->pick_anyway && sa->right_input))
-    printf("PRIMER_RIGHT_EXPLAIN=%s\n",
-           p3_get_oligo_array_explain_string(p3_get_rv_rev(retval)));
+      && !(pa->pick_anyway && sa->right_input)) {
+    output_text(out, "PRIMER_RIGHT_EXPLAIN", NO_NUMBER, "",
+                p3_get_oligo_array_explain_string(p3_get_rv_rev(retval)));
+  }
 
   if ( pa->pick_internal_oligo == 1
-      && !(pa->pick_anyway && sa->internal_input)) 
-    printf("PRIMER_INTERNAL_EXPLAIN=%s\n",
-           p3_get_oligo_array_explain_string(p3_get_rv_intl(retval)));
+      && !(pa->pick_anyway && sa->internal_input)) {
+    output_text(out, "PRIMER_INTERNAL_EXPLAIN", NO_NUMBER, "",
+                p3_get_oligo_array_explain_string(p3_get_rv_intl(retval)));
+  }
 
   if (pa->pick_right_primer == 1 
       && pa->pick_left_primer == 1) {
-    printf("PRIMER_PAIR_EXPLAIN=%s\n", 
-           p3_get_pair_array_explain_string(p3_get_rv_best_pairs(retval)));
+    output_text(out, "PRIMER_PAIR_EXPLAIN", NO_NUMBER, "",
+                p3_get_pair_array_explain_string(p3_get_rv_best_pairs(retval)));
   }
 }
