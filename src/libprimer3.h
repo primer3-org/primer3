@@ -1376,6 +1376,12 @@ void p3_set_gs_min_3_internal_overlap_of_junction(p3_global_settings *p, int min
  * call only; a second call with the same sa returns an error in
  * per_sequence_err. Create a new seq_args for each call.
  *
+ * Several threads can call choose_primers() at the same time only if the
+ * library is compiled with -DP3_THREADS. Each thread needs its own pa and
+ * sa and calls destroy_dpal_thal_arg_holder() before it ends. All threads
+ * share the thermodynamic parameters and kmer_lists_path (read_boulder.h):
+ * set them before the threads start.
+ *
  * Numbers in the files that the library reads (mispriming libraries,
  * thermodynamic parameters, see thal.h) and writes
  * (p3_print_oligo_lists()) have a '.' as decimal point. strtod() and

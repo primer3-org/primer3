@@ -41,6 +41,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <errno.h>
 #include "libprimer3.h"  /* Must include libprimer3.h, which
                             includes p3_seq_lib.h */
+#include "p3_threads.h"
 
 static void *p3sl_safe_malloc(size_t x);
 static void *p3sl_safe_realloc(void *p, size_t x);
@@ -51,7 +52,7 @@ static int   add_seq_to_seq_lib(seq_lib *sl,
                                 char *seq_id_plus, 
                                 const char *errfrag);
 
-static jmp_buf _jmp_buf;
+static P3_THREAD_LOCAL jmp_buf _jmp_buf;
 
 #define P3SL_INIT_BUF_SIZE 1024
 

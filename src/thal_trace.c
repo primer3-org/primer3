@@ -17,14 +17,18 @@
 #include <string.h>
 
 #include "thal_internal.h"
+#include "p3_threads.h"
 
-static FILE *dpt_dump_md_fp   = NULL;
-static FILE *dpt_dump_json_fp = NULL;
-static int   dpt_dump_inited  = 0;
-static int   dpt_dump_step    = 0;  /* step within the current thal() call */
-static int   dpt_dump_call    = 0;  /* number of the current thal() call */
-static int   dpt_dump_call_started = 0;
-static int   dpt_dump_json_first = 1;
+/* thal() uses these variables in every call, also without a dump. With
+   P3_THREADS each thread would open the dump files again: dump only with
+   one thread. */
+static P3_THREAD_LOCAL FILE *dpt_dump_md_fp   = NULL;
+static P3_THREAD_LOCAL FILE *dpt_dump_json_fp = NULL;
+static P3_THREAD_LOCAL int   dpt_dump_inited  = 0;
+static P3_THREAD_LOCAL int   dpt_dump_step    = 0;  /* step within the current thal() call */
+static P3_THREAD_LOCAL int   dpt_dump_call    = 0;  /* number of the current thal() call */
+static P3_THREAD_LOCAL int   dpt_dump_call_started = 0;
+static P3_THREAD_LOCAL int   dpt_dump_json_first = 1;
 
 /* atexit handler: end the JSON array and close the files */
 static void dpt_dump_finish(void) {

@@ -49,6 +49,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <new> /* std::bad_alloc */
 
 #include "libprimer3.h"
+#include "p3_threads.h"
 #include "p3_version.h"
 
 /* #define's */
@@ -121,13 +122,15 @@ typedef struct thal_arg_holder {
   thal_args *hairpin_th;
 } thal_arg_holder;
 
-static jmp_buf _jmp_buf;
+/* The working state of choose_primers() is in static variables, here and
+   in the functions below. */
+static P3_THREAD_LOCAL jmp_buf _jmp_buf;
 
-static int thermodynamic_alignment_length_error = 0;
-static char *thermodynamic_alignment_length_error_msg = NULL;
+static P3_THREAD_LOCAL int thermodynamic_alignment_length_error = 0;
+static P3_THREAD_LOCAL char *thermodynamic_alignment_length_error_msg = NULL;
 
 /* The program check that failed, otherwise NULL */
-static const char *program_error_msg = NULL;
+static P3_THREAD_LOCAL const char *program_error_msg = NULL;
 
 /* Leave choose_primers() because of a bug in Primer3; it returns message as
    a fatal error. As for every longjmp() in this file, only functions that
@@ -151,8 +154,8 @@ program_error(const char *message)
 
 /* Variables needed in choose_pair_or_triple, need to be global
    for memory de-allocation reasons. Full description given in the function. */
-static int *max_j_seen;
-static std::unordered_map<int, primer_pair*> **pairs;
+static P3_THREAD_LOCAL int *max_j_seen;
+static P3_THREAD_LOCAL std::unordered_map<int, primer_pair*> **pairs;
 
 /* Function declarations. */
 
@@ -1059,7 +1062,7 @@ destroy_dpal_arg_holder(dpal_arg_holder *h)
    in choose_primers().  We make this variable have
    'file' scope, we do not have to remember to free the associated
    storage after each call to choose_primers(). */
-static dpal_arg_holder *dpal_arg_to_use = NULL;
+static P3_THREAD_LOCAL dpal_arg_holder *dpal_arg_to_use = NULL;
 
 /* ============================================================ */
 /* END functions for dpal_arg_holder                            */
@@ -1140,8 +1143,8 @@ destroy_thal_arg_holder(thal_arg_holder *h)
   }
 }
 
-static thal_arg_holder *thal_arg_to_use = NULL;
-static thal_arg_holder *thal_oligo_arg_to_use = NULL;
+static P3_THREAD_LOCAL thal_arg_holder *thal_arg_to_use = NULL;
+static P3_THREAD_LOCAL thal_arg_holder *thal_oligo_arg_to_use = NULL;
 /* ============================================================ */
 /* END functions for thal_arg_holder                            */
 /* ============================================================ */
@@ -5821,7 +5824,7 @@ char *
 pr_oligo_overhang_sequence(const seq_args *sa,
     const primer_rec *oligo)
 {
-  static char s[THAL_MAX_ALIGN+1];
+  static P3_THREAD_LOCAL char s[THAL_MAX_ALIGN+1];
   int overhang_len;
   if (NULL == sa || NULL == oligo
       || !is_in_sequence(sa, sa->incl_s + oligo->start, oligo->length)) {
@@ -5843,7 +5846,7 @@ char *
 pr_oligo_sequence(const seq_args *sa,
     const primer_rec *oligo)
 {
-  static char s[THAL_MAX_ALIGN+1];
+  static P3_THREAD_LOCAL char s[THAL_MAX_ALIGN+1];
   if (NULL == sa || NULL == oligo
       || !is_in_sequence(sa, sa->incl_s + oligo->start, oligo->length)) {
     return NULL;
@@ -5856,7 +5859,7 @@ char *
 pr_oligo_rev_c_overhang_sequence(const seq_args *sa,
     const primer_rec *o)
 {
-  static char s[THAL_MAX_ALIGN+1], s1[THAL_MAX_ALIGN+1];
+  static P3_THREAD_LOCAL char s[THAL_MAX_ALIGN+1], s1[THAL_MAX_ALIGN+1];
   int start, overhang_len;
   if (NULL == sa || NULL == o) {
     return NULL;
@@ -5881,7 +5884,7 @@ char *
 pr_oligo_rev_c_sequence(const seq_args *sa,
     const primer_rec *o)
 {
-  static char s[THAL_MAX_ALIGN+1], s1[THAL_MAX_ALIGN+1];
+  static P3_THREAD_LOCAL char s[THAL_MAX_ALIGN+1], s1[THAL_MAX_ALIGN+1];
   int start;
   if (NULL == sa || NULL == o) {
     return NULL;
@@ -5899,7 +5902,7 @@ char *
 pr_internal_rev_c_sequence(const seq_args *sa,
     const primer_rec *o)
 {
-  static char s[THAL_MAX_ALIGN+1], s1[THAL_MAX_ALIGN+1];
+  static P3_THREAD_LOCAL char s[THAL_MAX_ALIGN+1], s1[THAL_MAX_ALIGN+1];
   if (NULL == sa || NULL == o
       || !is_in_sequence(sa, sa->incl_s + o->start, o->length)) {
     return NULL;
@@ -6442,8 +6445,8 @@ find_stop_codon(const char* s,
 int
 strcmp_nocase(const char *s1, const char *s2)
 {
-  static char M[UCHAR_MAX + 1];
-  static int f = 0;
+  static P3_THREAD_LOCAL char M[UCHAR_MAX + 1];
+  static P3_THREAD_LOCAL int f = 0;
   int i;
   const char *p, *q;
 
@@ -6857,7 +6860,7 @@ p3_pair_explain_string(const pair_stats *pair_expl)
   IF_SP_AND_CHECK, you need to make sure the buffer cannot overflow.
   */
 
-  static char buf[10000];
+  static P3_THREAD_LOCAL char buf[10000];
   char *bufp = buf;
   size_t bsize = 10000;
   size_t r;
@@ -6898,7 +6901,7 @@ p3_oligo_explain_string(const oligo_stats *stat)
   IF_SP_AND_CHECK, you need to make sure the buffer cannot overflow.
   */
 
-  static char buf[10000];
+  static P3_THREAD_LOCAL char buf[10000];
   char *bufp = buf;
   size_t bsize = 10000;
   size_t r;
@@ -7895,9 +7898,9 @@ check_given_oligo_bases(const p3_global_settings *pa,
 static void
 end_stability_range(int tm_method, double *lowest, double *highest)
 {
-  static int cached_method = -1;
-  static double low = 0.0;
-  static double high = 0.0;
+  static P3_THREAD_LOCAL int cached_method = -1;
+  static P3_THREAD_LOCAL double low = 0.0;
+  static P3_THREAD_LOCAL double high = 0.0;
   static const char bases[] = "ACGT";
   char s[6];
   double dg;
@@ -7931,7 +7934,7 @@ _pr_data_control(const p3_global_settings *pa,
                  pr_append_str *nonfatal_err,
                  pr_append_str *warning)
 {
-  static char s1[MAX_PRIMER_LENGTH+1];
+  static P3_THREAD_LOCAL char s1[MAX_PRIMER_LENGTH+1];
   int i, pr_min, seq_len, overhang_left_len, overhang_right_len;
   char offending_char = '\0';
   overhang_left_len = 0;
@@ -9647,8 +9650,8 @@ skip_byte_order_mark(char *line)
 char*
 p3_read_line(FILE *file)
 {
-  static size_t ssz;
-  static char *s = NULL;
+  static P3_THREAD_LOCAL size_t ssz;
+  static P3_THREAD_LOCAL char *s = NULL;
 
   size_t remaining_size, new_ssz;
   char *p, *n;
@@ -11023,7 +11026,7 @@ any_5_prime_ol_extension_has_problem(const primer_rec *oligo,
 #define ADD_OP_STR(COND, STR) if (prob & COND) { tmp = STR; strcpy(next, tmp); next += strlen(tmp); }
 const char *
 p3_get_ol_problem_string(const primer_rec *oligo) {
-  static char output[4096*2];  /* WARNING, make sure all error strings
+  static P3_THREAD_LOCAL char output[4096*2];  /* WARNING, make sure all error strings
                                   concatenated will not overflow this
                                   buffer. */
   char *next = output;

@@ -132,10 +132,10 @@ int read_p3_file(const char *file_name,
  *                              use pa any more) and to nonfatal_err for
  *                              SEQUENCE_... tags
  *
- * Use these functions only in one thread at a time.
  * PRIMER_THERMODYNAMIC_PARAMETERS_PATH changes the tables of the whole
  * process, and PRIMER_MASK_KMERLIST_PATH the path for all settings
- * (kmer_lists_path).
+ * (kmer_lists_path). For several threads see choose_primers() in
+ * libprimer3.h.
  */
 #define P3_UNKNOWN_TAG 1
 

@@ -41,6 +41,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <stdlib.h>
 #include <string.h>
 #include "dpal.h"
+#include "p3_threads.h"
 
 /*
  * Print an alignment on stderr, given the 2 aligned sequences, the "trace"
@@ -279,7 +280,8 @@ dpal(const unsigned char *X,
      dpal_results *out)
 {
   int xlen, ylen;
-  static char msg[] = "Illegal character in input: ?";  /* out->msg points here */
+  /* out->msg points here */
+  static P3_THREAD_LOCAL char msg[] = "Illegal character in input: ?";
 
   if (NULL == out) return; /* Leave it to the caller to
                               crash */
@@ -365,11 +367,12 @@ _dpal_generic(const unsigned char *X,
               dpal_results *out)
 {
 
-    /* The "score matrix" (matrix of best scores). */
-    static int S[DPAL_MAX_ALIGN][DPAL_MAX_ALIGN];
-
-    /* The matrix of "trace" pointers */
-    static int P[DPAL_MAX_ALIGN][DPAL_MAX_ALIGN][3];
+    /* The "score matrix" (matrix of best scores) and the matrix of
+       "trace" pointers, with one row for each base of X. Allocated for
+       each call: static tables of the full size would take 41 MB, and all
+       threads would share them. */
+    int (*S)[DPAL_MAX_ALIGN] = NULL;
+    int (*P)[DPAL_MAX_ALIGN][3] = NULL;
 
     register int i, j, k, mg, c;
     register int gap = in->gap, gapl = in->gapl, max_gap = in->max_gap;
@@ -391,6 +394,12 @@ _dpal_generic(const unsigned char *X,
                 "First sequence too long for _dpal_generic");
     CHECK_ERROR(ylen > DPAL_MAX_ALIGN,
                 "Second sequence too long for _dpal_generic");
+
+    S = (int (*)[DPAL_MAX_ALIGN]) malloc(xlen * sizeof(*S));
+    P = (int (*)[DPAL_MAX_ALIGN][3]) malloc(xlen * sizeof(*P));
+    if (NULL == S || NULL == P) {
+      DPAL_OOM_ERROR;
+    }
 
     /* Initialize the 0th column of the score matrix. */
     smax = INT_MIN;
@@ -586,8 +595,12 @@ _dpal_generic(const unsigned char *X,
         out->score = DPAL_ERROR_SCORE;
       }
     }
+    free(S);
+    free(P);
     return;
  FAIL:
+    free(S);
+    free(P);
     fail_action(out);
 } /* _dpal_generic */
 

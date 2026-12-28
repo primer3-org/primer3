@@ -158,6 +158,8 @@ void dpal_set_ambiguity_codes_like_n(dpal_args *);
  * argument.  Return results in argument 'out'.
  * On error, sets out->score to DPAL_ERROR_SCORE
  * and puts additional information in out->msg.
+ * Several threads can call dpal() at the same time only if the library is
+ * compiled with -DP3_THREADS.
  */
 void dpal(const unsigned char *, const unsigned char*,
           const dpal_args *, const dpal_mode mode, dpal_results *out);

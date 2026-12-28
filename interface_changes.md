@@ -73,7 +73,7 @@ Terms used below:
 | `destroy_secundary_structures` | Renamed, and no longer needed | Use `destroy_secondary_structures`, or delete the call (10.3) |
 | `thal_args` filled field by field | Three new fields; random values in them change the Tm | Call `set_thal_default_args()` first (10.6) |
 | `align_end_1`, `align_end_2` of a hairpin | Held dH and dS in 2.6.1, now -1 | Use the new fields `dh`, `ds` and `dg` (10.6) |
-| `seqtm(`, `oligotm(` with more than 36 bases | `oligotm()` returns `OLIGOTM_ERROR` above 36 bases; so does `seqtm()` between 37 and `nn_max_len` bases | `thal()` with the reverse complement gives the old value for up to 60 bases (10.1). With 36 as `nn_max_len`, `seqtm()` uses the simpler formula of `long_seq_tm()`, which differs by up to 3 C |
+| `seqtm(`, `oligotm(` with more than 36 bases | `oligotm()` returns `OLIGOTM_ERROR` above 36 bases; so does `seqtm()` between 37 and `nn_max_len` bases | Pass 36 as `nn_max_len`; the nearest-neighbor model does not hold for longer sequences. For them `seqtm()` then uses the simpler formula of `long_seq_tm()`, which differs by up to 3 C |
 | `choose_primers(` called again with the same `seq_args` | Second call returns an error in `per_sequence_err` | Create a new `seq_args` for each call |
 | `add_seq_and_rev_comp_to_seq_lib`, `create_empty_seq_lib` | Removed or private | Write a FASTA file and call `read_and_create_seq_lib()` (10.3) |
 | `pr_oligo_sequence(` for internal oligos | With `PRIMER_INTERNAL_REV_COMP_G_RICH` an oligo can be reversed | If `rev_comp` is set, call `pr_internal_rev_c_sequence()` |
@@ -662,18 +662,6 @@ if (r.temp == THAL_ERROR_SCORE) { /* r.msg holds the reason */ }
 /* r.temp in C, r.dh and r.dg in cal/mol, r.ds in cal/(mol K) */
 ```
 
-The Tm of an oligo of 37 to 60 bases, for which `oligotm()` and `seqtm()` return an error now. The value is the one that they gave in 2.6.1 (checked with 2000 random oligos; it can differ for repeats and for oligos with N):
-
-```c
-char revcomp[61];
-thal_args a;
-thal_results r;
-p3_reverse_complement(seq, revcomp);
-set_thal_default_args(&a);  /* dimer, 50 mM, 1.5 mM, 0.6 mM, 50 nM; set your own values here */
-thal((const unsigned char *) seq, (const unsigned char *) revcomp, &a, THL_FAST, &r);
-/* r.temp in C */
-```
-
 ### 10.2 Headers and libraries
 
 - Removed: `thal_parameters.h` and `libthalpara.a`. `libthal.a` contains everything.
@@ -795,13 +783,14 @@ pa->o_args.max_tm = 63.0;
 - **Template masking** (`mask_template`): the strand is chosen from the picked sides; `mp.mdir` is ignored. `create_default_formula_parameters()` returns `NULL` on error, with the reason in `parse_err`. `p3_run_record()` loads the k-mer lists itself, and `p3_destroy_global_settings()` frees them. If you set `mp.fp` yourself, your lists are used, and you free them as before.
 - `amplicontm()` and `ampliconfindsalt()` have the new error codes 6 to 11, explained in `amplicontm.h`. `error` 3 (no melting point) is now also set by `amplicontm()`.
 
-The library never calls `exit()` or `abort()`. A bug in Primer3 that a check in `choose_primers()` finds is a fatal error in `glob_err` (`Program error (...)`), and the library can be used again. As before, the library is not reentrant, and `destroy_thal_structures()` and `destroy_dpal_thal_arg_holder()` free what the library keeps between two calls. Both can now be called at any time, and the library can be used again afterwards; after `destroy_thal_structures()` load your own parameter files again.
+The library never calls `exit()` or `abort()`. A bug in Primer3 that a check in `choose_primers()` finds is a fatal error in `glob_err` (`Program error (...)`), and the library can be used again. `oligotm()`, `oligodg()` and `seqtm()` can now be called in several threads at the same time, and so can `thal()`, `dpal()` and `choose_primers()` if the library is compiled with `-DP3_THREADS` (Section 11); without it `choose_primers()` is not reentrant, as before. Each thread needs its own settings and `seq_args` and calls `destroy_dpal_thal_arg_holder()` before it ends; otherwise it leaves 1.3 MB behind. All threads share the thermodynamic parameters and the path of the k-mer lists: load other parameter files and set `PRIMER_MASK_KMERLIST_PATH` before the threads start. `destroy_thal_structures()` and `destroy_dpal_thal_arg_holder()` free what the library keeps between two calls. Both can now be called at any time, and the library can be used again afterwards; after `destroy_thal_structures()` load your own parameter files again.
 
 ## 11. Building, packaging, tests
 
 - **Programs:** `primer3_core`, `ntthal`, `ntdpal`, `oligotm`, `amplicon3_core`, `primer3_masker`. `long_seq_tm_test` is gone; `primer3_masker` is now also built on Windows. `make install` still copies only the programs to `$(PREFIX)/bin`.
 - **Compilers:** the code compiles with compilers that use C23 by default, such as GCC 15. (2.6.1 needs `-std=gnu17` there.) `libprimer3.cc` needs C++11, as before.
 - **Flags:** `CPPFLAGS`, `CFLAGS`, `CXXFLAGS` and `LDFLAGS` are taken from the environment or the command line and are added after the options of the Makefile. In 2.6.1, `make CFLAGS=...` replaced them. Patches of distributions for this can be dropped. `P_DEFINES` and the rules for shared libraries, which did not work, were removed.
+- **`P3_THREADS`** is new: `make CPPFLAGS=-DP3_THREADS`, or the same option in your own build, gives each thread its own copy of the static variables of `thal()`, `dpal()` and `choose_primers()`. The programs of Primer3 do not need it.
 - **After a change of flags** run `make clean_src` first.
 - **`make test`** runs all suites, prints a summary that ends with a `RESULT:` line and returns non-zero if a test fails. In 2.6.1 the output had to be searched for `FAILED`. It needs Perl and takes about two minutes.
 - **Windows:** a native `mingw32-make` selects `TESTOPTS=--windows` by itself.
@@ -811,8 +800,8 @@ If you build from your own list of source files:
 | | Files in `src/` |
 |---|---|
 | Removed | `thal_parameters.c`, `thal_parameters.h`, `thal_parameters_c_create.pl`, `long_seq_tm_test_main.c` |
-| New | `thal_draw.c`, `thal_params.c`, `thal_trace.c`, `thal_util.c`, `thal_internal.h`, `thal_default_params.h`, `thal_default_params_create.py` (writes `thal_default_params.h`), `p3_version.h`, `p3_exit_codes.h` |
-| Needed for the library | `libprimer3.cc` (C++), `dpal.c`, `masker.c`, `oligotm.c`, `p3_seq_lib.c`, `print_boulder.c`, `read_boulder.c`, `thal.c`, `thal_draw.c`, `thal_params.c`, `thal_trace.c`, `thal_util.c`, with the headers of the same names and `thal_internal.h`, `thal_default_params.h`, `p3_exit_codes.h` and `p3_version.h` |
+| New | `thal_draw.c`, `thal_params.c`, `thal_trace.c`, `thal_util.c`, `thal_internal.h`, `thal_default_params.h`, `thal_default_params_create.py` (writes `thal_default_params.h`), `p3_version.h`, `p3_exit_codes.h`, `p3_threads.h` |
+| Needed for the library | `libprimer3.cc` (C++), `dpal.c`, `masker.c`, `oligotm.c`, `p3_seq_lib.c`, `print_boulder.c`, `read_boulder.c`, `thal.c`, `thal_draw.c`, `thal_params.c`, `thal_trace.c`, `thal_util.c`, with the headers of the same names and `thal_internal.h`, `thal_default_params.h`, `p3_exit_codes.h`, `p3_threads.h` and `p3_version.h` |
 | Needed in addition for `primer3_core` | `primer3_boulder_main.c`, `format_output.c` and its header |
 
 Compile `thal.c` with `-ffloat-store` if the compiler knows it (GCC), so that results do not depend on the platform.

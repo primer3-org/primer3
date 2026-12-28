@@ -240,6 +240,8 @@ void thal_restore_default_values(void);
    (0 to 30), a->dna_conc (> 0, except for hairpins) and the salt
    concentrations (finite and high enough for the salt correction).
    The other members of a are used unchecked.
+   Several threads can call thal() at the same time only if the library is
+   compiled with -DP3_THREADS.
 */
 
 void thal(const unsigned char *oligo1, 

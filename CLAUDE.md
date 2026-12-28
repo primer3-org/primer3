@@ -30,6 +30,7 @@ make clean_src        # cleans src only; `make clean` also deletes test temp fil
 - The compiler writes the header dependencies of each object file into `src/*.d` (`DEPFLAGS = -MMD -MP` in `src/Makefile`), so `make` rebuilds every object that includes a changed header. Object rules list only their source file; don't add headers by hand. A program built from a `*_main.c` needs its own object rule, because compiling and linking in one step writes no usable `.d` file.
 - Windows builds use MinGW. A native Windows make (such as `mingw32-make` from Strawberry Perl, which has no `make.exe`) sets `TESTOPTS=--windows` by itself, in `src/Makefile` and `test/Makefile`; the make of MSYS2 and Cygwin does not. `TESTOPTS` on the command line overrides it.
 - primer3-py compiles the files of the library with the Microsoft compiler, so they need to build there, too; a step in `make_windows.yml` checks it. Don't use `<unistd.h>` on Windows or GNU extensions, and no variable in an initial value of a static or global table, not even a `const` one: gcc and clang accept it without a warning.
+- `make CPPFLAGS=-DP3_THREADS` builds the library for programs that use it in several threads, such as primer3-py. Mark every static variable that library code writes with `P3_THREAD_LOCAL` (`p3_threads.h`): with the option each thread has its own copy, without it the macro is empty. Allocate large tables instead, as `dpal.c` does. `oligotm.c` has no such variables; keep it that way.
 
 ## Code style
 
@@ -146,7 +147,7 @@ Primer settings are in `pa->p_args` and internal-oligo (probe) settings are in `
 - **Fixed limits.** `PR_MAX_INTERVAL_ARRAY` (200 entries per interval or junction list), `MAX_PRIMER_LENGTH` (36), `THAL_MAX_ALIGN` (60) and `DPAL_MAX_ALIGN` (1600) size fixed arrays. When filling them from input, use the bounds-checked helpers such as `p3_add_to_interval_array()` and `p3_sa_add_to_overlap_junctions_array()`.
 - **Shared buffers and process-wide state.**
   - `p3_read_line()` returns a static buffer that the next call overwrites and that is freed at end of file, so copy what you need. Settings files and mispriming libraries are read with the same function, which is why libraries are loaded only in `p3_end_record()`, after the last line of the record.
-  - The alignment argument holders and `_jmp_buf` in `libprimer3.cc`, and the thal parameter tables, are file- or process-wide, so the library is not reentrant.
+  - The alignment argument holders and `_jmp_buf` in `libprimer3.cc`, and the thal parameter tables, are file- or process-wide, so `choose_primers()` is not reentrant. With `P3_THREADS` it can run once in each thread.
 
 ### Adding an input tag
 
@@ -226,7 +227,7 @@ Every file lists every `PRIMER_` tag in the order of the manual, so `diff` shows
 To debug thal:
 - `THAL_DPT_DUMP_MD=-` prints Markdown snapshots of the DP matrix to stderr. `THAL_DPT_DUMP_MD=<path>` writes them to a file.
 - `THAL_DPT_DUMP_JSON=<path|->` writes a JSON array instead; the closing bracket is written at process exit.
-- The variables are read once per process, and the file collects all `thal()` calls of the run (a primer3_core run or several ntthal lines). Each call starts with `## thal() call N` (Markdown) or carries `"call": N` (JSON).
+- The variables are read once per process (with `P3_THREADS` once per thread, so dump only with one thread), and the file collects all `thal()` calls of the run (a primer3_core run or several ntthal lines). Each call starts with `## thal() call N` (Markdown) or carries `"call": N` (JSON).
 
 ## CI
 

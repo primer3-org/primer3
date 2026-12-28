@@ -444,7 +444,7 @@ The distinction follows lifetime: a wrong `SEQUENCE_` value affects only its rec
 
 Three techniques are worth knowing before reading the code:
 
-- **`setjmp`/`longjmp`.** If memory runs out, `thal` reports an error or a check in the code fails (`PROGRAM_CHECK()`), the code jumps with `longjmp` from any depth back to the start of `choose_primers()`. This replaces error checks in hundreds of places. The jump buffer and a few other variables have file scope, which is why the library is not reentrant.
+- **`setjmp`/`longjmp`.** If memory runs out, `thal` reports an error or a check in the code fails (`PROGRAM_CHECK()`), the code jumps with `longjmp` from any depth back to the start of `choose_primers()`. This replaces error checks in hundreds of places. The jump buffer and a few other variables have file scope, which is why `choose_primers()` is not reentrant. Compiled with `-DP3_THREADS`, each thread has its own copy of them.
 - **Sentinel values instead of status codes.** The calculation modules report errors through a special return value: `OLIGOTM_ERROR` (−999999.9999), `THAL_ERROR_SCORE` (minus infinity), `DPAL_ERROR_SCORE`. Code that goes on to use such a value must check for it first.
 - **A flag that remembers.** The functions that read the input append many messages to a `pr_append_str` without checking for memory each time. Like `ferror()` for a file, the member `out_of_memory` remembers that one of them failed, and `p3_set_tag()` looks at it once at the end.
 
