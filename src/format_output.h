@@ -41,19 +41,29 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "libprimer3.h"
 /* 
  * Write the result of choose_primers() for one record as a readable
- * report (--format_output) to f.  May exit on error, using the
- * conventions in primer3_boulder_main.c
+ * report (--format_output) to f. Returns one of these values (see
+ * p3_exit_codes.h) and prints no message for an error:
+ *   P3_EXIT_OK (0)
+ *   P3_EXIT_OUT_OF_MEMORY (2)  also if retval is NULL, because
+ *                              choose_primers() ran out of memory
+ *   P3_EXIT_INPUT_ERROR (4)    f, pa or sa is NULL
+ *   P3_EXIT_OUTPUT_ERROR (5)   f cannot be written; errno tells the
+ *                              reason
  */
 
-void print_format_output(FILE *f, 
-                         const p3_global_settings *pa,
-                         const seq_args *sa, 
-                         const p3retval *, 
-                         const char *,
-                         int   explain_flag);
+int print_format_output(FILE *f, 
+                        const p3_global_settings *pa,
+                        const seq_args *sa, 
+                        const p3retval *, 
+                        const char *,
+                        int   explain_flag);
 
+/* Write an error that ends a record. Returns P3_EXIT_OK or
+   P3_EXIT_OUTPUT_ERROR, as print_format_output(). */
+int format_error(FILE *f, const char* seq_name, const char *err);
 
-void format_error(FILE *f, const char* seq_name, const char *err);
+/* Write warnings. The next call of one of the functions above finds write
+   errors. */
 void format_warning(FILE *f, const char* seq_name, const char *err);
 
 #endif

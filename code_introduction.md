@@ -426,23 +426,24 @@ The tag names are an interface: other programs read them. Renaming a tag breaks 
 
 ### 3.13 Errors
 
-There are three levels:
+There are four levels:
 
 | Level | Example | Consequence |
 |---|---|---|
 | Warning | A given primer occurs more than once in the template | `PRIMER_WARNING=…`, the calculation continues |
 | Error in the record | Target outside the sequence | `PRIMER_ERROR=…` for this record; the next one is processed |
 | Fatal error | Invalid value in a `PRIMER_` tag | `PRIMER_ERROR=…`, the program ends with exit code 4 |
+| Program error | A check in the code fails, so Primer3 has a bug | `PRIMER_ERROR=Program error (…)`, the program ends with exit code 6 |
 
 The distinction follows lifetime: a wrong `SEQUENCE_` value affects only its record, while a wrong `PRIMER_` value would corrupt all following ones.
 
 Three techniques are worth knowing before reading the code:
 
-- **`setjmp`/`longjmp`.** If memory runs out or `thal` reports an error, the code jumps with `longjmp` from any depth back to the start of `choose_primers()`. This replaces error checks in hundreds of places. The jump buffer and a few other variables have file scope, which is why the library is not reentrant.
+- **`setjmp`/`longjmp`.** If memory runs out, `thal` reports an error or a check in the code fails (`PROGRAM_CHECK()`), the code jumps with `longjmp` from any depth back to the start of `choose_primers()`. This replaces error checks in hundreds of places. The jump buffer and a few other variables have file scope, which is why the library is not reentrant.
 - **Sentinel values instead of status codes.** The calculation modules report errors through a special return value: `OLIGOTM_ERROR` (−999999.9999), `THAL_ERROR_SCORE` (minus infinity), `DPAL_ERROR_SCORE`. Code that goes on to use such a value must check for it first.
 - **A flag that remembers.** The functions that read the input append many messages to a `pr_append_str` without checking for memory each time. Like `ferror()` for a file, the member `out_of_memory` remembers that one of them failed, and `p3_set_tag()` looks at it once at the end.
 
-The calculation modules, `libprimer3.cc`, `read_boulder.c` and `print_boulder.c` never call `exit()`. Only the programs themselves do, that is, the `*_main.c` files and, for `primer3_core`, `format_output.c`. The codes are in `p3_exit_codes.h`: 0 success, 1 invalid command line, 2 out of memory, 3 no input, 4 unusable input, 5 output cannot be written.
+Only the programs themselves call `exit()`, that is, the `*_main.c` files. All other files return an error. The codes are in `p3_exit_codes.h`: 0 success, 1 invalid command line, 2 out of memory, 3 no input, 4 unusable input, 5 output cannot be written, 6 program error.
 
 ---
 

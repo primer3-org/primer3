@@ -82,6 +82,10 @@ output_text(output_target *out, const char *group, int number,
   if (out->status != P3_EXIT_OK) {
     return;
   }
+  if (NULL == text) {
+    out->status = P3_EXIT_PROGRAM_ERROR; /* An oligo outside of the sequence */
+    return;
+  }
   result = out->functions->text(out->context, group, number, field, text);
   check_result(out, result);
 }

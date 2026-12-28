@@ -120,7 +120,6 @@ static void   pr_append_new_chunk(pr_append_str *x, const char *s);
 static void   tag_syntax_error(const char *, const char *,  pr_append_str *);
 static int    parse_seq_quality(const char *, seq_args *);
 
-static const char *pr_program_name = "Program name is probably primer3_core";
 
 /* The macros for store_tag(). Each one compares the tag; if it is the
    right one, the macro stores the value and leaves the function. */
@@ -1248,11 +1247,10 @@ read_p3_file(const char *file_name,
   FILE *file;
   int ret_par = 0;
 
-  /* Check if a file name was provided */
-  PR_ASSERT(NULL != file_name);
-
   /* Open the file */
-  if (!(file = fopen(file_name,"r"))) {
+  if (NULL == file_name) {
+    pr_append_new_chunk(fatal_err, "No file name given");
+  } else if (!(file = fopen(file_name,"r"))) {
     pr_append2(fatal_err, "Cannot open ", file_name);
   } else {
     ret_par = read_open_p3_file(file, file_name, expected_file_type,

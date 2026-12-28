@@ -297,7 +297,7 @@ main(int argc, char **argv)
 
   /* Without monovalent cations and without divalent cations that are
      not bound by dNTPs the salt correction takes the log of 0 */
-  if (mv <= 0.0 && dv <= n) {
+  if (mv / 1000.0 <= 0.0 && dv <= n) { /* the log needs mol/l */
     fprintf(stderr, "%s ERROR: salt concentration too low for the salt correction\n", argv[0]);
     exit(P3_EXIT_USAGE);
   }

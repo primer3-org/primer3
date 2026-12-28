@@ -124,7 +124,6 @@ main(int argc, char *argv[])
   /* Get the program name for correct error messages */
   pr_release = libprimer3_release();
   pr_program_name = argv[0];
-  p3_set_program_name(pr_program_name);
 
   /* Read in the flags provided with the program call */
   opterr = 0;
@@ -309,11 +308,12 @@ main(int argc, char *argv[])
      message and exit */
   if (fatal_parse_err.data != NULL) {
     if (format_output) {
-        format_error(stdout, sarg->sequence_name, fatal_parse_err.data);
+        print_status = format_error(stdout, sarg->sequence_name,
+                                    fatal_parse_err.data);
     } else {
         print_status = print_boulder_error(fatal_parse_err.data);
-        exit_if_print_failed(print_status);
     }
+    exit_if_print_failed(print_status);
     fprintf(stderr, "%s: %s\n",
               pr_program_name, fatal_parse_err.data);
     destroy_seq_args(sarg);
@@ -324,12 +324,12 @@ main(int argc, char *argv[])
    * and skip to the end of the loop */
   if (!pr_is_empty(&nonfatal_parse_err)) {
     if (format_output) {
-        format_error(stdout, sarg->sequence_name,
-                     nonfatal_parse_err.data);
+        print_status = format_error(stdout, sarg->sequence_name,
+                                    nonfatal_parse_err.data);
     } else {
         print_status = print_boulder_error(nonfatal_parse_err.data);
-        exit_if_print_failed(print_status);
     }
+    exit_if_print_failed(print_status);
   }
 
   /* Keep the warnings from the settings file; the loop below
@@ -408,11 +408,12 @@ main(int argc, char *argv[])
     /* If there are fatal errors, write the proper message and exit */
     if (fatal_parse_err.data != NULL) {
       if (format_output) {
-        format_error(stdout, sarg->sequence_name, fatal_parse_err.data);
+        print_status = format_error(stdout, sarg->sequence_name,
+                                    fatal_parse_err.data);
       } else {
         print_status = print_boulder_error(fatal_parse_err.data);
-        exit_if_print_failed(print_status);
       }
+      exit_if_print_failed(print_status);
       fprintf(stderr, "%s: %s\n",
               pr_program_name, fatal_parse_err.data);
       destroy_p3retval(retval);
@@ -435,12 +436,12 @@ main(int argc, char *argv[])
      * and skip to the end of the loop */
     if (!pr_is_empty(&nonfatal_parse_err)) {
       if (format_output) {
-        format_error(stdout, sarg->sequence_name,
-                     nonfatal_parse_err.data);
+        print_status = format_error(stdout, sarg->sequence_name,
+                                    nonfatal_parse_err.data);
       } else {
         print_status = print_boulder_error(nonfatal_parse_err.data);
-        exit_if_print_failed(print_status);
       }
+      exit_if_print_failed(print_status);
       goto loop_wrap_up;
     }
 
@@ -466,8 +467,9 @@ main(int argc, char *argv[])
         && (sarg->sequence_name == NULL || sarg->sequence_name[0] == '\0')) {
       /* We will not have a base name for the files */
       if (format_output) {
-        format_error(stdout, NULL,
-                     "Need SEQUENCE_ID if P3_FILE_FLAG is not 0");
+        print_status =
+          format_error(stdout, NULL,
+                       "Need SEQUENCE_ID if P3_FILE_FLAG is not 0");
       } else {
         if (!pr_is_empty(&warnings)) {
           print_status = print_boulder_warning(warnings.data);
@@ -475,8 +477,8 @@ main(int argc, char *argv[])
         }
         print_status =
           print_boulder_error("Need SEQUENCE_ID if P3_FILE_FLAG is not 0");
-        exit_if_print_failed(print_status);
       }
+      exit_if_print_failed(print_status);
       goto loop_wrap_up;
     }
 
@@ -551,25 +553,26 @@ main(int argc, char *argv[])
     }
 
     if (format_output) {
-      print_format_output(stdout, global_pa,
-                          sarg, retval, pr_release,
-                          read_boulder_record_res.explain_flag);
+      print_status = print_format_output(stdout, global_pa,
+                                         sarg, retval, pr_release,
+                                         read_boulder_record_res.explain_flag);
     } else {
       /* Use boulder output */
       print_status = print_boulder(global_pa, sarg, retval,
                                    read_boulder_record_res.explain_flag);
-      exit_if_print_failed(print_status);
     }
+    exit_if_print_failed(print_status);
 
   loop_wrap_up: /* Here the failed loops join in again */
     if (NULL != retval) {
       /* Check for errors and print them */
       if (NULL != retval->glob_err.data) {
+        int error_code = p3_get_rv_error_code(retval);
         fprintf(stderr, "%s: %s\n", pr_program_name, retval->glob_err.data);
         destroy_secondary_structures(global_pa, retval);
         destroy_p3retval(retval);
         destroy_seq_args(sarg);
-        exit(P3_EXIT_INPUT_ERROR);
+        exit(error_code);
       }
     }
     destroy_secondary_structures(global_pa, retval); /* This works even if retval is NULL */
@@ -643,12 +646,17 @@ out_of_memory_exit(void)
   exit(P3_EXIT_OUT_OF_MEMORY);
 }
 
-/* print_status is the return value of a print_boulder...() function */
+/* print_status is the return value of a function in print_boulder.c or
+   format_output.c */
 static void
 exit_if_print_failed(int print_status)
 {
   if (print_status == P3_EXIT_OUT_OF_MEMORY) {
     out_of_memory_exit();
+  }
+  if (print_status == P3_EXIT_PROGRAM_ERROR) {
+    fprintf(stderr, "%s: Program error in the output\n", pr_program_name);
+    exit(P3_EXIT_PROGRAM_ERROR);
   }
   if (print_status != P3_EXIT_OK) {
     perror("fflush(stdout) failed");

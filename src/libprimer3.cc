@@ -126,6 +126,29 @@ static jmp_buf _jmp_buf;
 static int thermodynamic_alignment_length_error = 0;
 static char *thermodynamic_alignment_length_error_msg = NULL;
 
+/* The program check that failed, otherwise NULL */
+static const char *program_error_msg = NULL;
+
+/* Leave choose_primers() because of a bug in Primer3; it returns message as
+   a fatal error. As for every longjmp() in this file, only functions that
+   are called by choose_primers() may use this and the two macros. */
+[[noreturn]] static void
+program_error(const char *message)
+{
+  program_error_msg = message;
+  longjmp(_jmp_buf, 1);
+}
+
+/* In place of assert() and abort(), which would end the whole program */
+#define PROGRAM_ERROR(TEXT)                                                  \
+  program_error("libprimer3.cc:" MACRO_VALUE_AS_STRING(__LINE__) ", " TEXT)
+#define PROGRAM_CHECK(COND)                                                  \
+  do {                                                                       \
+    if (!(COND)) {                                                           \
+      PROGRAM_ERROR(#COND);                                                  \
+    }                                                                        \
+  } while (0)
+
 /* Variables needed in choose_pair_or_triple, need to be global
    for memory de-allocation reasons. Full description given in the function. */
 static int *max_j_seen;
@@ -563,15 +586,13 @@ static const char *primer3_copyright_char_star = "\n"
 "OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.\n"
 "\n";
 
-static const char *pr_program_name = "probably primer3_core";
-
 static const int use_end_for_th_template_mispriming = 1;
 
-/* Set the program name */
+/* See libprimer3.h: without effect */
 void
 p3_set_program_name(const char *pname) 
 {
-  pr_program_name = pname;
+  (void) pname;
 }
 
 /* ============================================================ */
@@ -902,8 +923,9 @@ int
 const int *
   interval_array_t2_get_pair(const interval_array_t2 *array, int i)
 {
-  if (i >= array->count) abort();
-  if (i < 0) abort();
+  if (i < 0 || i >= array->count) {
+    return NULL;
+  }
   return array->pairs[i];
 }                
 
@@ -967,6 +989,8 @@ create_p3retval(void)
   state->stop_codon_pos = -1;
   state->upstream_stop_codon = -1;
 
+  state->program_error = 0;
+
   return state;
 }
 /* ============================================================ */
@@ -1002,11 +1026,11 @@ create_dpal_arg_holder ()
 
   h->local_ambig  = (dpal_args *) pr_safe_malloc(sizeof(*h->local_ambig));
   *h->local_ambig = *h->local;
-  PR_ASSERT(dpal_set_ambiguity_code_matrix(h->local_ambig));
+  PROGRAM_CHECK(dpal_set_ambiguity_code_matrix(h->local_ambig));
 
   h->local_end_ambig = (dpal_args *) pr_safe_malloc(sizeof(*h->local_end_ambig));
   *h->local_end_ambig = *h->local_end;
-  PR_ASSERT(dpal_set_ambiguity_code_matrix(h->local_end_ambig));
+  PROGRAM_CHECK(dpal_set_ambiguity_code_matrix(h->local_end_ambig));
 
   return h;
 }
@@ -1189,6 +1213,21 @@ p3_get_rv_rev(const p3retval *r) {
   return &r->rev;
 }
 
+int
+p3_get_rv_error_code(const p3retval *r)
+{
+  if (NULL == r) {
+    return P3_EXIT_OUT_OF_MEMORY;
+  }
+  if (r->program_error) {
+    return P3_EXIT_PROGRAM_ERROR;
+  }
+  if (!pr_is_empty(&r->glob_err) || !pr_is_empty(&r->per_sequence_err)) {
+    return P3_EXIT_INPUT_ERROR;
+  }
+  return P3_EXIT_OK;
+}
+
 const pair_array_t *
 p3_get_rv_best_pairs(const p3retval *r) {
   return &r->best_pairs;
@@ -1315,8 +1354,14 @@ choose_primers(const p3_global_settings *pa,
   p3retval *retval = create_p3retval();
   if (retval == NULL)  return NULL;
 
-  PR_ASSERT(NULL != pa);
-  PR_ASSERT(NULL != sa);
+  if (NULL == pa || NULL == sa) {
+    if (pr_append_new_chunk_external(&retval->glob_err,
+                                     "choose_primers() was called with NULL")) {
+      destroy_p3retval(retval);
+      return NULL;
+    }
+    return retval;
+  }
 
   if (pa->dump) {
     printf("Start of choose_primers:\n");
@@ -1343,6 +1388,18 @@ choose_primers(const p3_global_settings *pa,
    * ENOMEM.
    */
   if (setjmp(_jmp_buf) != 0) {
+    /* Check if a program check failed. Reset the message first: if
+       memory runs out here, the code comes back to setjmp(). */
+    if (program_error_msg != NULL) {
+      const char *message = program_error_msg;
+      program_error_msg = NULL;
+      free_pair_memory(retval->rev.num_elem);
+      retval->program_error = 1;
+      pr_append_new_chunk(&retval->glob_err, "Program error (");
+      pr_append(&retval->glob_err, message);
+      pr_append(&retval->glob_err, ")");
+      return retval;
+    }
     /* Check if this was a thermodynamic alignment length error. */
     if (thermodynamic_alignment_length_error == 1) {
       thermodynamic_alignment_length_error = 0;
@@ -2016,7 +2073,6 @@ choose_pair_or_triple(p3retval *retval,
 
             /* Calculate the pair penalty */
             ppair.pair_quality = obj_fn(pa, &ppair);
-            PR_ASSERT(ppair.pair_quality >= 0.0);
  
             /* Save the pair */
             pp = new primer_pair;
@@ -2515,7 +2571,7 @@ make_detection_primer_lists(p3retval *retval,
       pr_min = pa->pr_min[i];
 
   /* Get the length of the sequence */
-  PR_ASSERT(INT_MAX > (n=strlen(sa->trimmed_seq)));
+  n = strlen(sa->trimmed_seq);
 
   tar_r = 0; /* Target start position */
   tar_l = n; /* Target length */
@@ -2688,7 +2744,7 @@ make_complete_primer_lists(p3retval *retval,
   int n;
 
   /* Get the length of the sequence */
-   PR_ASSERT(INT_MAX > (n=strlen(sa->trimmed_seq)));
+   n = strlen(sa->trimmed_seq);
    if (pa->pick_left_primer) {
     /* We will need a left primer. */
     extreme = 0;
@@ -2791,7 +2847,7 @@ pick_sequencing_primer_list(p3retval *retval,
   int pr_position_r;
 
   /* Get the length of the sequence */
-  PR_ASSERT(INT_MAX > (n=strlen(sa->trimmed_seq)));
+  n = strlen(sa->trimmed_seq);
 
   /* For each target needed loop*/
   for (tar_n=0; tar_n < sa->tar2.count; tar_n++) {
@@ -2976,7 +3032,7 @@ pick_only_best_primer(const int start,
   found_primer = 0;
 
   /* Set n to the length of included region */
-  PR_ASSERT(INT_MAX > (n=strlen(sa->trimmed_seq)));
+  n = strlen(sa->trimmed_seq);
 
   /* Conditions for primer length */
   if (oligo->type == OT_INTL) {
@@ -3118,7 +3174,7 @@ pick_primer_range(const int start, const int length, int *extreme,
       pr_min = pa->pr_min[i];
 
   /* Set n to the length of included region */
-  PR_ASSERT(INT_MAX > (n=strlen(sa->trimmed_seq)));
+  n = strlen(sa->trimmed_seq);
 
   if (oligo->type == OT_INTL) {
     primer_size_small=pa->o_args.min_size; 
@@ -3275,7 +3331,7 @@ add_one_primer(const char *primer, int *extreme, oligo_array *oligo,
   /* Unrecognized bases count as N, as in trimmed_seq */
   dna_to_upper(test_oligo, 0);
 
-  PR_ASSERT(INT_MAX > (n=strlen(sa->trimmed_seq)));
+  n = strlen(sa->trimmed_seq);
 
   /* This time we already know the size of the primer */
   j = strlen(primer);
@@ -3385,7 +3441,7 @@ add_one_primer_by_position(int start, int length, int *extreme, oligo_array *oli
   /* Return 1 for no primer found */
   found_primer = 1;
 
-  PR_ASSERT(INT_MAX > (n=strlen(sa->trimmed_seq)));
+  n = strlen(sa->trimmed_seq);
 
   /* Just to be sure */
   if (length < 1 || length > MAX_PRIMER_LENGTH) {
@@ -3601,7 +3657,7 @@ calc_and_check_oligo_features(const p3_global_settings *pa,
   h->template_mispriming = h->template_mispriming_r = ALIGN_SCORE_UNDEF;
   h->template_mispriming_ok = 0;
    
-  PR_ASSERT(OT_LEFT == l || OT_RIGHT == l || OT_INTL == l);
+  PROGRAM_CHECK(OT_LEFT == l || OT_RIGHT == l || OT_INTL == l);
    
   p3_reverse_complement(input_oligo_seq, s1_rev);
   /* Check the sequence that is printed: right primers and internal
@@ -3633,8 +3689,8 @@ calc_and_check_oligo_features(const p3_global_settings *pa,
   if (OT_INTL == otype && h->rev_comp) {
     three_prime_pos = j;
   }
-  PR_ASSERT(k >= 0);
-  PR_ASSERT(k < TRIMMED_SEQ_LEN(sa));
+  PROGRAM_CHECK(k >= 0);
+  PROGRAM_CHECK(k < TRIMMED_SEQ_LEN(sa));
 
   /* h->start and start_codon_pos are relative to the included region,
      the stop codon positions are positions in the full sequence. */
@@ -3696,7 +3752,7 @@ calc_and_check_oligo_features(const p3_global_settings *pa,
 
   /* Upstream error checking has ensured that we use non-default position
      penalties only when there is 0 or 1 target. */
-  PR_ASSERT(sa->tar2.count <= 1 || _PR_DEFAULT_POSITION_PENALTIES(pa));
+  PROGRAM_CHECK(sa->tar2.count <= 1 || _PR_DEFAULT_POSITION_PENALTIES(pa));
 
   if (pa->primer_task == pick_sequencing_primers) {
     h->position_penalty = 0.0;
@@ -3943,7 +3999,6 @@ calc_and_check_oligo_features(const p3_global_settings *pa,
                 /* oligo_seq, revc_oligo_seq); */
 
     if ((!(p3_ol_is_uninitialized(h))) && !must_use) {
-      PR_ASSERT(!p3_ol_is_ok(h));
       return;
     }
   } else {
@@ -3961,7 +4016,6 @@ calc_and_check_oligo_features(const p3_global_settings *pa,
                           /* input_oligo_seq, input_oligo_seq); */
                           /* oligo_seq, revc_oligo_seq); */
       if ((!(p3_ol_is_uninitialized(h))) && !must_use) {
-        PR_ASSERT(!p3_ol_is_ok(h));
         return;
       }
     } else  {
@@ -3978,7 +4032,6 @@ calc_and_check_oligo_features(const p3_global_settings *pa,
                   /* oligo_seq); */
                   /* input_oligo_seq);*/
     if ((!(p3_ol_is_uninitialized(h))) && !must_use) {
-       PR_ASSERT(!p3_ol_is_ok(h));
       return;
     }
   } else   {
@@ -4149,7 +4202,7 @@ sequence_quality_is_ok(const p3_global_settings *pa,
     }
     min_q = q;
   } else {
-    PR_ASSERT(0); /* Programming error. */
+    PROGRAM_ERROR("unknown oligo type");
   }
 
   h->seq_quality = min_q;
@@ -4315,9 +4368,7 @@ p_obj_fn(const p3_global_settings *pa,
         }
 
       } else {
-        PR_ASSERT(0) 
-          /* Programming error, 
-             illegal value for pa->thermodynamic_oligo_alignment */
+        PROGRAM_ERROR("illegal value for thermodynamic_oligo_alignment");
       }
        /* END: secondary structures */
      
@@ -4333,7 +4384,7 @@ p_obj_fn(const p3_global_settings *pa,
         /* We might be evaluating p_obj_fn with h->target if
            the client supplied 'pick_anyway' and specified
            a primer or oligo. */
-        PR_ASSERT(!(bf_get_infinite_pos_penalty(h)));
+        PROGRAM_CHECK(!(bf_get_infinite_pos_penalty(h)));
         if(pa->p_args.weights.pos_penalty)
           sum += pa->p_args.weights.pos_penalty * h->position_penalty;
       }
@@ -4351,14 +4402,14 @@ p_obj_fn(const p3_global_settings *pa,
       }
 
       if (pa->p_args.weights.template_mispriming && pa->thermodynamic_template_alignment==0) {
-        PR_ASSERT(oligo_max_template_mispriming(h) != ALIGN_SCORE_UNDEF);
+        PROGRAM_CHECK(oligo_max_template_mispriming(h) != ALIGN_SCORE_UNDEF);
         sum += pa->p_args.weights.template_mispriming *
           oligo_max_template_mispriming(h);
       }
                                             
       if (pa->p_args.weights.template_mispriming_th && pa->thermodynamic_template_alignment==1) {
 
-        PR_ASSERT(oligo_max_template_mispriming_thermod(h) != ALIGN_SCORE_UNDEF);
+        PROGRAM_CHECK(oligo_max_template_mispriming_thermod(h) != ALIGN_SCORE_UNDEF);
 
         if((h->temp - pa->p_args.weights.temp_cutoff) <= oligo_max_template_mispriming_thermod(h))
           sum += pa->p_args.weights.template_mispriming_th * 
@@ -4458,7 +4509,7 @@ p_obj_fn(const p3_global_settings *pa,
 
       return sum;
   } else {
-    PR_ASSERT(0); /* Programming error. */
+    PROGRAM_ERROR("unknown oligo type");
   }
 }
 
@@ -4678,7 +4729,6 @@ characterize_pair(p3retval *retval,
   /* ============================================================= */
   /* Compute product Tm and related parameters; check constraints. */
 
-  PR_ASSERT(ppair->right->start - ppair->left->start + 1 > 0)
   tm_calc
     = long_seq_tm(sa->trimmed_seq, ppair->left->start,
                   ppair->right->start - ppair->left->start + 1,
@@ -4691,7 +4741,7 @@ characterize_pair(p3retval *retval,
                   pa->p_args.formamide_conc);
   ppair->product_tm = tm_calc.Tm;
 
-  PR_ASSERT(ppair->product_tm != OLIGOTM_ERROR);
+  PROGRAM_CHECK(ppair->product_tm != OLIGOTM_ERROR);
 
   min_oligo_tm
     = ppair->left->temp > ppair->right->temp ? ppair->right->temp : ppair->left->temp;
@@ -4908,10 +4958,10 @@ characterize_pair(p3retval *retval,
      if (!_pr_need_pair_template_mispriming(pa))
         ppair->template_mispriming = ALIGN_SCORE_UNDEF;
      else {
-        PR_ASSERT(ppair->left->template_mispriming != ALIGN_SCORE_UNDEF);
-        PR_ASSERT(ppair->left->template_mispriming_r != ALIGN_SCORE_UNDEF);
-        PR_ASSERT(ppair->right->template_mispriming != ALIGN_SCORE_UNDEF);
-        PR_ASSERT(ppair->right->template_mispriming_r != ALIGN_SCORE_UNDEF);
+        PROGRAM_CHECK(ppair->left->template_mispriming != ALIGN_SCORE_UNDEF);
+        PROGRAM_CHECK(ppair->left->template_mispriming_r != ALIGN_SCORE_UNDEF);
+        PROGRAM_CHECK(ppair->right->template_mispriming != ALIGN_SCORE_UNDEF);
+        PROGRAM_CHECK(ppair->right->template_mispriming_r != ALIGN_SCORE_UNDEF);
         /* Only primers on opposite strands can give a product: both
            on the strand they bind at their own site (template_mispriming),
            or both on the other strand (template_mispriming_r). */
@@ -4933,10 +4983,10 @@ characterize_pair(p3retval *retval,
      if (!_pr_need_pair_template_mispriming_thermod(pa))
        ppair->template_mispriming = ALIGN_SCORE_UNDEF;
      else {
-       PR_ASSERT(ppair->left->template_mispriming != ALIGN_SCORE_UNDEF);
-       PR_ASSERT(ppair->left->template_mispriming_r != ALIGN_SCORE_UNDEF);
-       PR_ASSERT(ppair->right->template_mispriming != ALIGN_SCORE_UNDEF);
-       PR_ASSERT(ppair->right->template_mispriming_r != ALIGN_SCORE_UNDEF);
+       PROGRAM_CHECK(ppair->left->template_mispriming != ALIGN_SCORE_UNDEF);
+       PROGRAM_CHECK(ppair->left->template_mispriming_r != ALIGN_SCORE_UNDEF);
+       PROGRAM_CHECK(ppair->right->template_mispriming != ALIGN_SCORE_UNDEF);
+       PROGRAM_CHECK(ppair->right->template_mispriming_r != ALIGN_SCORE_UNDEF);
        /* Only primers on opposite strands can give a product, see the
           dpal branch above */
        ppair->template_mispriming =
@@ -5031,8 +5081,6 @@ compute_position_penalty(const p3_global_settings *pa,
   int inside_flag = 0;
   int target_begin, target_end;
 
-  PR_ASSERT(OT_LEFT == o_type || OT_RIGHT == o_type);
-  PR_ASSERT(1 == sa->tar2.count);
   target_begin = sa->tar2.pairs[0][0];
   target_end = target_begin + sa->tar2.pairs[0][1] - 1;
 
@@ -5139,8 +5187,7 @@ obj_fn(const p3_global_settings *pa, primer_pair *ppair)
     if (pa->pr_pair_weights.compl_end_th && ((lower_tm - pa->pr_pair_weights.temp_cutoff) > ppair->compl_end))
       sum += pa->pr_pair_weights.compl_end_th * (1/(lower_tm - pa->pr_pair_weights.temp_cutoff + 1.0 - ppair->compl_end));
   } else {
-    PR_ASSERT(0);
-    /* Programming error */
+    PROGRAM_ERROR("illegal value for thermodynamic_oligo_alignment");
   }
 
   /* A negative PRIMER_PRODUCT_OPT_TM sets no optimum: the product Tm
@@ -5177,13 +5224,11 @@ obj_fn(const p3_global_settings *pa, primer_pair *ppair)
     sum += pa->pr_pair_weights.repeat_sim * ppair->repeat_sim;
 
   if (pa->pr_pair_weights.template_mispriming && pa->thermodynamic_template_alignment==0) {
-    PR_ASSERT(pa->pr_pair_weights.template_mispriming >= 0.0);
-    PR_ASSERT(ppair->template_mispriming >= 0.0);
+    PROGRAM_CHECK(ppair->template_mispriming >= 0.0);
     sum += pa->pr_pair_weights.template_mispriming * ppair->template_mispriming;
   }
   if (pa->pr_pair_weights.template_mispriming_th && pa->thermodynamic_template_alignment==1) {
-      PR_ASSERT(pa->pr_pair_weights.template_mispriming_th >= 0.0);
-      PR_ASSERT(ppair->template_mispriming >= 0.0);
+      PROGRAM_CHECK(ppair->template_mispriming >= 0.0);
       if((lower_tm - pa->pr_pair_weights.temp_cutoff) <= ppair->template_mispriming)
         sum += pa->pr_pair_weights.template_mispriming_th * 
         (ppair->template_mispriming - (lower_tm - pa->pr_pair_weights.temp_cutoff - 1.0));
@@ -5191,14 +5236,13 @@ obj_fn(const p3_global_settings *pa, primer_pair *ppair)
         sum += pa->pr_pair_weights.template_mispriming_th *
         (1/(lower_tm - pa->pr_pair_weights.temp_cutoff + 1.0 - ppair->template_mispriming));
    }
-   PR_ASSERT(sum >= 0.0);
+   PROGRAM_CHECK(sum >= 0.0);
    return sum;
 }
 
-/* Handle an error from dpal(). Out of memory ends choose_primers()
-   through longjmp. Any other error is a programming error, because s1
-   or s2 was NULL or contained an illegal character; print the message
-   and abort. */
+/* Handle an error from dpal(). Both cases end choose_primers(): out of
+   memory, and a program error, because s1 or s2 was NULL or contained
+   an illegal character. */
 static void
 check_dpal_result(const dpal_results *r)
 {
@@ -5206,9 +5250,7 @@ check_dpal_result(const dpal_results *r)
     if (errno == ENOMEM) {
       longjmp(_jmp_buf, 1);
     }
-    fprintf(stderr, "%s", r->msg);
-    /* Always false, causes an abort: */
-    PR_ASSERT(r->score != DPAL_ERROR_SCORE);
+    program_error(r->msg);
   }
 }
 
@@ -5218,7 +5260,6 @@ align(const char *s1,
       const dpal_args *a) {
    dpal_results r;
   dpal((const unsigned char *) s1, (const unsigned char *) s2, a, DPM_FAST, &r);
-  PR_ASSERT(r.score <= SHRT_MAX);
   check_dpal_result(&r);
   return ((r.score < 0.0) ? 0.0 : r.score / PR_ALIGN_SCORE_PRECISION);
 }
@@ -5755,6 +5796,17 @@ recalc_pair_sec_struct(primer_pair *ppair,
 }
 
 
+/* Return 1 if sa->sequence has length bases from start (0-based) on,
+   otherwise 0 */
+static int
+is_in_sequence(const seq_args *sa, int start, int length)
+{
+  if (NULL == sa->sequence) {
+    return 0;
+  }
+  return start >= 0 && start <= (int) strlen(sa->sequence) - length;
+}
+
 /* Return the sequence of oligo in
    a ****static***** buffer.  The
    sequence returned is changed at the
@@ -5764,18 +5816,17 @@ pr_oligo_overhang_sequence(const seq_args *sa,
     const primer_rec *oligo)
 {
   static char s[THAL_MAX_ALIGN+1];
-  int seq_len, overhang_len;
-  PR_ASSERT(NULL != sa);
-  PR_ASSERT(NULL != oligo);
-  seq_len = strlen(sa->sequence);
+  int overhang_len;
+  if (NULL == sa || NULL == oligo
+      || !is_in_sequence(sa, sa->incl_s + oligo->start, oligo->length)) {
+    return NULL;
+  }
   if (NULL != sa->overhang_left) {
     overhang_len = strlen(sa->overhang_left);
     _pr_substr(sa->overhang_left, 0, overhang_len, s);
   } else {
     overhang_len = 0;
   }
-  PR_ASSERT(oligo->start + sa->incl_s >= 0);
-  PR_ASSERT(oligo->start + sa->incl_s + oligo->length <= seq_len);
   _pr_shift_substr(sa->sequence, sa->incl_s + oligo->start,
                    oligo->length, overhang_len, s);
   return &s[0];
@@ -5787,12 +5838,10 @@ pr_oligo_sequence(const seq_args *sa,
     const primer_rec *oligo)
 {
   static char s[THAL_MAX_ALIGN+1];
-  int seq_len;
-  PR_ASSERT(NULL != sa);
-  PR_ASSERT(NULL != oligo);
-  seq_len = strlen(sa->sequence);
-  PR_ASSERT(oligo->start + sa->incl_s >= 0);
-  PR_ASSERT(oligo->start + sa->incl_s + oligo->length <= seq_len);
+  if (NULL == sa || NULL == oligo
+      || !is_in_sequence(sa, sa->incl_s + oligo->start, oligo->length)) {
+    return NULL;
+  }
   _pr_substr(sa->sequence, sa->incl_s + oligo->start, oligo->length, s);
   return &s[0];
 }
@@ -5802,13 +5851,14 @@ pr_oligo_rev_c_overhang_sequence(const seq_args *sa,
     const primer_rec *o)
 {
   static char s[THAL_MAX_ALIGN+1], s1[THAL_MAX_ALIGN+1];
-  int seq_len, start, overhang_len;
-  PR_ASSERT(NULL != sa);
-  PR_ASSERT(NULL != o);
-  seq_len = strlen(sa->sequence);
+  int start, overhang_len;
+  if (NULL == sa || NULL == o) {
+    return NULL;
+  }
   start = sa->incl_s + o->start - o->length + 1;
-  PR_ASSERT(start >= 0);
-  PR_ASSERT(start + o->length <= seq_len);
+  if (!is_in_sequence(sa, start, o->length)) {
+    return NULL;
+  }
   _pr_substr(sa->sequence, start, o->length, s);
   p3_reverse_complement(s,s1);
   if (NULL != sa->overhang_right) {
@@ -5826,13 +5876,14 @@ pr_oligo_rev_c_sequence(const seq_args *sa,
     const primer_rec *o)
 {
   static char s[THAL_MAX_ALIGN+1], s1[THAL_MAX_ALIGN+1];
-  int seq_len, start;
-  PR_ASSERT(NULL != sa);
-  PR_ASSERT(NULL != o);
-  seq_len = strlen(sa->sequence);
+  int start;
+  if (NULL == sa || NULL == o) {
+    return NULL;
+  }
   start = sa->incl_s + o->start - o->length + 1;
-  PR_ASSERT(start >= 0);
-  PR_ASSERT(start + o->length <= seq_len);
+  if (!is_in_sequence(sa, start, o->length)) {
+    return NULL;
+  }
   _pr_substr(sa->sequence, start, o->length, s);
   p3_reverse_complement(s,s1);
   return &s1[0];
@@ -5843,12 +5894,10 @@ pr_internal_rev_c_sequence(const seq_args *sa,
     const primer_rec *o)
 {
   static char s[THAL_MAX_ALIGN+1], s1[THAL_MAX_ALIGN+1];
-  int seq_len;
-  PR_ASSERT(NULL != sa);
-  PR_ASSERT(NULL != o);
-  seq_len = strlen(sa->sequence);
-  PR_ASSERT(o->start + sa->incl_s >= 0);
-  PR_ASSERT(o->start + sa->incl_s + o->length <= seq_len);
+  if (NULL == sa || NULL == o
+      || !is_in_sequence(sa, sa->incl_s + o->start, o->length)) {
+    return NULL;
+  }
   _pr_substr(sa->sequence, sa->incl_s + o->start, o->length, s);
   p3_reverse_complement(s,s1);
   return &s1[0];
@@ -5865,8 +5914,6 @@ oligo_compl(primer_rec *h,
               const char *oligo_seq,
               const char *revc_oligo_seq)
 {
-   PR_ASSERT(h != NULL);
-   
    h->self_any = align(oligo_seq, revc_oligo_seq, dpal_arg_to_use->local);
    if (h->self_any > po_args->max_self_any) {
       op_set_high_self_any(h);
@@ -5892,8 +5939,6 @@ oligo_compl_thermod(primer_rec *h,
                     const char *oligo_seq,
                     const char *revc_oligo_seq)
 {
-   
-   PR_ASSERT(h != NULL);
    h->self_any = align_thermod(oligo_seq, revc_oligo_seq, thal_arg_to_use->any);
    if(h->self_any > po_args->max_self_any_th) { 
       op_set_high_self_any(h);
@@ -5917,7 +5962,6 @@ oligo_hairpin(primer_rec *h,
               const thal_arg_holder *thal_arg_to_use,
               const char *oligo_seq)
 {
-   PR_ASSERT(h != NULL);
    h->hairpin_th = align_thermod(oligo_seq, oligo_seq, thal_arg_to_use->hairpin_th);
    if(h->hairpin_th > po_args->max_hairpin_th) {
       op_set_high_hairpin_th(h);
@@ -6025,7 +6069,9 @@ primer_mispriming_to_template(primer_rec *h,
       if (OT_LEFT == l || OT_RIGHT == l ) {
         ostats->template_mispriming++;
         ostats->ok--;
-      } else PR_ASSERT(0); /* Should not get here. */
+      } else {
+        PROGRAM_ERROR("unknown oligo type");
+      }
     } else {
       /* This oligo is ok, mark it so we do not do this check again. */
       h->template_mispriming_ok = 1;
@@ -6110,8 +6156,9 @@ primer_mispriming_to_template_thermod(primer_rec *h,
        if (OT_LEFT == l || OT_RIGHT == l ) {
          ostats->template_mispriming++;
          ostats->ok--;
+       } else {
+         PROGRAM_ERROR("unknown oligo type");
        }
-       else PR_ASSERT(0); /* Should not get here. */
      } else {
        /* This oligo is ok, mark it so we do not do this check again. */
        h->template_mispriming_ok = 1;
@@ -6353,10 +6400,9 @@ find_stop_codon(const char* s,
   int increment = 3 * direction;
   int len = strlen(s);
 
-  PR_ASSERT(direction == 1 || direction == -1);
   if (len < 3)
     return -1;  /* no codon fits */
-  PR_ASSERT(start <= (len - 3));
+  PROGRAM_CHECK(start <= (len - 3));
 
   if (start < 0) {
     if (direction == 1) {
@@ -6968,8 +7014,12 @@ pr_append_external(pr_append_str *x,  const char *s)
   size_t xlen, slen, new_size;
   char *new_data;
 
-  PR_ASSERT(NULL != s);
-  PR_ASSERT(NULL != x);
+  if (NULL == x) {
+    return 1;
+  }
+  if (NULL == s) {
+    return 0; /* Nothing to append */
+  }
 
   if (NULL == x->data) {
     x->storage_size = 24;
@@ -6999,7 +7049,6 @@ pr_append_external(pr_append_str *x,  const char *s)
 static void
 pr_append_new_chunk(pr_append_str *x, const char *s)
 {
-  PR_ASSERT(NULL != x)
   if (NULL == s) return;
   pr_append_w_sep(x, "; ", s);
 }
@@ -7007,8 +7056,6 @@ pr_append_new_chunk(pr_append_str *x, const char *s)
 int
 pr_append_new_chunk_external(pr_append_str *x, const char *s)
 {
-  PR_ASSERT(NULL != x)
-    if (NULL == s) return 0;
   return(pr_append_w_sep_external(x, "; ", s));
 }
 
@@ -7017,21 +7064,23 @@ pr_append_w_sep_external(pr_append_str *x,
                          const char *sep,
                          const char *s)
 {
-  PR_ASSERT(NULL != x)
-  PR_ASSERT(NULL != s)
-  PR_ASSERT(NULL != sep)
-    if (pr_is_empty(x)) {
-      return(pr_append_external(x, s));
-    } else {
-        return(pr_append_external(x, sep)
-               || pr_append_external(x, s));
-    }
+  if (NULL == s) {
+    return 0; /* Nothing to append */
+  }
+  if (pr_is_empty(x)) {
+    return(pr_append_external(x, s));
+  } else {
+    return(pr_append_external(x, sep)
+           || pr_append_external(x, s));
+  }
 }
 
 void
 pr_set_empty(pr_append_str *x)
 {
-  PR_ASSERT(NULL != x);
+  if (NULL == x) {
+    return;
+  }
   if (NULL != x->data) *x->data = '\0';
   x->out_of_memory = 0;
 }
@@ -7039,8 +7088,7 @@ pr_set_empty(pr_append_str *x)
 int
 pr_is_empty( const pr_append_str *x)
 {
-  PR_ASSERT(NULL != x);
-  return  NULL == x->data || '\0' == *x->data;
+  return  NULL == x || NULL == x->data || '\0' == *x->data;
 }
 
 static void
@@ -7212,6 +7260,11 @@ _adjust_seq_args(const p3_global_settings *pa,
     p3_reverse_complement(sa->overhang_right, sa->overhang_right_rv);
   }
 
+  /* Positions and lengths are int */
+  if (strlen(sa->sequence) >= INT_MAX) {
+    pr_append_new_chunk(nonfatal_err, "SEQUENCE_TEMPLATE is too long");
+    return;
+  }
   seq_len = strlen(sa->sequence);
 
   /* For pick_cloning_primers set the forced positions */
@@ -7993,6 +8046,15 @@ _pr_data_control(const p3_global_settings *pa,
     return 1;
   }
 
+  /* The quality penalty uses the difference to the upper limit */
+  if (pa->quality_range_min < -MAX_PENALTY_WEIGHT
+      || pa->quality_range_max > MAX_PENALTY_WEIGHT
+      || pa->quality_range_min > pa->quality_range_max) {
+    pr_append_new_chunk(glob_err,
+                        "Illegal value for PRIMER_QUALITY_RANGE_MIN and PRIMER_QUALITY_RANGE_MAX");
+    return 1;
+  }
+
   /* A negative position penalty would be a bonus. The only negative
      PRIMER_INSIDE_PENALTY is PR_INFINITE_POSITION_PENALTY (-1): no
      overlap with the target allowed. */
@@ -8506,7 +8568,9 @@ _pr_data_control(const p3_global_settings *pa,
      return 1;
   }
    
-  if (pa->p_args.salt_conc <= 0 || pa->p_args.dna_conc<=0){
+  /* The salt corrections take the logarithm of the concentration in
+     mol/l, so a value that is 0 after the division is no salt */
+  if (pa->p_args.salt_conc / 1000.0 <= 0 || pa->p_args.dna_conc<=0){
     pr_append_new_chunk(glob_err,
                         "Illegal value for primer salt or dna concentration");
     return 1;
@@ -8518,7 +8582,7 @@ _pr_data_control(const p3_global_settings *pa,
     return 1;
   }
 
-  if(pa->o_args.salt_conc<=0||pa->o_args.dna_conc<=0){
+  if(pa->o_args.salt_conc / 1000.0 <= 0||pa->o_args.dna_conc<=0){
     pr_append_new_chunk(glob_err,
                         "Illegal value for internal oligo salt or dna concentration");
     return 1;
@@ -9505,6 +9569,9 @@ print_oligo(FILE *fh,
   } else {
     p = pr_oligo_sequence(sa, h);
   }
+  if (NULL == p) {
+    return 1; /* The oligo does not lie in the sequence */
+  }
 
   ret = fprintf(fh,
                 "%4d %-30s %5d %2d %2d %5.2f %5.3f %5.2f %5.2f", 
@@ -9522,9 +9589,12 @@ print_oligo(FILE *fh,
 
   if (ret < 0) return 1;
   if (print_lib_sim) {
-    PR_ASSERT(h->repeat_sim.score != NULL);
-    ret = fprintf(fh, " %5.2f",
-                  h->repeat_sim.score[h->repeat_sim.max]);
+    if (NULL != h->repeat_sim.score) {
+      ret = fprintf(fh, " %5.2f",
+                    h->repeat_sim.score[h->repeat_sim.max]);
+    } else {
+      ret = fprintf(fh, " %5s", "");
+    }
     if (ret < 0) return 1;
   }
   ret = fprintf(fh, " %6.3f\n", h->quality);
@@ -11257,7 +11327,10 @@ p3_get_rv_and_gs_warnings(const p3retval *retval,
   pr_append_str warning;
   int err = 0;
 
-  PR_ASSERT(NULL != pa);
+  if (NULL == retval || NULL == pa) {
+    errno = 0;
+    return NULL;
+  }
 
   init_pr_append_str(&warning);
 

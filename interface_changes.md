@@ -79,7 +79,7 @@ Terms used below:
 | `pr_oligo_sequence(` for internal oligos | With `PRIMER_INTERNAL_REV_COMP_G_RICH` an oligo can be reversed | If `rev_comp` is set, call `pr_internal_rev_c_sequence()` |
 | `first_base_index` in your own output code | A record can have its own index | Call `p3_get_first_base_index(pa, sa)`, or replace your code by `p3_output_tags()` (10.1) |
 | `p3_print_oligo_lists(` | Uses its `file_name` argument and needs `file_flag` | Section 10.7 |
-| `read_boulder_record(`, `print_boulder(`, `print_format_output(` | The `io_version` argument is gone. The first two return an error instead of ending the program | Remove the argument and check the return value (10.4) |
+| `read_boulder_record(`, `print_boulder(`, `print_format_output(` | The `io_version` argument is gone. They return an error instead of ending the program | Remove the argument and check the return value (10.4) |
 | `fail_stop`, `force_long_maxgap1`, `score_max`, `DPAL_EXIT_ON_ERROR` | Removed; `dpal()` never ends the program | Delete them and check `score` for `DPAL_ERROR_SCORE` |
 | `DBL_MIN` or `INT_MIN` as "no optimum" | "Not set" is now `PR_OPT_NOT_SET` (-1) | Replace, above all for `product_opt_tm` (10.6) |
 | Copies of the struct layouts (ctypes, cffi, JNI, Rust or Go bindings), positional initializers | Many structs changed | Rebuild the bindings from the headers (10.6) |
@@ -167,9 +167,10 @@ The codes mean the same in all six programs. In 2.6.1 the programs called `exit(
 | Input that cannot be read or used: fatal error in a global tag, settings file, library, parameter file or k-mer list; line without `=`; last record without `=`; unknown tag with `--strict_tags` | 252 or 255 | 4 |
 | Input file that cannot be opened | 255 | 4 |
 | `--output` or `--error` file that cannot be created, or a failed write | 255 (the other programs did not notice a failed write: 0) | 5 |
+| Program error, that is, a bug in Primer3 (only `primer3_core`) | 134, from `abort()` | 6 |
 | SIGINT or SIGTERM | 2 or 15, after a usage message on stderr | Ended by the signal without a message; the shell reports 130 or 143 |
 
-A failed assertion still ends with `abort()` (134 in the shell). Many inputs that ended this way or with a crash in 2.6.1 now give a normal error, for example an empty `SEQUENCE_PRIMER` or a lowercase `SEQUENCE_OVERHANG_RIGHT` with `PRIMER_THERMODYNAMIC_OLIGO_ALIGNMENT=0`.
+After a program error the record gets `PRIMER_ERROR=Program error (<place>, <check>)`, and the program stops. Please report it together with the input. Many inputs that ended with `abort()` or a crash in 2.6.1 now give a normal error, for example an empty `SEQUENCE_PRIMER` or a lowercase `SEQUENCE_OVERHANG_RIGHT` with `PRIMER_THERMODYNAMIC_OLIGO_ALIGNMENT=0`.
 
 ### 3.3 Errors that moved to another class
 
@@ -261,6 +262,7 @@ Unless noted otherwise these are fatal errors. Most messages name the tag.
 | `PRIMER_MASK_5P_DIRECTION` | 0 to 32; a value above the longest k-mer length (16 for the default lists) is a record error |
 | `PRIMER_MASK_3P_DIRECTION` | 0 to 5000 |
 | `PRIMER_FIRST_BASE_INDEX` | Above -1000000, at most 1073741823 |
+| `PRIMER_QUALITY_RANGE_MIN`, `PRIMER_QUALITY_RANGE_MAX` | -1000000 to 1000000, minimum not above the maximum |
 | `PRIMER_MIN_END_QUALITY` | Within `PRIMER_QUALITY_RANGE_MIN` and `PRIMER_QUALITY_RANGE_MAX`; a value other than 0 without `SEQUENCE_QUALITY` is a record error |
 | Every tag with a number | No `nan` and no `inf` |
 | `SEQUENCE_PRIMER`, `SEQUENCE_PRIMER_REVCOMP`, `SEQUENCE_INTERNAL_OLIGO` | 6 to 36 bases, not empty (record error) |
@@ -614,7 +616,7 @@ p3_output_functions functions = {
   store_text, store_integer, store_number, store_position, store_library_hit
 };
 int status = p3_output_tags(pa, sa, retval, &functions, context);
-/* 0: all tags, 1: stopped by your function, 2: out of memory, 4: an argument is NULL */
+/* 0: all tags, 1: stopped by your function, 2: out of memory, 4: an argument is NULL, 6: program error */
 ```
 
 Only the first function is needed. If another one is `NULL`, `store_text` gets its values as `primer3_core` prints them. An error of the record comes as the tag `PRIMER_ERROR`, with status 0.
@@ -710,7 +712,8 @@ The helper functions for argument holders and structures in `libprimer3.cc` that
 | `read_p3_file(...)` | Same arguments. Returns 2 if memory runs out, as `read_boulder_record()` |
 | `int print_boulder(pa, sa, retval, explain_flag)` | The first argument `io_version` was removed. Returned `void`. Now 0, 2 (`P3_EXIT_OUT_OF_MEMORY`) or 5 (`P3_EXIT_OUTPUT_ERROR`: stdout cannot be written, `errno` tells the reason); 2.6.1 ended the program. Check for it, there is no message |
 | `int print_boulder_error(const char *)`, `int print_boulder_warning(const char *)` | Returned `void`. Now 0 or 5, as `print_boulder()` |
-| `print_format_output(f, pa, sa, retval, pr_release, explain_flag)` | The second argument `io_version` was removed |
+| `int print_format_output(f, pa, sa, retval, pr_release, explain_flag)` | The second argument `io_version` was removed. Returned `void`. Now 0, 2 or 5, as `print_boulder()` |
+| `int format_error(FILE *, const char *, const char *)` | Returned `void`. Now 0 or 5, as `print_boulder()` |
 | `write_header_to_output(output_seq, header_name, header_len, mp, parse_err)` | New argument `size_t header_len` |
 
 ### 10.5 New functions
@@ -720,6 +723,7 @@ The helper functions for argument holders and structures in `libprimer3.cc` that
 | `p3_begin_record()`, `p3_set_tag()`, `p3_end_record()`, `p3_destroy_record()` | Set the input as pairs of tag and value, see the example in 10.1 and `read_boulder.h` |
 | `p3_output_tags(pa, sa, retval, functions, context)` | Gives each output tag with its value to functions of your program, see the example in 10.1 and `print_boulder.h` |
 | `p3_get_boulder_text(pa, sa, retval)` | The output as one string, as `print_boulder()` prints it |
+| `p3_get_rv_error_code(retval)` | How `choose_primers()` ended: 0, 2 (`retval` is `NULL`: out of memory), 4 (error in the input) or 6 (program error, a bug in Primer3) |
 | `p3_set_sa_first_base_index(sa, i)` | `SEQUENCE_FIRST_BASE_INDEX` |
 | `p3_get_first_base_index(pa, sa)` | The index that applies to a record. Position in your output = `start` + `sa->incl_s` + this value |
 | `pr_internal_rev_c_sequence(sa, oligo)` | Sequence of an internal oligo with `rev_comp` set |
@@ -738,6 +742,7 @@ These functions could not be linked from C with 2.6.1, because they were declare
 | `thal_parameters` | `tstack_dh` and `tstack_tm_inf_ds` removed |
 | `p3_global_settings` | New: `rev_comp_internal_oligo_g_c`, `no_internal_oligo_5_G`, `explain_flag`; `saved_pick_valid`, `saved_pick_left`, `saved_pick_right` and `saved_pick_intl` are only for reading `check_primers` records |
 | `seq_args` | New: `first_base_index`, `ok_regions_given`, `used_by_choose_primers`. Removed: `sequence_file`. Always create it with `create_seq_arg()`: a zeroed `first_base_index` would mean index 0 and not "not set" |
+| `p3retval` | New at the end: `program_error`, see `p3_get_rv_error_code()` |
 | `primer_rec` | New: `rev_comp` (1 if the oligo is printed as reverse complement of the template; always 1 for right primers) |
 | `primer_pair` | `template_mispriming_struct` removed; it was never filled |
 | `rep_sim` | `min` and `max` are `int` (were `short`) |
@@ -749,7 +754,7 @@ These functions could not be linked from C with 2.6.1, because they were declare
 | `PR_DEFAULT_PRODUCT_MAX_TM`, `PR_DEFAULT_PRODUCT_MIN_TM` | 100.0 and 0.0. Compare with `<` and `>`, not with `!=` |
 | `PR_OPT_NOT_SET` | New, -1: no optimum for `p_args.opt_gc_content`, `o_args.opt_gc_content`, `product_opt_size` and `product_opt_tm`. The old mark `DBL_MIN` for `product_opt_tm` would now be an optimum of 0 C |
 | `PR_FIRST_BASE_INDEX_NOT_SET`, `PR_MAX_FIRST_BASE_INDEX`, `PR_MAX_PRODUCT_SIZE` | New |
-| `DPAL_EXIT_ON_ERROR` | Removed |
+| `DPAL_EXIT_ON_ERROR`, `PR_ASSERT` | Removed |
 
 ### 10.7 Changed behavior
 
@@ -783,12 +788,14 @@ pa->o_args.max_tm = 63.0;
 - **`p3_set_gs_pair_compl_end_th()`** sets `pair_compl_end_th`. In 2.6.1 it overwrote `pair_compl_end`.
 - **`p3_read_line()`** returns `NULL` at the end of the file and on errors. `errno` is 0 at the end of the file, otherwise it tells the error.
 - **`p3_get_rv_and_gs_warnings()`** returns `NULL` if there are no warnings (`errno` is 0) or if memory runs out (`errno` is `ENOMEM`).
+- **Wrong arguments** ended in `abort()` in 2.6.1. Now `pr_oligo_sequence()` and the four similar functions return `NULL` if the oligo does not lie in the sequence, and `interval_array_t2_get_pair()` if there is no such pair. `choose_primers()` reports `NULL` for `pa` or `sa` in `glob_err`. In `pr_append_external()` and the similar functions a `NULL` text appends nothing.
+- **`p3_set_program_name()`** has no effect any more; you can delete the call.
 - **`p3_reverse_complement()`** writes N for an unknown letter. 2.6.1 left that position of the output unset.
 - **`retval->stop_codon_pos`** is 0-based in the full sequence and -1 without a stop codon. 2.6.1 returned another number if the included region did not start at 0.
 - **Template masking** (`mask_template`): the strand is chosen from the picked sides; `mp.mdir` is ignored. `create_default_formula_parameters()` returns `NULL` on error, with the reason in `parse_err`.
 - `amplicontm()` and `ampliconfindsalt()` have the new error codes 6 to 11, explained in `amplicontm.h`. `error` 3 (no melting point) is now also set by `amplicontm()`.
 
-The library never calls `exit()`. As before, it is not reentrant, a failed internal check still calls `abort()`, and `destroy_thal_structures()` and `destroy_dpal_thal_arg_holder()` free what the library keeps between two calls. Both can now be called at any time, and the library can be used again afterwards; after `destroy_thal_structures()` load your own parameter files again.
+The library never calls `exit()` or `abort()`. A bug in Primer3 that a check in `choose_primers()` finds is a fatal error in `glob_err` (`Program error (...)`), and the library can be used again. As before, the library is not reentrant, and `destroy_thal_structures()` and `destroy_dpal_thal_arg_holder()` free what the library keeps between two calls. Both can now be called at any time, and the library can be used again afterwards; after `destroy_thal_structures()` load your own parameter files again.
 
 ## 11. Building, packaging, tests
 

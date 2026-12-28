@@ -207,7 +207,7 @@ oligotm(const  char *s,
   /* The logarithms below need concentrations above 0; the negated tests
      also reject NaN */
   if (!(DNA_nM > 0.0) || !(K_mM >= 0.0)
-      || !(K_mM + divalent_to_monovalent(divalent_conc, dntp_conc) > 0.0)) {
+      || !((K_mM + divalent_to_monovalent(divalent_conc, dntp_conc)) / 1000.0 > 0.0)) {
     ret.Tm = OLIGOTM_ERROR;
     return ret;
   }
@@ -456,6 +456,10 @@ oligotm(const  char *s,
     ret.Tm += (0.453 * ((double) GC_count) / ((double) len) - 2.88) * formamide_conc;
   } /* END else if (salt_corrections == owczarzy) { */
   /***************************************/
+  /* An impossible concentration can make one of the denominators 0 */
+  if (!isfinite(ret.Tm)) {
+    ret.Tm = OLIGOTM_ERROR;
+  }
   return ret;
 }
 
@@ -615,7 +619,7 @@ long_seq_tm(const char *s,
 
   salt_conc = salt_conc + divalent_to_monovalent(divalent_conc, dntp_conc);
   /* log10() below; the negated test also rejects NaN */
-  if (!(salt_conc > 0.0)) {
+  if (!(salt_conc / 1000.0 > 0.0)) {
     return ret;
   }
 

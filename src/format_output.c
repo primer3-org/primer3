@@ -46,24 +46,22 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #define INTERNAL 0
 #define REVERSE -1
 
-static const char *pr_program_name = "Program name is probably primer3_core";
+static int format_pairs(FILE *f, 
+                        const p3_global_settings *pa,
+                        const seq_args *sa, 
+                        const p3retval *retval, 
+                        const pair_array_t *best_pairs,
+                        const char *pr_release,
+                        const pr_append_str *combined_retval_err,
+                        int explain_flag);
 
-static void format_pairs(FILE *f, 
-                         const p3_global_settings *pa,
-                         const seq_args *sa, 
+static int format_oligos(FILE *, 
+                         const p3_global_settings *, 
+                         const seq_args *, 
                          const p3retval *retval, 
-                         const pair_array_t *best_pairs,
-                         const char *pr_release,
+                         const char*,
                          const pr_append_str *combined_retval_err,
                          int explain_flag);
-
-static void format_oligos(FILE *, 
-                          const p3_global_settings *, 
-                          const seq_args *, 
-                          const p3retval *retval, 
-                          const char*,
-                          const pr_append_str *combined_retval_err,
-                          int explain_flag);
 
 static int lib_sim_specified(const p3_global_settings *);
 static void print_explain(FILE *, const p3_global_settings *, const seq_args *,
@@ -77,6 +75,7 @@ static void print_oligo_header(FILE *, const char *, const int, const int);
 static void print_pair_array(FILE *, const char*, int,
                              const interval_array_t, 
                              const p3_global_settings*, const seq_args*);
+static void print_error(FILE *, const char *, const char *);
 static void print_2_pair_array(FILE *, const char*, int,
                                const interval_array_t, 
                                const interval_array_t, 
@@ -93,7 +92,26 @@ static void print_stat_line(FILE *, const char *, oligo_stats s, int, int, int);
 static void print_summary(FILE *, const p3_global_settings *, 
                           const seq_args *, const pair_array_t *, int);
 
-void
+/* Write everything out. fflush() reports only its own errors, ferror() also
+   those of earlier writes. errno tells the reason of an error (EIO if it is
+   not known any more), so nothing may be called between this function and
+   the return to the caller. */
+static int
+flush_report(FILE *f)
+{
+  if (fflush(f) == EOF) {
+    return P3_EXIT_OUTPUT_ERROR;
+  }
+  if (ferror(f)) {
+    if (errno == 0) {
+      errno = EIO;
+    }
+    return P3_EXIT_OUTPUT_ERROR;
+  }
+  return P3_EXIT_OK;
+}
+
+int
 print_format_output(FILE *f,
                     const p3_global_settings *pa,
                     const seq_args *sa,
@@ -104,58 +122,73 @@ print_format_output(FILE *f,
   
   /* A place to put a string containing all error messages */
   pr_append_str *combined_retval_err = NULL;
+  int status;
+
+  if (NULL == f || NULL == pa || NULL == sa) {
+    return P3_EXIT_INPUT_ERROR;
+  }
+  /* choose_primers() returns NULL if memory runs out */
+  if (NULL == retval) {
+    return P3_EXIT_OUT_OF_MEMORY;
+  }
 
   combined_retval_err = create_pr_append_str();
   if (NULL == combined_retval_err) {
-    fprintf(stderr, "primer3: out of memory\n");
-    exit(P3_EXIT_OUT_OF_MEMORY); /* Out of memory */
+    return P3_EXIT_OUT_OF_MEMORY;
   }
 
   if (pr_append_new_chunk_external(combined_retval_err, 
                                    retval->glob_err.data)) {
-    fprintf(stderr, "primer3: out of memory\n");
-    exit(P3_EXIT_OUT_OF_MEMORY);
+    destroy_pr_append_str(combined_retval_err);
+    return P3_EXIT_OUT_OF_MEMORY;
   }
 
   if (pr_append_new_chunk_external(combined_retval_err, 
                                    retval->per_sequence_err.data)) {
-    fprintf(stderr, "primer3: out of memory\n");
-    exit(P3_EXIT_OUT_OF_MEMORY);
+    destroy_pr_append_str(combined_retval_err);
+    return P3_EXIT_OUT_OF_MEMORY;
   }
 
   /* Print as primer pairs */
   if (retval->output_type == primer_pairs) {
-    format_pairs(f, pa, sa, retval, &retval->best_pairs, 
-                 pr_release, combined_retval_err, explain_flag);
+    status = format_pairs(f, pa, sa, retval, &retval->best_pairs, 
+                          pr_release, combined_retval_err, explain_flag);
     
     /* Print as primer list */
   } else {
-    format_oligos(f, pa, sa, retval, pr_release,
-                  combined_retval_err, explain_flag);
+    status = format_oligos(f, pa, sa, retval, pr_release,
+                           combined_retval_err, explain_flag);
   }
 
   destroy_pr_append_str(combined_retval_err);
+  if (status != P3_EXIT_OK) {
+    return status;
+  }
+  return flush_report(f);
 }
 
-/* Print the warnings of a record that ends with an error; they may
-   explain it. The Boulder-IO output prints both, too. */
-static void
-print_warnings_before_error(FILE *f,
-                            const p3_global_settings *pa,
-                            const seq_args *sa,
-                            const p3retval *retval)
+/* Print the warnings of a record, with a heading if seq_name is not NULL.
+   Returns P3_EXIT_OK or P3_EXIT_OUT_OF_MEMORY. */
+static int
+print_warnings(FILE *f,
+               const p3_global_settings *pa,
+               const p3retval *retval,
+               const char *seq_name)
 {
   char *warning = p3_get_rv_and_gs_warnings(retval, pa);
+
   if (warning != NULL) {
-    format_warning(f, sa->sequence_name, warning);
+    format_warning(f, seq_name, warning);
     free(warning);
   } else if (errno == ENOMEM) {
-    fprintf(stderr, "primer3: out of memory\n");
-    exit(P3_EXIT_OUT_OF_MEMORY);
+    return P3_EXIT_OUT_OF_MEMORY;
   }
+  return P3_EXIT_OK;
 }
 
-static void
+/* format_pairs() and format_oligos() return P3_EXIT_OK or
+   P3_EXIT_OUT_OF_MEMORY */
+static int
 format_pairs(FILE *f,
              const p3_global_settings *pa,
              const seq_args *sa,
@@ -165,20 +198,18 @@ format_pairs(FILE *f,
              const pr_append_str *combined_retval_err,
              int explain_flag)
 {
-  char *warning;
   int print_lib_sim = lib_sim_specified(pa);
 
-  PR_ASSERT(NULL != f);
-  PR_ASSERT(NULL != pa);
-  PR_ASSERT(NULL != sa);
-  
-  /* If there are errors, print them and return */
+  /* If there are errors, print them and return. The warnings may explain
+     them. */
   if (!pr_is_empty(combined_retval_err)) {
-    print_warnings_before_error(f, pa, sa, retval);
-    format_error(f, sa->sequence_name, 
-                 pr_append_str_chars(combined_retval_err));
-    return;
+    if (print_warnings(f, pa, retval, sa->sequence_name) != P3_EXIT_OK) {
+      return P3_EXIT_OUT_OF_MEMORY;
     }
+    print_error(f, sa->sequence_name,
+                pr_append_str_chars(combined_retval_err));
+    return P3_EXIT_OK;
+  }
   
   /* Print the sequence name if it is provided */
   if (NULL != sa->sequence_name)
@@ -209,12 +240,8 @@ format_pairs(FILE *f,
   if (best_pairs->num_pairs == 0) fprintf(f, "NO PRIMERS FOUND\n\n");
   
   /* Print out the warnings */
-  if ((warning = p3_get_rv_and_gs_warnings(retval, pa)) != NULL) {
-    fprintf(f, "WARNING: %s\n\n", warning);
-    free(warning);
-  } else if (errno == ENOMEM) {
-    fprintf(stderr, "primer3: out of memory\n");
-    exit(P3_EXIT_OUT_OF_MEMORY);
+  if (print_warnings(f, pa, retval, NULL) != P3_EXIT_OK) {
+    return P3_EXIT_OUT_OF_MEMORY;
   }
   
   /* Print the results for the best pair */
@@ -223,8 +250,7 @@ format_pairs(FILE *f,
 
   /* Print nicely out the sequence with the best pair */
   if (print_seq(f, pa, sa, retval, NULL, NULL, NULL, best_pairs, 0)) {
-    fprintf(stderr, "primer3: out of memory\n");
-    exit(P3_EXIT_OUT_OF_MEMORY); /* ENOMEM */
+    return P3_EXIT_OUT_OF_MEMORY;
   }
   
   /* Print out the alternative pairs */
@@ -234,13 +260,8 @@ format_pairs(FILE *f,
   if (explain_flag)
     print_explain(f, pa, sa, retval, print_lib_sim, pr_release);
   
-  /* Flush the buffers and return */
   fprintf(f, "\n\n");
-  if (fflush(f) == EOF || ferror(f)) {
-    perror("fflush(f) failed");
-    exit(P3_EXIT_OUTPUT_ERROR);
-  }
-
+  return P3_EXIT_OK;
 }
 
 /* Prints out the results of a primer pair */
@@ -310,7 +331,7 @@ print_oligo(FILE *f,
             int print_lib_sim)
 {
     const char *format1;
-    char *seq;
+    const char *seq;
     /* The primers with their overhangs, as in the Boulder-IO output */
     if (dir == FORWARD) {
       seq = pr_oligo_overhang_sequence(sa, o);
@@ -320,6 +341,9 @@ print_oligo(FILE *f,
       seq = pr_internal_rev_c_sequence(sa, o);
     } else {
       seq = pr_oligo_sequence(sa, o);
+    }
+    if (NULL == seq) {
+      seq = "?"; /* The oligo does not lie in the sequence */
     }
     if(pa->thermodynamic_oligo_alignment==1) {
       format1 = "%-16s %5d %4d %7.2f %7.2f   %5.2f  %5.2f ";
@@ -869,17 +893,20 @@ lib_sim_specified(const p3_global_settings *pa) {
   return (pa->p_args.repeat_lib || pa->o_args.repeat_lib);
 }
 
-void
-format_error(FILE *f, const char* seq_name, const char *err)
+static void
+print_error(FILE *f, const char* seq_name, const char *err)
 {
   if (NULL != seq_name)
     fprintf(f, "PRIMER PICKING RESULTS FOR %s\n\n", seq_name);
   if (err != NULL)
     fprintf(f, "INPUT PROBLEM: %s\n\n", err);
-  if (fflush(f) == EOF || ferror(f)) {
-    perror("fflush(f) failed");
-    exit(P3_EXIT_OUTPUT_ERROR);
-  }
+}
+
+int
+format_error(FILE *f, const char* seq_name, const char *err)
+{
+  print_error(f, seq_name, err);
+  return flush_report(f);
 }
 
 void
@@ -936,7 +963,7 @@ print_more_oligos(FILE *f,
 }
 
 /* Format and print out one oligo */
-static void 
+static int
 format_oligos(FILE *f,
               const p3_global_settings *pa,
               const seq_args    *sa,
@@ -945,7 +972,6 @@ format_oligos(FILE *f,
               const pr_append_str *combined_retval_err,
               int explain_flag)
 {
-  char *warning;
   int print_lib_sim = lib_sim_specified(pa);
   int print_primers = 0;
   const primer_rec *best_left = NULL;
@@ -955,16 +981,15 @@ format_oligos(FILE *f,
   int rest_count = 0;
   int additional_printed = 0;
 
-  PR_ASSERT(NULL != f);
-  PR_ASSERT(NULL != pa);
-  PR_ASSERT(NULL != sa);
-
   best_pairs = NULL;
 
   if (!pr_is_empty(combined_retval_err)) {
-    print_warnings_before_error(f, pa, sa, retval);
-    format_error(f, sa->sequence_name, pr_append_str_chars(combined_retval_err));
-    return;
+    if (print_warnings(f, pa, retval, sa->sequence_name) != P3_EXIT_OK) {
+      return P3_EXIT_OUT_OF_MEMORY;
+    }
+    print_error(f, sa->sequence_name,
+                pr_append_str_chars(combined_retval_err));
+    return P3_EXIT_OK;
   }
 
   if (NULL != sa->sequence_name)
@@ -1007,12 +1032,8 @@ format_oligos(FILE *f,
       print_primers = 1;
     }
   }
-  if ((warning = p3_get_rv_and_gs_warnings(retval, pa)) != NULL) {
-    fprintf(f, "WARNING: %s\n\n", warning);
-    free(warning);
-  } else if (errno == ENOMEM) {
-    fprintf(stderr, "primer3: out of memory\n");
-    exit(P3_EXIT_OUT_OF_MEMORY);
+  if (print_warnings(f, pa, retval, NULL) != P3_EXIT_OK) {
+    return P3_EXIT_OUT_OF_MEMORY;
   }
   if ((pa->primer_task != pick_primer_list )
          && (pa->primer_task != pick_sequencing_primers)) { 
@@ -1056,8 +1077,7 @@ format_oligos(FILE *f,
   if (pa->primer_task != pick_primer_list ) {
     if (print_seq(f, pa, sa, retval, best_left, best_intl, best_right,
                   best_pairs, 0)) {
-      fprintf(stderr, "primer3: out of memory\n");
-      exit(P3_EXIT_OUT_OF_MEMORY); /* ENOMEM */
+      return P3_EXIT_OUT_OF_MEMORY;
     }
   }
   fprintf(f, "\n");
@@ -1083,9 +1103,6 @@ format_oligos(FILE *f,
   if (explain_flag) 
     print_explain(f, pa, sa, retval, print_lib_sim, pr_release);
   fprintf(f, "\n\n");
-  if (fflush(f) == EOF || ferror(f)) {
-    perror("fflush(f) failed");
-    exit(P3_EXIT_OUTPUT_ERROR);
-  }
+  return P3_EXIT_OK;
 }
 

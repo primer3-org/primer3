@@ -47,7 +47,7 @@ extern "C" {
 /* These functions print to stdout. They return P3_EXIT_OK (0) or, if the
    output cannot be written, P3_EXIT_OUTPUT_ERROR (5; errno tells the
    reason), see p3_exit_codes.h. print_boulder() can also return the errors
-   2 and 4 of p3_output_tags(). They print no message for an error. */
+   2, 4 and 6 of p3_output_tags(). They print no message for an error. */
 
 int    print_boulder(const p3_global_settings *,
                      const seq_args *, 
@@ -111,6 +111,8 @@ typedef struct p3_output_functions {
  *   P3_EXIT_OUT_OF_MEMORY (2)  also if retval is NULL, because
  *                              choose_primers() ran out of memory
  *   P3_EXIT_INPUT_ERROR (4)    another argument or the function text is NULL
+ *   P3_EXIT_PROGRAM_ERROR (6)  an oligo does not lie in the sequence, for
+ *                              example because sa belongs to another result
  * The PRIMER_..._EXPLAIN tags are left out if pa->explain_flag is 0.
  */
 #define P3_OUTPUT_STOPPED 1
@@ -122,8 +124,8 @@ int    p3_output_tags(const p3_global_settings *pa,
                       void *context);
 
 /* The same output as one string, with the line "=" at the end, as
-   print_boulder() prints it. The caller frees it. Returns NULL if memory
-   runs out or an argument is NULL. */
+   print_boulder() prints it. The caller frees it. Returns NULL after each
+   error of p3_output_tags(). */
 char  *p3_get_boulder_text(const p3_global_settings *pa,
                            const seq_args *sa,
                            const p3retval *retval);

@@ -103,14 +103,6 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #define MACRO_STRING(X) #X
 #define MACRO_VALUE_AS_STRING(A) MACRO_STRING(A)
-/* pr_progam_name must be set in main(). */
-#define PR_ASSERT(COND)                                  \
-if (!(COND)) {                                           \
-    fprintf(stderr, "%s:%s:%d, assertion (%s) failed\n", \
-           pr_program_name, __FILE__, __LINE__,          \
-           MACRO_STRING(COND));                          \
-    abort();                                             \
-}
 
 /* Enum to define tasks primer3 can do */
 typedef enum task { 
@@ -212,6 +204,7 @@ typedef struct sequencing_parameters {
   int accuracy;
 } sequencing_parameters;
 
+#include "p3_exit_codes.h"
 #include "p3_seq_lib.h"
 
 typedef struct args_for_one_oligo_or_primer {
@@ -794,6 +787,7 @@ typedef struct interval_array_t4 {
 
 int interval_array_t2_count(const interval_array_t2 *array);
 
+/* Returns NULL if there is no pair i */
 const int *
 interval_array_t2_get_pair(const interval_array_t2 *array, int i);
 
@@ -1029,6 +1023,9 @@ typedef struct p3retval {
 
   int upstream_stop_codon;  /* TO DO needs docs */
 
+  int program_error;  /* 1 if glob_err holds a program error, see
+                         p3_get_rv_error_code() */
+
 } p3retval;
 
 /* Deallocate a primer3 state. destroy_p3retval() frees everything,
@@ -1043,6 +1040,16 @@ const pair_array_t *p3_get_rv_best_pairs(const p3retval *r);
 const oligo_array *p3_get_rv_fwd(const p3retval *r);
 const oligo_array *p3_get_rv_intl(const p3retval *r);
 const oligo_array *p3_get_rv_rev(const p3retval *r);
+
+/* Whether choose_primers() succeeded, as one of the codes in
+   p3_exit_codes.h:
+     P3_EXIT_OK (0)
+     P3_EXIT_OUT_OF_MEMORY (2)   r is NULL
+     P3_EXIT_INPUT_ERROR (4)     the message is in glob_err or
+                                 per_sequence_err
+     P3_EXIT_PROGRAM_ERROR (6)   a bug in Primer3; the message is in
+                                 glob_err */
+int p3_get_rv_error_code(const p3retval *r);
 
 /* TO DO -- needs more documentation
    It is the responsibility of caller to free the return value.
@@ -1348,7 +1355,9 @@ void p3_set_gs_min_3_internal_overlap_of_junction(p3_global_settings *p, int min
  * Choose individual primers or oligos, or primer pairs, or primer
  * pairs with internal oligos. On ENOMEM return NULL and set errno. 
  * Otherwise return retval (updated).  Errors are returned in
- * retval.
+ * retval, also a bug in Primer3 that a check finds ("Program error
+ * (...)"), see p3_get_rv_error_code(). The library can be used again
+ * after every error.
  *
  * choose_primers() changes sa: positions become 0-based and relative
  * to the included region. A seq_args can therefore be used for one
@@ -1376,6 +1385,8 @@ int    p3_print_one_oligo_list(const seq_args *,
                                const oligo_type, const int, 
                                const int, FILE *,int);
 
+/* These functions return a pointer to static storage, which the next call
+   overwrites, or NULL if the oligo does not lie in the sequence */
 char  *pr_oligo_sequence(const seq_args *, const primer_rec *);
 char  *pr_oligo_overhang_sequence(const seq_args *, const primer_rec *);
 
@@ -1419,6 +1430,8 @@ char * oligo_max_template_mispriming_struct(const primer_rec *h);
 
 int   strcmp_nocase(const char *, const char *);
 
+/* Has no effect any more, because the library prints no messages with the
+   program name. Kept for programs that call it. */
 void
 p3_set_program_name(const char *name);
 

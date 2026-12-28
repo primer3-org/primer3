@@ -67,6 +67,7 @@ right 139,20 CAGTGCGTCTCCTCCTTAGC
 0  PRIMER_INTERNAL_MISHYB_LIBRARY=not_for_production.lib
 0  PRIMER_SECONDARY_STRUCTURE_ALIGNMENT=1
 0  end of record
+0  error code of the result
 PRIMER_LEFT_EXPLAIN=considered 1704, too many Ns 18, GC content failed 2, low tm 737, high tm 285, long poly-x seq 11, high 3' stability 29, ok 622
 PRIMER_RIGHT_EXPLAIN=considered 1650, too many Ns 27, GC content failed 13, low tm 984, high tm 138, high hairpin stability 1, long poly-x seq 21, high 3' stability 28, ok 438
 PRIMER_INTERNAL_EXPLAIN=considered 2576, too many Ns 18, GC content failed 10, low tm 2149, high tm 19, high repeat similarity 1, long poly-x seq 21, ok 358
@@ -128,6 +129,7 @@ PRIMER_PAIR_0_TEMPLATE_MISPRIMING=11.00
 2  no result
 4  no functions
 4  no function for text
+2  error code without a result
 1  text without a result is NULL
 --- output of lists
 0  SEQUENCE_TEMPLATE=AGCCTTCCCACTAACCCAGTCAATTCACTTAA
@@ -136,6 +138,7 @@ PRIMER_PAIR_0_TEMPLATE_MISPRIMING=11.00
 0  PRIMER_PICK_INTERNAL_OLIGO=1
 0  PRIMER_NUM_RETURN=2
 0  end of record
+0  error code of the result
 PRIMER_LEFT_EXPLAIN=considered 105, low tm 48, high tm 12, high 3' stability 2, ok 43
 PRIMER_RIGHT_EXPLAIN=considered 77, low tm 48, high tm 3, high 3' stability 4, ok 22
 PRIMER_INTERNAL_EXPLAIN=considered 105, low tm 93, ok 12
@@ -217,6 +220,7 @@ PRIMER_RIGHT_1_TEMPLATE_MISPRIMING=2.0000
 0  SEQUENCE_TEMPLATE=AGCCTTCCCACTAACCCAGTCAATTCACTTAA
 0  SEQUENCE_TARGET=100,5
 0  end of record
+4  error code of the result
 PRIMER_ERROR=SEQUENCE_TARGET beyond end of sequence
 =
 0  only text: 1 text, 0 integer, 0 number, 0 position, 0 library_hit, 0 different, more digits 0

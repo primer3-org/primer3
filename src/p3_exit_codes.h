@@ -23,5 +23,8 @@
 /* The output cannot be written: an output or error file cannot be
    created, or writing (flushing) the output fails */
 #define P3_EXIT_OUTPUT_ERROR  5
+/* A check in the program failed (primer3_core): a bug in Primer3 and not
+   an error in the input */
+#define P3_EXIT_PROGRAM_ERROR 6
 
 #endif

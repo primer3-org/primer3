@@ -412,6 +412,7 @@ check_output(const p3_global_settings *pa, const seq_args *sa,
   if (NULL == text) {
     fail("out of memory");
   }
+  printf("%d  error code of the result\n", p3_get_rv_error_code(retval));
   printf("%s", text);
   compare_output("only text", &only_text, text, pa, sa, retval);
   compare_output("all types", &all_types, text, pa, sa, retval);
@@ -458,6 +459,7 @@ test_stop_and_null(const p3_global_settings *pa, const seq_args *sa,
   functions.text = NULL;
   printf("%d  no function for text\n",
          p3_output_tags(pa, sa, retval, &functions, &count));
+  printf("%d  error code without a result\n", p3_get_rv_error_code(NULL));
   printf("%d  text without a result is NULL\n",
          p3_get_boulder_text(pa, sa, NULL) == NULL);
 }
