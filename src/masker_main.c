@@ -517,7 +517,8 @@ print_help (int exit_value)
   fprintf (out, "    -d, --masking_direction      - a strand to mask (fwd, rev, both) (default: both)\n");
   fprintf (out, "    -D                           - print the parameters and debug information to stderr; repeat for more\n\n");
   /* With -h the usage text is the output: report a failed write */
-  if (exit_value == P3_EXIT_OK && fflush (stdout) == EOF) {
+  if (exit_value == P3_EXIT_OK
+      && (fflush (stdout) == EOF || ferror (stdout))) {
     perror ("fflush(stdout) failed");
     exit (P3_EXIT_OUTPUT_ERROR);
   }
@@ -529,7 +530,7 @@ static void
 print_version (void)
 {
   fputs (P3_VERSION_LINE ("primer3_masker"), stdout);
-  if (fflush (stdout) == EOF) {
+  if (fflush (stdout) == EOF || ferror (stdout)) {
     perror ("fflush(stdout) failed");
     exit (P3_EXIT_OUTPUT_ERROR);
   }

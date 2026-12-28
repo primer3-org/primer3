@@ -307,6 +307,7 @@ The format of the string is the same (`\n` as two characters, `&deg;`, `U+2510` 
 ### 5.3 Changed
 
 - **More lines with default settings:** `PRIMER_LEFT_EXPLAIN`, `PRIMER_RIGHT_EXPLAIN`, `PRIMER_INTERNAL_EXPLAIN`, `PRIMER_PAIR_EXPLAIN`, `PRIMER_LEFT_n_TEMPLATE_MISPRIMING`, `PRIMER_RIGHT_n_TEMPLATE_MISPRIMING` and `PRIMER_PAIR_n_TEMPLATE_MISPRIMING`. They existed before, but were off by default.
+- **`PRIMER_LEFT_EXPLAIN`, `PRIMER_RIGHT_EXPLAIN` and `PRIMER_INTERNAL_EXPLAIN`** are now also printed if `PRIMER_PICK_ANYWAY=1` and a given oligo meet `PRIMER_TASK=pick_primer_list` or `pick_sequencing_primers`, which do not use given oligos. With the other tasks the line of a given oligo is still left out.
 - **`PRIMER_STOP_CODON_POSITION`** counts from the first base index like all other positions (before: always from 0). "No stop codon" is -1, or -1000000 if the first base index is negative.
 - **`PRIMER_PAIR_n_TEMPLATE_MISPRIMING` and `_TH`** are the sum for the two primers on opposite strands, the orientation that can give a product. 2.6.1 added the values of the other orientation.
 - **`PRIMER_LEFT_n_LIBRARY_MISPRIMING`** (also `RIGHT`, `PAIR` and `INTERNAL_n_LIBRARY_MISHYB`): the pair value has decimals and is no longer cut to a whole number; the library entry named after the score can be another one.
@@ -373,7 +374,11 @@ New warnings that runs without warnings in 2.6.1 can give:
 - With `PRIMER_EXPLAIN_FLAG` 1 (the default) or 2, the new lines `Left Stats:`, `Right Stats:` and `Intl Stats:`, each followed by a line with the `EXPLAIN` string, come before `Pair Stats:`.
 - `PAIR_OK_REGIONS` shows the regions as given in the input and not the narrowed ones.
 - The column with the positions beside the sequence gets wider for positions with more than five digits.
-- Messages that are warnings now (3.3) start with `WARNING:` instead of `INPUT PROBLEM:`. With `PRIMER_PICK_ANYWAY=1` the warning `... is unacceptable: ...` has three new reasons: `Too many GCs at 3' end`, `High template mispriming score` and `Does not overlap a required point`.
+- In the table of statistics a space separates the counts also if they have more than five digits.
+- A record that ends with an error also shows its warnings, before the error (`WARNINGS FOR <SEQUENCE_ID>` and `WARNING: ...`). In 2.6.1 they were missing.
+- The line `POSITION PENALTY, QUALITY: ...` is also printed if `SEQUENCE_START_CODON_POSITION` is given.
+- The picture shows `SEQUENCE_INTERNAL_EXCLUDED_REGION` (`x`) only if internal oligos are picked. In 2.6.1 it could hide primers.
+- Messages that are warnings now (3.3) start with `WARNING:` instead of `INPUT PROBLEM:`. With `PRIMER_PICK_ANYWAY=1` the warning `... is unacceptable: ...` has three new reasons: `Too many GCs at 3' end`, `High template mispriming score` and `Does not overlap a required point`. It no longer appears for a given oligo that the task does not use.
 - For primer lists the picture shows the best left primer, internal oligo and right primer together (before: only one of them), and the heading `ADDITIONAL OLIGOS` is printed once.
 
 **Files of `P3_FILE_FLAG=1`** (`<SEQUENCE_ID>.for`, `.rev`, `.int`): the columns are unchanged. The sequence column shows the overhang and the reverse complement as above; the column `ln` still gives the length without the overhang. A file that cannot be written is a record error.

@@ -249,7 +249,7 @@ main(int argc, char *argv[])
   }
   if (about == 1) {
     printf("%s\n", pr_release);
-    if (fflush(stdout) == EOF) {
+    if (fflush(stdout) == EOF || ferror(stdout)) {
       perror("fflush(stdout) failed");
       exit(P3_EXIT_OUTPUT_ERROR);
     }
@@ -503,20 +503,27 @@ main(int argc, char *argv[])
     /* If it was necessary to use a left_input, right_input,
        or internal_oligo_input primer that was
        unacceptable, then add warnings. */
-    if (global_pa->pick_anyway && format_output) {
-      if (sarg->left_input) {
+    if (global_pa->pick_anyway && format_output
+        /* These two tasks do not use given primers */
+        && global_pa->primer_task != pick_primer_list
+        && global_pa->primer_task != pick_sequencing_primers) {
+      if (sarg->left_input && (global_pa->pick_left_primer
+                               || global_pa->primer_task == check_primers)) {
         if (add_must_use_warnings(&retval->warnings,
                                   "Left primer", &retval->fwd.expl)) {
           out_of_memory_exit();
         }
       }
-      if (sarg->right_input) {
+      if (sarg->right_input && (global_pa->pick_right_primer
+                                || global_pa->primer_task == check_primers)) {
         if (add_must_use_warnings(&retval->warnings,
                                   "Right primer", &retval->rev.expl)) {
           out_of_memory_exit();
         }
       }
-      if (sarg->internal_input) {
+      if (sarg->internal_input
+          && (global_pa->pick_internal_oligo
+              || global_pa->primer_task == check_primers)) {
         if (add_must_use_warnings(&retval->warnings,
                                   "Hybridization probe", &retval->intl.expl)) {
           out_of_memory_exit();
@@ -676,7 +683,7 @@ print_usage(FILE *out)
 static void
 exit_ok_after_output(void)
 {
-  if (fflush(stdout) == EOF) {
+  if (fflush(stdout) == EOF || ferror(stdout)) {
     perror("fflush(stdout) failed");
     exit(P3_EXIT_OUTPUT_ERROR);
   }

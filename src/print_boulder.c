@@ -804,12 +804,20 @@ static const p3_output_functions print_functions = {
   print_tag, NULL, NULL, NULL, NULL
 };
 
-/* Write everything out. errno tells the reason of an error, so nothing may
-   be called between this function and the return to the caller. */
+/* Write everything out. fflush() reports only its own errors, ferror() also
+   those of earlier writes. errno tells the reason of an error (EIO if it is
+   not known any more), so nothing may be called between this function and
+   the return to the caller. */
 static int
 flush_stdout(void)
 {
   if (fflush(stdout) == EOF) {
+    return P3_EXIT_OUTPUT_ERROR;
+  }
+  if (ferror(stdout)) {
+    if (errno == 0) {
+      errno = EIO;
+    }
     return P3_EXIT_OUTPUT_ERROR;
   }
   return P3_EXIT_OK;
@@ -926,6 +934,17 @@ p3_get_boulder_text(const p3_global_settings *pa,
   return buffer.data;
 }
 
+/* 1 if the lists hold only the given primers (PRIMER_PICK_ANYWAY=1).
+   pick_primer_list and pick_sequencing_primers do not use given primers,
+   their lists hold all candidates. */
+static int
+only_given_oligos(const p3_global_settings *pa)
+{
+  return pa->pick_anyway
+    && pa->primer_task != pick_primer_list
+    && pa->primer_task != pick_sequencing_primers;
+}
+
 static void
 output_explain_tags(output_target *out,
                     const p3_global_settings *pa,
@@ -933,19 +952,19 @@ output_explain_tags(output_target *out,
                     const p3retval *retval)
 {
   if (pa->pick_left_primer == 1
-      && !(pa->pick_anyway && sa->left_input)) {
+      && !(only_given_oligos(pa) && sa->left_input)) {
     output_text(out, "PRIMER_LEFT_EXPLAIN", P3_NO_NUMBER, "",
                 p3_get_oligo_array_explain_string(p3_get_rv_fwd(retval)));
   }
 
   if (pa->pick_right_primer == 1
-      && !(pa->pick_anyway && sa->right_input)) {
+      && !(only_given_oligos(pa) && sa->right_input)) {
     output_text(out, "PRIMER_RIGHT_EXPLAIN", P3_NO_NUMBER, "",
                 p3_get_oligo_array_explain_string(p3_get_rv_rev(retval)));
   }
 
   if ( pa->pick_internal_oligo == 1
-      && !(pa->pick_anyway && sa->internal_input)) {
+      && !(only_given_oligos(pa) && sa->internal_input)) {
     output_text(out, "PRIMER_INTERNAL_EXPLAIN", P3_NO_NUMBER, "",
                 p3_get_oligo_array_explain_string(p3_get_rv_intl(retval)));
   }

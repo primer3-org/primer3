@@ -137,6 +137,24 @@ print_format_output(FILE *f,
   destroy_pr_append_str(combined_retval_err);
 }
 
+/* Print the warnings of a record that ends with an error; they may
+   explain it. The Boulder-IO output prints both, too. */
+static void
+print_warnings_before_error(FILE *f,
+                            const p3_global_settings *pa,
+                            const seq_args *sa,
+                            const p3retval *retval)
+{
+  char *warning = p3_get_rv_and_gs_warnings(retval, pa);
+  if (warning != NULL) {
+    format_warning(f, sa->sequence_name, warning);
+    free(warning);
+  } else if (errno == ENOMEM) {
+    fprintf(stderr, "primer3: out of memory\n");
+    exit(P3_EXIT_OUT_OF_MEMORY);
+  }
+}
+
 static void
 format_pairs(FILE *f,
              const p3_global_settings *pa,
@@ -156,6 +174,7 @@ format_pairs(FILE *f,
   
   /* If there are errors, print them and return */
   if (!pr_is_empty(combined_retval_err)) {
+    print_warnings_before_error(f, pa, sa, retval);
     format_error(f, sa->sequence_name, 
                  pr_append_str_chars(combined_retval_err));
     return;
@@ -217,7 +236,7 @@ format_pairs(FILE *f,
   
   /* Flush the buffers and return */
   fprintf(f, "\n\n");
-  if (fflush(f) == EOF) {
+  if (fflush(f) == EOF || ferror(f)) {
     perror("fflush(f) failed");
     exit(P3_EXIT_OUTPUT_ERROR);
   }
@@ -323,10 +342,13 @@ print_oligo(FILE *f,
             fprintf(f, "%5s ", "");
     }
     fprintf(f, "%s\n", seq);
+    /* The same condition as in print_boulder.c */
     if (PR_DEFAULT_INSIDE_PENALTY != pa->inside_penalty
-        || PR_DEFAULT_OUTSIDE_PENALTY != pa->outside_penalty)
+        || PR_DEFAULT_OUTSIDE_PENALTY != pa->outside_penalty
+        || !PR_START_CODON_POS_IS_NULL(sa)) {
       fprintf(f, "POSITION PENALTY, QUALITY: %f, %f\n",
               o->position_penalty, o->quality);
+    }
 }
 
 static void
@@ -480,10 +502,13 @@ print_seq(FILE *f,
             if (i >= start && i < start + sa->excl2.pairs[j][1])
                 notes[i] |= EXCL_REGION;
         }
-        for (j = 0; j < sa->excl_internal2.count; j++) {
+        /* Without internal oligo the region has no effect */
+        if (pa->pick_internal_oligo == 1) {
+          for (j = 0; j < sa->excl_internal2.count; j++) {
             start = sa->excl_internal2.pairs[j][0] + sa->incl_s;
             if (i >= start && i < start + sa->excl_internal2.pairs[j][1])
                 notes[i] |= INTL_EXCL_REGION;
+          }
         }
     }
     for (i = 0; i < len; i++) {
@@ -670,6 +695,17 @@ print_rest(FILE *f, const p3_global_settings *pa,
 
 /* Print out the statistics of primer picking */
 /* This function does _not_ print out the no_orf statistic. */
+/* 1 if the lists hold only the given primers (PRIMER_PICK_ANYWAY=1).
+   pick_primer_list and pick_sequencing_primers do not use given primers,
+   their lists hold all candidates. */
+static int
+only_given_oligos(const p3_global_settings *pa)
+{
+  return pa->pick_anyway
+    && pa->primer_task != pick_primer_list
+    && pa->primer_task != pick_sequencing_primers;
+}
+
 static void
 print_explain(FILE *f,
               const p3_global_settings *pa,
@@ -689,7 +725,7 @@ print_explain(FILE *f,
 
   fprintf(f, "\nStatistics\n");
    
-  if (!pa->pick_anyway || !(
+  if (!only_given_oligos(pa) || !(
                             (pa->pick_left_primer == 1 && pa->pick_internal_oligo == 0
                              && pa->pick_right_primer == 1
                              && sa->left_input && sa->right_input)
@@ -758,34 +794,34 @@ print_explain(FILE *f,
         fprintf(f, "%6s\n", "ok");
   }
   if (pa->pick_left_primer == 1
-      && !(pa->pick_anyway && sa->left_input))
+      && !(only_given_oligos(pa) && sa->left_input))
     print_stat_line(f, "Left", retval->fwd.expl, 
                     print_lib_sim, lowercase_masking, pa->thermodynamic_oligo_alignment);
   
   if (pa->pick_right_primer == 1
-      && !(pa->pick_anyway && sa->right_input))
+      && !(only_given_oligos(pa) && sa->right_input))
     print_stat_line(f, "Right", retval->rev.expl,
                     print_lib_sim, lowercase_masking, pa->thermodynamic_oligo_alignment);
   
   if (pa->pick_internal_oligo == 1
-      && !(pa->pick_anyway && sa->internal_input))
+      && !(only_given_oligos(pa) && sa->internal_input))
     print_stat_line(f, "Intl", retval->intl.expl, 
                     print_lib_sim, lowercase_masking, pa->thermodynamic_oligo_alignment);
 
   /* The table above has no columns for some counters, so also print
      all counters as in PRIMER_LEFT/RIGHT/INTERNAL_EXPLAIN */
   if (pa->pick_left_primer == 1
-      && !(pa->pick_anyway && sa->left_input)) {
+      && !(only_given_oligos(pa) && sa->left_input)) {
     fprintf(f, "Left Stats:\n%s\n",
             p3_get_oligo_array_explain_string(p3_get_rv_fwd(retval)));
   }
   if (pa->pick_right_primer == 1
-      && !(pa->pick_anyway && sa->right_input)) {
+      && !(only_given_oligos(pa) && sa->right_input)) {
     fprintf(f, "Right Stats:\n%s\n",
             p3_get_oligo_array_explain_string(p3_get_rv_rev(retval)));
   }
   if (pa->pick_internal_oligo == 1
-      && !(pa->pick_anyway && sa->internal_input)) {
+      && !(only_given_oligos(pa) && sa->internal_input)) {
     fprintf(f, "Intl Stats:\n%s\n",
             p3_get_oligo_array_explain_string(p3_get_rv_intl(retval)));
   }
@@ -802,7 +838,8 @@ print_stat_line(FILE *f, const char *t, oligo_stats s,
                 int print_lib_sim, int lowercase_masking,
                 int thermodynamic_oligo_alignment)
 {
-   const char *format = "%-6s%6d%6d%6d%6d%6d%6d%6d%6d%6d";
+   /* The space before %5d keeps counts of 6 and more digits apart */
+   const char *format = "%-6s%6d %5d %5d %5d %5d %5d %5d %5d %5d";
    if (!strcmp(t, "Left"))
      fprintf(f,format, t, s.considered, s.ns, s.target, s.excluded,
              s.not_in_any_left_ok_region, s.gc, s.gc_clamp, s.temp_min, s.temp_max);
@@ -812,14 +849,14 @@ print_stat_line(FILE *f, const char *t, oligo_stats s,
    else fprintf(f,format, t, s.considered, s.ns, s.target, s.excluded,
                 0, s.gc, s.gc_clamp, s.temp_min, s.temp_max);
    if(thermodynamic_oligo_alignment) {
-      fprintf(f, " %6d%6d%6d", s.compl_any, s.compl_end, s.hairpin_th);
+      fprintf(f, "  %5d %5d %5d", s.compl_any, s.compl_end, s.hairpin_th);
    } else {
-      fprintf(f, "%6d%6d", s.compl_any, s.compl_end);
+      fprintf(f, " %5d %5d", s.compl_any, s.compl_end);
    }
-   if (print_lib_sim) fprintf(f, "%6d",s.repeat_score);
-   fprintf(f, "%6d%6d",s.poly_x, s.stability);
-   if (lowercase_masking) fprintf(f, "%6d",s.gmasked);
-   fprintf(f, "%6d\n", s.ok);
+   if (print_lib_sim) fprintf(f, " %5d",s.repeat_score);
+   fprintf(f, " %5d %5d",s.poly_x, s.stability);
+   if (lowercase_masking) fprintf(f, " %5d",s.gmasked);
+   fprintf(f, " %5d\n", s.ok);
 }
 
 
@@ -839,7 +876,7 @@ format_error(FILE *f, const char* seq_name, const char *err)
     fprintf(f, "PRIMER PICKING RESULTS FOR %s\n\n", seq_name);
   if (err != NULL)
     fprintf(f, "INPUT PROBLEM: %s\n\n", err);
-  if (fflush(f) == EOF) {
+  if (fflush(f) == EOF || ferror(f)) {
     perror("fflush(f) failed");
     exit(P3_EXIT_OUTPUT_ERROR);
   }
@@ -925,6 +962,7 @@ format_oligos(FILE *f,
   best_pairs = NULL;
 
   if (!pr_is_empty(combined_retval_err)) {
+    print_warnings_before_error(f, pa, sa, retval);
     format_error(f, sa->sequence_name, pr_append_str_chars(combined_retval_err));
     return;
   }
@@ -1045,7 +1083,7 @@ format_oligos(FILE *f,
   if (explain_flag) 
     print_explain(f, pa, sa, retval, print_lib_sim, pr_release);
   fprintf(f, "\n\n");
-  if (fflush(f) == EOF) {
+  if (fflush(f) == EOF || ferror(f)) {
     perror("fflush(f) failed");
     exit(P3_EXIT_OUTPUT_ERROR);
   }
