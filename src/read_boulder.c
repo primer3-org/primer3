@@ -294,570 +294,570 @@ store_tag(p3_record_state *rec, const char *tag, const char *datum)
   int min_three_prime_distance;           /* holder for the value of this tag */
   double tmp_double;
 
-      /* Process "Sequence" (i.e. Per-Record) Arguments". */
-      parse_err = non_fatal_err;
-              
-      if (COMPARE("SEQUENCE_TEMPLATE")) {
-        if (sa->sequence) {
-          pr_append_new_chunk(parse_err, "Duplicate tag: ");
-          pr_append(parse_err, "SEQUENCE_TEMPLATE"); 
-        } else {
-          if (p3_set_sa_sequence(sa, datum)) {
-            return P3_EXIT_OUT_OF_MEMORY;
-          }
-        }
-        return P3_EXIT_OK;
+  /* Process "Sequence" (i.e. Per-Record) Arguments". */
+  parse_err = non_fatal_err;
+          
+  if (COMPARE("SEQUENCE_TEMPLATE")) {
+    if (sa->sequence) {
+      pr_append_new_chunk(parse_err, "Duplicate tag: ");
+      pr_append(parse_err, "SEQUENCE_TEMPLATE"); 
+    } else {
+      if (p3_set_sa_sequence(sa, datum)) {
+        return P3_EXIT_OUT_OF_MEMORY;
       }
-      if (COMPARE("SEQUENCE_QUALITY")) {
-        tmp_int = parse_seq_quality(datum, sa);
-        if (tmp_int == -1) {
-          return P3_EXIT_OUT_OF_MEMORY;
-        }
-        sa->n_quality = tmp_int;
-        if (tmp_int == 0
-            && datum[strspn(datum, " \t")] != '\0') {
-          /* No values, but the tag is not empty */
-          pr_append_new_chunk(parse_err,
-                              "Error in sequence quality data");
-        }
-        return P3_EXIT_OK;
-      }
-      COMPARE_AND_MALLOC("SEQUENCE_ID", sa->sequence_name);
-      COMPARE_AND_MALLOC("SEQUENCE_PRIMER", sa->left_input);
-      COMPARE_AND_MALLOC("SEQUENCE_PRIMER_REVCOMP", sa->right_input);
-      COMPARE_AND_MALLOC("SEQUENCE_INTERNAL_OLIGO", sa->internal_input);
-      COMPARE_AND_MALLOC("SEQUENCE_OVERHANG_LEFT", sa->overhang_left);
-      COMPARE_AND_MALLOC("SEQUENCE_OVERHANG_RIGHT", sa->overhang_right);
-      COMPARE_2_INTERVAL_LIST("SEQUENCE_PRIMER_PAIR_OK_REGION_LIST", &sa->ok_regions);
-      COMPARE_INTERVAL_LIST("SEQUENCE_TARGET", &sa->tar2);
-      COMPARE_INTERVAL_LIST("SEQUENCE_EXCLUDED_REGION", &sa->excl2);
-      COMPARE_INTERVAL_LIST("SEQUENCE_INTERNAL_EXCLUDED_REGION",
-                              &sa->excl_internal2);
-      if (COMPARE("SEQUENCE_OVERLAP_JUNCTION_LIST")) {
-        tmp_int = parse_intron_list(datum, sa->primer_overlap_junctions,
-                                    &sa->primer_overlap_junctions_count,
-                                    PR_MAX_INTERVAL_ARRAY);
-        if (tmp_int == -1) {
-          pr_append_new_chunk(parse_err,
-                              "Too many elements for tag SEQUENCE_OVERLAP_JUNCTION_LIST");
-        } else if (tmp_int == 0
-                   && datum[strspn(datum, " \t")] != '\0') {
-          /* No values, but the tag is not empty */
-          pr_append_new_chunk(parse_err,
-                              "Error in SEQUENCE_OVERLAP_JUNCTION_LIST");
-        }
-        return P3_EXIT_OK;
-      }
-      if (COMPARE("SEQUENCE_INTERNAL_OVERLAP_JUNCTION_LIST")) {
-        tmp_int = parse_intron_list(datum, sa->intl_overlap_junctions,
-                                    &sa->intl_overlap_junctions_count,
-                                    PR_MAX_INTERVAL_ARRAY);
-        if (tmp_int == -1) {
-          pr_append_new_chunk(parse_err,
-                              "Too many elements for tag SEQUENCE_INTERNAL_OVERLAP_JUNCTION_LIST");
-        } else if (tmp_int == 0
-                   && datum[strspn(datum, " \t")] != '\0') {
-          /* No values, but the tag is not empty */
-          pr_append_new_chunk(parse_err,
-                              "Error in SEQUENCE_INTERNAL_OVERLAP_JUNCTION_LIST");
-        }
-        return P3_EXIT_OK;
-      }
-      if (COMPARE("SEQUENCE_INCLUDED_REGION")) {
-        p = parse_int_pair("SEQUENCE_INCLUDED_REGION", datum, ',',
-                           &sa->incl_s, &sa->incl_l, parse_err);
-        if (NULL == p) { /* An error; the message is already
-                          * in parse_err.  */
-          return P3_EXIT_OK;
-        }
-        /* A length of -1 would mean "no included region" */
-        if (sa->incl_l < 0) {
-          pr_append_new_chunk(parse_err,
-                              "Illegal value for SEQUENCE_INCLUDED_REGION");
-          sa->incl_l = -1;
-          return P3_EXIT_OK;
-        }
-        while (' ' == *p || '\t' == *p) p++;
-        if (*p != '\n' && *p != '\0')
-            tag_syntax_error("SEQUENCE_INCLUDED_REGION", datum,
-                             parse_err);
-        return P3_EXIT_OK;
-      }
-      COMPARE_INT("SEQUENCE_START_CODON_POSITION", sa->start_codon_pos);
-      if (COMPARE("SEQUENCE_START_CODON_SEQUENCE")) {
-        if (rec->read_start_codon) {
-           pr_append_new_chunk(parse_err, "Duplicate tag: SEQUENCE_START_CODON_SEQUENCE");
-        } else {
-           rec->read_start_codon = 1;
-           if (datum_len == 3) {
-             sa->start_codon_seq[0] = (char) toupper((unsigned char) datum[0]);
-             sa->start_codon_seq[1] = (char) toupper((unsigned char) datum[1]);
-             sa->start_codon_seq[2] = (char) toupper((unsigned char) datum[2]);
-           } else {
-             sa->start_codon_seq[0] = 'X';
-           }
-        }
-        return P3_EXIT_OK;
+    }
+    return P3_EXIT_OK;
+  }
+  if (COMPARE("SEQUENCE_QUALITY")) {
+    tmp_int = parse_seq_quality(datum, sa);
+    if (tmp_int == -1) {
+      return P3_EXIT_OUT_OF_MEMORY;
+    }
+    sa->n_quality = tmp_int;
+    if (tmp_int == 0
+        && datum[strspn(datum, " \t")] != '\0') {
+      /* No values, but the tag is not empty */
+      pr_append_new_chunk(parse_err,
+                          "Error in sequence quality data");
+    }
+    return P3_EXIT_OK;
+  }
+  COMPARE_AND_MALLOC("SEQUENCE_ID", sa->sequence_name);
+  COMPARE_AND_MALLOC("SEQUENCE_PRIMER", sa->left_input);
+  COMPARE_AND_MALLOC("SEQUENCE_PRIMER_REVCOMP", sa->right_input);
+  COMPARE_AND_MALLOC("SEQUENCE_INTERNAL_OLIGO", sa->internal_input);
+  COMPARE_AND_MALLOC("SEQUENCE_OVERHANG_LEFT", sa->overhang_left);
+  COMPARE_AND_MALLOC("SEQUENCE_OVERHANG_RIGHT", sa->overhang_right);
+  COMPARE_2_INTERVAL_LIST("SEQUENCE_PRIMER_PAIR_OK_REGION_LIST", &sa->ok_regions);
+  COMPARE_INTERVAL_LIST("SEQUENCE_TARGET", &sa->tar2);
+  COMPARE_INTERVAL_LIST("SEQUENCE_EXCLUDED_REGION", &sa->excl2);
+  COMPARE_INTERVAL_LIST("SEQUENCE_INTERNAL_EXCLUDED_REGION",
+                          &sa->excl_internal2);
+  if (COMPARE("SEQUENCE_OVERLAP_JUNCTION_LIST")) {
+    tmp_int = parse_intron_list(datum, sa->primer_overlap_junctions,
+                                &sa->primer_overlap_junctions_count,
+                                PR_MAX_INTERVAL_ARRAY);
+    if (tmp_int == -1) {
+      pr_append_new_chunk(parse_err,
+                          "Too many elements for tag SEQUENCE_OVERLAP_JUNCTION_LIST");
+    } else if (tmp_int == 0
+               && datum[strspn(datum, " \t")] != '\0') {
+      /* No values, but the tag is not empty */
+      pr_append_new_chunk(parse_err,
+                          "Error in SEQUENCE_OVERLAP_JUNCTION_LIST");
+    }
+    return P3_EXIT_OK;
+  }
+  if (COMPARE("SEQUENCE_INTERNAL_OVERLAP_JUNCTION_LIST")) {
+    tmp_int = parse_intron_list(datum, sa->intl_overlap_junctions,
+                                &sa->intl_overlap_junctions_count,
+                                PR_MAX_INTERVAL_ARRAY);
+    if (tmp_int == -1) {
+      pr_append_new_chunk(parse_err,
+                          "Too many elements for tag SEQUENCE_INTERNAL_OVERLAP_JUNCTION_LIST");
+    } else if (tmp_int == 0
+               && datum[strspn(datum, " \t")] != '\0') {
+      /* No values, but the tag is not empty */
+      pr_append_new_chunk(parse_err,
+                          "Error in SEQUENCE_INTERNAL_OVERLAP_JUNCTION_LIST");
+    }
+    return P3_EXIT_OK;
+  }
+  if (COMPARE("SEQUENCE_INCLUDED_REGION")) {
+    p = parse_int_pair("SEQUENCE_INCLUDED_REGION", datum, ',',
+                       &sa->incl_s, &sa->incl_l, parse_err);
+    if (NULL == p) { /* An error; the message is already
+                      * in parse_err.  */
+      return P3_EXIT_OK;
+    }
+    /* A length of -1 would mean "no included region" */
+    if (sa->incl_l < 0) {
+      pr_append_new_chunk(parse_err,
+                          "Illegal value for SEQUENCE_INCLUDED_REGION");
+      sa->incl_l = -1;
+      return P3_EXIT_OK;
+    }
+    while (' ' == *p || '\t' == *p) p++;
+    if (*p != '\n' && *p != '\0')
+        tag_syntax_error("SEQUENCE_INCLUDED_REGION", datum,
+                         parse_err);
+    return P3_EXIT_OK;
+  }
+  COMPARE_INT("SEQUENCE_START_CODON_POSITION", sa->start_codon_pos);
+  if (COMPARE("SEQUENCE_START_CODON_SEQUENCE")) {
+    if (rec->read_start_codon) {
+       pr_append_new_chunk(parse_err, "Duplicate tag: SEQUENCE_START_CODON_SEQUENCE");
+    } else {
+       rec->read_start_codon = 1;
+       if (datum_len == 3) {
+         sa->start_codon_seq[0] = (char) toupper((unsigned char) datum[0]);
+         sa->start_codon_seq[1] = (char) toupper((unsigned char) datum[1]);
+         sa->start_codon_seq[2] = (char) toupper((unsigned char) datum[2]);
+       } else {
+         sa->start_codon_seq[0] = 'X';
        }
-      COMPARE_INT("SEQUENCE_FORCE_LEFT_START", sa->force_left_start);
-      COMPARE_INT("SEQUENCE_FORCE_LEFT_END", sa->force_left_end);
-      COMPARE_INT("SEQUENCE_FORCE_RIGHT_START", sa->force_right_start);
-      COMPARE_INT("SEQUENCE_FORCE_RIGHT_END", sa->force_right_end);
-      if (COMPARE("SEQUENCE_FIRST_BASE_INDEX")) {
-        tmp_int = 0;  /* a valid value, so a syntax error gives no second error */
-        parse_int("SEQUENCE_FIRST_BASE_INDEX", datum, &tmp_int, parse_err);
-        /* PR_NULL_FORCE_POSITION marks an unset forced position, so it
-           must not be a valid position */
-        if (tmp_int <= PR_NULL_FORCE_POSITION) {
-          pr_append_new_chunk(parse_err, "Value too small at tag SEQUENCE_FIRST_BASE_INDEX");
-        } else if (tmp_int > PR_MAX_FIRST_BASE_INDEX) {
-          pr_append_new_chunk(parse_err, "Value too large at tag SEQUENCE_FIRST_BASE_INDEX");
-        } else {
-          sa->first_base_index = tmp_int;
-        }
-        return P3_EXIT_OK;
+    }
+    return P3_EXIT_OK;
+   }
+  COMPARE_INT("SEQUENCE_FORCE_LEFT_START", sa->force_left_start);
+  COMPARE_INT("SEQUENCE_FORCE_LEFT_END", sa->force_left_end);
+  COMPARE_INT("SEQUENCE_FORCE_RIGHT_START", sa->force_right_start);
+  COMPARE_INT("SEQUENCE_FORCE_RIGHT_END", sa->force_right_end);
+  if (COMPARE("SEQUENCE_FIRST_BASE_INDEX")) {
+    tmp_int = 0;  /* a valid value, so a syntax error gives no second error */
+    parse_int("SEQUENCE_FIRST_BASE_INDEX", datum, &tmp_int, parse_err);
+    /* PR_NULL_FORCE_POSITION marks an unset forced position, so it
+       must not be a valid position */
+    if (tmp_int <= PR_NULL_FORCE_POSITION) {
+      pr_append_new_chunk(parse_err, "Value too small at tag SEQUENCE_FIRST_BASE_INDEX");
+    } else if (tmp_int > PR_MAX_FIRST_BASE_INDEX) {
+      pr_append_new_chunk(parse_err, "Value too large at tag SEQUENCE_FIRST_BASE_INDEX");
+    } else {
+      sa->first_base_index = tmp_int;
+    }
+    return P3_EXIT_OK;
+  }
+  /* Process "Global" Arguments (those that persist between boulder
+   * records). */
+  parse_err = glob_err;  /* These errors are considered fatal. */
+  if (COMPARE("PRIMER_PRODUCT_SIZE_RANGE")) {
+    parse_product_size("PRIMER_PRODUCT_SIZE_RANGE", datum, pa,
+                       parse_err);
+    return P3_EXIT_OK;
+  }
+  COMPARE_INT("PRIMER_OPT_SIZE", pa->p_args.opt_size);
+  COMPARE_INT("PRIMER_MIN_SIZE", pa->p_args.min_size);
+  COMPARE_INT("PRIMER_MAX_SIZE", pa->p_args.max_size);
+  COMPARE_INT("PRIMER_MAX_POLY_X", pa->p_args.max_poly_x);
+  COMPARE_FLOAT("PRIMER_OPT_TM", pa->p_args.opt_tm);
+  COMPARE_FLOAT("PRIMER_OPT_GC_PERCENT", pa->p_args.opt_gc_content);
+  COMPARE_FLOAT("PRIMER_MIN_TM", pa->p_args.min_tm);
+  COMPARE_FLOAT("PRIMER_MAX_TM", pa->p_args.max_tm);
+  COMPARE_FLOAT("PRIMER_OPT_BOUND", pa->p_args.opt_bound);
+  COMPARE_FLOAT("PRIMER_MIN_BOUND", pa->p_args.min_bound);
+  COMPARE_FLOAT("PRIMER_MAX_BOUND", pa->p_args.max_bound);
+  COMPARE_FLOAT("PRIMER_PAIR_MAX_DIFF_TM", pa->max_diff_tm);
+  if (COMPARE("PRIMER_TM_FORMULA")) {
+      tmp_int = -1;  /* stays invalid if parsing fails */
+      parse_int("PRIMER_TM_FORMULA", datum, &tmp_int, parse_err);
+      if (tmp_int < (int) breslauer_auto || tmp_int > (int) santalucia_2004) {
+        pr_append_new_chunk(glob_err, "Illegal value for PRIMER_TM_FORMULA");
+      } else {
+        pa->tm_santalucia = (tm_method_type) tmp_int;    /* added by T.Koressaar */
       }
-      /* Process "Global" Arguments (those that persist between boulder
-       * records). */
-      parse_err = glob_err;  /* These errors are considered fatal. */
-      if (COMPARE("PRIMER_PRODUCT_SIZE_RANGE")) {
-        parse_product_size("PRIMER_PRODUCT_SIZE_RANGE", datum, pa,
-                           parse_err);
-        return P3_EXIT_OK;
-      }
-      COMPARE_INT("PRIMER_OPT_SIZE", pa->p_args.opt_size);
-      COMPARE_INT("PRIMER_MIN_SIZE", pa->p_args.min_size);
-      COMPARE_INT("PRIMER_MAX_SIZE", pa->p_args.max_size);
-      COMPARE_INT("PRIMER_MAX_POLY_X", pa->p_args.max_poly_x);
-      COMPARE_FLOAT("PRIMER_OPT_TM", pa->p_args.opt_tm);
-      COMPARE_FLOAT("PRIMER_OPT_GC_PERCENT", pa->p_args.opt_gc_content);
-      COMPARE_FLOAT("PRIMER_MIN_TM", pa->p_args.min_tm);
-      COMPARE_FLOAT("PRIMER_MAX_TM", pa->p_args.max_tm);
-      COMPARE_FLOAT("PRIMER_OPT_BOUND", pa->p_args.opt_bound);
-      COMPARE_FLOAT("PRIMER_MIN_BOUND", pa->p_args.min_bound);
-      COMPARE_FLOAT("PRIMER_MAX_BOUND", pa->p_args.max_bound);
-      COMPARE_FLOAT("PRIMER_PAIR_MAX_DIFF_TM", pa->max_diff_tm);
-      if (COMPARE("PRIMER_TM_FORMULA")) {
-          tmp_int = -1;  /* stays invalid if parsing fails */
-          parse_int("PRIMER_TM_FORMULA", datum, &tmp_int, parse_err);
-          if (tmp_int < (int) breslauer_auto || tmp_int > (int) santalucia_2004) {
-            pr_append_new_chunk(glob_err, "Illegal value for PRIMER_TM_FORMULA");
-          } else {
-            pa->tm_santalucia = (tm_method_type) tmp_int;    /* added by T.Koressaar */
-          }
-          return P3_EXIT_OK;
-      }
-      if (COMPARE("PRIMER_SALT_CORRECTIONS")) {
-        tmp_int = -1;  /* stays invalid if parsing fails */
-        parse_int("PRIMER_SALT_CORRECTIONS", datum, &tmp_int, parse_err);
-        if (tmp_int < (int) schildkraut || tmp_int > (int) owczarzy) {
-          pr_append_new_chunk(glob_err, "Illegal value for PRIMER_SALT_CORRECTIONS");
-        } else {
-          pa->salt_corrections = (salt_correction_type) tmp_int; /* added by T.Koressaar */
-        }
-        return P3_EXIT_OK;
-      }
-      COMPARE_FLOAT("PRIMER_ANNEALING_TEMP", pa->annealing_temp);
-      COMPARE_FLOAT("PRIMER_MIN_GC", pa->p_args.min_gc);
-      COMPARE_FLOAT("PRIMER_MAX_GC", pa->p_args.max_gc);
-      COMPARE_FLOAT("PRIMER_SALT_MONOVALENT", pa->p_args.salt_conc);
-      COMPARE_FLOAT("PRIMER_SALT_DIVALENT", pa->p_args.divalent_conc);
-      COMPARE_FLOAT("PRIMER_DNTP_CONC", pa->p_args.dntp_conc);
-      COMPARE_FLOAT("PRIMER_DNA_CONC", pa->p_args.dna_conc);
-      COMPARE_FLOAT("PRIMER_DMSO_CONC", pa->p_args.dmso_conc);
-      COMPARE_FLOAT("PRIMER_DMSO_FACTOR", pa->p_args.dmso_fact);
-      COMPARE_FLOAT("PRIMER_FORMAMIDE_CONC", pa->p_args.formamide_conc);
-      COMPARE_INT("PRIMER_MAX_NS_ACCEPTED", pa->p_args.num_ns_accepted);
-      if (COMPARE("PRIMER_PRODUCT_OPT_SIZE")) {
-        /* An empty value means that the tag is not set, as without it */
-        if (datum_len == 0) {
-          pa->product_opt_size = PR_OPT_NOT_SET;
-          return P3_EXIT_OK;
-        }
-        /* 0 and negative values mean that there is no optimum; the
-           product size weights are then ignored. */
-        parse_int("PRIMER_PRODUCT_OPT_SIZE", datum, &pa->product_opt_size, parse_err);
-        if (pa->product_opt_size > PR_MAX_PRODUCT_SIZE) {
-          pr_append_new_chunk(glob_err, "Value too large at tag PRIMER_PRODUCT_OPT_SIZE (maximum "
-                              MACRO_VALUE_AS_STRING(PR_MAX_PRODUCT_SIZE) ")");
-        }
-        return P3_EXIT_OK;
-      }
-      COMPARE_FLOAT("PRIMER_MAX_SELF_ANY", pa->p_args.max_self_any);
+      return P3_EXIT_OK;
+  }
+  if (COMPARE("PRIMER_SALT_CORRECTIONS")) {
+    tmp_int = -1;  /* stays invalid if parsing fails */
+    parse_int("PRIMER_SALT_CORRECTIONS", datum, &tmp_int, parse_err);
+    if (tmp_int < (int) schildkraut || tmp_int > (int) owczarzy) {
+      pr_append_new_chunk(glob_err, "Illegal value for PRIMER_SALT_CORRECTIONS");
+    } else {
+      pa->salt_corrections = (salt_correction_type) tmp_int; /* added by T.Koressaar */
+    }
+    return P3_EXIT_OK;
+  }
+  COMPARE_FLOAT("PRIMER_ANNEALING_TEMP", pa->annealing_temp);
+  COMPARE_FLOAT("PRIMER_MIN_GC", pa->p_args.min_gc);
+  COMPARE_FLOAT("PRIMER_MAX_GC", pa->p_args.max_gc);
+  COMPARE_FLOAT("PRIMER_SALT_MONOVALENT", pa->p_args.salt_conc);
+  COMPARE_FLOAT("PRIMER_SALT_DIVALENT", pa->p_args.divalent_conc);
+  COMPARE_FLOAT("PRIMER_DNTP_CONC", pa->p_args.dntp_conc);
+  COMPARE_FLOAT("PRIMER_DNA_CONC", pa->p_args.dna_conc);
+  COMPARE_FLOAT("PRIMER_DMSO_CONC", pa->p_args.dmso_conc);
+  COMPARE_FLOAT("PRIMER_DMSO_FACTOR", pa->p_args.dmso_fact);
+  COMPARE_FLOAT("PRIMER_FORMAMIDE_CONC", pa->p_args.formamide_conc);
+  COMPARE_INT("PRIMER_MAX_NS_ACCEPTED", pa->p_args.num_ns_accepted);
+  if (COMPARE("PRIMER_PRODUCT_OPT_SIZE")) {
+    /* An empty value means that the tag is not set, as without it */
+    if (datum_len == 0) {
+      pa->product_opt_size = PR_OPT_NOT_SET;
+      return P3_EXIT_OK;
+    }
+    /* 0 and negative values mean that there is no optimum; the
+       product size weights are then ignored. */
+    parse_int("PRIMER_PRODUCT_OPT_SIZE", datum, &pa->product_opt_size, parse_err);
+    if (pa->product_opt_size > PR_MAX_PRODUCT_SIZE) {
+      pr_append_new_chunk(glob_err, "Value too large at tag PRIMER_PRODUCT_OPT_SIZE (maximum "
+                          MACRO_VALUE_AS_STRING(PR_MAX_PRODUCT_SIZE) ")");
+    }
+    return P3_EXIT_OK;
+  }
+  COMPARE_FLOAT("PRIMER_MAX_SELF_ANY", pa->p_args.max_self_any);
 
-      COMPARE_FLOAT_USE_FN("PRIMER_MAX_SELF_END", p3_set_gs_primer_self_end)
+  COMPARE_FLOAT_USE_FN("PRIMER_MAX_SELF_END", p3_set_gs_primer_self_end)
 
-      COMPARE_FLOAT("PRIMER_MAX_SELF_ANY_TH", pa->p_args.max_self_any_th);
-      COMPARE_FLOAT("PRIMER_MAX_SELF_END_TH", pa->p_args.max_self_end_th);
-      COMPARE_FLOAT("PRIMER_MAX_HAIRPIN_TH", pa->p_args.max_hairpin_th);   
-      COMPARE_FLOAT("PRIMER_PAIR_MAX_COMPL_ANY", pa->pair_compl_any);
-      COMPARE_FLOAT("PRIMER_PAIR_MAX_COMPL_END", pa->pair_compl_end);
-      COMPARE_FLOAT("PRIMER_PAIR_MAX_COMPL_ANY_TH", pa->pair_compl_any_th);
-      COMPARE_FLOAT("PRIMER_PAIR_MAX_COMPL_END_TH", pa->pair_compl_end_th);
-      COMPARE_INT_0_OR_1("P3_FILE_FLAG", pa->file_flag);
-      COMPARE_INT_0_OR_1("PRIMER_PICK_ANYWAY", pa->pick_anyway);
-      COMPARE_INT("PRIMER_GC_CLAMP", pa->gc_clamp);
-      COMPARE_INT("PRIMER_MAX_END_GC", pa->max_end_gc);
-      COMPARE_INT("PRIMER_EXPLAIN_FLAG", pa->explain_flag);
-      COMPARE_INT_0_OR_1("PRIMER_LIBERAL_BASE", pa->liberal_base);
-      if (COMPARE("PRIMER_FIRST_BASE_INDEX")) {
-        parse_int("PRIMER_FIRST_BASE_INDEX", datum, &pa->first_base_index, parse_err);
-        /* PR_NULL_FORCE_POSITION marks an unset forced position, so it
-           must not be a valid position */
-        if (pa->first_base_index <= PR_NULL_FORCE_POSITION) {
-          pr_append_new_chunk(glob_err, "Value too small at tag PRIMER_FIRST_BASE_INDEX");
-        } else if (pa->first_base_index > PR_MAX_FIRST_BASE_INDEX) {
-          pr_append_new_chunk(glob_err, "Value too large at tag PRIMER_FIRST_BASE_INDEX");
-        }
-        return P3_EXIT_OK;
-      }
-      COMPARE_INT("PRIMER_NUM_RETURN", pa->num_return);
-      COMPARE_INT("PRIMER_MIN_QUALITY", pa->p_args.min_quality);
-      COMPARE_INT("PRIMER_MIN_END_QUALITY", pa->p_args.min_end_quality);
-      if (COMPARE("PRIMER_MIN_THREE_PRIME_DISTANCE")) {
-        parse_int("PRIMER_MIN_THREE_PRIME_DISTANCE", datum, &(min_three_prime_distance), parse_err);
-        /* check if specific tag also specified - error in this case */
-        if (rec->min_3_prime_distance_specific == 1) {
-          pr_append_new_chunk(glob_err,
-                              "Both PRIMER_MIN_THREE_PRIME_DISTANCE and PRIMER_MIN_LEFT_THREE_PRIME_DISTANCE, "
-                              "PRIMER_INTERNAL_MIN_THREE_PRIME_DISTANCE or PRIMER_MIN_RIGHT_THREE_PRIME_DISTANCE specified");
-        } else {
-          rec->min_3_prime_distance_global = 1;
-          /* set up individual flags */
-          pa->min_left_three_prime_distance = min_three_prime_distance;
-          pa->min_internal_three_prime_distance = min_three_prime_distance;
-          pa->min_right_three_prime_distance = min_three_prime_distance;
-        }
-        return P3_EXIT_OK;
-      }
-      if (COMPARE("PRIMER_MIN_LEFT_THREE_PRIME_DISTANCE")) {
-        parse_int("PRIMER_MIN_LEFT_THREE_PRIME_DISTANCE", datum, &(pa->min_left_three_prime_distance), parse_err);
-        /* check if global tag also specified - error in this case */
-        if (rec->min_3_prime_distance_global == 1) {
-          pr_append_new_chunk(glob_err,
-                              "Both PRIMER_MIN_THREE_PRIME_DISTANCE and PRIMER_MIN_LEFT_THREE_PRIME_DISTANCE specified");
-        } else {
-          rec->min_3_prime_distance_specific = 1;
-        }
-        return P3_EXIT_OK;
-      }
-      if (COMPARE("PRIMER_INTERNAL_MIN_THREE_PRIME_DISTANCE")) {
-        parse_int("PRIMER_INTERNAL_MIN_THREE_PRIME_DISTANCE", datum, &(pa->min_internal_three_prime_distance), parse_err);
-        /* check if global tag also specified - error in this case */
-        if (rec->min_3_prime_distance_global == 1) {
-          pr_append_new_chunk(glob_err,
-                              "Both PRIMER_MIN_THREE_PRIME_DISTANCE and PRIMER_INTERNAL_MIN_THREE_PRIME_DISTANCE specified");
-        } else {
-          rec->min_3_prime_distance_specific = 1;
-        }
-        return P3_EXIT_OK;
-      }
-      if (COMPARE("PRIMER_MIN_RIGHT_THREE_PRIME_DISTANCE")) {
-        parse_int("PRIMER_MIN_RIGHT_THREE_PRIME_DISTANCE", datum, &(pa->min_right_three_prime_distance), parse_err);
-        /* check if global tag also specified - error in this case */
-        if (rec->min_3_prime_distance_global == 1) {
-          pr_append_new_chunk(glob_err,
-                              "Both PRIMER_MIN_THREE_PRIME_DISTANCE and PRIMER_MIN_RIGHT_THREE_PRIME_DISTANCE specified");
-        } else {
-          rec->min_3_prime_distance_specific = 1;
-        }
-        return P3_EXIT_OK;
-      }
-      COMPARE_INT("PRIMER_QUALITY_RANGE_MIN", pa->quality_range_min);
-      COMPARE_INT("PRIMER_QUALITY_RANGE_MAX", pa->quality_range_max);
-      COMPARE_FLOAT("PRIMER_PRODUCT_MAX_TM", pa->product_max_tm);
-      COMPARE_FLOAT("PRIMER_PRODUCT_MIN_TM", pa->product_min_tm);
-      COMPARE_FLOAT("PRIMER_PRODUCT_OPT_TM", pa->product_opt_tm);
-      COMPARE_INT("PRIMER_SEQUENCING_LEAD", pa->sequencing.lead);
-      COMPARE_INT("PRIMER_SEQUENCING_SPACING", pa->sequencing.spacing);
-      COMPARE_INT("PRIMER_SEQUENCING_INTERVAL", pa->sequencing.interval);
-      COMPARE_INT("PRIMER_SEQUENCING_ACCURACY", pa->sequencing.accuracy);
-      if (COMPARE("PRIMER_MIN_5_PRIME_OVERLAP_OF_JUNCTION")) {
-        parse_int("PRIMER_MIN_5_PRIME_OVERLAP_OF_JUNCTION", datum,
-                  &pa->p_args.min_5_prime_overlap_of_junction, parse_err);
-        return P3_EXIT_OK;
-      }
-      if (COMPARE("PRIMER_MIN_3_PRIME_OVERLAP_OF_JUNCTION")) {
-        parse_int("PRIMER_MIN_3_PRIME_OVERLAP_OF_JUNCTION", datum,
-                  &pa->p_args.min_3_prime_overlap_of_junction, parse_err);
-        return P3_EXIT_OK;
-      }
-      if (COMPARE("PRIMER_INTERNAL_MIN_5_PRIME_OVERLAP_OF_JUNCTION")) {
-        parse_int("PRIMER_INTERNAL_MIN_5_PRIME_OVERLAP_OF_JUNCTION", datum,
-                  &pa->o_args.min_5_prime_overlap_of_junction, parse_err);
-        return P3_EXIT_OK;
-      }
-      if (COMPARE("PRIMER_INTERNAL_MIN_3_PRIME_OVERLAP_OF_JUNCTION")) {
-        parse_int("PRIMER_INTERNAL_MIN_3_PRIME_OVERLAP_OF_JUNCTION", datum,
-                  &pa->o_args.min_3_prime_overlap_of_junction, parse_err);
-        return P3_EXIT_OK;
-      }
-      COMPARE_AND_MALLOC("PRIMER_TASK", rec->task);
-      COMPARE_INT_0_OR_1("PRIMER_PICK_RIGHT_PRIMER", pa->pick_right_primer);
-      COMPARE_INT_0_OR_1("PRIMER_PICK_INTERNAL_OLIGO", pa->pick_internal_oligo);
-      COMPARE_INT_0_OR_1("PRIMER_PICK_LEFT_PRIMER", pa->pick_left_primer);
+  COMPARE_FLOAT("PRIMER_MAX_SELF_ANY_TH", pa->p_args.max_self_any_th);
+  COMPARE_FLOAT("PRIMER_MAX_SELF_END_TH", pa->p_args.max_self_end_th);
+  COMPARE_FLOAT("PRIMER_MAX_HAIRPIN_TH", pa->p_args.max_hairpin_th);   
+  COMPARE_FLOAT("PRIMER_PAIR_MAX_COMPL_ANY", pa->pair_compl_any);
+  COMPARE_FLOAT("PRIMER_PAIR_MAX_COMPL_END", pa->pair_compl_end);
+  COMPARE_FLOAT("PRIMER_PAIR_MAX_COMPL_ANY_TH", pa->pair_compl_any_th);
+  COMPARE_FLOAT("PRIMER_PAIR_MAX_COMPL_END_TH", pa->pair_compl_end_th);
+  COMPARE_INT_0_OR_1("P3_FILE_FLAG", pa->file_flag);
+  COMPARE_INT_0_OR_1("PRIMER_PICK_ANYWAY", pa->pick_anyway);
+  COMPARE_INT("PRIMER_GC_CLAMP", pa->gc_clamp);
+  COMPARE_INT("PRIMER_MAX_END_GC", pa->max_end_gc);
+  COMPARE_INT("PRIMER_EXPLAIN_FLAG", pa->explain_flag);
+  COMPARE_INT_0_OR_1("PRIMER_LIBERAL_BASE", pa->liberal_base);
+  if (COMPARE("PRIMER_FIRST_BASE_INDEX")) {
+    parse_int("PRIMER_FIRST_BASE_INDEX", datum, &pa->first_base_index, parse_err);
+    /* PR_NULL_FORCE_POSITION marks an unset forced position, so it
+       must not be a valid position */
+    if (pa->first_base_index <= PR_NULL_FORCE_POSITION) {
+      pr_append_new_chunk(glob_err, "Value too small at tag PRIMER_FIRST_BASE_INDEX");
+    } else if (pa->first_base_index > PR_MAX_FIRST_BASE_INDEX) {
+      pr_append_new_chunk(glob_err, "Value too large at tag PRIMER_FIRST_BASE_INDEX");
+    }
+    return P3_EXIT_OK;
+  }
+  COMPARE_INT("PRIMER_NUM_RETURN", pa->num_return);
+  COMPARE_INT("PRIMER_MIN_QUALITY", pa->p_args.min_quality);
+  COMPARE_INT("PRIMER_MIN_END_QUALITY", pa->p_args.min_end_quality);
+  if (COMPARE("PRIMER_MIN_THREE_PRIME_DISTANCE")) {
+    parse_int("PRIMER_MIN_THREE_PRIME_DISTANCE", datum, &(min_three_prime_distance), parse_err);
+    /* check if specific tag also specified - error in this case */
+    if (rec->min_3_prime_distance_specific == 1) {
+      pr_append_new_chunk(glob_err,
+                          "Both PRIMER_MIN_THREE_PRIME_DISTANCE and PRIMER_MIN_LEFT_THREE_PRIME_DISTANCE, "
+                          "PRIMER_INTERNAL_MIN_THREE_PRIME_DISTANCE or PRIMER_MIN_RIGHT_THREE_PRIME_DISTANCE specified");
+    } else {
+      rec->min_3_prime_distance_global = 1;
+      /* set up individual flags */
+      pa->min_left_three_prime_distance = min_three_prime_distance;
+      pa->min_internal_three_prime_distance = min_three_prime_distance;
+      pa->min_right_three_prime_distance = min_three_prime_distance;
+    }
+    return P3_EXIT_OK;
+  }
+  if (COMPARE("PRIMER_MIN_LEFT_THREE_PRIME_DISTANCE")) {
+    parse_int("PRIMER_MIN_LEFT_THREE_PRIME_DISTANCE", datum, &(pa->min_left_three_prime_distance), parse_err);
+    /* check if global tag also specified - error in this case */
+    if (rec->min_3_prime_distance_global == 1) {
+      pr_append_new_chunk(glob_err,
+                          "Both PRIMER_MIN_THREE_PRIME_DISTANCE and PRIMER_MIN_LEFT_THREE_PRIME_DISTANCE specified");
+    } else {
+      rec->min_3_prime_distance_specific = 1;
+    }
+    return P3_EXIT_OK;
+  }
+  if (COMPARE("PRIMER_INTERNAL_MIN_THREE_PRIME_DISTANCE")) {
+    parse_int("PRIMER_INTERNAL_MIN_THREE_PRIME_DISTANCE", datum, &(pa->min_internal_three_prime_distance), parse_err);
+    /* check if global tag also specified - error in this case */
+    if (rec->min_3_prime_distance_global == 1) {
+      pr_append_new_chunk(glob_err,
+                          "Both PRIMER_MIN_THREE_PRIME_DISTANCE and PRIMER_INTERNAL_MIN_THREE_PRIME_DISTANCE specified");
+    } else {
+      rec->min_3_prime_distance_specific = 1;
+    }
+    return P3_EXIT_OK;
+  }
+  if (COMPARE("PRIMER_MIN_RIGHT_THREE_PRIME_DISTANCE")) {
+    parse_int("PRIMER_MIN_RIGHT_THREE_PRIME_DISTANCE", datum, &(pa->min_right_three_prime_distance), parse_err);
+    /* check if global tag also specified - error in this case */
+    if (rec->min_3_prime_distance_global == 1) {
+      pr_append_new_chunk(glob_err,
+                          "Both PRIMER_MIN_THREE_PRIME_DISTANCE and PRIMER_MIN_RIGHT_THREE_PRIME_DISTANCE specified");
+    } else {
+      rec->min_3_prime_distance_specific = 1;
+    }
+    return P3_EXIT_OK;
+  }
+  COMPARE_INT("PRIMER_QUALITY_RANGE_MIN", pa->quality_range_min);
+  COMPARE_INT("PRIMER_QUALITY_RANGE_MAX", pa->quality_range_max);
+  COMPARE_FLOAT("PRIMER_PRODUCT_MAX_TM", pa->product_max_tm);
+  COMPARE_FLOAT("PRIMER_PRODUCT_MIN_TM", pa->product_min_tm);
+  COMPARE_FLOAT("PRIMER_PRODUCT_OPT_TM", pa->product_opt_tm);
+  COMPARE_INT("PRIMER_SEQUENCING_LEAD", pa->sequencing.lead);
+  COMPARE_INT("PRIMER_SEQUENCING_SPACING", pa->sequencing.spacing);
+  COMPARE_INT("PRIMER_SEQUENCING_INTERVAL", pa->sequencing.interval);
+  COMPARE_INT("PRIMER_SEQUENCING_ACCURACY", pa->sequencing.accuracy);
+  if (COMPARE("PRIMER_MIN_5_PRIME_OVERLAP_OF_JUNCTION")) {
+    parse_int("PRIMER_MIN_5_PRIME_OVERLAP_OF_JUNCTION", datum,
+              &pa->p_args.min_5_prime_overlap_of_junction, parse_err);
+    return P3_EXIT_OK;
+  }
+  if (COMPARE("PRIMER_MIN_3_PRIME_OVERLAP_OF_JUNCTION")) {
+    parse_int("PRIMER_MIN_3_PRIME_OVERLAP_OF_JUNCTION", datum,
+              &pa->p_args.min_3_prime_overlap_of_junction, parse_err);
+    return P3_EXIT_OK;
+  }
+  if (COMPARE("PRIMER_INTERNAL_MIN_5_PRIME_OVERLAP_OF_JUNCTION")) {
+    parse_int("PRIMER_INTERNAL_MIN_5_PRIME_OVERLAP_OF_JUNCTION", datum,
+              &pa->o_args.min_5_prime_overlap_of_junction, parse_err);
+    return P3_EXIT_OK;
+  }
+  if (COMPARE("PRIMER_INTERNAL_MIN_3_PRIME_OVERLAP_OF_JUNCTION")) {
+    parse_int("PRIMER_INTERNAL_MIN_3_PRIME_OVERLAP_OF_JUNCTION", datum,
+              &pa->o_args.min_3_prime_overlap_of_junction, parse_err);
+    return P3_EXIT_OK;
+  }
+  COMPARE_AND_MALLOC("PRIMER_TASK", rec->task);
+  COMPARE_INT_0_OR_1("PRIMER_PICK_RIGHT_PRIMER", pa->pick_right_primer);
+  COMPARE_INT_0_OR_1("PRIMER_PICK_INTERNAL_OLIGO", pa->pick_internal_oligo);
+  COMPARE_INT_0_OR_1("PRIMER_PICK_LEFT_PRIMER", pa->pick_left_primer);
 
-      COMPARE_INT_0_OR_1("PRIMER_INTERNAL_REV_COMP_G_RICH",
-                         pa->rev_comp_internal_oligo_g_c);
-      COMPARE_INT_0_OR_1("PRIMER_INTERNAL_NO_5_PRIME_G", pa->no_internal_oligo_5_G);
+  COMPARE_INT_0_OR_1("PRIMER_INTERNAL_REV_COMP_G_RICH",
+                     pa->rev_comp_internal_oligo_g_c);
+  COMPARE_INT_0_OR_1("PRIMER_INTERNAL_NO_5_PRIME_G", pa->no_internal_oligo_5_G);
 
-      COMPARE_INT("PRIMER_INTERNAL_OPT_SIZE", pa->o_args.opt_size);
-      COMPARE_INT("PRIMER_INTERNAL_MAX_SIZE", pa->o_args.max_size);
-      COMPARE_INT("PRIMER_INTERNAL_MIN_SIZE", pa->o_args.min_size);
-      COMPARE_INT("PRIMER_INTERNAL_MAX_POLY_X", pa->o_args.max_poly_x);
-      COMPARE_FLOAT("PRIMER_INTERNAL_OPT_TM", pa->o_args.opt_tm);
-      COMPARE_FLOAT("PRIMER_INTERNAL_OPT_GC_PERCENT",
-                    pa->o_args.opt_gc_content);
-      COMPARE_FLOAT("PRIMER_INTERNAL_MAX_TM", pa->o_args.max_tm);
-      COMPARE_FLOAT("PRIMER_INTERNAL_MIN_TM", pa->o_args.min_tm);
-      COMPARE_FLOAT("PRIMER_INTERNAL_OPT_BOUND", pa->o_args.opt_bound);
-      COMPARE_FLOAT("PRIMER_INTERNAL_MAX_BOUND", pa->o_args.max_bound);
-      COMPARE_FLOAT("PRIMER_INTERNAL_MIN_BOUND", pa->o_args.min_bound);
-      COMPARE_FLOAT("PRIMER_INTERNAL_MIN_GC", pa->o_args.min_gc);
-      COMPARE_FLOAT("PRIMER_INTERNAL_MAX_GC", pa->o_args.max_gc);
-      COMPARE_FLOAT("PRIMER_INTERNAL_SALT_MONOVALENT",
-                        pa->o_args.salt_conc);
-      COMPARE_FLOAT("PRIMER_INTERNAL_SALT_DIVALENT",
-                    pa->o_args.divalent_conc);
-      COMPARE_FLOAT("PRIMER_INTERNAL_DNTP_CONC",
-                    pa->o_args.dntp_conc);
-      COMPARE_FLOAT("PRIMER_INTERNAL_DNA_CONC", pa->o_args.dna_conc);
-      COMPARE_FLOAT("PRIMER_INTERNAL_DMSO_CONC", pa->o_args.dmso_conc);
-      COMPARE_FLOAT("PRIMER_INTERNAL_DMSO_FACTOR", pa->o_args.dmso_fact);
-      COMPARE_FLOAT("PRIMER_INTERNAL_FORMAMIDE_CONC", pa->o_args.formamide_conc);
-      COMPARE_INT("PRIMER_INTERNAL_MAX_NS_ACCEPTED", pa->o_args.num_ns_accepted);
-      COMPARE_INT("PRIMER_INTERNAL_MIN_QUALITY", pa->o_args.min_quality);
-      COMPARE_FLOAT("PRIMER_INTERNAL_MAX_SELF_ANY",
-                    pa->o_args.max_self_any);
+  COMPARE_INT("PRIMER_INTERNAL_OPT_SIZE", pa->o_args.opt_size);
+  COMPARE_INT("PRIMER_INTERNAL_MAX_SIZE", pa->o_args.max_size);
+  COMPARE_INT("PRIMER_INTERNAL_MIN_SIZE", pa->o_args.min_size);
+  COMPARE_INT("PRIMER_INTERNAL_MAX_POLY_X", pa->o_args.max_poly_x);
+  COMPARE_FLOAT("PRIMER_INTERNAL_OPT_TM", pa->o_args.opt_tm);
+  COMPARE_FLOAT("PRIMER_INTERNAL_OPT_GC_PERCENT",
+                pa->o_args.opt_gc_content);
+  COMPARE_FLOAT("PRIMER_INTERNAL_MAX_TM", pa->o_args.max_tm);
+  COMPARE_FLOAT("PRIMER_INTERNAL_MIN_TM", pa->o_args.min_tm);
+  COMPARE_FLOAT("PRIMER_INTERNAL_OPT_BOUND", pa->o_args.opt_bound);
+  COMPARE_FLOAT("PRIMER_INTERNAL_MAX_BOUND", pa->o_args.max_bound);
+  COMPARE_FLOAT("PRIMER_INTERNAL_MIN_BOUND", pa->o_args.min_bound);
+  COMPARE_FLOAT("PRIMER_INTERNAL_MIN_GC", pa->o_args.min_gc);
+  COMPARE_FLOAT("PRIMER_INTERNAL_MAX_GC", pa->o_args.max_gc);
+  COMPARE_FLOAT("PRIMER_INTERNAL_SALT_MONOVALENT",
+                    pa->o_args.salt_conc);
+  COMPARE_FLOAT("PRIMER_INTERNAL_SALT_DIVALENT",
+                pa->o_args.divalent_conc);
+  COMPARE_FLOAT("PRIMER_INTERNAL_DNTP_CONC",
+                pa->o_args.dntp_conc);
+  COMPARE_FLOAT("PRIMER_INTERNAL_DNA_CONC", pa->o_args.dna_conc);
+  COMPARE_FLOAT("PRIMER_INTERNAL_DMSO_CONC", pa->o_args.dmso_conc);
+  COMPARE_FLOAT("PRIMER_INTERNAL_DMSO_FACTOR", pa->o_args.dmso_fact);
+  COMPARE_FLOAT("PRIMER_INTERNAL_FORMAMIDE_CONC", pa->o_args.formamide_conc);
+  COMPARE_INT("PRIMER_INTERNAL_MAX_NS_ACCEPTED", pa->o_args.num_ns_accepted);
+  COMPARE_INT("PRIMER_INTERNAL_MIN_QUALITY", pa->o_args.min_quality);
+  COMPARE_FLOAT("PRIMER_INTERNAL_MAX_SELF_ANY",
+                pa->o_args.max_self_any);
 
-      COMPARE_FLOAT_USE_FN("PRIMER_INTERNAL_MAX_SELF_END",
-                           p3_set_gs_primer_internal_oligo_self_end);
+  COMPARE_FLOAT_USE_FN("PRIMER_INTERNAL_MAX_SELF_END",
+                       p3_set_gs_primer_internal_oligo_self_end);
 
-      COMPARE_FLOAT("PRIMER_INTERNAL_MAX_SELF_ANY_TH",
-                           pa->o_args.max_self_any_th);
-      COMPARE_FLOAT("PRIMER_INTERNAL_MAX_SELF_END_TH",
-                                 pa->o_args.max_self_end_th);
-      COMPARE_FLOAT("PRIMER_INTERNAL_MAX_HAIRPIN_TH",
-                               pa->o_args.max_hairpin_th);
-      COMPARE_FLOAT("PRIMER_MAX_LIBRARY_MISPRIMING",
-                    pa->p_args.max_repeat_compl);
-      COMPARE_FLOAT("PRIMER_INTERNAL_MAX_LIBRARY_MISHYB",
-                    pa->o_args.max_repeat_compl);
-      COMPARE_FLOAT("PRIMER_PAIR_MAX_LIBRARY_MISPRIMING",
-                    pa->pair_repeat_compl);
-      /* Mispriming / mishybing in the template. */
-      COMPARE_FLOAT("PRIMER_MAX_TEMPLATE_MISPRIMING",
-                    pa->p_args.max_template_mispriming);
-      COMPARE_FLOAT("PRIMER_MAX_TEMPLATE_MISPRIMING_TH",
-                          pa->p_args.max_template_mispriming_th);
-      COMPARE_FLOAT("PRIMER_PAIR_MAX_TEMPLATE_MISPRIMING",
-                    pa->pair_max_template_mispriming);
-      COMPARE_FLOAT("PRIMER_PAIR_MAX_TEMPLATE_MISPRIMING_TH",
-                    pa->pair_max_template_mispriming_th);
-       /* Control interpretation of ambiguity codes in mispriming
-          and mishyb libraries. */
-      COMPARE_INT_0_OR_1("PRIMER_LIB_AMBIGUITY_CODES_CONSENSUS",
-                         pa->lib_ambiguity_codes_consensus);
-      COMPARE_FLOAT("PRIMER_INSIDE_PENALTY", pa->inside_penalty);
-      COMPARE_FLOAT("PRIMER_OUTSIDE_PENALTY", pa->outside_penalty);
-      if (COMPARE("PRIMER_MISPRIMING_LIBRARY")) {
-        if (rec->repeat_file_path != NULL) {
-          pr_append_new_chunk(glob_err,
-                              "Duplicate PRIMER_MISPRIMING_LIBRARY tag");
-          free(rec->repeat_file_path);
-          rec->repeat_file_path = NULL;
-        } else {
-          return copy_value(&rec->repeat_file_path, datum);
-        }
-        return P3_EXIT_OK;
-      }
-      if (COMPARE("PRIMER_INTERNAL_MISHYB_LIBRARY")) {
-        if (rec->int_repeat_file_path != NULL) {
-          pr_append_new_chunk(glob_err,
-                              "Duplicate PRIMER_INTERNAL_MISHYB_LIBRARY tag");
-          free(rec->int_repeat_file_path);
-          rec->int_repeat_file_path = NULL;
-        } else {
-          return copy_value(&rec->int_repeat_file_path, datum);
-        }
-        return P3_EXIT_OK;
-      }
-      if (COMPARE("P3_COMMENT")) {
-        return P3_EXIT_OK;
-      }
-      COMPARE_FLOAT("PRIMER_MAX_END_STABILITY", pa->max_end_stability);
-      COMPARE_INT_0_OR_1("PRIMER_LOWERCASE_MASKING", pa->lowercase_masking);
+  COMPARE_FLOAT("PRIMER_INTERNAL_MAX_SELF_ANY_TH",
+                       pa->o_args.max_self_any_th);
+  COMPARE_FLOAT("PRIMER_INTERNAL_MAX_SELF_END_TH",
+                             pa->o_args.max_self_end_th);
+  COMPARE_FLOAT("PRIMER_INTERNAL_MAX_HAIRPIN_TH",
+                           pa->o_args.max_hairpin_th);
+  COMPARE_FLOAT("PRIMER_MAX_LIBRARY_MISPRIMING",
+                pa->p_args.max_repeat_compl);
+  COMPARE_FLOAT("PRIMER_INTERNAL_MAX_LIBRARY_MISHYB",
+                pa->o_args.max_repeat_compl);
+  COMPARE_FLOAT("PRIMER_PAIR_MAX_LIBRARY_MISPRIMING",
+                pa->pair_repeat_compl);
+  /* Mispriming / mishybing in the template. */
+  COMPARE_FLOAT("PRIMER_MAX_TEMPLATE_MISPRIMING",
+                pa->p_args.max_template_mispriming);
+  COMPARE_FLOAT("PRIMER_MAX_TEMPLATE_MISPRIMING_TH",
+                      pa->p_args.max_template_mispriming_th);
+  COMPARE_FLOAT("PRIMER_PAIR_MAX_TEMPLATE_MISPRIMING",
+                pa->pair_max_template_mispriming);
+  COMPARE_FLOAT("PRIMER_PAIR_MAX_TEMPLATE_MISPRIMING_TH",
+                pa->pair_max_template_mispriming_th);
+   /* Control interpretation of ambiguity codes in mispriming
+      and mishyb libraries. */
+  COMPARE_INT_0_OR_1("PRIMER_LIB_AMBIGUITY_CODES_CONSENSUS",
+                     pa->lib_ambiguity_codes_consensus);
+  COMPARE_FLOAT("PRIMER_INSIDE_PENALTY", pa->inside_penalty);
+  COMPARE_FLOAT("PRIMER_OUTSIDE_PENALTY", pa->outside_penalty);
+  if (COMPARE("PRIMER_MISPRIMING_LIBRARY")) {
+    if (rec->repeat_file_path != NULL) {
+      pr_append_new_chunk(glob_err,
+                          "Duplicate PRIMER_MISPRIMING_LIBRARY tag");
+      free(rec->repeat_file_path);
+      rec->repeat_file_path = NULL;
+    } else {
+      return copy_value(&rec->repeat_file_path, datum);
+    }
+    return P3_EXIT_OK;
+  }
+  if (COMPARE("PRIMER_INTERNAL_MISHYB_LIBRARY")) {
+    if (rec->int_repeat_file_path != NULL) {
+      pr_append_new_chunk(glob_err,
+                          "Duplicate PRIMER_INTERNAL_MISHYB_LIBRARY tag");
+      free(rec->int_repeat_file_path);
+      rec->int_repeat_file_path = NULL;
+    } else {
+      return copy_value(&rec->int_repeat_file_path, datum);
+    }
+    return P3_EXIT_OK;
+  }
+  if (COMPARE("P3_COMMENT")) {
+    return P3_EXIT_OK;
+  }
+  COMPARE_FLOAT("PRIMER_MAX_END_STABILITY", pa->max_end_stability);
+  COMPARE_INT_0_OR_1("PRIMER_LOWERCASE_MASKING", pa->lowercase_masking);
 
-      /* added by T. Koressaar */
-      if (COMPARE("PRIMER_THERMODYNAMIC_OLIGO_ALIGNMENT")) {
-        parse_int("PRIMER_THERMODYNAMIC_OLIGO_ALIGNMENT", datum, &pa->thermodynamic_oligo_alignment, parse_err);
-        if (pa->thermodynamic_oligo_alignment != 0 && pa->thermodynamic_oligo_alignment != 1)
-          pr_append_new_chunk(glob_err, "Illegal value for PRIMER_THERMODYNAMIC_OLIGO_ALIGNMENT");
-        return P3_EXIT_OK;
+  /* added by T. Koressaar */
+  if (COMPARE("PRIMER_THERMODYNAMIC_OLIGO_ALIGNMENT")) {
+    parse_int("PRIMER_THERMODYNAMIC_OLIGO_ALIGNMENT", datum, &pa->thermodynamic_oligo_alignment, parse_err);
+    if (pa->thermodynamic_oligo_alignment != 0 && pa->thermodynamic_oligo_alignment != 1)
+      pr_append_new_chunk(glob_err, "Illegal value for PRIMER_THERMODYNAMIC_OLIGO_ALIGNMENT");
+    return P3_EXIT_OK;
+  }
+  COMPARE_INT_0_OR_1("PRIMER_THERMODYNAMIC_TEMPLATE_ALIGNMENT", pa->thermodynamic_template_alignment);
+  if (COMPARE("PRIMER_THERMODYNAMIC_PARAMETERS_PATH")) {
+    /* An empty value means the built-in tables: they replace the
+       tables loaded by an earlier record or the settings file */
+    if (datum_len == 0) {
+      thal_free_parameters(&pa->thermodynamic_parameters);
+      thal_restore_default_values();
+      return P3_EXIT_OK;
+    }
+    thal_results o;
+    errno = 0;
+    if (thal_load_parameters(datum, &pa->thermodynamic_parameters, &o) == -1
+        || get_thermodynamic_values(&pa->thermodynamic_parameters, &o)) {
+      if (errno == ENOMEM) {
+        return P3_EXIT_OUT_OF_MEMORY;
       }
-      COMPARE_INT_0_OR_1("PRIMER_THERMODYNAMIC_TEMPLATE_ALIGNMENT", pa->thermodynamic_template_alignment);
-      if (COMPARE("PRIMER_THERMODYNAMIC_PARAMETERS_PATH")) {
-        /* An empty value means the built-in tables: they replace the
-           tables loaded by an earlier record or the settings file */
-        if (datum_len == 0) {
-          thal_free_parameters(&pa->thermodynamic_parameters);
-          thal_restore_default_values();
-          return P3_EXIT_OK;
-        }
-        thal_results o;
-        errno = 0;
-        if (thal_load_parameters(datum, &pa->thermodynamic_parameters, &o) == -1
-            || get_thermodynamic_values(&pa->thermodynamic_parameters, &o)) {
-          if (errno == ENOMEM) {
-            return P3_EXIT_OUT_OF_MEMORY;
-          }
-          pr_append_new_chunk(glob_err, o.msg);
-        }
-        return P3_EXIT_OK;
+      pr_append_new_chunk(glob_err, o.msg);
+    }
+    return P3_EXIT_OK;
+  }
+  if (COMPARE("PRIMER_MASK_KMERLIST_PATH")) {
+    /* An empty value means the default directories: before the next
+       masking they are searched again and the lists loaded again */
+    if (datum_len == 0) {
+      if (kmer_lists_path != NULL) {
+        free(kmer_lists_path);
+        kmer_lists_path = NULL;
+        pa->masking_parameters_changed = 1;
       }
-      if (COMPARE("PRIMER_MASK_KMERLIST_PATH")) {
-        /* An empty value means the default directories: before the next
-           masking they are searched again and the lists loaded again */
-        if (datum_len == 0) {
-          if (kmer_lists_path != NULL) {
-            free(kmer_lists_path);
-            kmer_lists_path = NULL;
-            pa->masking_parameters_changed = 1;
-          }
-          return P3_EXIT_OK;
-        }
-        /* A changed path replaces the old one (or the default directory)
-           and the lists are loaded again */
-        if (kmer_lists_path == NULL || strcmp(kmer_lists_path, datum)) {
-          free(kmer_lists_path);
-          pa->masking_parameters_changed = 1;
-          return copy_value(&kmer_lists_path, datum);
-        }
-        return P3_EXIT_OK;
-      }
-      /* added by A. Untergasser */
-      COMPARE_INT_0_OR_1("PRIMER_SECONDARY_STRUCTURE_ALIGNMENT",
-                         pa->show_secondary_structure_alignment);
-      OVERWRITE_COMPARE_AND_MALLOC("PRIMER_MUST_MATCH_FIVE_PRIME", pa->p_args.must_match_five_prime);
-      OVERWRITE_COMPARE_AND_MALLOC("PRIMER_MUST_MATCH_THREE_PRIME", pa->p_args.must_match_three_prime);
-      OVERWRITE_COMPARE_AND_MALLOC("PRIMER_INTERNAL_MUST_MATCH_FIVE_PRIME", pa->o_args.must_match_five_prime);
-      OVERWRITE_COMPARE_AND_MALLOC("PRIMER_INTERNAL_MUST_MATCH_THREE_PRIME", pa->o_args.must_match_three_prime);
-      /* weights for objective functions  */
-      /* CHANGE TEMP/temp -> TM/tm */
-      COMPARE_FLOAT("PRIMER_WT_TM_GT", pa->p_args.weights.temp_gt);
-      COMPARE_FLOAT("PRIMER_WT_TM_LT", pa->p_args.weights.temp_lt);
-      COMPARE_FLOAT("PRIMER_WT_BOUND_GT", pa->p_args.weights.bound_gt);
-      COMPARE_FLOAT("PRIMER_WT_BOUND_LT", pa->p_args.weights.bound_lt);
-      COMPARE_FLOAT("PRIMER_WT_GC_PERCENT_GT", pa->p_args.weights.gc_content_gt);
-      COMPARE_FLOAT("PRIMER_WT_GC_PERCENT_LT", pa->p_args.weights.gc_content_lt);
-      COMPARE_FLOAT("PRIMER_WT_SIZE_LT", pa->p_args.weights.length_lt);
-      COMPARE_FLOAT("PRIMER_WT_SIZE_GT", pa->p_args.weights.length_gt);
-      COMPARE_FLOAT("PRIMER_WT_SELF_ANY", pa->p_args.weights.compl_any);
-      COMPARE_FLOAT("PRIMER_WT_SELF_END", pa->p_args.weights.compl_end);
-      COMPARE_FLOAT("PRIMER_WT_SELF_ANY_TH", pa->p_args.weights.compl_any_th);
-      COMPARE_FLOAT("PRIMER_WT_SELF_END_TH", pa->p_args.weights.compl_end_th);
-      COMPARE_FLOAT("PRIMER_WT_HAIRPIN_TH", pa->p_args.weights.hairpin_th);
-      COMPARE_FLOAT("PRIMER_WT_NUM_NS", pa->p_args.weights.num_ns);
-      COMPARE_FLOAT("PRIMER_WT_LIBRARY_MISPRIMING", pa->p_args.weights.repeat_sim);
-      COMPARE_FLOAT("PRIMER_WT_SEQ_QUAL", pa->p_args.weights.seq_quality);
-      COMPARE_FLOAT("PRIMER_WT_END_QUAL", pa->p_args.weights.end_quality);
-      COMPARE_FLOAT("PRIMER_WT_POS_PENALTY", pa->p_args.weights.pos_penalty);
-      COMPARE_FLOAT("PRIMER_WT_END_STABILITY",
-                    pa->p_args.weights.end_stability);
-      COMPARE_FLOAT("PRIMER_WT_TEMPLATE_MISPRIMING",
-                    pa->p_args.weights.template_mispriming);
-      COMPARE_FLOAT("PRIMER_WT_TEMPLATE_MISPRIMING_TH",
-                                        pa->p_args.weights.template_mispriming_th);
-      COMPARE_FLOAT("PRIMER_WT_MASK_FAILURE_RATE",
-                                              pa->p_args.weights.failure_rate);                        
-      COMPARE_FLOAT("PRIMER_INTERNAL_WT_TM_GT", pa->o_args.weights.temp_gt);
-      COMPARE_FLOAT("PRIMER_INTERNAL_WT_TM_LT", pa->o_args.weights.temp_lt);
-      COMPARE_FLOAT("PRIMER_INTERNAL_WT_BOUND_GT", pa->o_args.weights.bound_gt);
-      COMPARE_FLOAT("PRIMER_INTERNAL_WT_BOUND_LT", pa->o_args.weights.bound_lt);
-      COMPARE_FLOAT("PRIMER_INTERNAL_WT_GC_PERCENT_GT", pa->o_args.weights.gc_content_gt);
-      COMPARE_FLOAT("PRIMER_INTERNAL_WT_GC_PERCENT_LT", pa->o_args.weights.gc_content_lt);
-      COMPARE_FLOAT("PRIMER_INTERNAL_WT_SIZE_LT", pa->o_args.weights.length_lt);
-      COMPARE_FLOAT("PRIMER_INTERNAL_WT_SIZE_GT", pa->o_args.weights.length_gt);
-      COMPARE_FLOAT("PRIMER_INTERNAL_WT_SELF_ANY", pa->o_args.weights.compl_any);
-      COMPARE_FLOAT("PRIMER_INTERNAL_WT_SELF_END", pa->o_args.weights.compl_end);
-      COMPARE_FLOAT("PRIMER_INTERNAL_WT_SELF_ANY_TH", pa->o_args.weights.compl_any_th);
-      COMPARE_FLOAT("PRIMER_INTERNAL_WT_SELF_END_TH", pa->o_args.weights.compl_end_th);
-      COMPARE_FLOAT("PRIMER_INTERNAL_WT_HAIRPIN_TH", pa->o_args.weights.hairpin_th);
-      COMPARE_FLOAT("PRIMER_INTERNAL_WT_NUM_NS", pa->o_args.weights.num_ns);
-      COMPARE_FLOAT("PRIMER_INTERNAL_WT_LIBRARY_MISHYB", pa->o_args.weights.repeat_sim);
-      COMPARE_FLOAT("PRIMER_INTERNAL_WT_SEQ_QUAL", pa->o_args.weights.seq_quality);
-      COMPARE_FLOAT("PRIMER_INTERNAL_WT_END_QUAL", pa->o_args.weights.end_quality);
+      return P3_EXIT_OK;
+    }
+    /* A changed path replaces the old one (or the default directory)
+       and the lists are loaded again */
+    if (kmer_lists_path == NULL || strcmp(kmer_lists_path, datum)) {
+      free(kmer_lists_path);
+      pa->masking_parameters_changed = 1;
+      return copy_value(&kmer_lists_path, datum);
+    }
+    return P3_EXIT_OK;
+  }
+  /* added by A. Untergasser */
+  COMPARE_INT_0_OR_1("PRIMER_SECONDARY_STRUCTURE_ALIGNMENT",
+                     pa->show_secondary_structure_alignment);
+  OVERWRITE_COMPARE_AND_MALLOC("PRIMER_MUST_MATCH_FIVE_PRIME", pa->p_args.must_match_five_prime);
+  OVERWRITE_COMPARE_AND_MALLOC("PRIMER_MUST_MATCH_THREE_PRIME", pa->p_args.must_match_three_prime);
+  OVERWRITE_COMPARE_AND_MALLOC("PRIMER_INTERNAL_MUST_MATCH_FIVE_PRIME", pa->o_args.must_match_five_prime);
+  OVERWRITE_COMPARE_AND_MALLOC("PRIMER_INTERNAL_MUST_MATCH_THREE_PRIME", pa->o_args.must_match_three_prime);
+  /* weights for objective functions  */
+  /* CHANGE TEMP/temp -> TM/tm */
+  COMPARE_FLOAT("PRIMER_WT_TM_GT", pa->p_args.weights.temp_gt);
+  COMPARE_FLOAT("PRIMER_WT_TM_LT", pa->p_args.weights.temp_lt);
+  COMPARE_FLOAT("PRIMER_WT_BOUND_GT", pa->p_args.weights.bound_gt);
+  COMPARE_FLOAT("PRIMER_WT_BOUND_LT", pa->p_args.weights.bound_lt);
+  COMPARE_FLOAT("PRIMER_WT_GC_PERCENT_GT", pa->p_args.weights.gc_content_gt);
+  COMPARE_FLOAT("PRIMER_WT_GC_PERCENT_LT", pa->p_args.weights.gc_content_lt);
+  COMPARE_FLOAT("PRIMER_WT_SIZE_LT", pa->p_args.weights.length_lt);
+  COMPARE_FLOAT("PRIMER_WT_SIZE_GT", pa->p_args.weights.length_gt);
+  COMPARE_FLOAT("PRIMER_WT_SELF_ANY", pa->p_args.weights.compl_any);
+  COMPARE_FLOAT("PRIMER_WT_SELF_END", pa->p_args.weights.compl_end);
+  COMPARE_FLOAT("PRIMER_WT_SELF_ANY_TH", pa->p_args.weights.compl_any_th);
+  COMPARE_FLOAT("PRIMER_WT_SELF_END_TH", pa->p_args.weights.compl_end_th);
+  COMPARE_FLOAT("PRIMER_WT_HAIRPIN_TH", pa->p_args.weights.hairpin_th);
+  COMPARE_FLOAT("PRIMER_WT_NUM_NS", pa->p_args.weights.num_ns);
+  COMPARE_FLOAT("PRIMER_WT_LIBRARY_MISPRIMING", pa->p_args.weights.repeat_sim);
+  COMPARE_FLOAT("PRIMER_WT_SEQ_QUAL", pa->p_args.weights.seq_quality);
+  COMPARE_FLOAT("PRIMER_WT_END_QUAL", pa->p_args.weights.end_quality);
+  COMPARE_FLOAT("PRIMER_WT_POS_PENALTY", pa->p_args.weights.pos_penalty);
+  COMPARE_FLOAT("PRIMER_WT_END_STABILITY",
+                pa->p_args.weights.end_stability);
+  COMPARE_FLOAT("PRIMER_WT_TEMPLATE_MISPRIMING",
+                pa->p_args.weights.template_mispriming);
+  COMPARE_FLOAT("PRIMER_WT_TEMPLATE_MISPRIMING_TH",
+                                    pa->p_args.weights.template_mispriming_th);
+  COMPARE_FLOAT("PRIMER_WT_MASK_FAILURE_RATE",
+                                          pa->p_args.weights.failure_rate);                        
+  COMPARE_FLOAT("PRIMER_INTERNAL_WT_TM_GT", pa->o_args.weights.temp_gt);
+  COMPARE_FLOAT("PRIMER_INTERNAL_WT_TM_LT", pa->o_args.weights.temp_lt);
+  COMPARE_FLOAT("PRIMER_INTERNAL_WT_BOUND_GT", pa->o_args.weights.bound_gt);
+  COMPARE_FLOAT("PRIMER_INTERNAL_WT_BOUND_LT", pa->o_args.weights.bound_lt);
+  COMPARE_FLOAT("PRIMER_INTERNAL_WT_GC_PERCENT_GT", pa->o_args.weights.gc_content_gt);
+  COMPARE_FLOAT("PRIMER_INTERNAL_WT_GC_PERCENT_LT", pa->o_args.weights.gc_content_lt);
+  COMPARE_FLOAT("PRIMER_INTERNAL_WT_SIZE_LT", pa->o_args.weights.length_lt);
+  COMPARE_FLOAT("PRIMER_INTERNAL_WT_SIZE_GT", pa->o_args.weights.length_gt);
+  COMPARE_FLOAT("PRIMER_INTERNAL_WT_SELF_ANY", pa->o_args.weights.compl_any);
+  COMPARE_FLOAT("PRIMER_INTERNAL_WT_SELF_END", pa->o_args.weights.compl_end);
+  COMPARE_FLOAT("PRIMER_INTERNAL_WT_SELF_ANY_TH", pa->o_args.weights.compl_any_th);
+  COMPARE_FLOAT("PRIMER_INTERNAL_WT_SELF_END_TH", pa->o_args.weights.compl_end_th);
+  COMPARE_FLOAT("PRIMER_INTERNAL_WT_HAIRPIN_TH", pa->o_args.weights.hairpin_th);
+  COMPARE_FLOAT("PRIMER_INTERNAL_WT_NUM_NS", pa->o_args.weights.num_ns);
+  COMPARE_FLOAT("PRIMER_INTERNAL_WT_LIBRARY_MISHYB", pa->o_args.weights.repeat_sim);
+  COMPARE_FLOAT("PRIMER_INTERNAL_WT_SEQ_QUAL", pa->o_args.weights.seq_quality);
+  COMPARE_FLOAT("PRIMER_INTERNAL_WT_END_QUAL", pa->o_args.weights.end_quality);
 
-      COMPARE_FLOAT("PRIMER_PAIR_WT_PR_PENALTY", 
-                    pa->pr_pair_weights.primer_quality);
-      COMPARE_FLOAT("PRIMER_PAIR_WT_IO_PENALTY",
-                    pa->pr_pair_weights.io_quality);
-      COMPARE_FLOAT("PRIMER_PAIR_WT_DIFF_TM",
-                    pa->pr_pair_weights.diff_tm);
-      COMPARE_FLOAT("PRIMER_PAIR_WT_COMPL_ANY",
-                    pa->pr_pair_weights.compl_any);
-      COMPARE_FLOAT("PRIMER_PAIR_WT_COMPL_END",
-                    pa->pr_pair_weights.compl_end);
-      COMPARE_FLOAT("PRIMER_PAIR_WT_COMPL_ANY_TH",
-                    pa->pr_pair_weights.compl_any_th);
-      COMPARE_FLOAT("PRIMER_PAIR_WT_COMPL_END_TH",
-                    pa->pr_pair_weights.compl_end_th);
-      COMPARE_FLOAT("PRIMER_PAIR_WT_PRODUCT_TM_LT",
-                    pa->pr_pair_weights.product_tm_lt);
-      COMPARE_FLOAT("PRIMER_PAIR_WT_PRODUCT_TM_GT",
-                    pa->pr_pair_weights.product_tm_gt);
-      COMPARE_FLOAT("PRIMER_PAIR_WT_PRODUCT_SIZE_GT",
-                    pa->pr_pair_weights.product_size_gt);
-      COMPARE_FLOAT("PRIMER_PAIR_WT_PRODUCT_SIZE_LT",
-                    pa->pr_pair_weights.product_size_lt);
-      COMPARE_FLOAT("PRIMER_PAIR_WT_LIBRARY_MISPRIMING",
-                    pa->pr_pair_weights.repeat_sim);
-      COMPARE_FLOAT("PRIMER_PAIR_WT_TEMPLATE_MISPRIMING",
-                    pa->pr_pair_weights.template_mispriming);
-      COMPARE_FLOAT("PRIMER_PAIR_WT_TEMPLATE_MISPRIMING_TH",
-                    pa->pr_pair_weights.template_mispriming_th);
-      if (COMPARE("PRIMER_MASK_TEMPLATE")) {
-                    parse_int("PRIMER_MASK_TEMPLATE", datum, &pa->mask_template, parse_err);
-                    if (pa->mask_template != 0 && pa->mask_template != 1)
-                      pr_append_new_chunk(glob_err, "Illegal value for PRIMER_MASK_TEMPLATE");
-                    pa->masking_parameters_changed = pa->mask_template;
-                    return P3_EXIT_OK;
-      }
-      if (COMPARE("PRIMER_MASK_FAILURE_RATE")) {
-        parse_double("PRIMER_MASK_FAILURE_RATE", datum, &pa->mp.failure_rate, parse_err);
-        /* 0 would switch off the masking: the masker uses it to mark the
-           absolute cutoff of primer3_masker -a. The negated test also
-           rejects NaN. */
-        if (!(pa->mp.failure_rate > 0.0 && pa->mp.failure_rate <= 1.0)) {
-          pr_append_new_chunk(glob_err, "PRIMER_MASK_FAILURE_RATE must be > 0 and <= 1");
-        }
-        return P3_EXIT_OK;
-      }
-      if (COMPARE("PRIMER_MASK_5P_DIRECTION")) {
-        parse_int("PRIMER_MASK_5P_DIRECTION", datum, &pa->mp.nucl_masked_in_5p_direction, parse_err);
-        if (pa->mp.nucl_masked_in_5p_direction < 0
-            || pa->mp.nucl_masked_in_5p_direction > MAX_NUCL_MASKED_5P) {
-          pr_append_new_chunk(glob_err, "PRIMER_MASK_5P_DIRECTION must be between 0 and 32");
-        }
-        return P3_EXIT_OK;
-      }
-      if (COMPARE("PRIMER_MASK_3P_DIRECTION")) {
-        parse_int("PRIMER_MASK_3P_DIRECTION", datum, &pa->mp.nucl_masked_in_3p_direction, parse_err);
-        if (pa->mp.nucl_masked_in_3p_direction < 0
-            || pa->mp.nucl_masked_in_3p_direction > MAX_NUCL_MASKED) {
-          pr_append_new_chunk(glob_err, "PRIMER_MASK_3P_DIRECTION must be between 0 and 5000");
-        }
-        return P3_EXIT_OK;
-      }
-      if (COMPARE("PRIMER_MASK_KMERLIST_PREFIX")) {
-        if (pa->mp.list_prefix == NULL
-            || strcmp(pa->mp.list_prefix, datum)) {
-          free(pa->mp.list_prefix);
-          pa->masking_parameters_changed = 1;
-          return copy_value(&pa->mp.list_prefix, datum);
-        }
-        return P3_EXIT_OK;
-      }
+  COMPARE_FLOAT("PRIMER_PAIR_WT_PR_PENALTY", 
+                pa->pr_pair_weights.primer_quality);
+  COMPARE_FLOAT("PRIMER_PAIR_WT_IO_PENALTY",
+                pa->pr_pair_weights.io_quality);
+  COMPARE_FLOAT("PRIMER_PAIR_WT_DIFF_TM",
+                pa->pr_pair_weights.diff_tm);
+  COMPARE_FLOAT("PRIMER_PAIR_WT_COMPL_ANY",
+                pa->pr_pair_weights.compl_any);
+  COMPARE_FLOAT("PRIMER_PAIR_WT_COMPL_END",
+                pa->pr_pair_weights.compl_end);
+  COMPARE_FLOAT("PRIMER_PAIR_WT_COMPL_ANY_TH",
+                pa->pr_pair_weights.compl_any_th);
+  COMPARE_FLOAT("PRIMER_PAIR_WT_COMPL_END_TH",
+                pa->pr_pair_weights.compl_end_th);
+  COMPARE_FLOAT("PRIMER_PAIR_WT_PRODUCT_TM_LT",
+                pa->pr_pair_weights.product_tm_lt);
+  COMPARE_FLOAT("PRIMER_PAIR_WT_PRODUCT_TM_GT",
+                pa->pr_pair_weights.product_tm_gt);
+  COMPARE_FLOAT("PRIMER_PAIR_WT_PRODUCT_SIZE_GT",
+                pa->pr_pair_weights.product_size_gt);
+  COMPARE_FLOAT("PRIMER_PAIR_WT_PRODUCT_SIZE_LT",
+                pa->pr_pair_weights.product_size_lt);
+  COMPARE_FLOAT("PRIMER_PAIR_WT_LIBRARY_MISPRIMING",
+                pa->pr_pair_weights.repeat_sim);
+  COMPARE_FLOAT("PRIMER_PAIR_WT_TEMPLATE_MISPRIMING",
+                pa->pr_pair_weights.template_mispriming);
+  COMPARE_FLOAT("PRIMER_PAIR_WT_TEMPLATE_MISPRIMING_TH",
+                pa->pr_pair_weights.template_mispriming_th);
+  if (COMPARE("PRIMER_MASK_TEMPLATE")) {
+                parse_int("PRIMER_MASK_TEMPLATE", datum, &pa->mask_template, parse_err);
+                if (pa->mask_template != 0 && pa->mask_template != 1)
+                  pr_append_new_chunk(glob_err, "Illegal value for PRIMER_MASK_TEMPLATE");
+                pa->masking_parameters_changed = pa->mask_template;
+                return P3_EXIT_OK;
+  }
+  if (COMPARE("PRIMER_MASK_FAILURE_RATE")) {
+    parse_double("PRIMER_MASK_FAILURE_RATE", datum, &pa->mp.failure_rate, parse_err);
+    /* 0 would switch off the masking: the masker uses it to mark the
+       absolute cutoff of primer3_masker -a. The negated test also
+       rejects NaN. */
+    if (!(pa->mp.failure_rate > 0.0 && pa->mp.failure_rate <= 1.0)) {
+      pr_append_new_chunk(glob_err, "PRIMER_MASK_FAILURE_RATE must be > 0 and <= 1");
+    }
+    return P3_EXIT_OK;
+  }
+  if (COMPARE("PRIMER_MASK_5P_DIRECTION")) {
+    parse_int("PRIMER_MASK_5P_DIRECTION", datum, &pa->mp.nucl_masked_in_5p_direction, parse_err);
+    if (pa->mp.nucl_masked_in_5p_direction < 0
+        || pa->mp.nucl_masked_in_5p_direction > MAX_NUCL_MASKED_5P) {
+      pr_append_new_chunk(glob_err, "PRIMER_MASK_5P_DIRECTION must be between 0 and 32");
+    }
+    return P3_EXIT_OK;
+  }
+  if (COMPARE("PRIMER_MASK_3P_DIRECTION")) {
+    parse_int("PRIMER_MASK_3P_DIRECTION", datum, &pa->mp.nucl_masked_in_3p_direction, parse_err);
+    if (pa->mp.nucl_masked_in_3p_direction < 0
+        || pa->mp.nucl_masked_in_3p_direction > MAX_NUCL_MASKED) {
+      pr_append_new_chunk(glob_err, "PRIMER_MASK_3P_DIRECTION must be between 0 and 5000");
+    }
+    return P3_EXIT_OK;
+  }
+  if (COMPARE("PRIMER_MASK_KMERLIST_PREFIX")) {
+    if (pa->mp.list_prefix == NULL
+        || strcmp(pa->mp.list_prefix, datum)) {
+      free(pa->mp.list_prefix);
+      pa->masking_parameters_changed = 1;
+      return copy_value(&pa->mp.list_prefix, datum);
+    }
+    return P3_EXIT_OK;
+  }
 
   return P3_UNKNOWN_TAG;
 } /* store_tag */
