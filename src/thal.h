@@ -71,7 +71,9 @@
 
 /*** BEGIN CONSTANTS ***/
 
-extern const double _INFINITY;
+/* A macro and not a variable: it stands in the initial values of the
+   parameter tables, where the Microsoft compiler accepts no variable */
+#define _INFINITY INFINITY
 extern const double ABSOLUTE_ZERO;
 extern const int MAX_LOOP; /* the maximum size of loop that can be calculated;
                               for larger loops formula must be implemented */

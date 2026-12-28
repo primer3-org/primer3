@@ -50,6 +50,11 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include "p3_exit_codes.h"
 
+/* The Microsoft compiler has stat(), but not this macro */
+#ifndef S_ISDIR
+#define S_ISDIR(MODE) (((MODE) & S_IFMT) == S_IFDIR)
+#endif
+
 char *kmer_lists_path = NULL;
 
 /* What is kept while the tags of one record are set. The values go to

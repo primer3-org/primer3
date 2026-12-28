@@ -19,11 +19,10 @@ struct dpt_entry {
    int tb_j;  /* traceback predecessor j */
 };
 
-/* Defined in thal.c / thal_default_params.h. */
+/* Defined in thal.c. */
 extern const double TEMP_KELVIN;
 extern const double ABSOLUTE_ZERO;
 extern const double MinEntropy;
-extern const double _INFINITY;
 
 #define isFinite(x) isfinite(x)
 

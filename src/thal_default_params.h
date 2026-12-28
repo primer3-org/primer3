@@ -4,7 +4,6 @@ requires python3, python3-numpy
 run "python3 thal_default_params_create.py" to regenerate this file.
 
 Globals initialize in this file:
-const double _INFINITY;
 double atpS[5][5]; AT penalty 
 double atpH[5][5];  AT penalty 
 int numTriloops;  hairpin triloop penalties 
@@ -38,9 +37,6 @@ struct triloop default...[], struct tetraloop default...[]: the built-in loop
 #include <math.h>
 #include <stdio.h>
 #include "thal.h"
-
-
-const double _INFINITY = INFINITY;
 
 double atpS[5][5] = {
 	{0.00000000001, 0.00000000001, 0.00000000001, 6.9, 0.00000000001},

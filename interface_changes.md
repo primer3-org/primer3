@@ -739,6 +739,7 @@ These functions could not be linked from C with 2.6.1, because they were declare
 | `thal_args` | New at the end: `dmso_conc`, `dmso_fact`, `formamide_conc`. Neutral values are 0, 0.6 and 0 |
 | `thal_results` | New after `temp`: `dg`, `ds`, `dh` (all `double`, 0 without a structure). For a hairpin `align_end_1` and `align_end_2` are -1 |
 | `thal_parameters` | `tstack_dh` and `tstack_tm_inf_ds` removed |
+| `_INFINITY` (`thal.h`) | A macro, was a variable. Use it as before, but do not declare it yourself |
 | `p3_global_settings` | New: `rev_comp_internal_oligo_g_c`, `no_internal_oligo_5_G`, `explain_flag`; `saved_pick_valid`, `saved_pick_left`, `saved_pick_right` and `saved_pick_intl` are only for reading `check_primers` records, `kmer_lists_loaded` only for `p3_run_record()` |
 | `seq_args` | New: `first_base_index`, `ok_regions_given`, `used_by_choose_primers`. Removed: `sequence_file`. Always create it with `create_seq_arg()`: a zeroed `first_base_index` would mean index 0 and not "not set" |
 | `p3retval` | New at the end: `program_error`, see `p3_get_rv_error_code()`, and `tag_error`, 1 if `p3_run_record()` calculated nothing because of an error in a tag |

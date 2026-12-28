@@ -29,6 +29,7 @@ make clean_src        # cleans src only; `make clean` also deletes test temp fil
 - The Makefile doesn't set `CPPFLAGS`, `CFLAGS`, `CXXFLAGS` and `LDFLAGS`, so that distributions can add their flags without a patch. They come from the environment or the command line and follow the Makefile's own options in `ALL_CFLAGS`, `ALL_CXXFLAGS` and `ALL_LDFLAGS`; an `-O` in `CFLAGS` therefore wins over `O_OPTS`. Every rule uses the `ALL_*` variables, and every object needs its own rule, because make's built-in rules use only `CPPFLAGS` and `CFLAGS`.
 - The compiler writes the header dependencies of each object file into `src/*.d` (`DEPFLAGS = -MMD -MP` in `src/Makefile`), so `make` rebuilds every object that includes a changed header. Object rules list only their source file; don't add headers by hand. A program built from a `*_main.c` needs its own object rule, because compiling and linking in one step writes no usable `.d` file.
 - Windows builds use MinGW. A native Windows make (such as `mingw32-make` from Strawberry Perl, which has no `make.exe`) sets `TESTOPTS=--windows` by itself, in `src/Makefile` and `test/Makefile`; the make of MSYS2 and Cygwin does not. `TESTOPTS` on the command line overrides it.
+- primer3-py compiles the files of the library with the Microsoft compiler, so they need to build there, too; a step in `make_windows.yml` checks it. Don't use `<unistd.h>` on Windows or GNU extensions, and no variable in an initial value of a static or global table, not even a `const` one: gcc and clang accept it without a warning.
 
 ## Code style
 
@@ -183,7 +184,7 @@ Each library also has a standalone CLI in a `*_main.c` file.
   - primer3_core looks for the lists in `PRIMER_MASK_KMERLIST_PATH`, then `../kmer_lists/`, then `/opt/kmer_lists/`. That is why masking tests run from `test/`.
 - `amplicontm.c` (`amplicon3_core`): amplicon melting curves (Amplicon3). It is **GPL-3** because it derives from DECIPHER. The rest of the code is GPL-2+.
 
-A new thal source file needs an object rule, an entry in `LIBTHAL` and one in the `NTTHAL_EXE` link line. There are no shared-library targets.
+A new thal source file needs an object rule, an entry in `LIBTHAL`, one in the `NTTHAL_EXE` link line and one in the Microsoft step of `make_windows.yml`. There are no shared-library targets.
 
 ### Deliberate behavior
 

@@ -8,12 +8,13 @@
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
+#include <io.h>     /* access() */
 #else
 #include <sys/mman.h>
+#include <unistd.h> /* access(), close() */
 #endif
 #include <fcntl.h>
 #include <math.h>
-#include <unistd.h>
 #include <errno.h>
 
 #include "libprimer3.h"

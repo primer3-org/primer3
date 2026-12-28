@@ -44,7 +44,6 @@
 #include <setjmp.h>
 #include <ctype.h>
 #include <math.h>
-#include <unistd.h>
 
 #include "thal.h"
 #include "thal_internal.h"

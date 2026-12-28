@@ -35,11 +35,6 @@ outstr = "#include <math.h>\n"
 outstr += "#include <stdio.h>\n"
 outstr += "#include \"thal.h\"\n\n"
 
-outstr += """
-const double _INFINITY = INFINITY;
-
-"""
-
 infile = open("./primer3_config/stack.ds", "r", encoding="utf-8-sig")
 stack_ds_values = cleanString(infile.read())
 stack_ds_values = removeFirstColumn(stack_ds_values)
@@ -443,7 +438,6 @@ requires python3, python3-numpy
 run "python3 thal_default_params_create.py" to regenerate this file.
 
 Globals initialize in this file:
-const double _INFINITY;
 double atpS[5][5]; AT penalty 
 double atpH[5][5];  AT penalty 
 int numTriloops;  hairpin triloop penalties 
