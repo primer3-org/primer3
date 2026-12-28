@@ -299,7 +299,10 @@ Minor fixes:
    as mingw32-make selects TESTOPTS=--windows by itself; TESTOPTS on the
    command line overrides it.
 
-10. Library: libprimer3.h matches the library.
+10. Library: The library can take its input and return its output as
+    pairs of tag and value, without a file (p3_set_tag() in
+    read_boulder.h, p3_output_tags() in print_boulder.h).
+    libprimer3.h matches the library.
     p3_get_global_settings_p_args/o_args() are now named
     p3_get_gs_p_args/o_args() and p3_set_gs_primer_io_wt_wt_coml_any()
     and its _th variant ..._compl_any(), the prototype of

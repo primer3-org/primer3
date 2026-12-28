@@ -1,9 +1,10 @@
 #!/usr/bin/perl
 
 # ======================================================================
-# Tests the input without a file: ../src/set_tag_test (the source is
-# set_tag_test.c) sets tags with p3_set_tag() and prints what the
-# functions return and store. The output must be that in set_tag_output.
+# Tests the input and output without a file: ../src/set_tag_test (the
+# source is set_tag_test.c) sets tags with p3_set_tag(), gets the results
+# with p3_output_tags() and prints what the functions return and store. The
+# output must be that in set_tag_output.
 #
 # Usage (from the test directory):
 #   perl set_tag_test.pl [ --windows ] [ --valgrind ]
@@ -88,7 +89,8 @@ sub main() {
     my %args;
     $| = 1;
 
-    print "\nTESTING THE INPUT WITHOUT A FILE (p3_set_tag)\n\n";
+    print "\nTESTING THE INPUT AND OUTPUT WITHOUT A FILE",
+        " (p3_set_tag, p3_output_tags)\n\n";
 
     if (!GetOptions(\%args, 'valgrind', 'windows')) {
         print "Usage: $0 [ --valgrind ] [ --windows ]\n";

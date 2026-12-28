@@ -1,15 +1,19 @@
-/* Test of the input without a file (see read_boulder.h): sets tags with
-   p3_begin_record(), p3_set_tag() and p3_end_record() and prints what the
-   functions return and store. set_tag_test.pl compares the output with
-   set_tag_output.
+/* Test of the input and output without a file (see read_boulder.h and
+   print_boulder.h): sets tags with p3_begin_record(), p3_set_tag() and
+   p3_end_record(), gets the results with p3_output_tags() and
+   p3_get_boulder_text() and prints what the functions return and store.
+   set_tag_test.pl compares the output with set_tag_output.
 
    This file is part of primer3 and is distributed under the terms of
    the GNU General Public License, version 2 or (at your option) any
    later version.  See the file gpl-2.0.txt in the source distribution. */
 
+#include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include "read_boulder.h"
+#include "print_boulder.h"
 
 /* The strings are constants, so the test crashes if a function writes
    into one of them */
@@ -261,6 +265,280 @@ test_primers(void)
   p3_destroy_global_settings(pa);
 }
 
+/* ============================================================ */
+/* Output                                                       */
+/* ============================================================ */
+
+/* The output that the functions below expect: next_line points into the
+   text of p3_get_boulder_text() */
+typedef struct expected_output {
+  const char *next_line;
+  int texts, integers, numbers, positions, library_hits;
+  int differences;
+  int not_rounded;   /* 1 if a number has more digits than its text */
+} expected_output;
+
+/* Compare a tag and its value with the next line. The parts of the tag are
+   joined as a program would do it that needs the names in the manual. */
+static int
+compare_line(expected_output *expected, const char *group, int number,
+             const char *field, const char *value)
+{
+  char line[2000];
+  size_t length;
+
+  if (number == P3_NO_NUMBER) {
+    snprintf(line, sizeof(line), "%s=%s\n", group, value);
+  } else if (field[0] == '\0') {
+    snprintf(line, sizeof(line), "%s_%d=%s\n", group, number, value);
+  } else {
+    snprintf(line, sizeof(line), "%s_%d_%s=%s\n", group, number, field,
+             value);
+  }
+  length = strlen(line);
+  if (strncmp(expected->next_line, line, length) != 0) {
+    printf("different: %s", line);
+    expected->differences++;
+    return 1;
+  }
+  expected->next_line += length;
+  return 0;
+}
+
+static int
+compare_text(void *context, const char *group, int number,
+             const char *field, const char *text)
+{
+  expected_output *expected = (expected_output *) context;
+
+  expected->texts++;
+  return compare_line(expected, group, number, field, text);
+}
+
+static int
+compare_integer(void *context, const char *group, int number,
+                const char *field, int value)
+{
+  expected_output *expected = (expected_output *) context;
+  char text[50];
+
+  expected->integers++;
+  snprintf(text, sizeof(text), "%d", value);
+  return compare_line(expected, group, number, field, text);
+}
+
+static int
+compare_number(void *context, const char *group, int number,
+               const char *field, double value)
+{
+  expected_output *expected = (expected_output *) context;
+  const char *digit = strchr(expected->next_line, '.');
+  char text[400];
+  int decimals = 0;
+
+  expected->numbers++;
+  /* Round to as many decimals as the expected line has */
+  if (digit != NULL) {
+    for (digit++; isdigit((unsigned char) *digit); digit++) {
+      decimals++;
+    }
+  }
+  snprintf(text, sizeof(text), "%.*f", decimals, value);
+  if (atof(text) != value) {
+    expected->not_rounded = 1;
+  }
+  return compare_line(expected, group, number, field, text);
+}
+
+static int
+compare_position(void *context, const char *group, int number,
+                 const char *field, int start, int length)
+{
+  expected_output *expected = (expected_output *) context;
+  char text[50];
+
+  expected->positions++;
+  snprintf(text, sizeof(text), "%d,%d", start, length);
+  return compare_line(expected, group, number, field, text);
+}
+
+static int
+compare_library_hit(void *context, const char *group, int number,
+                    const char *field, double score, const char *name)
+{
+  expected_output *expected = (expected_output *) context;
+  char text[500];
+
+  expected->library_hits++;
+  snprintf(text, sizeof(text), "%.2f, %s", score, name);
+  return compare_line(expected, group, number, field, text);
+}
+
+/* Get the output with functions and compare it with text */
+static void
+compare_output(const char *title, const p3_output_functions *functions,
+               const char *text, const p3_global_settings *pa,
+               const seq_args *sa, const p3retval *retval)
+{
+  expected_output expected = {NULL, 0, 0, 0, 0, 0, 0, 0};
+  int status;
+
+  expected.next_line = text;
+  status = p3_output_tags(pa, sa, retval, functions, &expected);
+  if (strcmp(expected.next_line, "=\n") != 0) {
+    printf("tags are missing before: %.40s\n", expected.next_line);
+  }
+  printf("%d  %s: %d text, %d integer, %d number, %d position, "
+         "%d library_hit, %d different, more digits %d\n", status, title,
+         expected.texts, expected.integers, expected.numbers,
+         expected.positions, expected.library_hits, expected.differences,
+         expected.not_rounded);
+}
+
+/* Print the output as text and compare it with what the functions get */
+static void
+check_output(const p3_global_settings *pa, const seq_args *sa,
+             const p3retval *retval)
+{
+  static const p3_output_functions only_text = {
+    compare_text, NULL, NULL, NULL, NULL
+  };
+  static const p3_output_functions all_types = {
+    compare_text, compare_integer, compare_number, compare_position,
+    compare_library_hit
+  };
+  char *text = p3_get_boulder_text(pa, sa, retval);
+
+  if (NULL == text) {
+    fail("out of memory");
+  }
+  printf("%s", text);
+  compare_output("only text", &only_text, text, pa, sa, retval);
+  compare_output("all types", &all_types, text, pa, sa, retval);
+  free(text);
+}
+
+/* Stops the output with the third tag. -1 is what functions in Python
+   extensions return for an error. */
+static int
+stop_at_third_tag(void *context, const char *group, int number,
+                  const char *field, const char *text)
+{
+  int *count = (int *) context;
+
+  (*count)++;
+  if (*count == 3) {
+    return -1;
+  }
+  return 0;
+}
+
+/* Output that stops early, and calls with NULL */
+static void
+test_stop_and_null(const p3_global_settings *pa, const seq_args *sa,
+                   const p3retval *retval)
+{
+  p3_output_functions functions = {
+    stop_at_third_tag, NULL, NULL, NULL, NULL
+  };
+  int count = 0;
+  int status;
+
+  printf("--- output that stops early, and NULL\n");
+  status = p3_output_tags(pa, sa, retval, &functions, &count);
+  printf("%d  stopped after %d tags\n", status, count);
+  printf("%d  no settings\n",
+         p3_output_tags(NULL, sa, retval, &functions, &count));
+  printf("%d  no sequence\n",
+         p3_output_tags(pa, NULL, retval, &functions, &count));
+  printf("%d  no result\n",
+         p3_output_tags(pa, sa, NULL, &functions, &count));
+  printf("%d  no functions\n",
+         p3_output_tags(pa, sa, retval, NULL, &count));
+  functions.text = NULL;
+  printf("%d  no function for text\n",
+         p3_output_tags(pa, sa, retval, &functions, &count));
+  printf("%d  text without a result is NULL\n",
+         p3_get_boulder_text(pa, sa, NULL) == NULL);
+}
+
+/* A pair with a tag of each type */
+static void
+test_output_pairs(void)
+{
+  static const tag_value tags[] = {
+    { "SEQUENCE_TEMPLATE", TEMPLATE },
+    { "PRIMER_PRODUCT_SIZE_RANGE", "100-250" },
+    { "PRIMER_NUM_RETURN", "1" },
+    { "PRIMER_PICK_INTERNAL_OLIGO", "1" },
+    { "PRIMER_MISPRIMING_LIBRARY", "not_for_production.lib" },
+    { "PRIMER_INTERNAL_MISHYB_LIBRARY", "not_for_production.lib" },
+    { "PRIMER_SECONDARY_STRUCTURE_ALIGNMENT", "1" },
+    { NULL, NULL }
+  };
+  p3_global_settings *pa = new_settings();
+  seq_args *sa = new_sequence();
+  p3retval *retval;
+
+  printf("--- output of a pair\n");
+  if (set_record(pa, sa, tags) != P3_EXIT_OK) {
+    fail("the record was not accepted");
+  }
+  retval = choose_primers(pa, sa);
+  if (NULL == retval) {
+    fail("out of memory");
+  }
+  check_output(pa, sa, retval);
+  test_stop_and_null(pa, sa, retval);
+  destroy_p3retval(retval);
+  destroy_seq_args(sa);
+  p3_destroy_global_settings(pa);
+}
+
+/* Lists instead of pairs, with quality values, and an error */
+static void
+test_output_lists(void)
+{
+  static const tag_value lists[] = {
+    { "SEQUENCE_TEMPLATE", "AGCCTTCCCACTAACCCAGTCAATTCACTTAA" },
+    { "SEQUENCE_QUALITY", "40 41 42 43 44 45 46 47 48 49 50 51 52 53 54 55 "
+      "40 41 42 43 44 45 46 47 48 49 50 51 52 53 54 55" },
+    { "PRIMER_TASK", "pick_primer_list" },
+    { "PRIMER_PICK_INTERNAL_OLIGO", "1" },
+    { "PRIMER_NUM_RETURN", "2" },
+    { NULL, NULL }
+  };
+  static const tag_value wrong_target[] = {
+    { "SEQUENCE_TEMPLATE", "AGCCTTCCCACTAACCCAGTCAATTCACTTAA" },
+    { "SEQUENCE_TARGET", "100,5" },
+    { NULL, NULL }
+  };
+  p3_global_settings *pa = new_settings();
+  seq_args *sa = new_sequence();
+  p3retval *retval;
+
+  printf("--- output of lists\n");
+  set_record(pa, sa, lists);
+  retval = choose_primers(pa, sa);
+  check_output(pa, sa, retval);
+  destroy_p3retval(retval);
+  destroy_seq_args(sa);
+
+  printf("--- output of an error\n");
+  sa = new_sequence();
+  set_record(pa, sa, wrong_target);
+  retval = choose_primers(pa, sa);
+  check_output(pa, sa, retval);
+
+  printf("--- the functions that print\n");
+  printf("%d  print_boulder()\n", print_boulder(pa, sa, retval, 1));
+  printf("%d  print_boulder_warning()\n", print_boulder_warning("text"));
+  printf("%d  print_boulder_error()\n", print_boulder_error("text"));
+  destroy_p3retval(retval);
+  destroy_seq_args(sa);
+  p3_destroy_global_settings(pa);
+}
+
 int
 main(void)
 {
@@ -272,6 +550,8 @@ main(void)
   test_null();
   test_check_primers();
   test_primers();
+  test_output_pairs();
+  test_output_lists();
 
   /* Free everything, so that valgrind and AddressSanitizer find leaks */
   destroy_pr_append_str_data(&fatal_err);

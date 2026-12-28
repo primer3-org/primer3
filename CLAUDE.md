@@ -93,7 +93,7 @@ To add a test, add the `_input` and `_output` files and append the name to `@TES
 
 ### How set_tag_test.pl works
 
-`src/set_tag_test` (source `test/set_tag_test.c`) sets tags without a file and prints what the functions return and store. The script compares the output with `set_tag_output`. `make` builds the program, `make install` does not copy it.
+`src/set_tag_test` (source `test/set_tag_test.c`) sets tags without a file, gets the results with `p3_output_tags()` and prints what the functions return and store. The script compares the output with `set_tag_output`. `make` builds the program, `make install` does not copy it.
 
 ### How thal_test.pl, dpal_test.pl and masker_test.pl work
 
@@ -113,7 +113,7 @@ In `thal_test.pl`, the interactive runs (`-i`) use the same input and golden fil
 1. `primer3_boulder_main.c` parses the CLI, creates `p3_global_settings` with the defaults from `pr_set_default_global_args`, applies an optional settings file and loops over the Boulder-IO records on stdin (`TAG=VALUE` lines; a line holding only `=` ends a record).
 2. `read_boulder_record()` in `read_boulder.c` only reads the lines. `p3_set_tag()` stores one tag with its value, in a chain of `COMPARE_INT`, `COMPARE_FLOAT`, `COMPARE_AND_MALLOC` and similar macros; `p3_begin_record()` and `p3_end_record()` start and finish a record. Programs without a file, such as Python bindings, call these functions themselves (`read_boulder.h`). `--strict_tags` makes unknown tags an error.
 3. `choose_primers(pa, sa)` in `libprimer3.cc` is the library entry point and returns a `p3retval`. It runs `_adjust_seq_args`, then `_pr_data_control` (validation), builds the candidate lists (`make_detection_primer_lists` and `make_internal_oligo_list`, or the task-specific paths for `pick_primer_list`, `pick_sequencing_primers` and `check_primers`) and ends with `choose_pair_or_triple`. Out-of-memory errors and thal sequence-length errors exit through `setjmp`/`longjmp`; see the warning comment in `choose_primers`.
-4. `print_boulder.c` writes Boulder-IO output, `format_output.c` the human-readable `--format_output` report. A new output field usually needs changes in both.
+4. `print_boulder.c` writes Boulder-IO output, `format_output.c` the human-readable `--format_output` report. A new output field usually needs changes in both. Programs without a file get the same tags with `p3_output_tags()` or `p3_get_boulder_text()` (`print_boulder.h`).
 
 Primer settings are in `pa->p_args` and internal-oligo (probe) settings are in `pa->o_args`; both are `args_for_one_oligo_or_primer`. There is one set of defaults, in `pr_set_default_global_args()`.
 
@@ -136,7 +136,7 @@ Primer settings are in `pa->p_args` and internal-oligo (probe) settings are in `
   - In `p3retval`, `glob_err` is fatal, `per_sequence_err` ends only the current record, and `warnings` are printed as `PRIMER_WARNING`.
 - **Exit codes.** All programs end with the codes in `src/p3_exit_codes.h` (0 success, 1 invalid command line, 2 out of memory, 3 no input record, 4 input that cannot be read or used, 5 output that cannot be written); the header explains each one. Each code means the same in every program. Chapter 27 "EXIT STATUS CODES" of the manual documents them for users.
   - Call `exit()` only with these constants, never with a literal or a negative value. The golden files and `cmdline_test.pl` check the values, and callers depend on them.
-  - Library code (`dpal.c`, `thal*.c`, `oligotm.c`, `masker.c`, `libprimer3.cc`) and `read_boulder.c` never call `exit()`. They return an error, and the `*_main.c` program picks the code.
+  - Library code (`dpal.c`, `thal*.c`, `oligotm.c`, `masker.c`, `libprimer3.cc`), `read_boulder.c` and `print_boulder.c` never call `exit()`. They return an error, and the `*_main.c` program picks the code.
   - When a program checks the same condition as another one, use the same code. For example, a salt concentration too low for the salt correction is 1 in `oligotm`, `ntthal` and `amplicon3_core`.
 - **Text files.** Every program skips a UTF-8 byte order mark at the start of a text file or of standard input. `p3_read_line()` does it for its callers; code that reads text in another way has to do it itself.
 - **Failure values.** Calculations signal failure with sentinel values instead of status codes: `OLIGOTM_ERROR` (−999999.9999) from the Tm and ΔG functions, `THAL_ERROR_SCORE` from thal, and `DPAL_ERROR_SCORE` from dpal. `ALIGN_SCORE_UNDEF` marks a score that hasn't been computed yet. Check for them before using a value.
@@ -153,7 +153,7 @@ Follow the pattern of commit 010c4e8:
 3. Parse it in `p3_set_tag()` in `read_boulder.c`.
 4. Validate it in `_pr_data_control()`, including the allowed range of enum-like integers.
 5. Implement the logic in `libprimer3.cc`.
-6. If the tag affects output, update `print_boulder.c` and `format_output.c`. In `print_boulder.c`, guard every per-oligo line with `go_fwd`, `go_rev` or `go_int`, because list output can leave the oligo arrays empty.
+6. If the tag affects output, update `print_boulder.c` and `format_output.c`. In `print_boulder.c`, pass a new tag to the `output_...()` function of its type and never print it directly, because Python bindings get the tags through these functions; guard every per-oligo line with `go_fwd`, `go_rev` or `go_int`, because list output can leave the oligo arrays empty.
 7. Add the tag to `interface_changes.md`, and update `code_introduction.md` if it describes the changed part. Propose a test (input and output), an entry in the release notes and the text for the manual (see Overview). Add the test and the entry only after the maintainer confirms them.
 
 When you add a value to an existing enum, update every place that checks it. For Tm methods (`tm_method_type`) that means `oligotm()`, `oligodg()`, `end_oligodg()` and `seqtm()`, the input validation, and the `-tp` check in `oligotm_main.c`. Salt corrections (`salt_correction_type`) work the same way with `-sc`.

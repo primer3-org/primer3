@@ -170,7 +170,7 @@ The remaining files belong to `primer3_core`:
 |---|---|
 | `read_boulder.c` | Read the input and store it in the data structures. Part of `libprimer3.a`, so that other programs can set tags without a file |
 | `libprimer3.cc`, `libprimer3.h` | The core: generate candidates, check them, score them, search pairs (about 11,000 lines) |
-| `print_boulder.c` | Write the result as `TAG=VALUE` lines |
+| `print_boulder.c` | Write the result as `TAG=VALUE` lines. Part of `libprimer3.a`, so that other programs can get the tags without printing |
 | `format_output.c` | Write the result as a readable report (`--format_output`) |
 | `p3_seq_lib.c` | Load libraries of repeat sequences |
 | `p3_exit_codes.h` | The exit codes of all programs |
@@ -420,6 +420,8 @@ Older names such as `pick_pcr_primers` or `pick_left_only` are translated into `
 
 `print_boulder()` writes the lines `PRIMER_PAIR_n_…`, `PRIMER_LEFT_n_…`, `PRIMER_RIGHT_n_…` and, where applicable, `PRIMER_INTERNAL_n_…` for each chosen pair. `print_format_output()` writes the same content as a report. A new output value therefore usually needs changes in both files.
 
+In `print_boulder.c`, `output_all_tags()` goes through the results. It prints nothing itself, but calls one function per type of value, such as `output_number()` for a Tm. These pass the value on to functions that the caller chose: `print_boulder()` prints it, `p3_get_boulder_text()` appends it to a string, and a program that uses the library gives its own functions to `p3_output_tags()`, for example to fill a Python dictionary with the unrounded numbers.
+
 The tag names are an interface: other programs read them. Renaming a tag breaks those programs. With `P3_FILE_FLAG=1`, `p3_print_oligo_lists()` additionally writes all candidates to files.
 
 ### 3.13 Errors
@@ -440,7 +442,7 @@ Three techniques are worth knowing before reading the code:
 - **Sentinel values instead of status codes.** The calculation modules report errors through a special return value: `OLIGOTM_ERROR` (−999999.9999), `THAL_ERROR_SCORE` (minus infinity), `DPAL_ERROR_SCORE`. Code that goes on to use such a value must check for it first.
 - **A flag that remembers.** The functions that read the input append many messages to a `pr_append_str` without checking for memory each time. Like `ferror()` for a file, the member `out_of_memory` remembers that one of them failed, and `p3_set_tag()` looks at it once at the end.
 
-The calculation modules, `libprimer3.cc` and `read_boulder.c` never call `exit()`. Only the programs themselves do, that is, the `*_main.c` files and, for `primer3_core`, the output code. The codes are in `p3_exit_codes.h`: 0 success, 1 invalid command line, 2 out of memory, 3 no input, 4 unusable input, 5 output cannot be written.
+The calculation modules, `libprimer3.cc`, `read_boulder.c` and `print_boulder.c` never call `exit()`. Only the programs themselves do, that is, the `*_main.c` files and, for `primer3_core`, `format_output.c`. The codes are in `p3_exit_codes.h`: 0 success, 1 invalid command line, 2 out of memory, 3 no input, 4 unusable input, 5 output cannot be written.
 
 ---
 

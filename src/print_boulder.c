@@ -36,89 +36,152 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 */
 
-#include <string.h> /* strcpy */
+#include <string.h> /* strlen */
 #include "print_boulder.h"
 
 #include "p3_exit_codes.h"
-static const char *pr_program_name = "Program name is probably primer3_core";
 
-/* For a tag without a number, such as PRIMER_WARNING */
-#define NO_NUMBER (-1)
+/* Enough for every tag */
+#define TAG_NAME_SIZE 100
+/* Enough for the largest double, which has 309 digits before the point */
+#define NUMBER_TEXT_SIZE 400
 
-static void   print_all_explain(FILE *out,
-                                const p3_global_settings *,
-                                const seq_args *, 
-                                const p3retval *);
+/* The functions that get the output, and why it ended early */
+typedef struct output_target {
+  const p3_output_functions *functions;
+  void *context;
+  int status;   /* P3_EXIT_OK or the error that p3_output_tags() returns */
+} output_target;
 
-/* The functions output_...() print one tag with its value to out, one
-   function for each type of value. The tag consists of group, number and
-   field, joined by '_': "PRIMER_LEFT", 0 and "TM" give PRIMER_LEFT_0_TM.
-   number is the number of the pair or oligo, field can be empty. */
+static void   output_explain_tags(output_target *out,
+                                  const p3_global_settings *,
+                                  const seq_args *, 
+                                  const p3retval *);
 
+/* result is what one of the functions of out returned */
 static void
-output_tag(FILE *out, const char *group, int number, const char *field)
+check_result(output_target *out, int result)
 {
-  fprintf(out, "%s", group);
-  if (number != NO_NUMBER) {
-    fprintf(out, "_%d", number);
+  if (result != 0) {
+    out->status = P3_OUTPUT_STOPPED;
   }
-  if (field[0] != '\0') {
-    fprintf(out, "_%s", field);
+}
+
+/* The functions output_...() give one tag with its value to the functions
+   of out. There is one for each type of value. group, number and field are
+   the parts of the tag, see print_boulder.h. Once out->status is set, they
+   do nothing. */
+
+static void
+output_text(output_target *out, const char *group, int number,
+            const char *field, const char *text)
+{
+  int result;
+
+  if (out->status != P3_EXIT_OK) {
+    return;
   }
-  fprintf(out, "=");
+  result = out->functions->text(out->context, group, number, field, text);
+  check_result(out, result);
 }
 
 static void
-output_text(FILE *out, const char *group, int number, const char *field,
-            const char *text)
+output_integer(output_target *out, const char *group, int number,
+               const char *field, int value)
 {
-  output_tag(out, group, number, field);
-  fprintf(out, "%s\n", text);
+  char text[NUMBER_TEXT_SIZE];
+  int result;
+
+  if (out->status != P3_EXIT_OK) {
+    return;
+  }
+  if (NULL == out->functions->integer) {
+    snprintf(text, sizeof(text), "%d", value);
+    output_text(out, group, number, field, text);
+    return;
+  }
+  result = out->functions->integer(out->context, group, number, field, value);
+  check_result(out, result);
 }
 
+/* The text of value has this number of decimals */
 static void
-output_integer(FILE *out, const char *group, int number, const char *field,
-               int value)
+output_number(output_target *out, const char *group, int number,
+              const char *field, int decimals, double value)
 {
-  output_tag(out, group, number, field);
-  fprintf(out, "%d\n", value);
-}
+  char text[NUMBER_TEXT_SIZE];
+  int result;
 
-/* decimals is the number of digits after the decimal point */
-static void
-output_number(FILE *out, const char *group, int number, const char *field,
-              int decimals, double value)
-{
-  output_tag(out, group, number, field);
-  fprintf(out, "%.*f\n", decimals, value);
+  if (out->status != P3_EXIT_OK) {
+    return;
+  }
+  if (NULL == out->functions->number) {
+    snprintf(text, sizeof(text), "%.*f", decimals, value);
+    output_text(out, group, number, field, text);
+    return;
+  }
+  result = out->functions->number(out->context, group, number, field, value);
+  check_result(out, result);
 }
 
 /* Start and length of an oligo */
 static void
-output_position(FILE *out, const char *group, int number, const char *field,
-                int start, int length)
+output_position(output_target *out, const char *group, int number,
+                const char *field, int start, int length)
 {
-  output_tag(out, group, number, field);
-  fprintf(out, "%d,%d\n", start, length);
+  char text[NUMBER_TEXT_SIZE];
+  int result;
+
+  if (out->status != P3_EXIT_OK) {
+    return;
+  }
+  if (NULL == out->functions->position) {
+    snprintf(text, sizeof(text), "%d,%d", start, length);
+    output_text(out, group, number, field, text);
+    return;
+  }
+  result = out->functions->position(out->context, group, number, field,
+                                    start, length);
+  check_result(out, result);
 }
 
 /* The best match in a mispriming library */
 static void
-output_library_hit(FILE *out, const char *group, int number,
+output_library_hit(output_target *out, const char *group, int number,
                    const char *field, double score, const char *name)
 {
-  output_tag(out, group, number, field);
-  fprintf(out, "%.2f, %s\n", score, name);
+  char score_text[NUMBER_TEXT_SIZE];
+  pr_append_str text;
+  int result;
+
+  if (out->status != P3_EXIT_OK) {
+    return;
+  }
+  if (NULL == out->functions->library_hit) {
+    snprintf(score_text, sizeof(score_text), "%.2f, ", score);
+    init_pr_append_str(&text);
+    if (pr_append_external(&text, score_text)
+        || pr_append_external(&text, name)) {
+      out->status = P3_EXIT_OUT_OF_MEMORY;
+    } else {
+      output_text(out, group, number, field, pr_append_str_chars(&text));
+    }
+    destroy_pr_append_str_data(&text);
+    return;
+  }
+  result = out->functions->library_hit(out->context, group, number, field,
+                                       score, name);
+  check_result(out, result);
 }
 
-/* Print the data for chosen primer pairs to stdout in "boulderio" format. */
-void
-print_boulder(const p3_global_settings *pa,
-              const seq_args *sa,
-              const p3retval *retval,
-              int   explain_flag) {
-  FILE *out = stdout;
-
+/* Give all tags of a record to out. Returns P3_EXIT_OK or the error that
+   p3_output_tags() returns. */
+static int
+output_all_tags(output_target *out,
+                const p3_global_settings *pa,
+                const seq_args *sa,
+                const p3retval *retval,
+                int   explain_flag) {
   /* The pointers to warning tag */
   char *warning;
 
@@ -143,43 +206,50 @@ print_boulder(const p3_global_settings *pa,
   int loop_max;
     
   /* That links to the included region */
-  int i, incl_s = sa->incl_s;
+  int i, incl_s;
   /* SEQUENCE_FIRST_BASE_INDEX or PRIMER_FIRST_BASE_INDEX */
-  int first_base_index = p3_get_first_base_index(pa, sa);
+  int first_base_index;
 
   /* Check: are all pointers linked to something*/
-  PR_ASSERT(NULL != pa);
-  PR_ASSERT(NULL != sa);
-        
+  if (NULL == pa || NULL == sa) {
+    return P3_EXIT_INPUT_ERROR;
+  }
+  /* choose_primers() returns NULL if memory runs out */
+  if (NULL == retval) {
+    return P3_EXIT_OUT_OF_MEMORY;
+  }
+  incl_s = sa->incl_s;
+  first_base_index = p3_get_first_base_index(pa, sa);
+
   /* Check if there are warnings and print them */
   if ((warning = p3_get_rv_and_gs_warnings(retval, pa)) != NULL) { 
-    output_text(out, "PRIMER_WARNING", NO_NUMBER, "", warning);
+    output_text(out, "PRIMER_WARNING", P3_NO_NUMBER, "", warning);
     free(warning);
   }
 
   combined_retval_err = create_pr_append_str();
   if (NULL == combined_retval_err) {
-    fprintf(stderr, "primer3: out of memory\n");
-    exit(P3_EXIT_OUT_OF_MEMORY); /* Out of memory */
+    return P3_EXIT_OUT_OF_MEMORY;
   }
 
   if (pr_append_new_chunk_external(combined_retval_err, 
                                    retval->glob_err.data)) {
-    fprintf(stderr, "primer3: out of memory\n");
-    exit(P3_EXIT_OUT_OF_MEMORY);
+    destroy_pr_append_str(combined_retval_err);
+    return P3_EXIT_OUT_OF_MEMORY;
   }
 
   if (pr_append_new_chunk_external(combined_retval_err, 
                                    retval->per_sequence_err.data)) {
-    fprintf(stderr, "primer3: out of memory\n");
-    exit(P3_EXIT_OUT_OF_MEMORY);
+    destroy_pr_append_str(combined_retval_err);
+    return P3_EXIT_OUT_OF_MEMORY;
   }
 
   /* Check if there are errors, print and return */
   if (!pr_is_empty(combined_retval_err)) {
-    print_boulder_error(pr_append_str_chars(combined_retval_err));
+    output_text(out, "PRIMER_ERROR", P3_NO_NUMBER, "",
+                pr_append_str_chars(combined_retval_err));
     destroy_pr_append_str(combined_retval_err);
-    return;
+    return out->status;
   }
   destroy_pr_append_str(combined_retval_err);
 
@@ -191,7 +261,7 @@ print_boulder(const p3_global_settings *pa,
 
   /* Prints out statistics about the primers */
   if (explain_flag) {
-    print_all_explain(out, pa, sa, retval);
+    output_explain_tags(out, pa, sa, retval);
   }
     
   /* Print out the stop codon if a reading frame was specified */
@@ -202,7 +272,7 @@ print_boulder(const p3_global_settings *pa,
     } else if (first_base_index < 0) {
       stop = PR_NULL_START_CODON_POS;   /* -1000000: below every position */
     }
-    output_integer(out, "PRIMER_STOP_CODON_POSITION", NO_NUMBER, "", stop);
+    output_integer(out, "PRIMER_STOP_CODON_POSITION", P3_NO_NUMBER, "", stop);
   }
     
   /* How often has the loop to be done? */
@@ -242,15 +312,15 @@ print_boulder(const p3_global_settings *pa,
     }
   }
 
-  output_integer(out, "PRIMER_LEFT_NUM_RETURNED", NO_NUMBER, "", print_fwd);
-  output_integer(out, "PRIMER_RIGHT_NUM_RETURNED", NO_NUMBER, "", print_rev);
-  output_integer(out, "PRIMER_INTERNAL_NUM_RETURNED", NO_NUMBER, "",
+  output_integer(out, "PRIMER_LEFT_NUM_RETURNED", P3_NO_NUMBER, "", print_fwd);
+  output_integer(out, "PRIMER_RIGHT_NUM_RETURNED", P3_NO_NUMBER, "", print_rev);
+  output_integer(out, "PRIMER_INTERNAL_NUM_RETURNED", P3_NO_NUMBER, "",
                  print_int);
-  output_integer(out, "PRIMER_PAIR_NUM_RETURNED", NO_NUMBER, "", num_pair);
+  output_integer(out, "PRIMER_PAIR_NUM_RETURNED", P3_NO_NUMBER, "", num_pair);
   
   /* --------------------------------------- */
   /* Start of the loop printing all pairs or primers or oligos */
-  for(i=0; i<loop_max; i++) {
+  for(i=0; i<loop_max && out->status == P3_EXIT_OK; i++) {
     /* What needs to be printed */
     /* The conditions for primer lists */
 
@@ -672,62 +742,214 @@ print_boulder(const p3_global_settings *pa,
         
   } /* End of the big loop printing all data */
     
-    /* End the print with newline and flush all buffers */
-  printf("=\n");
-  if (fflush(stdout) == EOF) {
-    perror("fflush(stdout) failed");
-    exit(P3_EXIT_OUTPUT_ERROR);
+  return out->status;
+}
+
+int
+p3_output_tags(const p3_global_settings *pa,
+               const seq_args *sa,
+               const p3retval *retval,
+               const p3_output_functions *functions,
+               void *context)
+{
+  output_target out;
+
+  if (NULL == pa || NULL == functions || NULL == functions->text) {
+    return P3_EXIT_INPUT_ERROR;
+  }
+  out.functions = functions;
+  out.context = context;
+  out.status = P3_EXIT_OK;
+  return output_all_tags(&out, pa, sa, retval, pa->explain_flag);
+}
+
+/* "PRIMER_LEFT", 0 and "TM" give PRIMER_LEFT_0_TM. name has TAG_NAME_SIZE
+   characters. */
+static void
+join_tag(char *name, const char *group, int number, const char *field)
+{
+  size_t length;
+
+  snprintf(name, TAG_NAME_SIZE, "%s", group);
+  if (number != P3_NO_NUMBER) {
+    length = strlen(name);
+    snprintf(name + length, TAG_NAME_SIZE - length, "_%d", number);
+  }
+  if (field[0] != '\0') {
+    length = strlen(name);
+    snprintf(name + length, TAG_NAME_SIZE - length, "_%s", field);
   }
 }
 
-void
+/* ============================================================ */
+/* Printing                                                     */
+/* ============================================================ */
+
+/* Print one line. Write errors are found later, by flush_stdout(). */
+static int
+print_tag(void *context, const char *group, int number, const char *field,
+          const char *text)
+{
+  char name[TAG_NAME_SIZE];
+
+  join_tag(name, group, number, field);
+  printf("%s=%s\n", name, text);
+  return 0;
+}
+
+static const p3_output_functions print_functions = {
+  print_tag, NULL, NULL, NULL, NULL
+};
+
+/* Write everything out. errno tells the reason of an error, so nothing may
+   be called between this function and the return to the caller. */
+static int
+flush_stdout(void)
+{
+  if (fflush(stdout) == EOF) {
+    return P3_EXIT_OUTPUT_ERROR;
+  }
+  return P3_EXIT_OK;
+}
+
+/* Print the last line of a record */
+static int
+end_record(void)
+{
+  printf("=\n");
+  return flush_stdout();
+}
+
+/* Print the data for chosen primer pairs to stdout in "boulderio" format. */
+int
+print_boulder(const p3_global_settings *pa,
+              const seq_args *sa,
+              const p3retval *retval,
+              int   explain_flag)
+{
+  output_target out;
+  int status;
+
+  out.functions = &print_functions;
+  out.context = NULL;
+  out.status = P3_EXIT_OK;
+  status = output_all_tags(&out, pa, sa, retval, explain_flag);
+  if (status != P3_EXIT_OK) {
+    return status;
+  }
+  return end_record();
+}
+
+int
 print_boulder_error(const char *err) 
 {
-  output_text(stdout, "PRIMER_ERROR", NO_NUMBER, "", err);
-  printf("=\n");
-  if (fflush(stdout) == EOF) {
-    perror("fflush(stdout) failed");
-    exit(P3_EXIT_OUTPUT_ERROR);
-  }
+  print_tag(NULL, "PRIMER_ERROR", P3_NO_NUMBER, "", err);
+  return end_record();
 }
 
-void
+int
 print_boulder_warning(const char *err) 
 {
-  output_text(stdout, "PRIMER_WARNING", NO_NUMBER, "", err);
-  if (fflush(stdout) == EOF) {
-    perror("fflush(stdout) failed");
-    exit(P3_EXIT_OUTPUT_ERROR);
+  print_tag(NULL, "PRIMER_WARNING", P3_NO_NUMBER, "", err);
+  return flush_stdout();
+}
+
+/* ============================================================ */
+/* The output as one string                                     */
+/* ============================================================ */
+
+/* pr_append_str would measure the whole string for every line */
+typedef struct text_buffer {
+  char *data;
+  size_t length;
+  size_t size;
+} text_buffer;
+
+/* Returns 1 if memory runs out, otherwise 0 */
+static int
+append_string(text_buffer *buffer, const char *string)
+{
+  size_t length = strlen(string);
+  size_t needed = buffer->length + length + 1;
+  char *new_data;
+
+  if (needed > buffer->size) {
+    new_data = (char *) realloc(buffer->data, 2 * needed);
+    if (NULL == new_data) {
+      return 1;
+    }
+    buffer->data = new_data;
+    buffer->size = 2 * needed;
   }
+  memcpy(buffer->data + buffer->length, string, length + 1);
+  buffer->length += length;
+  return 0;
+}
+
+/* Append one line. context is a text_buffer. Returning 1 stops the output. */
+static int
+append_tag(void *context, const char *group, int number, const char *field,
+           const char *text)
+{
+  text_buffer *buffer = (text_buffer *) context;
+  char name[TAG_NAME_SIZE];
+
+  join_tag(name, group, number, field);
+  if (append_string(buffer, name)
+      || append_string(buffer, "=")
+      || append_string(buffer, text)
+      || append_string(buffer, "\n")) {
+    return 1;
+  }
+  return 0;
+}
+
+static const p3_output_functions append_functions = {
+  append_tag, NULL, NULL, NULL, NULL
+};
+
+char *
+p3_get_boulder_text(const p3_global_settings *pa,
+                    const seq_args *sa,
+                    const p3retval *retval)
+{
+  text_buffer buffer = {NULL, 0, 0};
+  int status = p3_output_tags(pa, sa, retval, &append_functions, &buffer);
+
+  if (status != P3_EXIT_OK || append_string(&buffer, "=\n")) {
+    free(buffer.data);
+    return NULL;
+  }
+  return buffer.data;
 }
 
 static void
-print_all_explain(FILE *out,
-                  const p3_global_settings *pa,
-                  const seq_args *sa, 
-                  const p3retval *retval)
+output_explain_tags(output_target *out,
+                    const p3_global_settings *pa,
+                    const seq_args *sa, 
+                    const p3retval *retval)
 {
   if (pa->pick_left_primer == 1
       && !(pa->pick_anyway && sa->left_input)) {
-    output_text(out, "PRIMER_LEFT_EXPLAIN", NO_NUMBER, "",
+    output_text(out, "PRIMER_LEFT_EXPLAIN", P3_NO_NUMBER, "",
                 p3_get_oligo_array_explain_string(p3_get_rv_fwd(retval)));
   }
 
   if (pa->pick_right_primer == 1
       && !(pa->pick_anyway && sa->right_input)) {
-    output_text(out, "PRIMER_RIGHT_EXPLAIN", NO_NUMBER, "",
+    output_text(out, "PRIMER_RIGHT_EXPLAIN", P3_NO_NUMBER, "",
                 p3_get_oligo_array_explain_string(p3_get_rv_rev(retval)));
   }
 
   if ( pa->pick_internal_oligo == 1
       && !(pa->pick_anyway && sa->internal_input)) {
-    output_text(out, "PRIMER_INTERNAL_EXPLAIN", NO_NUMBER, "",
+    output_text(out, "PRIMER_INTERNAL_EXPLAIN", P3_NO_NUMBER, "",
                 p3_get_oligo_array_explain_string(p3_get_rv_intl(retval)));
   }
 
   if (pa->pick_right_primer == 1 
       && pa->pick_left_primer == 1) {
-    output_text(out, "PRIMER_PAIR_EXPLAIN", NO_NUMBER, "",
+    output_text(out, "PRIMER_PAIR_EXPLAIN", P3_NO_NUMBER, "",
                 p3_get_pair_array_explain_string(p3_get_rv_best_pairs(retval)));
   }
 }

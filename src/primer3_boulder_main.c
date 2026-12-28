@@ -55,6 +55,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 static void   print_usage(FILE *out);
 static void   exit_ok_after_output(void);
 static void   out_of_memory_exit(void);
+static void   exit_if_print_failed(int print_status);
 static void   validate_kmer_lists_path();
 
 /* Other global variables. */
@@ -110,6 +111,7 @@ main(int argc, char *argv[])
   p3retval *retval = NULL;
   int input_found=0;
   int read_status;
+  int print_status;
 
   init_pr_append_str(&fatal_parse_err);
   init_pr_append_str(&nonfatal_parse_err);
@@ -309,7 +311,8 @@ main(int argc, char *argv[])
     if (format_output) {
         format_error(stdout, sarg->sequence_name, fatal_parse_err.data);
     } else {
-        print_boulder_error(fatal_parse_err.data);
+        print_status = print_boulder_error(fatal_parse_err.data);
+        exit_if_print_failed(print_status);
     }
     fprintf(stderr, "%s: %s\n",
               pr_program_name, fatal_parse_err.data);
@@ -324,7 +327,8 @@ main(int argc, char *argv[])
         format_error(stdout, sarg->sequence_name,
                      nonfatal_parse_err.data);
     } else {
-        print_boulder_error(nonfatal_parse_err.data);
+        print_status = print_boulder_error(nonfatal_parse_err.data);
+        exit_if_print_failed(print_status);
     }
   }
 
@@ -402,7 +406,8 @@ main(int argc, char *argv[])
       if (format_output) {
         format_error(stdout, sarg->sequence_name, fatal_parse_err.data);
       } else {
-        print_boulder_error(fatal_parse_err.data);
+        print_status = print_boulder_error(fatal_parse_err.data);
+        exit_if_print_failed(print_status);
       }
       fprintf(stderr, "%s: %s\n",
               pr_program_name, fatal_parse_err.data);
@@ -429,7 +434,8 @@ main(int argc, char *argv[])
         format_error(stdout, sarg->sequence_name,
                      nonfatal_parse_err.data);
       } else {
-        print_boulder_error(nonfatal_parse_err.data);
+        print_status = print_boulder_error(nonfatal_parse_err.data);
+        exit_if_print_failed(print_status);
       }
       goto loop_wrap_up;
     }
@@ -460,9 +466,12 @@ main(int argc, char *argv[])
                      "Need SEQUENCE_ID if P3_FILE_FLAG is not 0");
       } else {
         if (!pr_is_empty(&warnings)) {
-          print_boulder_warning(warnings.data);
+          print_status = print_boulder_warning(warnings.data);
+          exit_if_print_failed(print_status);
         }
-        print_boulder_error("Need SEQUENCE_ID if P3_FILE_FLAG is not 0");
+        print_status =
+          print_boulder_error("Need SEQUENCE_ID if P3_FILE_FLAG is not 0");
+        exit_if_print_failed(print_status);
       }
       goto loop_wrap_up;
     }
@@ -536,8 +545,9 @@ main(int argc, char *argv[])
                           read_boulder_record_res.explain_flag);
     } else {
       /* Use boulder output */
-      print_boulder(global_pa, sarg, retval,
-                    read_boulder_record_res.explain_flag);
+      print_status = print_boulder(global_pa, sarg, retval,
+                                   read_boulder_record_res.explain_flag);
+      exit_if_print_failed(print_status);
     }
 
   loop_wrap_up: /* Here the failed loops join in again */
@@ -620,6 +630,19 @@ out_of_memory_exit(void)
 {
   fprintf(stderr, "%s: out of memory\n", pr_program_name);
   exit(P3_EXIT_OUT_OF_MEMORY);
+}
+
+/* print_status is the return value of a print_boulder...() function */
+static void
+exit_if_print_failed(int print_status)
+{
+  if (print_status == P3_EXIT_OUT_OF_MEMORY) {
+    out_of_memory_exit();
+  }
+  if (print_status != P3_EXIT_OK) {
+    perror("fflush(stdout) failed");
+    exit(P3_EXIT_OUTPUT_ERROR);
+  }
 }
 
 /* Print out copyright and a short usage message*/

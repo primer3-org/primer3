@@ -38,13 +38,98 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #ifndef BOULDER_OUTPUT_H
 #define BOULDER_OUTPUT_H 1
 #include "libprimer3.h"
+#include "p3_exit_codes.h"
 
-void   print_boulder(const p3_global_settings *, 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* These functions print to stdout. They return P3_EXIT_OK (0) or, if the
+   output cannot be written, P3_EXIT_OUTPUT_ERROR (5; errno tells the
+   reason), see p3_exit_codes.h. print_boulder() can also return the errors
+   2 and 4 of p3_output_tags(). They print no message for an error. */
+
+int    print_boulder(const p3_global_settings *,
                      const seq_args *, 
                      const p3retval *,
                      int   explain_flag);
 
-void   print_boulder_error(const char *err);
-void   print_boulder_warning(const char *err);
+int    print_boulder_error(const char *err);
+int    print_boulder_warning(const char *err);
+
+/* ============================================================ */
+/* Output without printing: one tag with its value at a time    */
+/* ============================================================ */
+
+/*
+ * For a program that needs the results in memory, for example in a
+ * dictionary. p3_output_tags() goes through the tags that print_boulder()
+ * prints, in the same order, and calls a function of the program for each
+ * of them. There is one function for each type of value:
+ *
+ *   text         a text, such as PRIMER_LEFT_0_SEQUENCE
+ *   integer      such as PRIMER_PAIR_0_PRODUCT_SIZE
+ *   number       not rounded, such as PRIMER_LEFT_0_TM
+ *   position     start and length of an oligo, such as PRIMER_LEFT_0
+ *   library_hit  score and name of the best match in a library, such as
+ *                PRIMER_LEFT_0_LIBRARY_MISPRIMING
+ *
+ * Only text must be set. If another function is NULL, text gets its values
+ * as print_boulder() prints them, such as "59.023" or "3,20".
+ *
+ * The tag comes in three parts, which the manual writes with '_' between
+ * them: "PRIMER_LEFT", 0 and "TM" are PRIMER_LEFT_0_TM. A tag without a
+ * number, such as PRIMER_WARNING, is in group, with P3_NO_NUMBER and "".
+ * field is also "" for the position, PRIMER_LEFT_0.
+ *
+ * context is the last argument of p3_output_tags(), for example the
+ * dictionary. The strings are valid only during the call. Each function
+ * returns 0; any other value stops the output.
+ */
+#define P3_NO_NUMBER (-1)
+
+typedef struct p3_output_functions {
+  int (*text)(void *context, const char *group, int number,
+              const char *field, const char *text);
+  int (*integer)(void *context, const char *group, int number,
+                 const char *field, int value);
+  int (*number)(void *context, const char *group, int number,
+                const char *field, double value);
+  int (*position)(void *context, const char *group, int number,
+                  const char *field, int start, int length);
+  int (*library_hit)(void *context, const char *group, int number,
+                     const char *field, double score, const char *name);
+} p3_output_functions;
+
+/*
+ * Call it with the return value of choose_primers(), before
+ * destroy_p3retval(). Returns one of these values:
+ *   P3_EXIT_OK (0)             all tags were given to the functions. If
+ *                              there was an error, the last one is
+ *                              PRIMER_ERROR
+ *   P3_OUTPUT_STOPPED (1)      a function returned another value than 0
+ *   P3_EXIT_OUT_OF_MEMORY (2)  also if retval is NULL, because
+ *                              choose_primers() ran out of memory
+ *   P3_EXIT_INPUT_ERROR (4)    another argument or the function text is NULL
+ * The PRIMER_..._EXPLAIN tags are left out if pa->explain_flag is 0.
+ */
+#define P3_OUTPUT_STOPPED 1
+
+int    p3_output_tags(const p3_global_settings *pa,
+                      const seq_args *sa,
+                      const p3retval *retval,
+                      const p3_output_functions *functions,
+                      void *context);
+
+/* The same output as one string, with the line "=" at the end, as
+   print_boulder() prints it. The caller frees it. Returns NULL if memory
+   runs out or an argument is NULL. */
+char  *p3_get_boulder_text(const p3_global_settings *pa,
+                           const seq_args *sa,
+                           const p3retval *retval);
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif

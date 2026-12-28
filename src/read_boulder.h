@@ -108,6 +108,7 @@ int read_p3_file(const char *file_name,
  *   p3_destroy_record(rec);
  *   if (status == P3_EXIT_OK) {
  *     retval = choose_primers(pa, sa);
+ *     status = p3_output_tags(pa, sa, retval, ...);  (see print_boulder.h)
  *   }
  *
  * Tags and values are the same as in a Boulder-IO record (see the

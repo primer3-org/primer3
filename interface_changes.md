@@ -77,9 +77,9 @@ Terms used below:
 | `choose_primers(` called again with the same `seq_args` | Second call returns an error in `per_sequence_err` | Create a new `seq_args` for each call |
 | `add_seq_and_rev_comp_to_seq_lib`, `create_empty_seq_lib` | Removed or private | Write a FASTA file and call `read_and_create_seq_lib()` (10.3) |
 | `pr_oligo_sequence(` for internal oligos | With `PRIMER_INTERNAL_REV_COMP_G_RICH` an oligo can be reversed | If `rev_comp` is set, call `pr_internal_rev_c_sequence()` |
-| `first_base_index` in your own output code | A record can have its own index | Call `p3_get_first_base_index(pa, sa)` |
+| `first_base_index` in your own output code | A record can have its own index | Call `p3_get_first_base_index(pa, sa)`, or replace your code by `p3_output_tags()` (10.1) |
 | `p3_print_oligo_lists(` | Uses its `file_name` argument and needs `file_flag` | Section 10.7 |
-| `read_boulder_record(`, `print_boulder(`, `print_format_output(` | The `io_version` argument is gone | Section 10.4 |
+| `read_boulder_record(`, `print_boulder(`, `print_format_output(` | The `io_version` argument is gone. The first two return an error instead of ending the program | Remove the argument and check the return value (10.4) |
 | `fail_stop`, `force_long_maxgap1`, `score_max`, `DPAL_EXIT_ON_ERROR` | Removed; `dpal()` never ends the program | Delete them and check `score` for `DPAL_ERROR_SCORE` |
 | `DBL_MIN` or `INT_MIN` as "no optimum" | "Not set" is now `PR_OPT_NOT_SET` (-1) | Replace, above all for `product_opt_tm` (10.6) |
 | Copies of the struct layouts (ctypes, cffi, JNI, Rust or Go bindings), positional initializers | Many structs changed | Rebuild the bindings from the headers (10.6) |
@@ -592,6 +592,57 @@ if (status == P3_EXIT_OK) {
 }
 ```
 
+The results as values, without printing or parsing text (new in 3.0.0). `p3_output_tags()` calls one of your functions for each output tag of `primer3_core`, in the same order. There is one function for each type of value; numbers are not rounded:
+
+```c
+#include "print_boulder.h"
+
+/* PRIMER_LEFT_0_TM comes as group "PRIMER_LEFT", number 0 and field "TM" */
+static int store_number(void *context, const char *group, int number,
+                        const char *field, double value)
+{
+  /* store value in *context */
+  return 0;   /* any other value stops the output */
+}
+
+p3_output_functions functions = {
+  store_text, store_integer, store_number, store_position, store_library_hit
+};
+int status = p3_output_tags(pa, sa, retval, &functions, context);
+/* 0: all tags, 1: stopped by your function, 2: out of memory, 4: an argument is NULL */
+```
+
+Only the first function is needed. If another one is `NULL`, `store_text` gets its values as `primer3_core` prints them. An error of the record comes as the tag `PRIMER_ERROR`, with status 0.
+
+In Cython, for a dictionary with the names of the manual as keys. Two kinds of tags need care: those without a number (`PRIMER_WARNING`) and the position (`PRIMER_LEFT_0`), whose `field` is empty:
+
+```cython
+cdef int store(void *context, const char *group, int number, const char *field, value) noexcept:
+    try:
+        name = group.decode("utf-8")
+        if number != P3_NO_NUMBER:       # PRIMER_LEFT_0
+            name += "_%d" % number
+        if field[0] != 0:                # PRIMER_LEFT_0_TM
+            name += "_" + field.decode("utf-8")
+        (<dict> context)[name] = value
+    except Exception:
+        return 1                         # stops the output
+    return 0
+
+cdef int store_text(void *context, const char *group, int number, const char *field, const char *text) noexcept:
+    return store(context, group, number, field, text.decode("utf-8", errors="replace"))
+
+cdef int store_number(void *context, const char *group, int number, const char *field, double value) noexcept:
+    return store(context, group, number, field, value)
+
+# store_integer in the same way; store_position with (start, length) and store_library_hit with (score, name) as value
+
+result = {}
+status = p3_output_tags(pa, sa, retval, &functions, <void *> result)
+```
+
+`p3_get_boulder_text(pa, sa, retval)` returns the same output as one string, for example for a program in the browser. Free it with `free()`.
+
 A hairpin with all values:
 
 ```c
@@ -652,7 +703,8 @@ The helper functions for argument holders and structures in `libprimer3.cc` that
 | `void p3_set_gs_primer_annealing_temp(p3_global_settings *, double)` | The prototype had the wrong type, so the call did not link |
 | `read_boulder_record(file, strict_tags, echo_output, ...)` | The third argument `io_version` was removed. Returns 2 (`P3_EXIT_OUT_OF_MEMORY`) if memory runs out; 2.6.1 ended the program. Check for it: the record is incomplete then, so destroy `pa` and `sa` and do not read on. `P3_FILE_FLAG` and `PRIMER_EXPLAIN_FLAG` are now stored in `pa`, too |
 | `read_p3_file(...)` | Same arguments. Returns 2 if memory runs out, as `read_boulder_record()` |
-| `print_boulder(pa, sa, retval, explain_flag)` | The first argument `io_version` was removed |
+| `int print_boulder(pa, sa, retval, explain_flag)` | The first argument `io_version` was removed. Returned `void`. Now 0, 2 (`P3_EXIT_OUT_OF_MEMORY`) or 5 (`P3_EXIT_OUTPUT_ERROR`: stdout cannot be written, `errno` tells the reason); 2.6.1 ended the program. Check for it, there is no message |
+| `int print_boulder_error(const char *)`, `int print_boulder_warning(const char *)` | Returned `void`. Now 0 or 5, as `print_boulder()` |
 | `print_format_output(f, pa, sa, retval, pr_release, explain_flag)` | The second argument `io_version` was removed |
 | `write_header_to_output(output_seq, header_name, header_len, mp, parse_err)` | New argument `size_t header_len` |
 
@@ -661,6 +713,8 @@ The helper functions for argument holders and structures in `libprimer3.cc` that
 | Function | Purpose |
 |---|---|
 | `p3_begin_record()`, `p3_set_tag()`, `p3_end_record()`, `p3_destroy_record()` | Set the input as pairs of tag and value, see the example in 10.1 and `read_boulder.h` |
+| `p3_output_tags(pa, sa, retval, functions, context)` | Gives each output tag with its value to functions of your program, see the example in 10.1 and `print_boulder.h` |
+| `p3_get_boulder_text(pa, sa, retval)` | The output as one string, as `print_boulder()` prints it |
 | `p3_set_sa_first_base_index(sa, i)` | `SEQUENCE_FIRST_BASE_INDEX` |
 | `p3_get_first_base_index(pa, sa)` | The index that applies to a record. Position in your output = `start` + `sa->incl_s` + this value |
 | `pr_internal_rev_c_sequence(sa, oligo)` | Sequence of an internal oligo with `rev_comp` set |
@@ -745,8 +799,8 @@ If you build from your own list of source files:
 |---|---|
 | Removed | `thal_parameters.c`, `thal_parameters.h`, `thal_parameters_c_create.pl`, `long_seq_tm_test_main.c` |
 | New | `thal_draw.c`, `thal_params.c`, `thal_trace.c`, `thal_util.c`, `thal_internal.h`, `thal_default_params.h`, `thal_default_params_create.py` (writes `thal_default_params.h`), `p3_version.h`, `p3_exit_codes.h` |
-| Needed for the library | `libprimer3.cc` (C++), `dpal.c`, `masker.c`, `oligotm.c`, `p3_seq_lib.c`, `read_boulder.c`, `thal.c`, `thal_draw.c`, `thal_params.c`, `thal_trace.c`, `thal_util.c`, with the headers of the same names and `thal_internal.h`, `thal_default_params.h`, `p3_exit_codes.h` and `p3_version.h` |
-| Needed in addition for `primer3_core` | `primer3_boulder_main.c`, `print_boulder.c`, `format_output.c` and their headers |
+| Needed for the library | `libprimer3.cc` (C++), `dpal.c`, `masker.c`, `oligotm.c`, `p3_seq_lib.c`, `print_boulder.c`, `read_boulder.c`, `thal.c`, `thal_draw.c`, `thal_params.c`, `thal_trace.c`, `thal_util.c`, with the headers of the same names and `thal_internal.h`, `thal_default_params.h`, `p3_exit_codes.h` and `p3_version.h` |
+| Needed in addition for `primer3_core` | `primer3_boulder_main.c`, `format_output.c` and its header |
 
 Compile `thal.c` with `-ffloat-store` if the compiler knows it (GCC), so that results do not depend on the platform.
 
