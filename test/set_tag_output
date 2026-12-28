@@ -1,0 +1,60 @@
+--- values
+0  SEQUENCE_ID=a=b
+0  SEQUENCE_TARGET=37,21 80,5
+0  SEQUENCE_QUALITY=10 20 30
+0  SEQUENCE_OVERLAP_JUNCTION_LIST=50 60
+0  SEQUENCE_PRIMER_PAIR_OK_REGION_LIST=1,20,60,20 ; ,,70,9
+0  SEQUENCE_START_CODON_SEQUENCE=gtg
+0  PRIMER_OPT_SIZE=21
+0  PRIMER_OPT_TM=59.5
+0  PRIMER_PRODUCT_SIZE_RANGE="80-120 100-200" ignored
+0  PRIMER_EXPLAIN_FLAG=2
+0  P3_FILE_FLAG=1
+0  P3_COMMENT=ignored
+0  end of record
+id a=b, targets 2, qualities 3, junctions 2, ok regions 2, start codon GTG
+size 21, Tm 59.5, ranges 2: 80-120 100-200, explain 2, file 1
+--- unknown tags and wrong values
+1  PRIMER_NO_SUCH_TAG=1
+1  primer_opt_size=20
+1  =
+0  SEQUENCE_ID=x
+4  SEQUENCE_ID=y
+4  SEQUENCE_TARGET=x
+4  PRIMER_OPT_SIZE=abc
+4  PRIMER_PICK_ANYWAY=2
+4  PRIMER_PRODUCT_SIZE_RANGE="80-120
+0  PRIMER_OPT_TM=60.0
+4  end of record
+fatal: Illegal PRIMER_OPT_SIZE value: abc; Illegal value for PRIMER_PICK_ANYWAY; PRIMER_PRODUCT_SIZE_RANGE begins but does not end with a quote
+nonfatal: Duplicate tag: SEQUENCE_ID; Illegal SEQUENCE_TARGET value: x
+--- errors at the end of the record
+0  PRIMER_TASK=no_such_task
+0  PRIMER_MISPRIMING_LIBRARY=no_such_file
+4  end of record
+fatal: Unrecognized PRIMER_TASK; Cannot open mispriming library no_such_file
+--- NULL
+2  tag without a record
+2  end without a record
+4  no tag
+4  no value
+4  end of record
+--- check_primers
+0  PRIMER_TASK=check_primers
+0  PRIMER_PICK_RIGHT_PRIMER=0
+0  SEQUENCE_INTERNAL_OLIGO=ACGTACGTACGTACGTACGT
+0  end of record
+during check_primers: left 0, right 0, internal 1
+0  PRIMER_TASK=generic
+0  end of record
+other settings: left 1, right 1, internal 0
+0  PRIMER_TASK=generic
+0  end of record
+next record: left 1, right 0, internal 0
+--- primers
+0  SEQUENCE_TEMPLATE=GCTTGCATGCCTGCAGGTCGACTCTAGAGGATCCCCCTAC
+0  PRIMER_PRODUCT_SIZE_RANGE=100-250
+0  PRIMER_NUM_RETURN=1
+0  end of record
+left 11,20 TGCAGGTCGACTCTAGAGGA
+right 139,20 CAGTGCGTCTCCTCCTTAGC

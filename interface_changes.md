@@ -560,6 +560,30 @@ destroy_p3retval(retval);  /* also frees the structure strings now */
 destroy_seq_args(sa);      /* do not use sa for a second call */
 ```
 
+The same with tags and values, as in a Boulder-IO record but without a file or text (new in 3.0.0). The values are checked as in `primer3_core`:
+
+```c
+#include "read_boulder.h"
+
+seq_args *sa = create_seq_arg();
+pr_append_str fatal_err, nonfatal_err;
+init_pr_append_str(&fatal_err);
+init_pr_append_str(&nonfatal_err);
+
+p3_record_state *rec = p3_begin_record(pa, sa, &fatal_err, &nonfatal_err);
+p3_set_tag(rec, "SEQUENCE_TEMPLATE", template_sequence);  /* 1: unknown tag, 4: wrong value */
+p3_set_tag(rec, "PRIMER_PRODUCT_SIZE_RANGE", "75-150 100-200");
+int status = p3_end_record(rec);
+p3_destroy_record(rec);
+if (status == P3_EXIT_OK) {
+  /* choose_primers(pa, sa) as above */
+} else if (status == P3_EXIT_INPUT_ERROR) {
+  /* fatal_err.data (PRIMER_ tags) and nonfatal_err.data (SEQUENCE_ tags) hold the messages, or are NULL */
+} else {
+  /* P3_EXIT_OUT_OF_MEMORY */
+}
+```
+
 A hairpin with all values:
 
 ```c
@@ -592,6 +616,7 @@ thal((const unsigned char *) seq, (const unsigned char *) revcomp, &a, THL_FAST,
 
 - Removed: `thal_parameters.h` and `libthalpara.a`. `libthal.a` contains everything.
 - New: `p3_version.h` (`P3_RELEASE`) and `p3_exit_codes.h` (`P3_EXIT_*`). `thal_internal.h` and `thal_default_params.h` are private.
+- `read_boulder.o` is now part of `libprimer3.a`, so you need not link it separately. `read_boulder.h` can be included from C++.
 - Link order: `libprimer3.a libdpal.a libthal.a liboligotm.a libmasker.a -lm`, with the C++ compiler or with `-lstdc++`. On Windows `libmasker.a` is needed now, too.
 - `libthal.a` exports helper functions and tables with short names, among them `safe_malloc`, `safe_calloc`, `safe_realloc`, `str2int`, `getStack`, `getLoop`, `getDangle` and `stackEntropies`. Rename your own global functions with these names. `thal.h` now declares `struct triloop` and `struct tetraloop`.
 
@@ -617,7 +642,8 @@ The helper functions for argument holders and structures in `libprimer3.cc` that
 | `int add_must_use_warnings(pr_append_str *, const char *, const oligo_stats *)` | Returned `void`. Now 0, or 1 if memory runs out |
 | `void p3_set_gs_max_end_stability(p3_global_settings *, double)` | Took an `int` and cut the decimals |
 | `void p3_set_gs_primer_annealing_temp(p3_global_settings *, double)` | The prototype had the wrong type, so the call did not link |
-| `read_boulder_record(file, strict_tags, echo_output, ...)` | The third argument `io_version` was removed |
+| `read_boulder_record(file, strict_tags, echo_output, ...)` | The third argument `io_version` was removed. Returns 2 (`P3_EXIT_OUT_OF_MEMORY`) if memory runs out; 2.6.1 ended the program. Check for it: the record is incomplete then, so destroy `pa` and `sa` and do not read on. `P3_FILE_FLAG` and `PRIMER_EXPLAIN_FLAG` are now stored in `pa`, too |
+| `read_p3_file(...)` | Same arguments. Returns 2 if memory runs out, as `read_boulder_record()` |
 | `print_boulder(pa, sa, retval, explain_flag)` | The first argument `io_version` was removed |
 | `print_format_output(f, pa, sa, retval, pr_release, explain_flag)` | The second argument `io_version` was removed |
 | `write_header_to_output(output_seq, header_name, header_len, mp, parse_err)` | New argument `size_t header_len` |
@@ -626,6 +652,7 @@ The helper functions for argument holders and structures in `libprimer3.cc` that
 
 | Function | Purpose |
 |---|---|
+| `p3_begin_record()`, `p3_set_tag()`, `p3_end_record()`, `p3_destroy_record()` | Set the input as pairs of tag and value, see the example in 10.1 and `read_boulder.h` |
 | `p3_set_sa_first_base_index(sa, i)` | `SEQUENCE_FIRST_BASE_INDEX` |
 | `p3_get_first_base_index(pa, sa)` | The index that applies to a record. Position in your output = `start` + `sa->incl_s` + this value |
 | `pr_internal_rev_c_sequence(sa, oligo)` | Sequence of an internal oligo with `rev_comp` set |
@@ -642,14 +669,14 @@ These functions could not be linked from C with 2.6.1, because they were declare
 | `thal_args` | New at the end: `dmso_conc`, `dmso_fact`, `formamide_conc`. Neutral values are 0, 0.6 and 0 |
 | `thal_results` | New after `temp`: `dg`, `ds`, `dh` (all `double`, 0 without a structure). For a hairpin `align_end_1` and `align_end_2` are -1 |
 | `thal_parameters` | `tstack_dh` and `tstack_tm_inf_ds` removed |
-| `p3_global_settings` | New: `rev_comp_internal_oligo_g_c`, `no_internal_oligo_5_G`, `explain_flag` |
+| `p3_global_settings` | New: `rev_comp_internal_oligo_g_c`, `no_internal_oligo_5_G`, `explain_flag`; `saved_pick_valid`, `saved_pick_left`, `saved_pick_right` and `saved_pick_intl` are only for reading `check_primers` records |
 | `seq_args` | New: `first_base_index`, `ok_regions_given`, `used_by_choose_primers`. Removed: `sequence_file`. Always create it with `create_seq_arg()`: a zeroed `first_base_index` would mean index 0 and not "not set" |
 | `primer_rec` | New: `rev_comp` (1 if the oligo is printed as reverse complement of the template; always 1 for right primers) |
 | `primer_pair` | `template_mispriming_struct` removed; it was never filled |
 | `rep_sim` | `min` and `max` are `int` (were `short`) |
 | `dpal_args` | `fail_stop`, `force_long_maxgap1` and `score_max` removed |
 | `dpal_results` | `path` has one more row |
-| `pr_append_str` | `storage_size` is `size_t` |
+| `pr_append_str` | `storage_size` is `size_t`. New at the end: `out_of_memory`, 1 if memory ran out while appending. Set up the struct with `init_pr_append_str()` or `create_pr_append_str()`, not by hand |
 | `masking_buffer` | Arrays twice as large (`MAX_BUFFER_SIZE` 10000) |
 | `tm_method_type` | New value `santalucia_2004` = 2 |
 | `PR_DEFAULT_PRODUCT_MAX_TM`, `PR_DEFAULT_PRODUCT_MIN_TM` | 100.0 and 0.0. Compare with `<` and `>`, not with `!=` |
@@ -710,8 +737,8 @@ If you build from your own list of source files:
 |---|---|
 | Removed | `thal_parameters.c`, `thal_parameters.h`, `thal_parameters_c_create.pl`, `long_seq_tm_test_main.c` |
 | New | `thal_draw.c`, `thal_params.c`, `thal_trace.c`, `thal_util.c`, `thal_internal.h`, `thal_default_params.h`, `thal_default_params_create.py` (writes `thal_default_params.h`), `p3_version.h`, `p3_exit_codes.h` |
-| Needed for the library | `libprimer3.cc` (C++), `dpal.c`, `masker.c`, `oligotm.c`, `p3_seq_lib.c`, `thal.c`, `thal_draw.c`, `thal_params.c`, `thal_trace.c`, `thal_util.c`, with the headers of the same names and `thal_internal.h`, `thal_default_params.h` and `p3_version.h` |
-| Needed in addition for `primer3_core` | `primer3_boulder_main.c`, `read_boulder.c`, `print_boulder.c`, `format_output.c`, their headers and `p3_exit_codes.h` |
+| Needed for the library | `libprimer3.cc` (C++), `dpal.c`, `masker.c`, `oligotm.c`, `p3_seq_lib.c`, `read_boulder.c`, `thal.c`, `thal_draw.c`, `thal_params.c`, `thal_trace.c`, `thal_util.c`, with the headers of the same names and `thal_internal.h`, `thal_default_params.h`, `p3_exit_codes.h` and `p3_version.h` |
+| Needed in addition for `primer3_core` | `primer3_boulder_main.c`, `print_boulder.c`, `format_output.c` and their headers |
 
 Compile `thal.c` with `-ffloat-store` if the compiler knows it (GCC), so that results do not depend on the platform.
 

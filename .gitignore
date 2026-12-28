@@ -18,6 +18,7 @@ src/oligotm
 src/primer3_core
 src/primer3_masker
 src/amplicon3_core
+src/set_tag_test
 src/*.exe
 
 # Temporary Test Files

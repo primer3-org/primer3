@@ -48,14 +48,38 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include "p3_exit_codes.h"
 
-char *thermodynamic_params_path = NULL;
-
 char *kmer_lists_path = NULL;
 
+/* What is kept while the tags of one record are set. The values go to
+   pa and sa, which belong to the caller; the other members are notes
+   that last until the end of the record. */
+struct p3_record_state {
+  p3_global_settings *pa;             /* PRIMER_... tags */
+  seq_args *sa;                       /* SEQUENCE_... tags */
+  pr_append_str *glob_err;            /* Errors in PRIMER_... tags */
+  pr_append_str *nonfatal_err;        /* Errors in SEQUENCE_... tags */
+
+  int out_of_memory;                  /* 1 after memory ran out */
+
+  /* 1 if the tag was read */
+  int read_start_codon;               /* SEQUENCE_START_CODON_SEQUENCE */
+  int min_3_prime_distance_global;    /* PRIMER_MIN_THREE_PRIME_DISTANCE */
+  int min_3_prime_distance_specific;  /* One of the tags for a single distance */
+
+  /* Values for p3_end_record(); NULL without the tag */
+  char *task;                         /* PRIMER_TASK */
+  char *repeat_file_path;             /* PRIMER_MISPRIMING_LIBRARY */
+  char *int_repeat_file_path;         /* PRIMER_INTERNAL_MISHYB_LIBRARY */
+};
+
 /* Static functions. */
-static void *_rb_safe_malloc(size_t x);
-static void  out_of_memory_error();
-static int   read_line_error(pr_append_str *err, const char *file_name);
+static int    store_tag(p3_record_state *rec, const char *tag,
+                        const char *datum);
+static int    finish_record(p3_record_state *rec);
+static int    check_memory(p3_record_state *rec, int status);
+static size_t length_of_messages(const p3_record_state *rec);
+static int    copy_value(char **target, const char *value);
+static int    read_line_error(pr_append_str *err, const char *file_name);
 
 static void   parse_double(const char *, const char *, double *,
                            pr_append_str *);
@@ -66,9 +90,9 @@ static const char *parse_int_pair(const char *, const char *,
                                   char, int *, int *,
                                   pr_append_str *);
 
-static char  *parse_2_int_pair(const char*, char*, char,
-                               char, int*, int*, int*, int*,
-                               pr_append_str*); 
+static const char *parse_2_int_pair(const char*, const char*, char,
+                                    char, int*, int*, int*, int*,
+                                    pr_append_str*); 
 
 static void   parse_interval_list(const char *tag_name,
                                   const char *datum,
@@ -76,36 +100,29 @@ static void   parse_interval_list(const char *tag_name,
                                   pr_append_str *err);
 
 static void   parse_2_interval_list(const char *tag_name,
-                                    char *datum,
+                                    const char *datum,
                                     interval_array_t4 *interval_arr,
                                     pr_append_str *err);   
 
-static int    parse_intron_list(char *, int *, int *, int);
+static int    parse_intron_list(const char *, int *, int *, int);
 
-static void   parse_product_size(const char *, char *, p3_global_settings *,
-                                 pr_append_str *);
+static void   parse_product_size(const char *, const char *,
+                                 p3_global_settings *, pr_append_str *);
+
+static void   parse_product_size_list(const char *, const char *,
+                                      p3_global_settings *, pr_append_str *);
 
 static void   pr_append(pr_append_str *, const char *);
 static void   pr_append_new_chunk(pr_append_str *x, const char *s);
 
 static void   tag_syntax_error(const char *, const char *,  pr_append_str *);
-static int    parse_seq_quality(char *, seq_args *);
+static int    parse_seq_quality(const char *, seq_args *);
 
 static const char *pr_program_name = "Program name is probably primer3_core";
 
-/* check_primers derives the picking flags from the oligos of each
-   record. The flags the user set are kept here and restored at the
-   start of the next record, so that they don't carry over into later
-   records with another task. */
-static int saved_pick_valid = 0;
-static int saved_pick_left, saved_pick_right, saved_pick_intl;
-
-/* 
- * See read_boulder.h for description.
- */
-#define COMPARE(TAG) (!strncmp(s, TAG, tag_len) \
-                      && '=' == s[tag_len] \
-                      && '\0' == TAG[tag_len])
+/* The macros for store_tag(). Each one compares the tag; if it is the
+   right one, the macro stores the value and leaves the function. */
+#define COMPARE(TAG) (!strcmp(tag, TAG))
 
 #define COMPARE_AND_MALLOC(TAG,T)                  \
    if (COMPARE(TAG)) {                             \
@@ -114,10 +131,9 @@ static int saved_pick_left, saved_pick_right, saved_pick_intl;
                                "Duplicate tag: "); \
            pr_append(parse_err, TAG);              \
        } else {                                    \
-           T = (char*) _rb_safe_malloc(datum_len + 1); \
-           strcpy(T, datum);                       \
+           return copy_value(&(T), datum);         \
        }                                           \
-       continue;                                   \
+       return P3_EXIT_OK;                          \
    }
 
 /* An empty value means that the tag is not set (NULL) */
@@ -128,16 +144,15 @@ static int saved_pick_left, saved_pick_right, saved_pick_intl;
          T = NULL;                                   \
        }                                             \
        if (datum_len > 0) {                          \
-         T = (char*) _rb_safe_malloc(datum_len + 1); \
-         strcpy(T, datum);                           \
+         return copy_value(&(T), datum);             \
        }                                             \
-       continue;                                     \
+       return P3_EXIT_OK;                            \
    }
 
 #define COMPARE_FLOAT(TAG,T)                      \
    if (COMPARE(TAG)) {                            \
        parse_double(TAG, datum, &(T), parse_err); \
-       continue;                                  \
+       return P3_EXIT_OK;                         \
    }
 
 /* This macro added 2011 08 28 to allow use
@@ -151,13 +166,13 @@ static int saved_pick_left, saved_pick_right, saved_pick_intl;
    if (COMPARE(TAG)) {                                 \
      parse_double(TAG, datum, &tmp_double, parse_err); \
      set_function(pa, tmp_double);                     \
-     continue;                                         \
+     return P3_EXIT_OK;                                \
    }
 
 #define COMPARE_INT(TAG,T)                     \
    if (COMPARE(TAG)) {                         \
        parse_int(TAG, datum, &(T), parse_err); \
-       continue;                               \
+       return P3_EXIT_OK;                      \
    }
 
 /* For flags that are only allowed to be 0 or 1. The code compares
@@ -169,94 +184,116 @@ static int saved_pick_left, saved_pick_right, saved_pick_intl;
            pr_append_new_chunk(glob_err,                    \
                                "Illegal value for " TAG);   \
        }                                                    \
-       continue;                                            \
+       return P3_EXIT_OK;                                   \
    }
 
 #define COMPARE_INTERVAL_LIST(TAG, PLACE)                  \
    if (COMPARE(TAG)) {                                     \
        parse_interval_list(TAG, datum, PLACE, parse_err);  \
-       continue;                                           \
+       return P3_EXIT_OK;                                  \
    }
 
 #define COMPARE_2_INTERVAL_LIST(TAG, PLACE)                \
    if (COMPARE(TAG)) {                                     \
        parse_2_interval_list(TAG, datum, PLACE, parse_err);\
-       continue;                                           \
+       return P3_EXIT_OK;                                  \
    }
 
 /* c-basic-offset in emacs is set to 2 */
-/* 
- * See read_boulder.h for description.
- */
-int
-read_boulder_record(FILE *file_input,
-                    const int *strict_tags,
-                    int   echo_output, /* should be echo_input */
-                    const p3_file_type file_type,
-                    p3_global_settings *pa, 
-                    seq_args *sa, 
-                    pr_append_str *glob_err,  /* Really should be called fatal_parse_err */
-                    pr_append_str *nonfatal_parse_err,
-                    pr_append_str *warnings,
-                    read_boulder_record_results *res) 
+
+/* See read_boulder.h for this function and the next three */
+p3_record_state *
+p3_begin_record(p3_global_settings *pa,
+                seq_args *sa,
+                pr_append_str *fatal_err,
+                pr_append_str *nonfatal_err)
 {
-  int line_len;
-  int tag_len, datum_len;
-  int data_found = 0;
-  int read_start_codon = 0;
-  char *s, *n, *datum, *task_tmp = NULL;
+  p3_record_state *rec = (p3_record_state *) malloc(sizeof(*rec));
+
+  if (NULL == rec) {
+    return NULL;
+  }
+  memset(rec, 0, sizeof(*rec));
+  rec->pa = pa;
+  rec->sa = sa;
+  rec->glob_err = fatal_err;
+  rec->nonfatal_err = nonfatal_err;
+
+  /* Undo the picking flags that a check_primers record set */
+  if (pa->saved_pick_valid) {
+    pa->pick_left_primer = pa->saved_pick_left;
+    pa->pick_right_primer = pa->saved_pick_right;
+    pa->pick_internal_oligo = pa->saved_pick_intl;
+    pa->saved_pick_valid = 0;
+  }
+  return rec;
+}
+
+int
+p3_set_tag(p3_record_state *rec, const char *tag, const char *value)
+{
+  size_t old_length;
+  int status;
+
+  if (NULL == rec || rec->out_of_memory) {
+    return P3_EXIT_OUT_OF_MEMORY;
+  }
+  if (NULL == tag || NULL == value) {
+    pr_append_new_chunk(rec->glob_err, "Tag or value missing");
+    return check_memory(rec, P3_EXIT_INPUT_ERROR);
+  }
+  old_length = length_of_messages(rec);
+  status = store_tag(rec, tag, value);
+  if (length_of_messages(rec) > old_length) {
+    status = P3_EXIT_INPUT_ERROR;
+  }
+  return check_memory(rec, status);
+}
+
+int
+p3_end_record(p3_record_state *rec)
+{
+  int status;
+
+  if (NULL == rec || rec->out_of_memory) {
+    return P3_EXIT_OUT_OF_MEMORY;
+  }
+  status = finish_record(rec);
+  if (status == P3_EXIT_OK && length_of_messages(rec) > 0) {
+    status = P3_EXIT_INPUT_ERROR;
+  }
+  return check_memory(rec, status);
+}
+
+void
+p3_destroy_record(p3_record_state *rec)
+{
+  if (NULL == rec) {
+    return;
+  }
+  free(rec->task);
+  free(rec->repeat_file_path);
+  free(rec->int_repeat_file_path);
+  free(rec);
+}
+
+/* The work of p3_set_tag(): store the value (datum) of one tag. Returns
+   P3_EXIT_OK, also if the value is wrong and there is a new message,
+   P3_UNKNOWN_TAG or P3_EXIT_OUT_OF_MEMORY. */
+static int
+store_tag(p3_record_state *rec, const char *tag, const char *datum)
+{
+  p3_global_settings *pa = rec->pa;
+  seq_args *sa = rec->sa;
+  pr_append_str *glob_err = rec->glob_err;
+  pr_append_str *non_fatal_err = rec->nonfatal_err;
+  int datum_len = strlen(datum);
   const char *p;
   pr_append_str *parse_err;
-  pr_append_str *non_fatal_err;
-  char *repeat_file_path = NULL, *int_repeat_file_path = NULL;
   int tmp_int;
-  int min_3_prime_distance_global = 0;    /* needed to check if both global and specific*/
-  int min_3_prime_distance_specific = 0;  /* are given in same boulder record */
   int min_three_prime_distance;           /* holder for the value of this tag */
   double tmp_double;
 
-  non_fatal_err = nonfatal_parse_err;
-
-  /* Undo the picking flags that a check_primers record set */
-  if (saved_pick_valid && file_type != settings) {
-    pa->pick_left_primer = saved_pick_left;
-    pa->pick_right_primer = saved_pick_right;
-    pa->pick_internal_oligo = saved_pick_intl;
-    saved_pick_valid = 0;
-  }
-
-  while (((s = p3_read_line(file_input)) != NULL) && (strcmp(s,"="))) {
-    /* If we are reading from a settings file, then skip every 
-       line except those beginning "PRIMER_" or "P3_FILE_ID".
-       Hint: strncmp returns 0 if both strings are equal */
-     if (file_type == settings 
-         && strncmp(s, "PRIMER_", 7) /* "s does not begin with 'PRIMER_'" */
-         && strncmp(s, "P3_FILE_ID", 10) /* "s does not begin with
-                                            'P3_FILE_ID'" */
-         ) {
-      continue;
-    }
-
-    data_found = 1;
-    /* Print out the input */
-    if (echo_output) printf("%s\n", s);
-    line_len = strlen(s);
-    /* If the line has an "=" read the tag in the right place */
-    if ((n=strchr(s,'=')) == NULL) {
-      /* The input line is illegal because it has no
-       * "=" in it, but we still will read to the end
-       * of the record. */
-      pr_append_new_chunk(glob_err, "Input line with no '=': ");
-      pr_append(glob_err, s);
-      continue;
-    } 
-    /* Read in the new tags used from primer3 version 2.0 on */    
-    else {
-      /* Get the tag and the value pointers */
-      tag_len = n - s;
-      datum = n + 1;
-      datum_len = line_len - tag_len - 1;
-            
       /* Process "Sequence" (i.e. Per-Record) Arguments". */
       parse_err = non_fatal_err;
               
@@ -266,19 +303,24 @@ read_boulder_record(FILE *file_input,
           pr_append(parse_err, "SEQUENCE_TEMPLATE"); 
         } else {
           if (p3_set_sa_sequence(sa, datum)) {
-            out_of_memory_error();
+            return P3_EXIT_OUT_OF_MEMORY;
           }
         }
-        continue;
+        return P3_EXIT_OK;
       }
       if (COMPARE("SEQUENCE_QUALITY")) {
-        if ((sa->n_quality = parse_seq_quality(datum, sa)) == 0
+        tmp_int = parse_seq_quality(datum, sa);
+        if (tmp_int == -1) {
+          return P3_EXIT_OUT_OF_MEMORY;
+        }
+        sa->n_quality = tmp_int;
+        if (tmp_int == 0
             && datum[strspn(datum, " \t")] != '\0') {
           /* No values, but the tag is not empty */
           pr_append_new_chunk(parse_err,
                               "Error in sequence quality data");
         }
-        continue;
+        return P3_EXIT_OK;
       }
       COMPARE_AND_MALLOC("SEQUENCE_ID", sa->sequence_name);
       COMPARE_AND_MALLOC("SEQUENCE_PRIMER", sa->left_input);
@@ -304,7 +346,7 @@ read_boulder_record(FILE *file_input,
           pr_append_new_chunk(parse_err,
                               "Error in SEQUENCE_OVERLAP_JUNCTION_LIST");
         }
-        continue;
+        return P3_EXIT_OK;
       }
       if (COMPARE("SEQUENCE_INTERNAL_OVERLAP_JUNCTION_LIST")) {
         tmp_int = parse_intron_list(datum, sa->intl_overlap_junctions,
@@ -319,42 +361,43 @@ read_boulder_record(FILE *file_input,
           pr_append_new_chunk(parse_err,
                               "Error in SEQUENCE_INTERNAL_OVERLAP_JUNCTION_LIST");
         }
-        continue;
+        return P3_EXIT_OK;
       }
       if (COMPARE("SEQUENCE_INCLUDED_REGION")) {
         p = parse_int_pair("SEQUENCE_INCLUDED_REGION", datum, ',',
                            &sa->incl_s, &sa->incl_l, parse_err);
-        if (NULL == p) /* An error; the message is already
-                        * in parse_err.  */
-          continue;
+        if (NULL == p) { /* An error; the message is already
+                          * in parse_err.  */
+          return P3_EXIT_OK;
+        }
         /* A length of -1 would mean "no included region" */
         if (sa->incl_l < 0) {
           pr_append_new_chunk(parse_err,
                               "Illegal value for SEQUENCE_INCLUDED_REGION");
           sa->incl_l = -1;
-          continue;
+          return P3_EXIT_OK;
         }
         while (' ' == *p || '\t' == *p) p++;
         if (*p != '\n' && *p != '\0')
             tag_syntax_error("SEQUENCE_INCLUDED_REGION", datum,
                              parse_err);
-          continue;
+        return P3_EXIT_OK;
       }
       COMPARE_INT("SEQUENCE_START_CODON_POSITION", sa->start_codon_pos);
       if (COMPARE("SEQUENCE_START_CODON_SEQUENCE")) {
-        if (read_start_codon) {
+        if (rec->read_start_codon) {
            pr_append_new_chunk(parse_err, "Duplicate tag: SEQUENCE_START_CODON_SEQUENCE");
         } else {
-           read_start_codon = 1;
+           rec->read_start_codon = 1;
            if (datum_len == 3) {
-             sa->start_codon_seq[0] = (char) toupper((unsigned char) s[tag_len + 1]);
-             sa->start_codon_seq[1] = (char) toupper((unsigned char) s[tag_len + 2]);
-             sa->start_codon_seq[2] = (char) toupper((unsigned char) s[tag_len + 3]);
+             sa->start_codon_seq[0] = (char) toupper((unsigned char) datum[0]);
+             sa->start_codon_seq[1] = (char) toupper((unsigned char) datum[1]);
+             sa->start_codon_seq[2] = (char) toupper((unsigned char) datum[2]);
            } else {
              sa->start_codon_seq[0] = 'X';
            }
         }
-        continue;
+        return P3_EXIT_OK;
        }
       COMPARE_INT("SEQUENCE_FORCE_LEFT_START", sa->force_left_start);
       COMPARE_INT("SEQUENCE_FORCE_LEFT_END", sa->force_left_end);
@@ -372,7 +415,7 @@ read_boulder_record(FILE *file_input,
         } else {
           sa->first_base_index = tmp_int;
         }
-        continue;
+        return P3_EXIT_OK;
       }
       /* Process "Global" Arguments (those that persist between boulder
        * records). */
@@ -380,7 +423,7 @@ read_boulder_record(FILE *file_input,
       if (COMPARE("PRIMER_PRODUCT_SIZE_RANGE")) {
         parse_product_size("PRIMER_PRODUCT_SIZE_RANGE", datum, pa,
                            parse_err);
-        continue;
+        return P3_EXIT_OK;
       }
       COMPARE_INT("PRIMER_OPT_SIZE", pa->p_args.opt_size);
       COMPARE_INT("PRIMER_MIN_SIZE", pa->p_args.min_size);
@@ -402,7 +445,7 @@ read_boulder_record(FILE *file_input,
           } else {
             pa->tm_santalucia = (tm_method_type) tmp_int;    /* added by T.Koressaar */
           }
-          continue;
+          return P3_EXIT_OK;
       }
       if (COMPARE("PRIMER_SALT_CORRECTIONS")) {
         tmp_int = -1;  /* stays invalid if parsing fails */
@@ -412,7 +455,7 @@ read_boulder_record(FILE *file_input,
         } else {
           pa->salt_corrections = (salt_correction_type) tmp_int; /* added by T.Koressaar */
         }
-        continue;
+        return P3_EXIT_OK;
       }
       COMPARE_FLOAT("PRIMER_ANNEALING_TEMP", pa->annealing_temp);
       COMPARE_FLOAT("PRIMER_MIN_GC", pa->p_args.min_gc);
@@ -429,7 +472,7 @@ read_boulder_record(FILE *file_input,
         /* An empty value means that the tag is not set, as without it */
         if (datum_len == 0) {
           pa->product_opt_size = PR_OPT_NOT_SET;
-          continue;
+          return P3_EXIT_OK;
         }
         /* 0 and negative values mean that there is no optimum; the
            product size weights are then ignored. */
@@ -438,7 +481,7 @@ read_boulder_record(FILE *file_input,
           pr_append_new_chunk(glob_err, "Value too large at tag PRIMER_PRODUCT_OPT_SIZE (maximum "
                               MACRO_VALUE_AS_STRING(PR_MAX_PRODUCT_SIZE) ")");
         }
-        continue;
+        return P3_EXIT_OK;
       }
       COMPARE_FLOAT("PRIMER_MAX_SELF_ANY", pa->p_args.max_self_any);
 
@@ -451,11 +494,11 @@ read_boulder_record(FILE *file_input,
       COMPARE_FLOAT("PRIMER_PAIR_MAX_COMPL_END", pa->pair_compl_end);
       COMPARE_FLOAT("PRIMER_PAIR_MAX_COMPL_ANY_TH", pa->pair_compl_any_th);
       COMPARE_FLOAT("PRIMER_PAIR_MAX_COMPL_END_TH", pa->pair_compl_end_th);
-      COMPARE_INT_0_OR_1("P3_FILE_FLAG", res->file_flag);
+      COMPARE_INT_0_OR_1("P3_FILE_FLAG", pa->file_flag);
       COMPARE_INT_0_OR_1("PRIMER_PICK_ANYWAY", pa->pick_anyway);
       COMPARE_INT("PRIMER_GC_CLAMP", pa->gc_clamp);
       COMPARE_INT("PRIMER_MAX_END_GC", pa->max_end_gc);
-      COMPARE_INT("PRIMER_EXPLAIN_FLAG", res->explain_flag);
+      COMPARE_INT("PRIMER_EXPLAIN_FLAG", pa->explain_flag);
       COMPARE_INT_0_OR_1("PRIMER_LIBERAL_BASE", pa->liberal_base);
       if (COMPARE("PRIMER_FIRST_BASE_INDEX")) {
         parse_int("PRIMER_FIRST_BASE_INDEX", datum, &pa->first_base_index, parse_err);
@@ -466,7 +509,7 @@ read_boulder_record(FILE *file_input,
         } else if (pa->first_base_index > PR_MAX_FIRST_BASE_INDEX) {
           pr_append_new_chunk(glob_err, "Value too large at tag PRIMER_FIRST_BASE_INDEX");
         }
-        continue;
+        return P3_EXIT_OK;
       }
       COMPARE_INT("PRIMER_NUM_RETURN", pa->num_return);
       COMPARE_INT("PRIMER_MIN_QUALITY", pa->p_args.min_quality);
@@ -474,54 +517,51 @@ read_boulder_record(FILE *file_input,
       if (COMPARE("PRIMER_MIN_THREE_PRIME_DISTANCE")) {
         parse_int("PRIMER_MIN_THREE_PRIME_DISTANCE", datum, &(min_three_prime_distance), parse_err);
         /* check if specific tag also specified - error in this case */
-        if (min_3_prime_distance_specific == 1) {
+        if (rec->min_3_prime_distance_specific == 1) {
           pr_append_new_chunk(glob_err,
                               "Both PRIMER_MIN_THREE_PRIME_DISTANCE and PRIMER_MIN_LEFT_THREE_PRIME_DISTANCE, "
                               "PRIMER_INTERNAL_MIN_THREE_PRIME_DISTANCE or PRIMER_MIN_RIGHT_THREE_PRIME_DISTANCE specified");
         } else {
-          min_3_prime_distance_global = 1;
+          rec->min_3_prime_distance_global = 1;
           /* set up individual flags */
           pa->min_left_three_prime_distance = min_three_prime_distance;
           pa->min_internal_three_prime_distance = min_three_prime_distance;
           pa->min_right_three_prime_distance = min_three_prime_distance;
         }
-        continue;
+        return P3_EXIT_OK;
       }
       if (COMPARE("PRIMER_MIN_LEFT_THREE_PRIME_DISTANCE")) {
         parse_int("PRIMER_MIN_LEFT_THREE_PRIME_DISTANCE", datum, &(pa->min_left_three_prime_distance), parse_err);
         /* check if global tag also specified - error in this case */
-        if (min_3_prime_distance_global == 1) {
+        if (rec->min_3_prime_distance_global == 1) {
           pr_append_new_chunk(glob_err,
                               "Both PRIMER_MIN_THREE_PRIME_DISTANCE and PRIMER_MIN_LEFT_THREE_PRIME_DISTANCE specified");
         } else {
-          min_3_prime_distance_specific = 1;
+          rec->min_3_prime_distance_specific = 1;
         }
-        continue;
+        return P3_EXIT_OK;
       }
       if (COMPARE("PRIMER_INTERNAL_MIN_THREE_PRIME_DISTANCE")) {
         parse_int("PRIMER_INTERNAL_MIN_THREE_PRIME_DISTANCE", datum, &(pa->min_internal_three_prime_distance), parse_err);
         /* check if global tag also specified - error in this case */
-        if (min_3_prime_distance_global == 1) {
+        if (rec->min_3_prime_distance_global == 1) {
           pr_append_new_chunk(glob_err,
                               "Both PRIMER_MIN_THREE_PRIME_DISTANCE and PRIMER_INTERNAL_MIN_THREE_PRIME_DISTANCE specified");
         } else {
-          min_3_prime_distance_specific = 1;
+          rec->min_3_prime_distance_specific = 1;
         }
-        continue;
+        return P3_EXIT_OK;
       }
       if (COMPARE("PRIMER_MIN_RIGHT_THREE_PRIME_DISTANCE")) {
         parse_int("PRIMER_MIN_RIGHT_THREE_PRIME_DISTANCE", datum, &(pa->min_right_three_prime_distance), parse_err);
         /* check if global tag also specified - error in this case */
-        if (min_3_prime_distance_global == 1) {
+        if (rec->min_3_prime_distance_global == 1) {
           pr_append_new_chunk(glob_err,
                               "Both PRIMER_MIN_THREE_PRIME_DISTANCE and PRIMER_MIN_RIGHT_THREE_PRIME_DISTANCE specified");
         } else {
-          min_3_prime_distance_specific = 1;
+          rec->min_3_prime_distance_specific = 1;
         }
-        continue;
-      }
-      if (file_type == settings) {
-        if (COMPARE("P3_FILE_ID")) continue;
+        return P3_EXIT_OK;
       }
       COMPARE_INT("PRIMER_QUALITY_RANGE_MIN", pa->quality_range_min);
       COMPARE_INT("PRIMER_QUALITY_RANGE_MAX", pa->quality_range_max);
@@ -535,24 +575,24 @@ read_boulder_record(FILE *file_input,
       if (COMPARE("PRIMER_MIN_5_PRIME_OVERLAP_OF_JUNCTION")) {
         parse_int("PRIMER_MIN_5_PRIME_OVERLAP_OF_JUNCTION", datum,
                   &pa->p_args.min_5_prime_overlap_of_junction, parse_err);
-        continue;
+        return P3_EXIT_OK;
       }
       if (COMPARE("PRIMER_MIN_3_PRIME_OVERLAP_OF_JUNCTION")) {
         parse_int("PRIMER_MIN_3_PRIME_OVERLAP_OF_JUNCTION", datum,
                   &pa->p_args.min_3_prime_overlap_of_junction, parse_err);
-        continue;
+        return P3_EXIT_OK;
       }
       if (COMPARE("PRIMER_INTERNAL_MIN_5_PRIME_OVERLAP_OF_JUNCTION")) {
         parse_int("PRIMER_INTERNAL_MIN_5_PRIME_OVERLAP_OF_JUNCTION", datum,
                   &pa->o_args.min_5_prime_overlap_of_junction, parse_err);
-        continue;
+        return P3_EXIT_OK;
       }
       if (COMPARE("PRIMER_INTERNAL_MIN_3_PRIME_OVERLAP_OF_JUNCTION")) {
         parse_int("PRIMER_INTERNAL_MIN_3_PRIME_OVERLAP_OF_JUNCTION", datum,
                   &pa->o_args.min_3_prime_overlap_of_junction, parse_err);
-        continue;
+        return P3_EXIT_OK;
       }
-      COMPARE_AND_MALLOC("PRIMER_TASK", task_tmp);
+      COMPARE_AND_MALLOC("PRIMER_TASK", rec->task);
       COMPARE_INT_0_OR_1("PRIMER_PICK_RIGHT_PRIMER", pa->pick_right_primer);
       COMPARE_INT_0_OR_1("PRIMER_PICK_INTERNAL_OLIGO", pa->pick_internal_oligo);
       COMPARE_INT_0_OR_1("PRIMER_PICK_LEFT_PRIMER", pa->pick_left_primer);
@@ -621,30 +661,30 @@ read_boulder_record(FILE *file_input,
       COMPARE_FLOAT("PRIMER_INSIDE_PENALTY", pa->inside_penalty);
       COMPARE_FLOAT("PRIMER_OUTSIDE_PENALTY", pa->outside_penalty);
       if (COMPARE("PRIMER_MISPRIMING_LIBRARY")) {
-        if (repeat_file_path != NULL) {
+        if (rec->repeat_file_path != NULL) {
           pr_append_new_chunk(glob_err,
                               "Duplicate PRIMER_MISPRIMING_LIBRARY tag");
-          free(repeat_file_path);
-          repeat_file_path = NULL;
+          free(rec->repeat_file_path);
+          rec->repeat_file_path = NULL;
         } else {
-          repeat_file_path = (char*) _rb_safe_malloc(strlen(datum) + 1);
-          strcpy(repeat_file_path, datum);
+          return copy_value(&rec->repeat_file_path, datum);
         }
-        continue;
+        return P3_EXIT_OK;
       }
       if (COMPARE("PRIMER_INTERNAL_MISHYB_LIBRARY")) {
-        if (int_repeat_file_path != NULL) {
+        if (rec->int_repeat_file_path != NULL) {
           pr_append_new_chunk(glob_err,
                               "Duplicate PRIMER_INTERNAL_MISHYB_LIBRARY tag");
-          free(int_repeat_file_path);
-          int_repeat_file_path = NULL;
+          free(rec->int_repeat_file_path);
+          rec->int_repeat_file_path = NULL;
         } else {
-          int_repeat_file_path = (char*) _rb_safe_malloc(strlen(datum) + 1);
-          strcpy(int_repeat_file_path, datum);
+          return copy_value(&rec->int_repeat_file_path, datum);
         }
-        continue;
+        return P3_EXIT_OK;
       }
-      if (COMPARE("P3_COMMENT")) continue;
+      if (COMPARE("P3_COMMENT")) {
+        return P3_EXIT_OK;
+      }
       COMPARE_FLOAT("PRIMER_MAX_END_STABILITY", pa->max_end_stability);
       COMPARE_INT_0_OR_1("PRIMER_LOWERCASE_MASKING", pa->lowercase_masking);
 
@@ -653,7 +693,7 @@ read_boulder_record(FILE *file_input,
         parse_int("PRIMER_THERMODYNAMIC_OLIGO_ALIGNMENT", datum, &pa->thermodynamic_oligo_alignment, parse_err);
         if (pa->thermodynamic_oligo_alignment != 0 && pa->thermodynamic_oligo_alignment != 1)
           pr_append_new_chunk(glob_err, "Illegal value for PRIMER_THERMODYNAMIC_OLIGO_ALIGNMENT");
-        continue;
+        return P3_EXIT_OK;
       }
       COMPARE_INT_0_OR_1("PRIMER_THERMODYNAMIC_TEMPLATE_ALIGNMENT", pa->thermodynamic_template_alignment);
       if (COMPARE("PRIMER_THERMODYNAMIC_PARAMETERS_PATH")) {
@@ -662,23 +702,18 @@ read_boulder_record(FILE *file_input,
         if (datum_len == 0) {
           thal_free_parameters(&pa->thermodynamic_parameters);
           thal_restore_default_values();
-          continue;
+          return P3_EXIT_OK;
         }
-        /* p3_read_line() has already removed the line end. */
-        thermodynamic_params_path = (char*) _rb_safe_malloc(datum_len + 1);
-        strcpy(thermodynamic_params_path, datum);
-
         thal_results o;
-        if (thal_load_parameters(thermodynamic_params_path, &pa->thermodynamic_parameters, &o) == -1) {
-          pr_append_new_chunk(glob_err, o.msg);
-        } else {
-          if (get_thermodynamic_values(&pa->thermodynamic_parameters, &o)) {
-            pr_append_new_chunk(glob_err, o.msg);
+        errno = 0;
+        if (thal_load_parameters(datum, &pa->thermodynamic_parameters, &o) == -1
+            || get_thermodynamic_values(&pa->thermodynamic_parameters, &o)) {
+          if (errno == ENOMEM) {
+            return P3_EXIT_OUT_OF_MEMORY;
           }
+          pr_append_new_chunk(glob_err, o.msg);
         }
-        free(thermodynamic_params_path);
-        thermodynamic_params_path = NULL;
-        continue;
+        return P3_EXIT_OK;
       }
       if (COMPARE("PRIMER_MASK_KMERLIST_PATH")) {
         /* An empty value means the default directories: before the next
@@ -689,17 +724,16 @@ read_boulder_record(FILE *file_input,
             kmer_lists_path = NULL;
             pa->masking_parameters_changed = 1;
           }
-          continue;
+          return P3_EXIT_OK;
         }
         /* A changed path replaces the old one (or the default directory)
            and the lists are loaded again */
         if (kmer_lists_path == NULL || strcmp(kmer_lists_path, datum)) {
           free(kmer_lists_path);
-          kmer_lists_path = (char*) _rb_safe_malloc(datum_len + 1);
-          strcpy(kmer_lists_path, datum);
           pa->masking_parameters_changed = 1;
+          return copy_value(&kmer_lists_path, datum);
         }
-        continue;
+        return P3_EXIT_OK;
       }
       /* added by A. Untergasser */
       COMPARE_INT_0_OR_1("PRIMER_SECONDARY_STRUCTURE_ALIGNMENT",
@@ -787,7 +821,7 @@ read_boulder_record(FILE *file_input,
                     if (pa->mask_template != 0 && pa->mask_template != 1)
                       pr_append_new_chunk(glob_err, "Illegal value for PRIMER_MASK_TEMPLATE");
                     pa->masking_parameters_changed = pa->mask_template;
-                    continue;
+                    return P3_EXIT_OK;
       }
       if (COMPARE("PRIMER_MASK_FAILURE_RATE")) {
         parse_double("PRIMER_MASK_FAILURE_RATE", datum, &pa->mp.failure_rate, parse_err);
@@ -797,7 +831,7 @@ read_boulder_record(FILE *file_input,
         if (!(pa->mp.failure_rate > 0.0 && pa->mp.failure_rate <= 1.0)) {
           pr_append_new_chunk(glob_err, "PRIMER_MASK_FAILURE_RATE must be > 0 and <= 1");
         }
-        continue;
+        return P3_EXIT_OK;
       }
       if (COMPARE("PRIMER_MASK_5P_DIRECTION")) {
         parse_int("PRIMER_MASK_5P_DIRECTION", datum, &pa->mp.nucl_masked_in_5p_direction, parse_err);
@@ -805,7 +839,7 @@ read_boulder_record(FILE *file_input,
             || pa->mp.nucl_masked_in_5p_direction > MAX_NUCL_MASKED_5P) {
           pr_append_new_chunk(glob_err, "PRIMER_MASK_5P_DIRECTION must be between 0 and 32");
         }
-        continue;
+        return P3_EXIT_OK;
       }
       if (COMPARE("PRIMER_MASK_3P_DIRECTION")) {
         parse_int("PRIMER_MASK_3P_DIRECTION", datum, &pa->mp.nucl_masked_in_3p_direction, parse_err);
@@ -813,66 +847,52 @@ read_boulder_record(FILE *file_input,
             || pa->mp.nucl_masked_in_3p_direction > MAX_NUCL_MASKED) {
           pr_append_new_chunk(glob_err, "PRIMER_MASK_3P_DIRECTION must be between 0 and 5000");
         }
-        continue;
+        return P3_EXIT_OK;
       }
       if (COMPARE("PRIMER_MASK_KMERLIST_PREFIX")) {
-         if(pa->mp.list_prefix == NULL){
-            pa->mp.list_prefix = (char*) _rb_safe_malloc(datum_len + 1);
-            strcpy(pa->mp.list_prefix, datum);
-            pa->masking_parameters_changed = 1;
-         }  else if (strcmp(pa->mp.list_prefix, datum)){
-             free(pa->mp.list_prefix);
-             pa->mp.list_prefix = (char*) _rb_safe_malloc(datum_len + 1);
-             strcpy(pa->mp.list_prefix, datum);
-             pa->masking_parameters_changed = 1;
-         }
-        continue;
+        if (pa->mp.list_prefix == NULL
+            || strcmp(pa->mp.list_prefix, datum)) {
+          free(pa->mp.list_prefix);
+          pa->masking_parameters_changed = 1;
+          return copy_value(&pa->mp.list_prefix, datum);
+        }
+        return P3_EXIT_OK;
       }
-      
-    }
-    /* End of reading the tags in the right place */
-        
-    /*  Complain about unrecognized tags */
-     if (*strict_tags == 1) {
-        pr_append_new_chunk(glob_err, "Unrecognized tag: ");
-        pr_append(glob_err, s);
-     }
-  }  /* while ((s = p3_read_line(stdin)) != NULL && strcmp(s,"=")) { */
 
-  /* Check if the record was terminated by "=" */
-  if (NULL == s) { /* End of file or read error. */
-    if (read_line_error(glob_err, NULL)) {
-      return 1;
-    }
-    if (data_found) {
-      if (file_type == settings) {
-        pr_append_new_chunk(glob_err,
-                            "Settings file not terminated by '='");
-      } else {
-        pr_append_new_chunk(glob_err,
-                            "Final record not terminated by '='");
-      }
-      return 1;
-    } else  return 0;
-  }
-    
+  return P3_UNKNOWN_TAG;
+} /* store_tag */
+#undef COMPARE
+#undef COMPARE_AND_MALLOC
+#undef COMPARE_INT
+#undef COMPARE_FLOAT
+#undef COMPARE_INTERVAL_LIST
+
+/* The work of p3_end_record(): apply PRIMER_TASK, set the picking flags
+   for check_primers and load the libraries. Returns P3_EXIT_OK, also if
+   there is a new message, or P3_EXIT_OUT_OF_MEMORY. */
+static int
+finish_record(p3_record_state *rec)
+{
+  p3_global_settings *pa = rec->pa;
+  seq_args *sa = rec->sa;
+  pr_append_str *glob_err = rec->glob_err;
+
   /* Figure out the right settings for the tasks*/
-  if (task_tmp != NULL) {
-    if (p3_set_gs_primer_task(pa, task_tmp) != 0) {
+  if (rec->task != NULL) {
+    if (p3_set_gs_primer_task(pa, rec->task) != 0) {
       pr_append_new_chunk(glob_err, "Unrecognized PRIMER_TASK");
     }
-    free(task_tmp);
   }
 
   /* check_primers sets the picking flags from the oligos of each
      record, also when the task was set in an earlier record or in
-     a settings file. The user's flags are restored at the start of
+     a settings file. p3_begin_record() restores the user's flags for
      the next record. */
   if (pa->primer_task == check_primers) {
-    saved_pick_left = pa->pick_left_primer;
-    saved_pick_right = pa->pick_right_primer;
-    saved_pick_intl = pa->pick_internal_oligo;
-    saved_pick_valid = 1;
+    pa->saved_pick_left = pa->pick_left_primer;
+    pa->saved_pick_right = pa->pick_right_primer;
+    pa->saved_pick_intl = pa->pick_internal_oligo;
+    pa->saved_pick_valid = 1;
     pa->pick_left_primer = (sa->left_input != NULL);
     pa->pick_right_primer = (sa->right_input != NULL);
     pa->pick_internal_oligo = (sa->internal_input != NULL);
@@ -881,7 +901,7 @@ read_boulder_record(FILE *file_input,
   /* 
    * WARNING: read_and_create_seq_lib uses p3_read_line, so repeat
    * library files cannot be read inside the 
-   * while ((s = p3_read_line(stdin))...) loop above.
+   * while ((s = p3_read_line(stdin))...) loop of read_boulder_record().
    *
    * FIX ME, in fact the reading
    * of the library contents probably belongs inside
@@ -889,59 +909,153 @@ read_boulder_record(FILE *file_input,
    */
 
   /* Read in the repeat libraries */
-  if (NULL != repeat_file_path) {
+  if (NULL != rec->repeat_file_path) {
     destroy_seq_lib(pa->p_args.repeat_lib);
-    if ('\0' == *repeat_file_path) {
+    if ('\0' == *rec->repeat_file_path) {
       /* Input now specifies no repeat library. */
       pa->p_args.repeat_lib = NULL;
     }
     else {
       pa->p_args.repeat_lib
-        = read_and_create_seq_lib(repeat_file_path, 
+        = read_and_create_seq_lib(rec->repeat_file_path, 
                                   "mispriming library");
-      if (NULL == pa->p_args.repeat_lib)
-        out_of_memory_error();
+      if (NULL == pa->p_args.repeat_lib) {
+        return P3_EXIT_OUT_OF_MEMORY;
+      }
       if(pa->p_args.repeat_lib->error.data != NULL) {
         pr_append_new_chunk(glob_err, pa->p_args.repeat_lib->error.data);
       }
     }
-    free(repeat_file_path);
-    repeat_file_path = NULL;
   }
 
   /* Read in the repeat libraries for internal oligo */
-  if (NULL != int_repeat_file_path) {
+  if (NULL != rec->int_repeat_file_path) {
     destroy_seq_lib(pa->o_args.repeat_lib);
-    if ('\0' == *int_repeat_file_path) {
+    if ('\0' == *rec->int_repeat_file_path) {
       /* Input now specifies no mishybridization library. */
       pa->o_args.repeat_lib = NULL;
     }
     else {
       pa->o_args.repeat_lib = 
-        read_and_create_seq_lib(int_repeat_file_path,
+        read_and_create_seq_lib(rec->int_repeat_file_path,
                                 "internal oligo mishyb library");
-      if (NULL == pa->o_args.repeat_lib)
-        out_of_memory_error();
+      if (NULL == pa->o_args.repeat_lib) {
+        return P3_EXIT_OUT_OF_MEMORY;
+      }
       if(pa->o_args.repeat_lib->error.data != NULL) {
         pr_append_new_chunk(glob_err, pa->o_args.repeat_lib->error.data);
       }
     }
-    free(int_repeat_file_path);
-    int_repeat_file_path = NULL;
   }
 
   /* PRIMER_MIN_3_PRIME_OVERLAP_OF_JUNCTION or
      PRIMER_MIN_5_PRIME_OVERLAP_OF_JUNCTION without
      SEQUENCE_OVERLAP_JUNCTION_LIST gives no warning on purpose: it was
      excessively compulsive, especially for input from web pages. */
+  return P3_EXIT_OK;
+} /* finish_record */
 
-  return 1;
+/* 
+ * See read_boulder.h for description.
+ */
+int
+read_boulder_record(FILE *file_input,
+                    const int *strict_tags,
+                    int   echo_output, /* should be echo_input */
+                    const p3_file_type file_type,
+                    p3_global_settings *pa, 
+                    seq_args *sa, 
+                    pr_append_str *glob_err,  /* Really should be called fatal_parse_err */
+                    pr_append_str *nonfatal_parse_err,
+                    pr_append_str *warnings,
+                    read_boulder_record_results *res) 
+{
+  p3_record_state *rec;
+  int tag_status;
+  int read_status;
+  int data_found = 0;
+  char *s, *datum;
+
+  rec = p3_begin_record(pa, sa, glob_err, nonfatal_parse_err);
+  if (NULL == rec) {
+    return P3_EXIT_OUT_OF_MEMORY;
+  }
+
+  while (((s = p3_read_line(file_input)) != NULL) && (strcmp(s,"="))) {
+    /* If we are reading from a settings file, then skip every 
+       line except those beginning "PRIMER_" or "P3_FILE_ID".
+       Hint: strncmp returns 0 if both strings are equal */
+     if (file_type == settings 
+         && strncmp(s, "PRIMER_", 7) /* "s does not begin with 'PRIMER_'" */
+         && strncmp(s, "P3_FILE_ID", 10) /* "s does not begin with
+                                            'P3_FILE_ID'" */
+         ) {
+      continue;
+    }
+
+    data_found = 1;
+    /* Print out the input */
+    if (echo_output) printf("%s\n", s);
+    if ((datum = strchr(s,'=')) == NULL) {
+      /* The input line is illegal because it has no
+       * "=" in it, but we still will read to the end
+       * of the record. */
+      pr_append_new_chunk(glob_err, "Input line with no '=': ");
+      pr_append(glob_err, s);
+      continue;
+    } 
+    /* Cut the line at the "=": s is now the tag, datum the value */
+    *datum = '\0';
+    datum++;
+
+    if (file_type == settings && !strcmp(s, "P3_FILE_ID")) {
+      continue;
+    }
+
+    tag_status = p3_set_tag(rec, s, datum);
+    if (tag_status == P3_EXIT_OUT_OF_MEMORY) {
+      p3_destroy_record(rec);
+      return P3_EXIT_OUT_OF_MEMORY;
+    }
+    /*  Complain about unrecognized tags */
+    if (tag_status == P3_UNKNOWN_TAG && *strict_tags == 1) {
+      pr_append_new_chunk(glob_err, "Unrecognized tag: ");
+      pr_append(glob_err, s);
+      pr_append(glob_err, "=");
+      pr_append(glob_err, datum);
+    }
+    /* These two are also returned in res */
+    if (!strcmp(s, "P3_FILE_FLAG")) {
+      res->file_flag = pa->file_flag;
+    } else if (!strcmp(s, "PRIMER_EXPLAIN_FLAG")) {
+      res->explain_flag = pa->explain_flag;
+    }
+  }  /* while ((s = p3_read_line(stdin)) != NULL && strcmp(s,"=")) { */
+
+  /* Check if the record was terminated by "=" */
+  if (NULL == s) { /* End of file or read error. */
+    read_status = read_line_error(glob_err, NULL);
+    if (!read_status && data_found) {
+      if (file_type == settings) {
+        pr_append_new_chunk(glob_err,
+                            "Settings file not terminated by '='");
+      } else {
+        pr_append_new_chunk(glob_err,
+                            "Final record not terminated by '='");
+      }
+      read_status = 1;
+    }
+  } else {
+    read_status = 1;
+    if (p3_end_record(rec) == P3_EXIT_OUT_OF_MEMORY) {
+      read_status = P3_EXIT_OUT_OF_MEMORY;
+    }
+  }
+  read_status = check_memory(rec, read_status);
+
+  p3_destroy_record(rec);
+  return read_status;
 }
-#undef COMPARE
-#undef COMPARE_AND_MALLOC
-#undef COMPARE_INT
-#undef COMPARE_FLOAT
-#undef COMPARE_INTERVAL_LIST
 
 static void
 pr_append2(pr_append_str *err,
@@ -951,34 +1065,26 @@ pr_append2(pr_append_str *err,
     pr_append(err, s2);
 }  
 
-int 
-read_p3_file(const char *file_name,
-             const p3_file_type expected_file_type,
-             int echo_output,
-             int strict_tags,
-             p3_global_settings *pa, 
-             seq_args *sa,
-             pr_append_str *fatal_err,
-             pr_append_str *nonfatal_err,
-             pr_append_str *warnings,
-             read_boulder_record_results *read_boulder_record_res) 
+/* The work of read_p3_file(), after the file was opened */
+static int 
+read_open_p3_file(FILE *file,
+                  const char *file_name,
+                  const p3_file_type expected_file_type,
+                  int echo_output,
+                  int strict_tags,
+                  p3_global_settings *pa, 
+                  seq_args *sa,
+                  pr_append_str *fatal_err,
+                  pr_append_str *nonfatal_err,
+                  pr_append_str *warnings,
+                  read_boulder_record_results *read_boulder_record_res) 
 {
-  FILE *file;
   int ret_par = 0;
   char *line1;
   char *line2;
   char *line3;
   p3_file_type file_type = all_parameters;
     
-  /* Check if a file name was provided */
-  PR_ASSERT(NULL != file_name);
-
-  /* Open the file */
-  if (!(file = fopen(file_name,"r"))) {
-    pr_append2(fatal_err, "Cannot open ", file_name);
-    return ret_par;
-  }
-
   /* Parse and interpret the first 3 lines */
 
   /* Line 1 */
@@ -1060,8 +1166,45 @@ read_p3_file(const char *file_name,
                                 nonfatal_err, warnings, 
                                 read_boulder_record_res);
   if (echo_output) printf("P3_SETTINGS_FILE_END=\n");
-  if (file) fclose(file);
   
+  return ret_par;
+}
+
+/*
+ * See read_boulder.h for description.
+ */
+int 
+read_p3_file(const char *file_name,
+             const p3_file_type expected_file_type,
+             int echo_output,
+             int strict_tags,
+             p3_global_settings *pa, 
+             seq_args *sa,
+             pr_append_str *fatal_err,
+             pr_append_str *nonfatal_err,
+             pr_append_str *warnings,
+             read_boulder_record_results *read_boulder_record_res) 
+{
+  FILE *file;
+  int ret_par = 0;
+
+  /* Check if a file name was provided */
+  PR_ASSERT(NULL != file_name);
+
+  /* Open the file */
+  if (!(file = fopen(file_name,"r"))) {
+    pr_append2(fatal_err, "Cannot open ", file_name);
+  } else {
+    ret_par = read_open_p3_file(file, file_name, expected_file_type,
+                                echo_output, strict_tags, pa, sa,
+                                fatal_err, nonfatal_err, warnings,
+                                read_boulder_record_res);
+    fclose(file);
+  }
+  if (fatal_err->out_of_memory || nonfatal_err->out_of_memory
+      || warnings->out_of_memory) {
+    return P3_EXIT_OUT_OF_MEMORY;
+  }
   return ret_par;
 }
 
@@ -1206,8 +1349,8 @@ parse_interval_list(const char *tag_name,
  * is given completely or left empty completely; with a negative
  * PRIMER_FIRST_BASE_INDEX, -1 is a valid start.
  */
-static char *
-parse_2_int_pair(const char    *tag_name, char *datum,
+static const char *
+parse_2_int_pair(const char    *tag_name, const char *datum,
                  char          sep,              /* The separator between 2 numbers, e.g. ',' or '-'. */
                  char          sep2,             /* Separator between 2 intervals */
                  int           *out1, int *out2, 
@@ -1218,7 +1361,7 @@ parse_2_int_pair(const char    *tag_name, char *datum,
     long tlong;
     int empty1 = 0, empty2 = 0, empty3 = 0, empty4 = 0;
 
-    nptr = datum;
+    nptr = (char *) datum;  /* strtol() needs a char *; it changes nothing */
 
     if (*nptr == sep) {
       *out1 = -1;
@@ -1339,11 +1482,11 @@ parse_2_int_pair(const char    *tag_name, char *datum,
 
 static void
 parse_2_interval_list(const char *tag_name,
-                      char *datum,
+                      const char *datum,
                       interval_array_t4 *interval_arr,
                       pr_append_str *err)
 {
-  char *p = datum;
+  const char *p = datum;
   int i1, i2, i3, i4;
   int ret = 0;
 
@@ -1369,7 +1512,7 @@ parse_2_interval_list(const char *tag_name,
 /* Returns the number of values read, 0 on a syntax error and for an
    empty list, and -1 if the list has more than max_count values. */
 static int
-parse_intron_list(char *s,
+parse_intron_list(const char *s,
                   int *list,
                   int *count,
                   int max_count)
@@ -1379,7 +1522,7 @@ parse_intron_list(char *s,
 
   *count = 0;
 
-  p = q = s;
+  p = q = (char *) s;  /* strtol() needs a char *; it changes nothing */
 
   while (*q != '\0' && *q != '\n') {
     errno = 0;
@@ -1409,29 +1552,46 @@ parse_intron_list(char *s,
 }
 
 static void
-parse_product_size(const char *tag_name, char *in,
+parse_product_size(const char *tag_name, const char *in,
                    p3_global_settings *pa,
                    pr_append_str *err)
 {
-    char *q, *s = in;
-    const char *p;
-    int i;
+    const char *q;
+    char *copy;
     /* 
      * Handle possible double quotes around the value.
      * (This handling is needed for backward compatibility with v2.)
      */
-    if ('"' == *s)  {
-      s++;
-      in++;
-      q = strchr(s, '"');
-      if (NULL == q) {
-        pr_append_new_chunk(err, tag_name);
-        pr_append(err, " begins but does not end with a quote");
-        return;
-      }
-      /* Ignore the " and everything after it. */
-      *q = '\0';
+    if ('"' != *in)  {
+      parse_product_size_list(tag_name, in, pa, err);
+      return;
     }
+    in++;
+    q = strchr(in, '"');
+    if (NULL == q) {
+      pr_append_new_chunk(err, tag_name);
+      pr_append(err, " begins but does not end with a quote");
+      return;
+    }
+    /* Ignore the " and everything after it. */
+    if (copy_value(&copy, in) != P3_EXIT_OK) {
+      err->out_of_memory = 1;
+      return;
+    }
+    copy[q - in] = '\0';
+    parse_product_size_list(tag_name, copy, pa, err);
+    free(copy);
+}
+
+/* The work of parse_product_size(), without the quotes */
+static void
+parse_product_size_list(const char *tag_name, const char *in,
+                        p3_global_settings *pa,
+                        pr_append_str *err)
+{
+    const char *p;
+    int i;
+
     p = in;
     while (' ' == *p || '\t' == *p) p++;
     i = 0;
@@ -1462,9 +1622,9 @@ parse_product_size(const char *tag_name, char *in,
 /* This function returns the number of elements in
    the sequence quality vector, and updates
    sargs->quality,  sargs->n_quality,
-   and sargs->quality_storage_size */
+   and sargs->quality_storage_size. It returns -1 if memory runs out. */
 static int
-parse_seq_quality(char *s,
+parse_seq_quality(const char *s,
                   seq_args *sargs) 
 {
   long t;
@@ -1472,7 +1632,7 @@ parse_seq_quality(char *s,
 
   p3_set_sa_empty_quality(sargs);
 
-  p = q = s;
+  p = q = (char *) s;  /* strtol() needs a char *; it changes nothing */
 
   while (*q != '\0' && *q != '\n') {
     errno = 0;
@@ -1492,7 +1652,7 @@ parse_seq_quality(char *s,
       return 0;
     }
     if (p3_sa_add_to_quality_array(sargs, t)) {
-      out_of_memory_error();
+      return -1;
     }
 
     p = q;
@@ -1501,40 +1661,70 @@ parse_seq_quality(char *s,
 }
 
 /* =========================================================== */
-/* Fail-stop wrapper for memory allocation.                    */
+/* Functions that can run out of memory                        */
 /* =========================================================== */
-/* 
- * Panic messages for when the program runs out of memory.
- */
 
-static void *
-_rb_safe_malloc(size_t x)
+/* Store a copy of value in *target (NULL if memory runs out). Returns
+   P3_EXIT_OK or P3_EXIT_OUT_OF_MEMORY. */
+static int
+copy_value(char **target, const char *value)
 {
-    void *r = malloc(x);
-    if (NULL == r)
-            out_of_memory_error();
-    return r;
+  *target = (char *) malloc(strlen(value) + 1);
+  if (NULL == *target) {
+    return P3_EXIT_OUT_OF_MEMORY;
+  }
+  strcpy(*target, value);
+  return P3_EXIT_OK;
 }
 
+/* The next two functions return nothing if memory runs out: x remembers
+   it, and check_memory() finds it when the tag is done. */
 static void
 pr_append(pr_append_str *x,
           const char *s)
 {
-  if (pr_append_external(x, s))
-          out_of_memory_error();
+  pr_append_external(x, s);
 }
 
 static void
 pr_append_new_chunk(pr_append_str *x,
                     const char *s)
 {
-  if (pr_append_new_chunk_external(x, s))
-    out_of_memory_error();
+  pr_append_new_chunk_external(x, s);
+}
+
+/* Return status, or P3_EXIT_OUT_OF_MEMORY if memory also ran out while a
+   message was appended. After that the record cannot be used any more. */
+static int
+check_memory(p3_record_state *rec, int status)
+{
+  if (rec->glob_err->out_of_memory || rec->nonfatal_err->out_of_memory) {
+    status = P3_EXIT_OUT_OF_MEMORY;
+  }
+  if (status == P3_EXIT_OUT_OF_MEMORY) {
+    rec->out_of_memory = 1;
+  }
+  return status;
+}
+
+/* The number of characters in all messages: it grows with each error */
+static size_t
+length_of_messages(const p3_record_state *rec)
+{
+  size_t length = 0;
+
+  if (!pr_is_empty(rec->glob_err)) {
+    length += strlen(rec->glob_err->data);
+  }
+  if (!pr_is_empty(rec->nonfatal_err)) {
+    length += strlen(rec->nonfatal_err->data);
+  }
+  return length;
 }
 
 /* Call after p3_read_line() returned NULL. Return 0 at the end of the
    file. On a read error, add a message to err (naming file_name if it
-   is not NULL) and return 1. Exit if memory ran out. */
+   is not NULL) and return 1. If memory ran out, mark it in err. */
 static int
 read_line_error(pr_append_str *err, const char *file_name)
 {
@@ -1544,7 +1734,8 @@ read_line_error(pr_append_str *err, const char *file_name)
     return 0;
   }
   if (ENOMEM == e) {
-    out_of_memory_error();
+    err->out_of_memory = 1;
+    return 1;
   }
   if (EOVERFLOW == e) {
     pr_append_new_chunk(err, "Input line too long");
@@ -1560,13 +1751,3 @@ read_line_error(pr_append_str *err, const char *file_name)
   }
   return 1;
 }
-
-static void
-out_of_memory_error() 
-{
-  fprintf(stderr, "out of memory in read_boulder\n");
-  exit(P3_EXIT_OUT_OF_MEMORY);
-}
-
-/* End of fail-stop wrappers. */
-/* =========================================================== */

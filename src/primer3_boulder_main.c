@@ -109,6 +109,7 @@ main(int argc, char *argv[])
   /* Retval will point to the return value from choose_primers(). */
   p3retval *retval = NULL;
   int input_found=0;
+  int read_status;
 
   init_pr_append_str(&fatal_parse_err);
   init_pr_append_str(&nonfatal_parse_err);
@@ -279,12 +280,16 @@ main(int argc, char *argv[])
   /* Read data from the settings file until a "=" line occurs.  Assign
      parameter values for primer picking to pa and sa. */
   if (!pr_is_empty(&p3_settings_path)) {
-    read_p3_file(pr_append_str_chars(&p3_settings_path),
-                 settings,
-                 echo_settings && !format_output,
-                 strict_tags,
-                 global_pa, sarg, &fatal_parse_err,
-                 &nonfatal_parse_err, &warnings, &read_boulder_record_res);
+    read_status = read_p3_file(pr_append_str_chars(&p3_settings_path),
+                               settings,
+                               echo_settings && !format_output,
+                               strict_tags,
+                               global_pa, sarg, &fatal_parse_err,
+                               &nonfatal_parse_err, &warnings,
+                               &read_boulder_record_res);
+    if (read_status == P3_EXIT_OUT_OF_MEMORY) {
+      out_of_memory_exit();
+    }
     destroy_pr_append_str_data(&p3_settings_path);
     /* Check if masking template flag was given */
     if (global_pa->mask_template == 1)
@@ -342,16 +347,20 @@ main(int argc, char *argv[])
     retval = NULL;
 
     /* See read_boulder.h for documentation on read_boulder_record().*/
-    if (!read_boulder_record(stdin,
-                             &strict_tags,
-                             !format_output,
-                             all_parameters,
-                             global_pa,
-                             sarg,
-                             &fatal_parse_err,
-                             &nonfatal_parse_err,
-                             &warnings,
-                             &read_boulder_record_res)) {
+    read_status = read_boulder_record(stdin,
+                                      &strict_tags,
+                                      !format_output,
+                                      all_parameters,
+                                      global_pa,
+                                      sarg,
+                                      &fatal_parse_err,
+                                      &nonfatal_parse_err,
+                                      &warnings,
+                                      &read_boulder_record_res);
+    if (read_status == P3_EXIT_OUT_OF_MEMORY) {
+      out_of_memory_exit();
+    }
+    if (read_status == 0) {
       break; /* There were no more boulder records */
     }
 

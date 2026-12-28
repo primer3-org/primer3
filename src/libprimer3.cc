@@ -2333,8 +2333,7 @@ add_must_use_warnings(pr_append_str *warning,
   size_t i;
   int err = 0;
 
-  s.data = NULL;
-  s.storage_size = 0;
+  init_pr_append_str(&s);
 
   for (i = 0; i < sizeof(reasons) / sizeof(reasons[0]); i++) {
     if (reasons[i].flag) {
@@ -6919,6 +6918,7 @@ init_pr_append_str(pr_append_str *s)
 {
   s->data = NULL;
   s->storage_size = 0;
+  s->out_of_memory = 0;
 }
 
 const char *
@@ -6960,7 +6960,8 @@ destroy_pr_append_str(pr_append_str *str)
 int
 pr_append_external(pr_append_str *x,  const char *s) 
 {
-  size_t xlen, slen;
+  size_t xlen, slen, new_size;
+  char *new_data;
 
   PR_ASSERT(NULL != s);
   PR_ASSERT(NULL != x);
@@ -6968,15 +6969,23 @@ pr_append_external(pr_append_str *x,  const char *s)
   if (NULL == x->data) {
     x->storage_size = 24;
     x->data = (char *) malloc(x->storage_size);
-    if (NULL == x->data) return 1; /* out of memory */
+    if (NULL == x->data) {
+      x->out_of_memory = 1;
+      return 1;
+    }
     *x->data = '\0';
   }
   xlen = strlen(x->data);
   slen = strlen(s);
   if (xlen + slen + 1 > x->storage_size) {
-    x->storage_size += 2 * (slen + 1);
-    x->data = (char *) realloc(x->data, x->storage_size);
-    if (NULL == x->data) return 1; /* out of memory */
+    new_size = x->storage_size + 2 * (slen + 1);
+    new_data = (char *) realloc(x->data, new_size);
+    if (NULL == new_data) {
+      x->out_of_memory = 1; /* The text so far stays valid */
+      return 1;
+    }
+    x->data = new_data;
+    x->storage_size = new_size;
   }
   strcpy(x->data + xlen, s);
   return 0;
@@ -7019,6 +7028,7 @@ pr_set_empty(pr_append_str *x)
 {
   PR_ASSERT(NULL != x);
   if (NULL != x->data) *x->data = '\0';
+  x->out_of_memory = 0;
 }
 
 int

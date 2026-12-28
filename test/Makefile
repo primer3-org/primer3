@@ -62,7 +62,7 @@ test: makeexes
 
 # The old way: stops at the first suite that exits non-0, and the
 # output has to be searched for [FAILED].
-test_separately: makeexes testcmdline testtm testdpal testthal testmasker testamp testcore
+test_separately: makeexes testcmdline testsettag testtm testdpal testthal testmasker testamp testcore
 	echo; echo; echo "Testing completed. You must check the test output for the string FAILED"; echo; echo;
 
 # The two halves of the valgrind run in CI.  valgrnda runs the small
@@ -82,6 +82,9 @@ ifeq ($(TESTOPTS),--windows)
 else 
 	perl cmdline_test.pl $(TESTOPTS)
 endif
+
+testsettag:
+	perl set_tag_test.pl $(TESTOPTS)
 
 testcore:
 ifeq ($(TESTOPTS),--windows)
@@ -174,6 +177,7 @@ else
 	-rm -f pick_primer_list_and_file_flag_th_[1-4].for pick_primer_list_and_file_flag_th_[1-4].rev
 	-rm -f pick_primer_list_and_file_flag_th_[1-4].int
 	-rm -f syntax[0-1][0-9].for syntax[0-1][0-9].int syntax[0-1][0-9].rev
+	-rm -f set_tag.valg      # valgrind output from set_tag_test.pl --valgrind
 	-rm -f oligotm.*.valg    # valgrind output from oligotm_test.pl --valgrind
 	-rm -f ntdpal.*.valg     # valgrind output from dpal_test.pl --valgrind
 	-rm -f ntthal.*.valg     # valgrind output from thal_test.pl --valgrind

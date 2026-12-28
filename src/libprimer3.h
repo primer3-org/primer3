@@ -145,6 +145,8 @@ typedef enum p3_output_type {
 typedef struct pr_append_str {
   size_t storage_size;
   char *data;
+  int out_of_memory;  /* 1 if memory ran out while appending, so data is
+                         incomplete. pr_set_empty() sets it to 0 again. */
 } pr_append_str;
 
 #include "oligotm.h"
@@ -330,6 +332,14 @@ typedef struct p3_global_settings {
   int    pick_left_primer;
   int    pick_right_primer;
   int    pick_internal_oligo;
+
+  /* For a check_primers record, reading the tags sets the three flags
+     above from the oligos of the record. The flags of the user are kept
+     here (if saved_pick_valid is 1) and restored for the next record. */
+  int    saved_pick_valid;
+  int    saved_pick_left;
+  int    saved_pick_right;
+  int    saved_pick_intl;
 
   int    rev_comp_internal_oligo_g_c; /* Reverse internal oligos with more Gs
                                          than Cs to reduce quenching */
@@ -1379,7 +1389,9 @@ int           pr_is_empty(const pr_append_str *);
 void          destroy_pr_append_str(pr_append_str *);
 void          destroy_pr_append_str_data(pr_append_str *str);
 
-/* Return 1 on ENOMEM, otherwise 0 */
+/* Return 1 on ENOMEM, otherwise 0. Like ferror() for a file, the member
+   out_of_memory remembers the error, so it is enough to look at it once
+   after several calls. */
 int           pr_append_external(pr_append_str *, const char *);
 
 int           pr_append_w_sep_external(pr_append_str *x, 

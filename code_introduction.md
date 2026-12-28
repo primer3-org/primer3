@@ -168,7 +168,7 @@ The remaining files belong to `primer3_core`:
 
 | File | Task |
 |---|---|
-| `read_boulder.c` | Read the input and store it in the data structures |
+| `read_boulder.c` | Read the input and store it in the data structures. Part of `libprimer3.a`, so that other programs can set tags without a file |
 | `libprimer3.cc`, `libprimer3.h` | The core: generate candidates, check them, score them, search pairs (about 11,000 lines) |
 | `print_boulder.c` | Write the result as `TAG=VALUE` lines |
 | `format_output.c` | Write the result as a readable report (`--format_output`) |
@@ -241,6 +241,9 @@ main()                                     primer3_boulder_main.c
  └─ for each record:
      ├─ create_seq_arg()
      ├─ read_boulder_record()              read_boulder.c
+     │   ├─ p3_begin_record()
+     │   ├─ p3_set_tag()                   store one tag, once per line
+     │   └─ p3_end_record()                task, picking flags, libraries
      ├─ choose_primers()                   libprimer3.cc
      │   ├─ _adjust_seq_args()             coordinates, copies, masking
      │   ├─ _pr_data_control()             validate the input
@@ -269,7 +272,9 @@ Because the settings persist across the loop, a `PRIMER_` tag from the first rec
 
 ### 3.3 Reading the input: `read_boulder_record()`
 
-The input format is called Boulder-IO: one line per value, `TAG=VALUE`, and a single `=` as the end of the record. `read_boulder_record()` reads line by line and compares the tag against a long chain of macros:
+The input format is called Boulder-IO: one line per value, `TAG=VALUE`, and a single `=` as the end of the record. `read_boulder_record()` only reads the lines and cuts each one at the first `=` into tag and value. Three functions that know nothing about lines and files do the rest: `p3_begin_record()` starts a record, `p3_set_tag()` stores the value of one tag, and `p3_end_record()` finishes the record. A program that has its input in memory, for example in a Python dictionary, calls them directly.
+
+`p3_set_tag()` compares the tag against a long chain of macros:
 
 ```c
 COMPARE_INT("PRIMER_OPT_SIZE", pa->p_args.opt_size);
@@ -277,11 +282,13 @@ COMPARE_FLOAT("PRIMER_OPT_TM", pa->p_args.opt_tm);
 COMPARE_AND_MALLOC("SEQUENCE_PRIMER", sa->left_input);
 ```
 
-Each macro checks whether the line starts with the tag, converts the value and stores it in the named field. Tags starting with `SEQUENCE_` end up in `sa`, tags starting with `PRIMER_` in `pa`. With `--strict_tags` an unknown tag is an error; otherwise it is skipped.
+Each macro checks whether it is the right tag, converts the value and stores it in the named field. Tags starting with `SEQUENCE_` end up in `sa`, tags starting with `PRIMER_` in `pa`. The result says whether the value was stored (0), the tag is unknown (`P3_UNKNOWN_TAG`), memory ran out or the value is wrong (`P3_EXIT_INPUT_ERROR`, with a message). With `--strict_tags` an unknown tag is an error; otherwise the line is skipped.
 
-After the loop the function does two more things. It translates `PRIMER_TASK` into the task type and the three switches "pick a left primer", "pick a right primer", "pick a probe". And it loads library files if a tag names one.
+`p3_end_record()` does two more things. It translates `PRIMER_TASK` into the task type and the three switches "pick a left primer", "pick a right primer", "pick a probe". For `check_primers` the switches follow from the oligos in the record; the values of the user are kept in the settings, and `p3_begin_record()` restores them for the next record. And it loads library files if a tag names one.
 
-Settings files (`settings_files/*.txt`) have the same format with three fixed header lines. `read_p3_file()` checks the header and then calls the same function.
+`read_boulder_record()` returns 1 for a record, 0 at the end of the input and `P3_EXIT_OUT_OF_MEMORY` if memory runs out.
+
+Settings files (`settings_files/*.txt`) have the same format with three fixed header lines. `read_p3_file()` checks the header and then calls `read_boulder_record()`.
 
 ### 3.4 `choose_primers()`: the entry point of the library
 
@@ -427,12 +434,13 @@ There are three levels:
 
 The distinction follows lifetime: a wrong `SEQUENCE_` value affects only its record, while a wrong `PRIMER_` value would corrupt all following ones.
 
-Two techniques are worth knowing before reading the code:
+Three techniques are worth knowing before reading the code:
 
 - **`setjmp`/`longjmp`.** If memory runs out or `thal` reports an error, the code jumps with `longjmp` from any depth back to the start of `choose_primers()`. This replaces error checks in hundreds of places. The jump buffer and a few other variables have file scope, which is why the library is not reentrant.
 - **Sentinel values instead of status codes.** The calculation modules report errors through a special return value: `OLIGOTM_ERROR` (−999999.9999), `THAL_ERROR_SCORE` (minus infinity), `DPAL_ERROR_SCORE`. Code that goes on to use such a value must check for it first.
+- **A flag that remembers.** The functions that read the input append many messages to a `pr_append_str` without checking for memory each time. Like `ferror()` for a file, the member `out_of_memory` remembers that one of them failed, and `p3_set_tag()` looks at it once at the end.
 
-The calculation modules and `libprimer3.cc` never call `exit()`. Only the programs themselves do, that is, the `*_main.c` files and, for `primer3_core`, the input and output code. The codes are in `p3_exit_codes.h`: 0 success, 1 invalid command line, 2 out of memory, 3 no input, 4 unusable input, 5 output cannot be written.
+The calculation modules, `libprimer3.cc` and `read_boulder.c` never call `exit()`. Only the programs themselves do, that is, the `*_main.c` files and, for `primer3_core`, the output code. The codes are in `p3_exit_codes.h`: 0 success, 1 invalid command line, 2 out of memory, 3 no input, 4 unusable input, 5 output cannot be written.
 
 ---
 

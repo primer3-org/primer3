@@ -95,6 +95,7 @@ ifeq ($(TESTOPTS),--windows)
 	OLIGOTM_EXE     = oligotm.exe
 	AMPLICONTM_EXE  = amplicon3_core.exe
 	MASKER_EXE      = primer3_masker.exe
+	SET_TAG_EXE     = set_tag_test.exe
 else
 	PRIMER_EXE      = primer3_core
 	NTDPAL_EXE      = ntdpal
@@ -102,6 +103,7 @@ else
 	OLIGOTM_EXE     = oligotm
 	AMPLICONTM_EXE  = amplicon3_core
 	MASKER_EXE      = primer3_masker
+	SET_TAG_EXE     = set_tag_test
 endif
 LIBOLIGOTM      = liboligotm.a
 LIBAMPTM        = libamplicontm.a
@@ -121,7 +123,6 @@ RANLIB          = ranlib
 
 PRIMER_OBJECTS1=primer3_boulder_main.o\
                 format_output.o\
-                read_boulder.o\
                 print_boulder.o
 
 PRIMER_OBJECTS=$(PRIMER_OBJECTS1) $(LIBRARIES)
@@ -130,13 +131,19 @@ example_files=example.for example.rev example.int
 
 EXES=$(PRIMER_EXE) $(NTDPAL_EXE) $(NTTHAL_EXE) $(AMPLICONTM_EXE) $(OLIGOTM_EXE) $(MASKER_EXE)
 
-all: $(EXES) $(LIBRARIES)
+# A program that only the tests need. It is built if ../test is there and
+# is not installed.
+ifneq (,$(wildcard ../test/set_tag_test.c))
+TEST_EXES=$(SET_TAG_EXE)
+endif
+
+all: $(EXES) $(LIBRARIES) $(TEST_EXES)
 
 clean_src:
 ifeq ($(TESTOPTS),--windows)
-	-del /Q /F *.o *.d $(EXES) *~ $(LIBRARIES) $(example_files) core ..\*~
+	-del /Q /F *.o *.d $(EXES) $(SET_TAG_EXE) *~ $(LIBRARIES) $(example_files) core ..\*~
 else
-	-rm -f *.o *.d $(EXES) *~ $(LIBRARIES) $(example_files) core ../*~
+	-rm -f *.o *.d $(EXES) $(SET_TAG_EXE) *~ $(LIBRARIES) $(example_files) core ../*~
 endif
 
 clean: clean_src
@@ -162,8 +169,8 @@ $(LIBTHAL): thal.o thal_trace.o thal_draw.o thal_params.o thal_util.o
 	$(AR) rv $@ thal.o thal_trace.o thal_draw.o thal_params.o thal_util.o
 	$(RANLIB) $@
 
-$(LIBPRIMER3): libprimer3.o p3_seq_lib.o
-	$(AR) rv $@ libprimer3.o p3_seq_lib.o
+$(LIBPRIMER3): libprimer3.o p3_seq_lib.o read_boulder.o
+	$(AR) rv $@ libprimer3.o p3_seq_lib.o read_boulder.o
 	$(RANLIB) $@
 
 $(LIBMASKER): masker.o
@@ -190,6 +197,12 @@ $(AMPLICONTM_EXE): amplicontm_main.o $(LIBAMPTM)
 
 $(MASKER_EXE): masker_main.o $(LIBRARIES)
 	$(CXX) $(ALL_CXXFLAGS) -lstdc++ $(ALL_LDFLAGS) -o $@ masker_main.o $(LIBRARIES) $(LIBOPTS) $(LDLIBS)
+
+$(SET_TAG_EXE): set_tag_test.o $(LIBRARIES)
+	$(CXX) $(ALL_CXXFLAGS) -lstdc++ $(ALL_LDFLAGS) -o $@ set_tag_test.o $(LIBRARIES) $(LIBOPTS) $(LDLIBS)
+
+set_tag_test.o: ../test/set_tag_test.c
+	$(CC) -c -I. $(ALL_CFLAGS) -o $@ ../test/set_tag_test.c
 
 read_boulder.o: read_boulder.c
 	$(CC) -c $(ALL_CFLAGS) -o $@ read_boulder.c
