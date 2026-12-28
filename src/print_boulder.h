@@ -102,8 +102,8 @@ typedef struct p3_output_functions {
 } p3_output_functions;
 
 /*
- * Call it with the return value of choose_primers(), before
- * destroy_p3retval(). Returns one of these values:
+ * Call it with the return value of p3_run_record() or choose_primers(),
+ * before destroy_p3retval(). Returns one of these values:
  *   P3_EXIT_OK (0)             all tags were given to the functions. If
  *                              there was an error, the last one is
  *                              PRIMER_ERROR

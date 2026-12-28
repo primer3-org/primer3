@@ -307,8 +307,6 @@ static void   compute_position_penalty(const p3_global_settings *,
                                        const seq_args *,
                                        primer_rec *, oligo_type);
 
-static p3retval *create_p3retval(void);
-
 static char   dna_to_upper(char *, int);
 
 static int    find_stop_codon(const char *, int, int);
@@ -639,6 +637,9 @@ p3_destroy_global_settings(p3_global_settings *a)
     if (NULL != a->mp.list_prefix) {
       free(a->mp.list_prefix);
     }
+    if (a->kmer_lists_loaded) {
+      delete_formula_parameters(a->mp.fp, a->mp.nlists);
+    }
     destroy_seq_lib(a->p_args.repeat_lib);
     destroy_seq_lib(a->o_args.repeat_lib);
     free(a);
@@ -936,7 +937,7 @@ const int *
 /* Allocate a new primer3 state. Return NULL if out of memory. Assuming
    malloc sets errno to ENOMEM according to Unix98, set errno to ENOMEM
    on out-of-memory error. */
-static p3retval *
+p3retval *
 create_p3retval(void) 
 {
   p3retval *state = (p3retval *)malloc(sizeof(*state));
@@ -955,6 +956,9 @@ create_p3retval(void)
   if (state->fwd.oligo == NULL
       || state->rev.oligo == NULL
       || state->intl.oligo == NULL) {
+    free(state->fwd.oligo);
+    free(state->rev.oligo);
+    free(state->intl.oligo);
     free(state);
     return NULL;
   }
@@ -989,7 +993,9 @@ create_p3retval(void)
   state->stop_codon_pos = -1;
   state->upstream_stop_codon = -1;
 
+  state->output_type = primer_pairs;
   state->program_error = 0;
+  state->tag_error = 0;
 
   return state;
 }
@@ -11334,12 +11340,13 @@ p3_get_rv_and_gs_warnings(const p3retval *retval,
 
   init_pr_append_str(&warning);
 
-  if (seq_lib_warning_data(pa->p_args.repeat_lib)) {
+  /* Without a calculation the libraries were not used */
+  if (!retval->tag_error && seq_lib_warning_data(pa->p_args.repeat_lib)) {
     err = err || pr_append_new_chunk_external(&warning,
                    seq_lib_warning_data(pa->p_args.repeat_lib));
   }
 
-  if(seq_lib_warning_data(pa->o_args.repeat_lib)) {
+  if (!retval->tag_error && seq_lib_warning_data(pa->o_args.repeat_lib)) {
     err = err || pr_append_new_chunk_external(&warning,
                    seq_lib_warning_data(pa->o_args.repeat_lib));
     err = err || pr_append_external(&warning, " (for internal oligo)");

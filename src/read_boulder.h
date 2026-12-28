@@ -102,26 +102,27 @@ int read_p3_file(const char *file_name,
  * For a program that has the input in memory, for example as pairs of
  * key and value in a dictionary:
  *
- *   rec = p3_begin_record(pa, sa, fatal_err, nonfatal_err);
- *   status = p3_set_tag(rec, "PRIMER_OPT_SIZE", "20");  (for each tag)
- *   status = p3_end_record(rec);
+ *   rec = p3_begin_record(pa, sa, NULL, NULL);
+ *   p3_set_tag(rec, "PRIMER_OPT_SIZE", "20");      (for each tag)
+ *   retval = p3_run_record(rec);
  *   p3_destroy_record(rec);
- *   if (status == P3_EXIT_OK) {
- *     retval = choose_primers(pa, sa);
- *     status = p3_output_tags(pa, sa, retval, ...);  (see print_boulder.h)
- *   }
+ *   status = p3_output_tags(pa, sa, retval, ...);  (see print_boulder.h)
+ *   destroy_p3retval(retval);
  *
  * Tags and values are the same as in a Boulder-IO record (see the
  * manual); the order of the tags does not matter. PRIMER_... tags are
  * stored in pa and apply to later records, too. SEQUENCE_... tags are
  * stored in sa, which must be new for each record (create_seq_arg()).
- * The two error texts must be empty at the start of a record
- * (pr_set_empty()). P3_FILE_FLAG sets pa->file_flag. The strings are not
- * changed and can be freed after the call. They are bytes: names,
- * comments and file names can be UTF-8 and come back unchanged; tags,
- * numbers and sequences must be ASCII.
+ * The strings are not changed and can be freed after the call. They are
+ * bytes: names, comments and file names can be UTF-8 and come back
+ * unchanged; tags, numbers and sequences must be ASCII.
  *
- * Each function returns one of these values:
+ * The errors of all tags are in the result of p3_run_record(). A program
+ * that wants to look at them earlier gives two texts to p3_begin_record(),
+ * fatal_err and nonfatal_err, which must be empty at the start of a record
+ * (pr_set_empty()).
+ *
+ * p3_set_tag() and p3_end_record() return one of these values:
  *   P3_EXIT_OK (0)
  *   P3_UNKNOWN_TAG (1)         only p3_set_tag(); nothing was stored
  *   P3_EXIT_OUT_OF_MEMORY (2)  so do all further calls for this record;
@@ -130,21 +131,20 @@ int read_p3_file(const char *file_name,
  *                              to fatal_err for PRIMER_... tags (do not
  *                              use pa any more) and to nonfatal_err for
  *                              SEQUENCE_... tags
- * p3_end_record() returns P3_EXIT_INPUT_ERROR if there is a message from
- * any tag, so it is enough to look at its result.
  *
  * Use these functions only in one thread at a time.
  * PRIMER_THERMODYNAMIC_PARAMETERS_PATH changes the tables of the whole
- * process. PRIMER_MASK_KMERLIST_PATH only sets kmer_lists_path; load the
- * lists with create_default_formula_parameters() (see masker.h).
+ * process, and PRIMER_MASK_KMERLIST_PATH the path for all settings
+ * (kmer_lists_path).
  */
 #define P3_UNKNOWN_TAG 1
 
 /* What is kept between the calls for one record */
 typedef struct p3_record_state p3_record_state;
 
-/* Return NULL if memory runs out. The other functions accept this NULL,
-   and p3_set_tag() and p3_end_record() return P3_EXIT_OUT_OF_MEMORY. */
+/* Return NULL if memory runs out. The other functions accept this NULL:
+   p3_run_record() returns NULL, too, and those with a status
+   P3_EXIT_OUT_OF_MEMORY. */
 p3_record_state *p3_begin_record(p3_global_settings *pa,
                                  seq_args *sa,
                                  pr_append_str *fatal_err,
@@ -152,11 +152,33 @@ p3_record_state *p3_begin_record(p3_global_settings *pa,
 
 int  p3_set_tag(p3_record_state *rec, const char *tag, const char *value);
 
-/* Apply PRIMER_TASK and load the libraries. Call it once, after the last
-   tag. */
+/* The same from a file: read the lines up to "=" and call p3_set_tag() for
+   each. Return 0 if there was no record any more, 1 otherwise (also after
+   an error, which p3_run_record() reports) and P3_EXIT_OUT_OF_MEMORY (2).
+   With strict_tags=1 an unknown tag is an error. With echo_input=1 the
+   lines are printed to stdout. */
+int  p3_read_record(FILE *file_input,
+                    p3_record_state *rec,
+                    int strict_tags,
+                    int echo_input);
+
+/* Do what primer3_core does between reading and printing a record: call
+   p3_end_record(), load the k-mer lists for PRIMER_MASK_TEMPLATE=1, call
+   choose_primers() and with P3_FILE_FLAG=1 write the list files.
+
+   Returns NULL if memory runs out; destroy pa and sa then. Otherwise the
+   result also holds the errors of the tags, see p3_get_rv_error_code()
+   and p3_output_tags(). After a message in glob_err do not use pa any
+   more. Free the result with destroy_p3retval(). */
+p3retval *p3_run_record(p3_record_state *rec);
+
+/* Apply PRIMER_TASK and load the libraries, after the last tag. Only for
+   a program that wants to look at the errors before p3_run_record(), or
+   calls choose_primers() itself. Returns P3_EXIT_INPUT_ERROR if there is
+   a message from any tag. */
 int  p3_end_record(p3_record_state *rec);
 
-/* Free rec, but not pa, sa and the error texts */
+/* Free rec, but not pa, sa, the result and the error texts of the caller */
 void p3_destroy_record(p3_record_state *rec);
 
 #ifdef __cplusplus

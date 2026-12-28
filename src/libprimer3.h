@@ -599,6 +599,10 @@ typedef struct p3_global_settings {
    /*
     a struct containing all masking parameters
    */
+  int    kmer_lists_loaded; /* 1 if p3_run_record() loaded the lists in
+                               mp.fp. p3_destroy_global_settings() frees
+                               them then, but not the lists that a program
+                               loaded itself. */
   int dump;  /* dump fields for global settings and seq args if dump == 1 */
 } p3_global_settings;
 
@@ -1026,7 +1030,14 @@ typedef struct p3retval {
   int program_error;  /* 1 if glob_err holds a program error, see
                          p3_get_rv_error_code() */
 
+  int tag_error;      /* 1 if nothing was calculated because of an error in
+                         the tags, see p3_run_record() in read_boulder.h */
+
 } p3retval;
+
+/* An empty result, to report an error without choose_primers(). Returns
+   NULL if memory runs out. */
+p3retval *create_p3retval(void);
 
 /* Deallocate a primer3 state. destroy_p3retval() frees everything,
    destroy_secondary_structures() only the structure texts. */
@@ -1054,7 +1065,8 @@ int p3_get_rv_error_code(const p3retval *r);
 /* TO DO -- needs more documentation
    It is the responsibility of caller to free the return value.
    Returns NULL if there are no warnings (errno is 0) or if memory runs
-   out (errno is ENOMEM). */
+   out (errno is ENOMEM). The warnings of the libraries in pa are left
+   out if retval->tag_error is set. */
 char *p3_get_rv_and_gs_warnings(const p3retval *retval, 
                                       const p3_global_settings *pa);
 

@@ -41,8 +41,6 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <stdlib.h> /* free() */
 #include <getopt.h> /* getopt() */
 #include <unistd.h>
-#include <sys/stat.h>
-#include <sys/types.h>
 #include "libprimer3.h"
 #include "format_output.h"
 #include "read_boulder.h"
@@ -56,7 +54,6 @@ static void   print_usage(FILE *out);
 static void   exit_ok_after_output(void);
 static void   out_of_memory_exit(void);
 static void   exit_if_print_failed(int print_status);
-static void   validate_kmer_lists_path();
 
 /* Other global variables. */
 static const char *pr_release;
@@ -83,7 +80,6 @@ main(int argc, char *argv[])
   pr_append_str error_path;
   pr_append_str fatal_parse_err;
   pr_append_str nonfatal_parse_err;
-  pr_append_str warnings;
   pr_append_str settings_warnings;
 
   /* Some variables needed by getopt */
@@ -107,7 +103,8 @@ main(int argc, char *argv[])
   int about = 0, compat = 0, invalid_flag = 0;
   int help = 0, version = 0;
 
-  /* Retval will point to the return value from choose_primers(). */
+  p3_record_state *rec = NULL;
+  /* Retval will point to the return value from p3_run_record(). */
   p3retval *retval = NULL;
   int input_found=0;
   int read_status;
@@ -115,7 +112,6 @@ main(int argc, char *argv[])
 
   init_pr_append_str(&fatal_parse_err);
   init_pr_append_str(&nonfatal_parse_err);
-  init_pr_append_str(&warnings);
   init_pr_append_str(&settings_warnings);
   init_pr_append_str(&p3_settings_path);
   init_pr_append_str(&output_path);
@@ -293,16 +289,13 @@ main(int argc, char *argv[])
                                echo_settings && !format_output,
                                strict_tags,
                                global_pa, sarg, &fatal_parse_err,
-                               &nonfatal_parse_err, &warnings,
+                               &nonfatal_parse_err, &settings_warnings,
                                &read_boulder_record_res);
     if (read_status == P3_EXIT_OUT_OF_MEMORY) {
       out_of_memory_exit();
     }
     destroy_pr_append_str_data(&p3_settings_path);
-    /* Check if masking template flag was given */
-    if (global_pa->mask_template == 1)
-       validate_kmer_lists_path();
-   }
+  }
   /* We also need to print out errors here because the loop erases all
      errors at start. If there are fatal errors, write the proper
      message and exit */
@@ -332,11 +325,6 @@ main(int argc, char *argv[])
     exit_if_print_failed(print_status);
   }
 
-  /* Keep the warnings from the settings file; the loop below
-     empties warnings for each record. */
-  settings_warnings = warnings;
-  init_pr_append_str(&warnings);
-
   /* The temporary sarg is not needed any more */
   destroy_seq_args(sarg);
   sarg = NULL;
@@ -351,155 +339,47 @@ main(int argc, char *argv[])
       out_of_memory_exit();
     }
 
-    /* Reset all errors handlers and the return structure */
+    /* Reset all errors handlers */
     pr_set_empty(&fatal_parse_err);
     pr_set_empty(&nonfatal_parse_err);
-    pr_set_empty(&warnings);
-    retval = NULL;
 
-    /* See read_boulder.h for documentation on read_boulder_record().*/
-    read_status = read_boulder_record(stdin,
-                                      &strict_tags,
-                                      !format_output,
-                                      all_parameters,
-                                      global_pa,
-                                      sarg,
-                                      &fatal_parse_err,
-                                      &nonfatal_parse_err,
-                                      &warnings,
-                                      &read_boulder_record_res);
+    /* See read_boulder.h for documentation on these functions. */
+    rec = p3_begin_record(global_pa, sarg, &fatal_parse_err,
+                          &nonfatal_parse_err);
+    read_status = p3_read_record(stdin, rec, strict_tags, !format_output);
     if (read_status == P3_EXIT_OUT_OF_MEMORY) {
       out_of_memory_exit();
     }
     if (read_status == 0) {
+      p3_destroy_record(rec);
       break; /* There were no more boulder records */
-    }
-
-     /* Check if template masking flag was given */
-     if (global_pa->mask_template == 1)
-        validate_kmer_lists_path();
-
-    /* Check that we found the kmer lists in case masking flag was set to 1. */
-    /* Reported as a fatal error below, like the other global errors */
-    if (global_pa->mask_template == 1 && kmer_lists_path == NULL){
-        if (pr_append_new_chunk_external(&fatal_parse_err,
-                                         "masking template chosen, but path to kmer lists not specified")) {
-          out_of_memory_exit();
-        }
-    }
-    /* Set up some masking parameters */
-    /* edited by M. Lepamets */
-   if (global_pa->mask_template == 1 && kmer_lists_path != NULL) {
-      global_pa->mp.window_size = DEFAULT_WORD_LEN_2;
-      /* The masking direction is chosen per record in _adjust_seq_args() */
-      /* Check if masking parameters (k-mer list usage) have changed */
-      if (global_pa->masking_parameters_changed == 1) {
-        delete_formula_parameters (global_pa->mp.fp, global_pa->mp.nlists);
-        global_pa->mp.fp = create_default_formula_parameters (global_pa->mp.list_prefix, kmer_lists_path, &fatal_parse_err);
-        if (fatal_parse_err.data != NULL
-            && strstr(fatal_parse_err.data, "Memory allocation") != NULL) {
-          out_of_memory_exit();
-        }
-        global_pa->masking_parameters_changed = 0;
-      }
     }
     input_found = 1;
 
-    /* If there are fatal errors, write the proper message and exit */
-    if (fatal_parse_err.data != NULL) {
-      if (format_output) {
-        print_status = format_error(stdout, sarg->sequence_name,
-                                    fatal_parse_err.data);
-      } else {
-        print_status = print_boulder_error(fatal_parse_err.data);
-      }
-      exit_if_print_failed(print_status);
-      fprintf(stderr, "%s: %s\n",
-              pr_program_name, fatal_parse_err.data);
-      destroy_p3retval(retval);
-      destroy_seq_args(sarg);
-      exit(P3_EXIT_INPUT_ERROR);
-    }
-
-    /* With P3_FILE_FLAG=1, SEQUENCE_ID is the base name of the files,
-       which must not end up in other directories */
-    if (read_boulder_record_res.file_flag
-        && sarg->sequence_name != NULL
-        && strpbrk(sarg->sequence_name, "/\\") != NULL) {
-      if (pr_append_new_chunk_external(&nonfatal_parse_err,
-                                       "SEQUENCE_ID must not contain a path")) {
-        out_of_memory_exit();
-      }
-    }
-
-    /* If there are nonfatal errors, write the proper message
-     * and skip to the end of the loop */
-    if (!pr_is_empty(&nonfatal_parse_err)) {
-      if (format_output) {
-        print_status = format_error(stdout, sarg->sequence_name,
-                                    nonfatal_parse_err.data);
-      } else {
-        print_status = print_boulder_error(nonfatal_parse_err.data);
-      }
-      exit_if_print_failed(print_status);
-      goto loop_wrap_up;
-    }
-
-    /* The warnings from the settings file are printed with the first
-       record that gets this far, before the warnings of the record */
-    if (!pr_is_empty(&settings_warnings)) {
-      if (!pr_is_empty(&warnings)
-          && pr_append_new_chunk_external(&settings_warnings,
-                                          warnings.data)) {
-        out_of_memory_exit();
-      }
-      destroy_pr_append_str_data(&warnings);
-      warnings = settings_warnings;
-      init_pr_append_str(&settings_warnings);
-    }
-
-    /* Print any warnings and continue processing */
-    if (!pr_is_empty(&warnings) && format_output) {
-      format_warning(stdout, sarg->sequence_name, warnings.data);
-    }
-
-    if (read_boulder_record_res.file_flag
-        && (sarg->sequence_name == NULL || sarg->sequence_name[0] == '\0')) {
-      /* We will not have a base name for the files */
-      if (format_output) {
-        print_status =
-          format_error(stdout, NULL,
-                       "Need SEQUENCE_ID if P3_FILE_FLAG is not 0");
-      } else {
-        if (!pr_is_empty(&warnings)) {
-          print_status = print_boulder_warning(warnings.data);
-          exit_if_print_failed(print_status);
-        }
-        print_status =
-          print_boulder_error("Need SEQUENCE_ID if P3_FILE_FLAG is not 0");
-      }
-      exit_if_print_failed(print_status);
-      goto loop_wrap_up;
-    }
-
-    /* Pick the primers - the central function */
-    p3_set_gs_primer_explain_flag(global_pa, read_boulder_record_res.explain_flag);
-    p3_set_gs_primer_file_flag(global_pa, read_boulder_record_res.file_flag);
-    retval = choose_primers(global_pa, sarg);
+    /* Check the record and pick the primers */
+    retval = p3_run_record(rec);
     if (NULL == retval) {
       out_of_memory_exit();
     }
-    /* One PRIMER_WARNING line per record: the warnings from parsing
-       come first */
-    if (!format_output && !pr_is_empty(&warnings)) {
-      if (!pr_is_empty(&retval->warnings)
-          && pr_append_new_chunk_external(&warnings,
-                                          retval->warnings.data)) {
-        out_of_memory_exit();
+    p3_destroy_record(rec);
+
+    /* The warnings from the settings file are printed with the first
+       record without an error in its tags, before its own warnings */
+    if (!pr_is_empty(&settings_warnings)
+        && pr_is_empty(&fatal_parse_err)
+        && pr_is_empty(&nonfatal_parse_err)) {
+      if (format_output) {
+        format_warning(stdout, sarg->sequence_name, settings_warnings.data);
+        destroy_pr_append_str_data(&settings_warnings);
+      } else {
+        if (pr_append_new_chunk_external(&settings_warnings,
+                                         retval->warnings.data)) {
+          out_of_memory_exit();
+        }
+        destroy_pr_append_str_data(&retval->warnings);
+        retval->warnings = settings_warnings;
+        init_pr_append_str(&settings_warnings);
       }
-      destroy_pr_append_str_data(&retval->warnings);
-      retval->warnings = warnings;
-      init_pr_append_str(&warnings);
     }
 
     /* If it was necessary to use a left_input, right_input,
@@ -533,51 +413,26 @@ main(int argc, char *argv[])
       }
     }
 
-    if (pr_is_empty(&retval->glob_err)
-        && pr_is_empty(&retval->per_sequence_err)) {
-      /* We need to test for errors before we call
-         p3_print_oligo_lists. This function only works on retval as
-         returned when there were no errors. */
-      if (read_boulder_record_res.file_flag) {
-        /* Create files with left, right, and internal oligos. A file
-           that cannot be opened or written is reported in
-           per_sequence_err; an error without a message is out of
-           memory. */
-        if (p3_print_oligo_lists(retval, sarg, global_pa,
-                                 &retval->per_sequence_err,
-                                 sarg->sequence_name)
-            && pr_is_empty(&retval->per_sequence_err)) {
-          out_of_memory_exit();
-        }
-      }
-    }
-
     if (format_output) {
       print_status = print_format_output(stdout, global_pa,
                                          sarg, retval, pr_release,
-                                         read_boulder_record_res.explain_flag);
+                                         global_pa->explain_flag);
     } else {
       /* Use boulder output */
       print_status = print_boulder(global_pa, sarg, retval,
-                                   read_boulder_record_res.explain_flag);
+                                   global_pa->explain_flag);
     }
     exit_if_print_failed(print_status);
 
-  loop_wrap_up: /* Here the failed loops join in again */
-    if (NULL != retval) {
-      /* Check for errors and print them */
-      if (NULL != retval->glob_err.data) {
-        int error_code = p3_get_rv_error_code(retval);
-        fprintf(stderr, "%s: %s\n", pr_program_name, retval->glob_err.data);
-        destroy_secondary_structures(global_pa, retval);
-        destroy_p3retval(retval);
-        destroy_seq_args(sarg);
-        exit(error_code);
-      }
+    /* A fatal error ends the program */
+    if (!pr_is_empty(&retval->glob_err)) {
+      int error_code = p3_get_rv_error_code(retval);
+      fprintf(stderr, "%s: %s\n", pr_program_name, retval->glob_err.data);
+      destroy_p3retval(retval);
+      destroy_seq_args(sarg);
+      exit(error_code);
     }
-    destroy_secondary_structures(global_pa, retval); /* This works even if retval is NULL */
-    destroy_p3retval(retval); /* This works even if retval is NULL */
-    retval = NULL;
+    destroy_p3retval(retval);
     destroy_seq_args(sarg);
     sarg = NULL;
 
@@ -587,19 +442,11 @@ main(int argc, char *argv[])
   /* To avoid being distracted when looking for leaks: */
   destroy_thal_structures();
 
-  /* The lists may have been loaded for an earlier record even if the
-     last record switched masking off */
-  if (global_pa->mp.fp != NULL) {
-    delete_formula_parameters (global_pa->mp.fp, global_pa->mp.nlists);
-    global_pa->mp.fp = NULL;
-  }
-
   p3_destroy_global_settings(global_pa);
   global_pa = NULL;
   destroy_seq_args(sarg);
   destroy_pr_append_str_data(&nonfatal_parse_err);
   destroy_pr_append_str_data(&fatal_parse_err);
-  destroy_pr_append_str_data(&warnings);
   destroy_pr_append_str_data(&settings_warnings);
   destroy_dpal_thal_arg_holder();
   free(kmer_lists_path);
@@ -611,33 +458,6 @@ main(int argc, char *argv[])
   return 0;
 }
 
-/* Without PRIMER_MASK_KMERLIST_PATH, check for ../kmer_lists and
-   /opt/kmer_lists (on Windows on the current drive) */
-static void validate_kmer_lists_path(){
-   if (kmer_lists_path == NULL) {
-      struct stat st;
-      if ((stat("../kmer_lists", &st) == 0) && S_ISDIR(st.st_mode)) {
-         kmer_lists_path =
-           (char*) malloc(strlen("../kmer_lists/") * sizeof(char) + 1);
-         if (NULL == kmer_lists_path) {
-           out_of_memory_exit();
-         }
-         strcpy(kmer_lists_path, "../kmer_lists/");
-      } else if ((stat("/opt/kmer_lists", &st) == 0)  && S_ISDIR(st.st_mode)) {
-         kmer_lists_path =
-           (char*) malloc(strlen("/opt/kmer_lists/") * sizeof(char) + 1);
-         if (NULL == kmer_lists_path) {
-           out_of_memory_exit();
-         }
-         strcpy(kmer_lists_path, "/opt/kmer_lists/");
-      } else {
-         /* no default directory found */
-         return;
-      }
-   }
-}
-
-   
 /* Out of memory: end with a message, as for every other error */
 static void
 out_of_memory_exit(void)

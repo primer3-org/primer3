@@ -1,7 +1,8 @@
 /* Test of the input and output without a file (see read_boulder.h and
    print_boulder.h): sets tags with p3_begin_record(), p3_set_tag() and
    p3_end_record(), gets the results with p3_output_tags() and
-   p3_get_boulder_text() and prints what the functions return and store.
+   p3_get_boulder_text(), runs records with p3_run_record() and prints what
+   the functions return and store.
    set_tag_test.pl compares the output with set_tag_output.
 
    This file is part of primer3 and is distributed under the terms of
@@ -227,6 +228,22 @@ test_check_primers(void)
   p3_destroy_global_settings(pa);
 }
 
+static void
+print_pairs(const seq_args *sa, const p3retval *retval)
+{
+  const pair_array_t *pairs = p3_get_rv_best_pairs(retval);
+  int i;
+
+  for (i = 0; i < pairs->num_pairs; i++) {
+    printf("left %d,%d %s\n", pairs->pairs[i].left->start,
+           pairs->pairs[i].left->length,
+           pr_oligo_sequence(sa, pairs->pairs[i].left));
+    printf("right %d,%d %s\n", pairs->pairs[i].right->start,
+           pairs->pairs[i].right->length,
+           pr_oligo_rev_c_sequence(sa, pairs->pairs[i].right));
+  }
+}
+
 /* The whole way from tags to primers */
 static void
 test_primers(void)
@@ -240,8 +257,6 @@ test_primers(void)
   p3_global_settings *pa = new_settings();
   seq_args *sa = new_sequence();
   p3retval *retval;
-  const pair_array_t *pairs;
-  int i;
 
   printf("--- primers\n");
   if (set_record(pa, sa, tags) != P3_EXIT_OK) {
@@ -251,15 +266,7 @@ test_primers(void)
   if (NULL == retval) {
     fail("out of memory");
   }
-  pairs = p3_get_rv_best_pairs(retval);
-  for (i = 0; i < pairs->num_pairs; i++) {
-    printf("left %d,%d %s\n", pairs->pairs[i].left->start,
-           pairs->pairs[i].left->length,
-           pr_oligo_sequence(sa, pairs->pairs[i].left));
-    printf("right %d,%d %s\n", pairs->pairs[i].right->start,
-           pairs->pairs[i].right->length,
-           pr_oligo_rev_c_sequence(sa, pairs->pairs[i].right));
-  }
+  print_pairs(sa, retval);
   destroy_p3retval(retval);
   destroy_seq_args(sa);
   p3_destroy_global_settings(pa);
@@ -541,6 +548,93 @@ test_output_lists(void)
   p3_destroy_global_settings(pa);
 }
 
+/* ============================================================ */
+/* One record with one function                                 */
+/* ============================================================ */
+
+/* Set the tags up to the first NULL, run the record with new settings and
+   print the result, which also has to hold the errors of the tags */
+static void
+run_record(const char *title, const tag_value *tags)
+{
+  p3_global_settings *pa = new_settings();
+  seq_args *sa = new_sequence();
+  p3_record_state *rec = p3_begin_record(pa, sa, NULL, NULL);
+  p3retval *retval;
+  int i;
+
+  for (i = 0; tags[i].tag != NULL; i++) {
+    p3_set_tag(rec, tags[i].tag, tags[i].value);
+  }
+  retval = p3_run_record(rec);
+  p3_destroy_record(rec);
+  if (NULL == retval) {
+    fail("out of memory");
+  }
+  printf("%d  %s: tag error %d, masked %d left and %d right\n",
+         p3_get_rv_error_code(retval), title, retval->tag_error,
+         retval->fwd.expl.gmasked, retval->rev.expl.gmasked);
+  if (!pr_is_empty(&retval->glob_err)) {
+    printf("fatal: %s\n", pr_append_str_chars(&retval->glob_err));
+  }
+  if (!pr_is_empty(&retval->per_sequence_err)) {
+    printf("nonfatal: %s\n", pr_append_str_chars(&retval->per_sequence_err));
+  }
+  print_pairs(sa, retval);
+  destroy_p3retval(retval);
+  destroy_seq_args(sa);
+  p3_destroy_global_settings(pa);
+}
+
+static void
+test_run_record(void)
+{
+  /* As in test_primers() */
+  static const tag_value good[] = {
+    { "SEQUENCE_TEMPLATE", TEMPLATE },
+    { "PRIMER_PRODUCT_SIZE_RANGE", "100-250" },
+    { "PRIMER_NUM_RETURN", "1" },
+    { NULL, NULL }
+  };
+  static const tag_value wrong_sequence_tag[] = {
+    { "SEQUENCE_TEMPLATE", TEMPLATE },
+    { "SEQUENCE_TARGET", "x" },
+    { NULL, NULL }
+  };
+  /* The task is checked only at the end of the record */
+  static const tag_value wrong_primer_tags[] = {
+    { "SEQUENCE_TEMPLATE", TEMPLATE },
+    { "PRIMER_OPT_SIZE", "abc" },
+    { "PRIMER_TASK", "no_such_task" },
+    { NULL, NULL }
+  };
+  static const tag_value files_without_id[] = {
+    { "SEQUENCE_TEMPLATE", TEMPLATE },
+    { "P3_FILE_FLAG", "1" },
+    { NULL, NULL }
+  };
+  /* The lists in ../kmer_lists are small and mask nothing at the default
+     failure rate. The weight changes the pair. */
+  static const tag_value masked[] = {
+    { "SEQUENCE_TEMPLATE", TEMPLATE },
+    { "PRIMER_PRODUCT_SIZE_RANGE", "100-250" },
+    { "PRIMER_NUM_RETURN", "1" },
+    { "PRIMER_THERMODYNAMIC_OLIGO_ALIGNMENT", "0" },
+    { "PRIMER_THERMODYNAMIC_TEMPLATE_ALIGNMENT", "0" },
+    { "PRIMER_MASK_TEMPLATE", "1" },
+    { "PRIMER_MASK_FAILURE_RATE", "0.02" },
+    { "PRIMER_WT_MASK_FAILURE_RATE", "1000" },
+    { NULL, NULL }
+  };
+
+  printf("--- p3_run_record()\n");
+  run_record("good record", good);
+  run_record("wrong SEQUENCE_ tag", wrong_sequence_tag);
+  run_record("wrong PRIMER_ tags", wrong_primer_tags);
+  run_record("list files without SEQUENCE_ID", files_without_id);
+  run_record("masked template", masked);
+}
+
 int
 main(void)
 {
@@ -554,8 +648,10 @@ main(void)
   test_primers();
   test_output_pairs();
   test_output_lists();
+  test_run_record();
 
   /* Free everything, so that valgrind and AddressSanitizer find leaks */
+  free(kmer_lists_path);
   destroy_pr_append_str_data(&fatal_err);
   destroy_pr_append_str_data(&nonfatal_err);
   destroy_dpal_thal_arg_holder();

@@ -43,6 +43,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <string.h> /* memset, strlen,  strcmp, ... */
 #include <float.h>
 #include <math.h> /* isfinite */
+#include <sys/stat.h>
+#include <sys/types.h>
 #include "read_boulder.h"
 #include "masker.h"
 
@@ -58,8 +60,11 @@ struct p3_record_state {
   seq_args *sa;                       /* SEQUENCE_... tags */
   pr_append_str *glob_err;            /* Errors in PRIMER_... tags */
   pr_append_str *nonfatal_err;        /* Errors in SEQUENCE_... tags */
+  pr_append_str own_glob_err;         /* Used if the caller gives none */
+  pr_append_str own_nonfatal_err;
 
   int out_of_memory;                  /* 1 after memory ran out */
+  int ended;                          /* 1 after the last tag */
 
   /* 1 if the tag was read */
   int read_start_codon;               /* SEQUENCE_START_CODON_SEQUENCE */
@@ -76,6 +81,10 @@ struct p3_record_state {
 static int    store_tag(p3_record_state *rec, const char *tag,
                         const char *datum);
 static int    finish_record(p3_record_state *rec);
+static int    load_kmer_lists(p3_record_state *rec);
+static int    find_kmer_lists(void);
+static p3retval *retval_with_error(const char *glob_err,
+                                   const char *per_sequence_err);
 static int    check_memory(p3_record_state *rec, int status);
 static size_t length_of_messages(const p3_record_state *rec);
 static int    copy_value(char **target, const char *value);
@@ -202,7 +211,7 @@ static int    parse_seq_quality(const char *, seq_args *);
 
 /* c-basic-offset in emacs is set to 2 */
 
-/* See read_boulder.h for this function and the next three */
+/* See read_boulder.h for this function and the next four */
 p3_record_state *
 p3_begin_record(p3_global_settings *pa,
                 seq_args *sa,
@@ -217,8 +226,18 @@ p3_begin_record(p3_global_settings *pa,
   memset(rec, 0, sizeof(*rec));
   rec->pa = pa;
   rec->sa = sa;
-  rec->glob_err = fatal_err;
-  rec->nonfatal_err = nonfatal_err;
+  init_pr_append_str(&rec->own_glob_err);
+  init_pr_append_str(&rec->own_nonfatal_err);
+  if (NULL == fatal_err) {
+    rec->glob_err = &rec->own_glob_err;
+  } else {
+    rec->glob_err = fatal_err;
+  }
+  if (NULL == nonfatal_err) {
+    rec->nonfatal_err = &rec->own_nonfatal_err;
+  } else {
+    rec->nonfatal_err = nonfatal_err;
+  }
 
   /* Undo the picking flags that a check_primers record set */
   if (pa->saved_pick_valid) {
@@ -254,16 +273,82 @@ p3_set_tag(p3_record_state *rec, const char *tag, const char *value)
 int
 p3_end_record(p3_record_state *rec)
 {
-  int status;
+  int status = P3_EXIT_OK;
 
   if (NULL == rec || rec->out_of_memory) {
     return P3_EXIT_OUT_OF_MEMORY;
   }
-  status = finish_record(rec);
+  if (!rec->ended) {
+    rec->ended = 1;
+    status = finish_record(rec);
+  }
   if (status == P3_EXIT_OK && length_of_messages(rec) > 0) {
     status = P3_EXIT_INPUT_ERROR;
   }
   return check_memory(rec, status);
+}
+
+p3retval *
+p3_run_record(p3_record_state *rec)
+{
+  const p3_global_settings *pa;
+  seq_args *sa;
+  p3retval *retval;
+
+  if (p3_end_record(rec) == P3_EXIT_OUT_OF_MEMORY
+      || load_kmer_lists(rec) == P3_EXIT_OUT_OF_MEMORY) {
+    return NULL;
+  }
+  pa = rec->pa;
+  sa = rec->sa;
+
+  /* With P3_FILE_FLAG=1, SEQUENCE_ID is the base name of the files,
+     which must not end up in other directories */
+  if (pa->file_flag
+      && sa->sequence_name != NULL
+      && strpbrk(sa->sequence_name, "/\\") != NULL) {
+    pr_append_new_chunk(rec->nonfatal_err,
+                        "SEQUENCE_ID must not contain a path");
+    if (check_memory(rec, P3_EXIT_INPUT_ERROR) == P3_EXIT_OUT_OF_MEMORY) {
+      return NULL;
+    }
+  }
+
+  /* After an error in the tags nothing is calculated */
+  if (!pr_is_empty(rec->glob_err)) {
+    return retval_with_error(rec->glob_err->data, NULL);
+  }
+  if (!pr_is_empty(rec->nonfatal_err)) {
+    return retval_with_error(NULL, rec->nonfatal_err->data);
+  }
+  if (pa->file_flag
+      && (sa->sequence_name == NULL || sa->sequence_name[0] == '\0')) {
+    /* We will not have a base name for the files. An empty name is no
+       name: the report prints no heading then. */
+    free(sa->sequence_name);
+    sa->sequence_name = NULL;
+    return retval_with_error(NULL,
+                             "Need SEQUENCE_ID if P3_FILE_FLAG is not 0");
+  }
+
+  /* Pick the primers - the central function */
+  retval = choose_primers(pa, sa);
+  if (retval == NULL
+      || !pa->file_flag
+      || p3_get_rv_error_code(retval) != P3_EXIT_OK) {
+    return retval;
+  }
+
+  /* Create files with left, right, and internal oligos. A file that
+     cannot be opened or written is reported in per_sequence_err; an
+     error without a message is out of memory. */
+  if (p3_print_oligo_lists(retval, sa, pa, &retval->per_sequence_err,
+                           sa->sequence_name)
+      && pr_is_empty(&retval->per_sequence_err)) {
+    destroy_p3retval(retval);
+    return NULL;
+  }
+  return retval;
 }
 
 void
@@ -272,6 +357,8 @@ p3_destroy_record(p3_record_state *rec)
   if (NULL == rec) {
     return;
   }
+  destroy_pr_append_str_data(&rec->own_glob_err);
+  destroy_pr_append_str_data(&rec->own_nonfatal_err);
   free(rec->task);
   free(rec->repeat_file_path);
   free(rec->int_repeat_file_path);
@@ -956,6 +1043,86 @@ finish_record(p3_record_state *rec)
   return P3_EXIT_OK;
 } /* finish_record */
 
+/* Load the k-mer lists if the template is masked and they are not loaded
+   yet or a tag changed them. Lists that the program loaded itself are kept.
+   Returns the same values as finish_record(). */
+static int
+load_kmer_lists(p3_record_state *rec)
+{
+  p3_global_settings *pa = rec->pa;
+
+  if (pa->mask_template != 1) {
+    return P3_EXIT_OK;
+  }
+  /* The masking direction is chosen per record in _adjust_seq_args() */
+  pa->mp.window_size = DEFAULT_WORD_LEN_2;
+  if (pa->mp.fp != NULL
+      && (!pa->kmer_lists_loaded || !pa->masking_parameters_changed)) {
+    return P3_EXIT_OK;
+  }
+
+  if (find_kmer_lists() == P3_EXIT_OUT_OF_MEMORY) {
+    return check_memory(rec, P3_EXIT_OUT_OF_MEMORY);
+  }
+  if (kmer_lists_path == NULL) {
+    pr_append_new_chunk(rec->glob_err,
+                        "masking template chosen, but path to kmer lists not specified");
+    return check_memory(rec, P3_EXIT_OK);
+  }
+
+  delete_formula_parameters(pa->mp.fp, pa->mp.nlists);
+  pa->mp.fp = create_default_formula_parameters(pa->mp.list_prefix,
+                                                kmer_lists_path,
+                                                rec->glob_err);
+  pa->kmer_lists_loaded = 1;
+  pa->masking_parameters_changed = 0;
+  if (rec->glob_err->data != NULL
+      && strstr(rec->glob_err->data, "Memory allocation") != NULL) {
+    return check_memory(rec, P3_EXIT_OUT_OF_MEMORY);
+  }
+  return check_memory(rec, P3_EXIT_OK);
+}
+
+/* Without PRIMER_MASK_KMERLIST_PATH, check for ../kmer_lists and
+   /opt/kmer_lists (on Windows on the current drive) */
+static int
+find_kmer_lists(void)
+{
+  struct stat st;
+
+  if (kmer_lists_path != NULL) {
+    return P3_EXIT_OK;
+  }
+  if ((stat("../kmer_lists", &st) == 0) && S_ISDIR(st.st_mode)) {
+    return copy_value(&kmer_lists_path, "../kmer_lists/");
+  }
+  if ((stat("/opt/kmer_lists", &st) == 0) && S_ISDIR(st.st_mode)) {
+    return copy_value(&kmer_lists_path, "/opt/kmer_lists/");
+  }
+  /* no default directory found */
+  return P3_EXIT_OK;
+}
+
+/* The result of a record with an error in its tags. Returns NULL if
+   memory runs out. */
+static p3retval *
+retval_with_error(const char *glob_err, const char *per_sequence_err)
+{
+  p3retval *retval = create_p3retval();
+
+  if (NULL == retval) {
+    return NULL;
+  }
+  retval->tag_error = 1;
+  if (pr_append_new_chunk_external(&retval->glob_err, glob_err)
+      || pr_append_new_chunk_external(&retval->per_sequence_err,
+                                      per_sequence_err)) {
+    destroy_p3retval(retval);
+    return NULL;
+  }
+  return retval;
+}
+
 /* Of the lines of a record that cannot be read, only the first ones are
    listed, and only the start of each; the others are counted. Otherwise a
    file in another format, such as FASTA, would be repeated completely,
@@ -963,33 +1130,24 @@ finish_record(p3_record_state *rec)
 #define MAX_LISTED_LINES 10
 #define MAX_LISTED_LENGTH 200
 
-/* 
- * See read_boulder.h for description.
- */
-int
-read_boulder_record(FILE *file_input,
-                    const int *strict_tags,
-                    int   echo_output, /* should be echo_input */
-                    const p3_file_type file_type,
-                    p3_global_settings *pa, 
-                    seq_args *sa, 
-                    pr_append_str *glob_err,  /* Really should be called fatal_parse_err */
-                    pr_append_str *nonfatal_parse_err,
-                    pr_append_str *warnings,
-                    read_boulder_record_results *res) 
+/* The work of read_boulder_record() and p3_read_record(): read the lines
+   of one record and store the tags in rec. res can be NULL. */
+static int
+read_lines(FILE *file_input,
+           p3_record_state *rec,
+           int strict_tags,
+           int echo_output, /* should be echo_input */
+           const p3_file_type file_type,
+           read_boulder_record_results *res)
 {
-  p3_record_state *rec;
+  p3_global_settings *pa = rec->pa;
+  pr_append_str *glob_err = rec->glob_err;
   int tag_status;
   int read_status;
   int data_found = 0;
   int num_bad_lines = 0;  /* Lines without '=' or with an unknown tag */
   char summary[100];
   char *s, *datum;
-
-  rec = p3_begin_record(pa, sa, glob_err, nonfatal_parse_err);
-  if (NULL == rec) {
-    return P3_EXIT_OUT_OF_MEMORY;
-  }
 
   while (((s = p3_read_line(file_input)) != NULL) && (strcmp(s,"="))) {
     /* If we are reading from a settings file, then skip every 
@@ -1026,11 +1184,10 @@ read_boulder_record(FILE *file_input,
 
     tag_status = p3_set_tag(rec, s, datum);
     if (tag_status == P3_EXIT_OUT_OF_MEMORY) {
-      p3_destroy_record(rec);
       return P3_EXIT_OUT_OF_MEMORY;
     }
     /*  Complain about unrecognized tags */
-    if (tag_status == P3_UNKNOWN_TAG && *strict_tags == 1) {
+    if (tag_status == P3_UNKNOWN_TAG && strict_tags == 1) {
       num_bad_lines++;
       if (num_bad_lines <= MAX_LISTED_LINES) {
         *(datum - 1) = '=';  /* s is the whole line again */
@@ -1038,15 +1195,16 @@ read_boulder_record(FILE *file_input,
       }
     }
     /* These two are also returned in res */
-    if (!strcmp(s, "P3_FILE_FLAG")) {
+    if (NULL != res && !strcmp(s, "P3_FILE_FLAG")) {
       res->file_flag = pa->file_flag;
-    } else if (!strcmp(s, "PRIMER_EXPLAIN_FLAG")) {
+    } else if (NULL != res && !strcmp(s, "PRIMER_EXPLAIN_FLAG")) {
       res->explain_flag = pa->explain_flag;
     }
   }  /* while ((s = p3_read_line(stdin)) != NULL && strcmp(s,"=")) { */
 
   /* Check if the record was terminated by "=" */
   if (NULL == s) { /* End of file or read error. */
+    rec->ended = 1;  /* The tags of an incomplete record are not applied */
     read_status = read_line_error(glob_err, NULL);
     if (!read_status && data_found) {
       if (file_type == settings) {
@@ -1070,10 +1228,50 @@ read_boulder_record(FILE *file_input,
              MAX_LISTED_LINES, num_bad_lines);
     pr_append_new_chunk(glob_err, summary);
   }
-  read_status = check_memory(rec, read_status);
+  return check_memory(rec, read_status);
+}
 
+/*
+ * See read_boulder.h for description.
+ */
+int
+read_boulder_record(FILE *file_input,
+                    const int *strict_tags,
+                    int   echo_output, /* should be echo_input */
+                    const p3_file_type file_type,
+                    p3_global_settings *pa,
+                    seq_args *sa,
+                    pr_append_str *glob_err,  /* Really should be called fatal_parse_err */
+                    pr_append_str *nonfatal_parse_err,
+                    pr_append_str *warnings,
+                    read_boulder_record_results *res)
+{
+  p3_record_state *rec = p3_begin_record(pa, sa, glob_err, nonfatal_parse_err);
+  int read_status;
+
+  if (NULL == rec) {
+    return P3_EXIT_OUT_OF_MEMORY;
+  }
+  read_status = read_lines(file_input, rec, *strict_tags, echo_output,
+                           file_type, res);
   p3_destroy_record(rec);
   return read_status;
+}
+
+/*
+ * See read_boulder.h for description.
+ */
+int
+p3_read_record(FILE *file_input,
+               p3_record_state *rec,
+               int strict_tags,
+               int echo_input)
+{
+  if (NULL == rec || rec->out_of_memory) {
+    return P3_EXIT_OUT_OF_MEMORY;
+  }
+  return read_lines(file_input, rec, strict_tags, echo_input,
+                    all_parameters, NULL);
 }
 
 /* Add a message with the start of the line to err */

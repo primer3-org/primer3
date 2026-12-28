@@ -168,7 +168,7 @@ The remaining files belong to `primer3_core`:
 
 | File | Task |
 |---|---|
-| `read_boulder.c` | Read the input and store it in the data structures. Part of `libprimer3.a`, so that other programs can set tags without a file |
+| `read_boulder.c` | Read the input, store it in the data structures and run a record (`p3_run_record()`). Part of `libprimer3.a`, so that other programs can set tags without a file |
 | `libprimer3.cc`, `libprimer3.h` | The core: generate candidates, check them, score them, search pairs (about 11,000 lines) |
 | `print_boulder.c` | Write the result as `TAG=VALUE` lines. Part of `libprimer3.a`, so that other programs can get the tags without printing |
 | `format_output.c` | Write the result as a readable report (`--format_output`) |
@@ -240,39 +240,42 @@ main()                                     primer3_boulder_main.c
  ├─ read_p3_file()                         optional settings file
  └─ for each record:
      ├─ create_seq_arg()
-     ├─ read_boulder_record()              read_boulder.c
-     │   ├─ p3_begin_record()
+     ├─ p3_begin_record()                  read_boulder.c
+     ├─ p3_read_record()
      │   ├─ p3_set_tag()                   store one tag, once per line
      │   └─ p3_end_record()                task, picking flags, libraries
-     ├─ choose_primers()                   libprimer3.cc
-     │   ├─ _adjust_seq_args()             coordinates, copies, masking
-     │   ├─ _pr_data_control()             validate the input
-     │   ├─ make_detection_primer_lists()  candidates, left and right
-     │   │   └─ pick_primer_range()
-     │   │       ├─ calc_and_check_oligo_features()   check one candidate
-     │   │       └─ p_obj_fn()                        score one candidate
-     │   ├─ make_internal_oligo_list()     candidates for probes
-     │   ├─ sort_primer_array()            sort by penalty
-     │   ├─ choose_pair_or_triple()        search pairs
-     │   │   ├─ choose_internal_oligo()    choose the probe for a pair
-     │   │   ├─ characterize_pair()        check one pair
-     │   │   └─ obj_fn()                   score one pair
-     │   └─ recalc_secondary_structures()  draw structures (only on request)
+     ├─ p3_run_record()
+     │   ├─ load_kmer_lists()              only for masking
+     │   ├─ choose_primers()               libprimer3.cc
+     │   │   ├─ _adjust_seq_args()             coordinates, copies, masking
+     │   │   ├─ _pr_data_control()             validate the input
+     │   │   ├─ make_detection_primer_lists()  candidates, left and right
+     │   │   │   └─ pick_primer_range()
+     │   │   │       ├─ calc_and_check_oligo_features()   check one candidate
+     │   │   │       └─ p_obj_fn()                        score one candidate
+     │   │   ├─ make_internal_oligo_list()     candidates for probes
+     │   │   ├─ sort_primer_array()            sort by penalty
+     │   │   ├─ choose_pair_or_triple()        search pairs
+     │   │   │   ├─ choose_internal_oligo()    choose the probe for a pair
+     │   │   │   ├─ characterize_pair()        check one pair
+     │   │   │   └─ obj_fn()                   score one pair
+     │   │   └─ recalc_secondary_structures()  draw structures (only on request)
+     │   └─ p3_print_oligo_lists()         only with P3_FILE_FLAG=1
      ├─ print_boulder() or print_format_output()
      └─ destroy_p3retval(), destroy_seq_args()
 ```
 
 ### 3.2 `main()`: the loop over the records
 
-`main()` reads the command line, creates the settings with default values and reads a settings file if `--p3_settings_file` is given. Then, in a loop, it processes one record after another from standard input until the input ends.
+`main()` reads the command line, creates the settings with default values and reads a settings file if `--p3_settings_file` is given. Then, in a loop, it processes one record after another from standard input until the input ends. For each record it only reads, calls `p3_run_record()` and prints. Everything in between is in the library, so that other programs, for example a Python binding, get the same results with the same call.
 
 The default values are in `pr_set_default_global_args()`. Older releases had a second set, selected with `--default_version=1`; it differed in a few points (older Tm formula, classic instead of thermodynamic alignment, no magnesium) and was removed. Release 3.0.0 changed seven more defaults: primer3_core now checks the stability of the 3' end and mispriming within the template, keeps the 3' ends of the returned primers at least 3 bases apart, accepts unknown bases with a warning and prints the explain statistics. Most tests still use the old values; they set them at the top of the first record of their input. `settings_files/primer3_v2_6_1_input_v1.txt`, `primer3_v2_6_1_default_settings.txt` and `primer3_v3_0_0_default_settings.txt` hold the defaults of release 2.2.3 and before, of releases 2.3.5 to 2.6.1 and of release 3.0.0 as settings files. Like all files in `settings_files/`, each lists all tags in the same order, so `diff` shows which defaults changed.
 
 Because the settings persist across the loop, a `PRIMER_` tag from the first record also applies to all later ones until a record sets it again. This makes it easy to process many sequences with the same requirements.
 
-### 3.3 Reading the input: `read_boulder_record()`
+### 3.3 Reading and running a record: `p3_read_record()` and `p3_run_record()`
 
-The input format is called Boulder-IO: one line per value, `TAG=VALUE`, and a single `=` as the end of the record. `read_boulder_record()` only reads the lines and cuts each one at the first `=` into tag and value. Three functions that know nothing about lines and files do the rest: `p3_begin_record()` starts a record, `p3_set_tag()` stores the value of one tag, and `p3_end_record()` finishes the record. A program that has its input in memory, for example in a Python dictionary, calls them directly.
+The input format is called Boulder-IO: one line per value, `TAG=VALUE`, and a single `=` as the end of the record. `p3_read_record()` only reads the lines and cuts each one at the first `=` into tag and value. Three functions that know nothing about lines and files do the rest: `p3_begin_record()` starts a record, `p3_set_tag()` stores the value of one tag, and `p3_end_record()` finishes the record. A program that has its input in memory, for example in a Python dictionary, calls `p3_set_tag()` itself.
 
 `p3_set_tag()` compares the tag against a long chain of macros:
 
@@ -286,13 +289,15 @@ Each macro checks whether it is the right tag, converts the value and stores it 
 
 `p3_end_record()` does two more things. It translates `PRIMER_TASK` into the task type and the three switches "pick a left primer", "pick a right primer", "pick a probe". For `check_primers` the switches follow from the oligos in the record; the values of the user are kept in the settings, and `p3_begin_record()` restores them for the next record. And it loads library files if a tag names one.
 
-`read_boulder_record()` returns 1 for a record, 0 at the end of the input and `P3_EXIT_OUT_OF_MEMORY` if memory runs out.
+`p3_read_record()` returns 1 for a record, 0 at the end of the input and `P3_EXIT_OUT_OF_MEMORY` if memory runs out.
 
-Settings files (`settings_files/*.txt`) have the same format with three fixed header lines. `read_p3_file()` checks the header and then calls `read_boulder_record()`.
+`p3_run_record()` turns the record into a result (`p3retval`). It loads the k-mer lists if the template is masked (Section 7.5), calls `choose_primers()` and writes the list files if `P3_FILE_FLAG=1` is set. If a tag was wrong, it calculates nothing and returns a result that only holds the message. The caller therefore finds all errors in one place.
 
-### 3.4 `choose_primers()`: the entry point of the library
+Settings files (`settings_files/*.txt`) have the same format with three fixed header lines. `read_p3_file()` checks the header and then calls `read_boulder_record()`, which reads the lines with the same code as `p3_read_record()`.
 
-`choose_primers(pa, sa)` is the one function a caller of the library needs. It returns a `p3retval`. Its steps:
+### 3.4 `choose_primers()`: the calculation
+
+`choose_primers(pa, sa)` does the calculation and returns a `p3retval`. A program that fills `pa` and `sa` itself, without tags, calls it directly. Its steps:
 
 1. Create the result structure and decide whether the result will be pairs or lists of single oligos (`output_type`).
 2. Call `_adjust_seq_args()` and `_pr_data_control()` (Section 3.5).
@@ -840,7 +845,7 @@ The direction (`masking_direction`) determines which strands are scored: forward
 
 With `PRIMER_MASK_TEMPLATE=1` the masker runs as part of the primer search:
 
-1. `main()` loads the lists with `create_default_formula_parameters()`, for the first record and whenever path or prefix change.
+1. `p3_run_record()` loads the lists with `create_default_formula_parameters()`, for the first record and whenever path or prefix change.
 2. `_adjust_seq_args()` calls `read_and_mask_sequence()` for the included region, with lower-case letters as the mark and a separate output per strand. The result is in `sa->trimmed_masked_seq` (for left primers) and `sa->trimmed_masked_seq_r` (for right primers). The masker leaves letters that are already lower case as they are. Without `PRIMER_LOWERCASE_MASKING=1` it therefore gets an upper-case copy of the region, so that lower-case letters of the input do not count as masked.
 3. `calc_and_check_oligo_features()` uses `is_lowercase_masked()` to check the base at the 3' end of each candidate in the matching version. If it is lower case, the candidate is dropped.
 4. In addition, the same function computes for each candidate the failure rate of its last 16 bases (`h->failure_rate`). With `PRIMER_WT_MASK_FAILURE_RATE` it enters the penalty.
@@ -946,7 +951,7 @@ If you do not understand a value in the output, this table leads you to the plac
 
 ### 10.1 Reading order
 
-1. `primer3_boulder_main.c`: read `main()` completely. It is about 500 lines, and after that you know the overall framework.
+1. `primer3_boulder_main.c`: read `main()` completely, and then `p3_run_record()` in `read_boulder.c`. Together they are about 450 lines, and after that you know the overall framework.
 2. `libprimer3.h`: the structures from Section 2.3.
 3. `libprimer3.cc` in the order of the pipeline: `choose_primers()`, `pick_primer_range()`, `calc_and_check_oligo_features()`, `p_obj_fn()`, `choose_pair_or_triple()`, `characterize_pair()`, `obj_fn()`.
 4. `oligotm.c`: `oligotm()`. Short and self-contained.

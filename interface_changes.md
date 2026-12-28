@@ -581,23 +581,19 @@ The same with tags and values, as in a Boulder-IO record but without a file or t
 #include "read_boulder.h"
 
 seq_args *sa = create_seq_arg();
-pr_append_str fatal_err, nonfatal_err;
-init_pr_append_str(&fatal_err);
-init_pr_append_str(&nonfatal_err);
-
-p3_record_state *rec = p3_begin_record(pa, sa, &fatal_err, &nonfatal_err);
+p3_record_state *rec = p3_begin_record(pa, sa, NULL, NULL);
 p3_set_tag(rec, "SEQUENCE_TEMPLATE", template_sequence);  /* 1: unknown tag, 4: wrong value */
 p3_set_tag(rec, "PRIMER_PRODUCT_SIZE_RANGE", "75-150 100-200");
-int status = p3_end_record(rec);
+p3retval *retval = p3_run_record(rec);
 p3_destroy_record(rec);
-if (status == P3_EXIT_OK) {
-  /* choose_primers(pa, sa) as above */
-} else if (status == P3_EXIT_INPUT_ERROR) {
-  /* fatal_err.data (PRIMER_ tags) and nonfatal_err.data (SEQUENCE_ tags) hold the messages, or are NULL */
-} else {
-  /* P3_EXIT_OUT_OF_MEMORY */
+if (retval != NULL) {      /* NULL: out of memory */
+  /* read the results, see below */
 }
+destroy_p3retval(retval);
+destroy_seq_args(sa);
 ```
+
+`p3_run_record()` does everything that `primer3_core` does between reading and printing a record. It checks the tags, loads the k-mer lists for `PRIMER_MASK_TEMPLATE=1`, calls `choose_primers()` and writes the list files for `P3_FILE_FLAG=1`. After an error in a tag it calculates nothing, and the message is in the result: in `retval->glob_err` for `PRIMER_` tags (do not use `pa` any more), in `retval->per_sequence_err` for `SEQUENCE_` tags. To see these errors before the calculation, give two empty `pr_append_str` for them to `p3_begin_record()` instead of `NULL` and call `p3_end_record(rec)`, which returns 0 or 4.
 
 The results as values, without printing or parsing text (new in 3.0.0). `p3_output_tags()` calls one of your functions for each output tag of `primer3_core`, in the same order. There is one function for each type of value; numbers are not rounded:
 
@@ -720,7 +716,10 @@ The helper functions for argument holders and structures in `libprimer3.cc` that
 
 | Function | Purpose |
 |---|---|
-| `p3_begin_record()`, `p3_set_tag()`, `p3_end_record()`, `p3_destroy_record()` | Set the input as pairs of tag and value, see the example in 10.1 and `read_boulder.h` |
+| `p3_begin_record()`, `p3_set_tag()`, `p3_run_record()`, `p3_destroy_record()` | One record as pairs of tag and value: set the tags and calculate the result, see the example in 10.1 and `read_boulder.h` |
+| `p3_read_record(file, rec, strict_tags, echo_input)` | Sets the tags of the next record of a Boulder-IO file. Returns 0 if there is none any more, 1 otherwise, 2 if memory runs out |
+| `p3_end_record(rec)` | Only needed to check the tags before `p3_run_record()`, which otherwise calls it itself. Returns 0, 2 if memory runs out or 4 after an error in a tag |
+| `create_p3retval()` | An empty result, to report an error of your own without `choose_primers()` |
 | `p3_output_tags(pa, sa, retval, functions, context)` | Gives each output tag with its value to functions of your program, see the example in 10.1 and `print_boulder.h` |
 | `p3_get_boulder_text(pa, sa, retval)` | The output as one string, as `print_boulder()` prints it |
 | `p3_get_rv_error_code(retval)` | How `choose_primers()` ended: 0, 2 (`retval` is `NULL`: out of memory), 4 (error in the input) or 6 (program error, a bug in Primer3) |
@@ -740,9 +739,9 @@ These functions could not be linked from C with 2.6.1, because they were declare
 | `thal_args` | New at the end: `dmso_conc`, `dmso_fact`, `formamide_conc`. Neutral values are 0, 0.6 and 0 |
 | `thal_results` | New after `temp`: `dg`, `ds`, `dh` (all `double`, 0 without a structure). For a hairpin `align_end_1` and `align_end_2` are -1 |
 | `thal_parameters` | `tstack_dh` and `tstack_tm_inf_ds` removed |
-| `p3_global_settings` | New: `rev_comp_internal_oligo_g_c`, `no_internal_oligo_5_G`, `explain_flag`; `saved_pick_valid`, `saved_pick_left`, `saved_pick_right` and `saved_pick_intl` are only for reading `check_primers` records |
+| `p3_global_settings` | New: `rev_comp_internal_oligo_g_c`, `no_internal_oligo_5_G`, `explain_flag`; `saved_pick_valid`, `saved_pick_left`, `saved_pick_right` and `saved_pick_intl` are only for reading `check_primers` records, `kmer_lists_loaded` only for `p3_run_record()` |
 | `seq_args` | New: `first_base_index`, `ok_regions_given`, `used_by_choose_primers`. Removed: `sequence_file`. Always create it with `create_seq_arg()`: a zeroed `first_base_index` would mean index 0 and not "not set" |
-| `p3retval` | New at the end: `program_error`, see `p3_get_rv_error_code()` |
+| `p3retval` | New at the end: `program_error`, see `p3_get_rv_error_code()`, and `tag_error`, 1 if `p3_run_record()` calculated nothing because of an error in a tag |
 | `primer_rec` | New: `rev_comp` (1 if the oligo is printed as reverse complement of the template; always 1 for right primers) |
 | `primer_pair` | `template_mispriming_struct` removed; it was never filled |
 | `rep_sim` | `min` and `max` are `int` (were `short`) |
@@ -792,7 +791,7 @@ pa->o_args.max_tm = 63.0;
 - **`p3_set_program_name()`** has no effect any more; you can delete the call.
 - **`p3_reverse_complement()`** writes N for an unknown letter. 2.6.1 left that position of the output unset.
 - **`retval->stop_codon_pos`** is 0-based in the full sequence and -1 without a stop codon. 2.6.1 returned another number if the included region did not start at 0.
-- **Template masking** (`mask_template`): the strand is chosen from the picked sides; `mp.mdir` is ignored. `create_default_formula_parameters()` returns `NULL` on error, with the reason in `parse_err`.
+- **Template masking** (`mask_template`): the strand is chosen from the picked sides; `mp.mdir` is ignored. `create_default_formula_parameters()` returns `NULL` on error, with the reason in `parse_err`. `p3_run_record()` loads the k-mer lists itself, and `p3_destroy_global_settings()` frees them. If you set `mp.fp` yourself, your lists are used, and you free them as before.
 - `amplicontm()` and `ampliconfindsalt()` have the new error codes 6 to 11, explained in `amplicontm.h`. `error` 3 (no melting point) is now also set by `amplicontm()`.
 
 The library never calls `exit()` or `abort()`. A bug in Primer3 that a check in `choose_primers()` finds is a fatal error in `glob_err` (`Program error (...)`), and the library can be used again. As before, the library is not reentrant, and `destroy_thal_structures()` and `destroy_dpal_thal_arg_holder()` free what the library keeps between two calls. Both can now be called at any time, and the library can be used again afterwards; after `destroy_thal_structures()` load your own parameter files again.

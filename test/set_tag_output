@@ -234,3 +234,16 @@ PRIMER_WARNING=text
 PRIMER_ERROR=text
 =
 0  print_boulder_error()
+--- p3_run_record()
+0  good record: tag error 0, masked 0 left and 0 right
+left 11,20 TGCAGGTCGACTCTAGAGGA
+right 139,20 CAGTGCGTCTCCTCCTTAGC
+4  wrong SEQUENCE_ tag: tag error 1, masked 0 left and 0 right
+nonfatal: Illegal SEQUENCE_TARGET value: x
+4  wrong PRIMER_ tags: tag error 1, masked 0 left and 0 right
+fatal: Illegal PRIMER_OPT_SIZE value: abc; Unrecognized PRIMER_TASK
+4  list files without SEQUENCE_ID: tag error 1, masked 0 left and 0 right
+nonfatal: Need SEQUENCE_ID if P3_FILE_FLAG is not 0
+0  masked template: tag error 0, masked 281 left and 457 right
+left 21,22 CTCTAGAGGATCCCCCTACATT
+right 148,20 CATGGCATTCAGTGCGTCTC
