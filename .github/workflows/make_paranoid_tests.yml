@@ -20,6 +20,7 @@ jobs:
       run: |
         st=0
         perl cmdline_test.pl || st=1
+        perl set_tag_test.pl || st=1
         perl oligotm_test.pl || st=1
         perl dpal_test.pl || st=1
         perl thal_test.pl || st=1
@@ -42,6 +43,7 @@ jobs:
       run: |
         st=0
         perl cmdline_test.pl || st=1
+        perl set_tag_test.pl || st=1
         perl oligotm_test.pl || st=1
         perl dpal_test.pl || st=1
         perl thal_test.pl || st=1
@@ -85,6 +87,7 @@ jobs:
       run: |
         st=0
         perl cmdline_test.pl || st=1
+        perl set_tag_test.pl || st=1
         perl oligotm_test.pl || st=1
         perl dpal_test.pl || st=1
         perl thal_test.pl || st=1

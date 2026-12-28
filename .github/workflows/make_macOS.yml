@@ -20,6 +20,10 @@ jobs:
     - name: perl cmdline_test.pl
       run: perl cmdline_test.pl
       working-directory: ./test
+    - name: perl set_tag_test.pl
+      if: (success() || failure()) && steps.build.outcome == 'success'
+      run: perl set_tag_test.pl
+      working-directory: ./test
     - name: perl oligotm_test.pl
       if: (success() || failure()) && steps.build.outcome == 'success'
       run: perl oligotm_test.pl
