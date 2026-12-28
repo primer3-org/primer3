@@ -1046,7 +1046,8 @@ const oligo_array *p3_get_rv_rev(const p3retval *r);
 
 /* TO DO -- needs more documentation
    It is the responsibility of caller to free the return value.
-   Returns NULL if there are no warnings, and also if memory runs out. */
+   Returns NULL if there are no warnings (errno is 0) or if memory runs
+   out (errno is ENOMEM). */
 char *p3_get_rv_and_gs_warnings(const p3retval *retval, 
                                       const p3_global_settings *pa);
 

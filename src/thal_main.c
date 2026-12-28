@@ -401,10 +401,15 @@ int main(int argc, char** argv)
 
    /* Stop with the reason if the parameter files cannot be loaded. */
    if (path != NULL) {
+      errno = 0;
       if (thal_load_parameters(path, &thermodynamic_parameters, &o) == -1
           || get_thermodynamic_values(&thermodynamic_parameters, &o) != 0) {
+         int load_errno = errno; /* fprintf may change errno */
          fprintf(stderr, "Error: %s\n", o.msg);
          thal_free_parameters(&thermodynamic_parameters);
+         if (load_errno == ENOMEM) {
+            exit(P3_EXIT_OUT_OF_MEMORY);
+         }
          exit(P3_EXIT_INPUT_ERROR);
       }
    }

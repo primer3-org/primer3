@@ -35,6 +35,7 @@ HEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 */
 
+#include <errno.h>
 #include <stdio.h>
 #include <string.h>
 #include "format_output.h"
@@ -192,6 +193,9 @@ format_pairs(FILE *f,
   if ((warning = p3_get_rv_and_gs_warnings(retval, pa)) != NULL) {
     fprintf(f, "WARNING: %s\n\n", warning);
     free(warning);
+  } else if (errno == ENOMEM) {
+    fprintf(stderr, "primer3: out of memory\n");
+    exit(P3_EXIT_OUT_OF_MEMORY);
   }
   
   /* Print the results for the best pair */
@@ -968,6 +972,9 @@ format_oligos(FILE *f,
   if ((warning = p3_get_rv_and_gs_warnings(retval, pa)) != NULL) {
     fprintf(f, "WARNING: %s\n\n", warning);
     free(warning);
+  } else if (errno == ENOMEM) {
+    fprintf(stderr, "primer3: out of memory\n");
+    exit(P3_EXIT_OUT_OF_MEMORY);
   }
   if ((pa->primer_task != pick_primer_list )
          && (pa->primer_task != pick_sequencing_primers)) { 

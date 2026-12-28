@@ -5436,7 +5436,12 @@ template_part_struct_th(const char *oseq, const char *part, int len,
   *temp = -DBL_MAX;
   if (len <= 0) return NULL;
   thal_on_part(oseq, part, len, a, THL_FAST, &r);
-  if (r.temp == THAL_ERROR_SCORE || r.align_end_2 < 1) return NULL;
+  if (r.temp == THAL_ERROR_SCORE) {
+    handle_thal_error(&r);
+  }
+  if (r.align_end_2 < 1) {
+    return NULL;
+  }
   *temp = r.temp;
 
   /* thal reads the second sequence from its 3' end, so align_end_2
@@ -5448,7 +5453,7 @@ template_part_struct_th(const char *oseq, const char *part, int len,
     thal_on_part(oseq, part + from, to - from, a, THL_STRUCT, &r);
     if (r.temp == THAL_ERROR_SCORE) {
       free(r.sec_struct);
-      return NULL;
+      handle_thal_error(&r);
     }
     if (fabs(r.temp - *temp) < 1e-6 || (from == 0 && to == len))
       return r.sec_struct;
@@ -7348,6 +7353,13 @@ _adjust_seq_args(const p3_global_settings *pa,
        }
 
        read_and_mask_sequence (input_seq, output_seq, &mp, nonfatal_err, 0);
+       if (nonfatal_err->data != NULL
+           && strstr(nonfatal_err->data, "Memory allocation") != NULL) {
+         delete_input_sequence (input_seq);
+         delete_output_sequence (output_seq);
+         free(upcased_copy);
+         longjmp(_jmp_buf, 1);
+       }
        const char *masked_fwd = NULL, *masked_rev = NULL;
        if (output_seq->sequence) {
           if (mp.mdir == fwd) {
@@ -11241,8 +11253,7 @@ p3_get_rv_and_gs_warnings(const p3retval *retval,
 
   /* Called from the output functions, outside of the setjmp() in
      choose_primers(), so only the _external append functions are
-     used here. If memory runs out, NULL is returned as if there were
-     no warnings. */
+     used here. */
   pr_append_str warning;
   int err = 0;
 
@@ -11266,8 +11277,14 @@ p3_get_rv_and_gs_warnings(const p3retval *retval,
                                               retval->warnings.data);
   }
 
-  if (err || pr_is_empty(&warning)) {
+  if (err) {
     free(warning.data);
+    errno = ENOMEM;
+    return NULL;
+  }
+  if (pr_is_empty(&warning)) {
+    free(warning.data);
+    errno = 0;
     return NULL;
   }
   return warning.data;

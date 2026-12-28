@@ -777,6 +777,7 @@ pa->o_args.max_tm = 63.0;
 - **`p3_set_gs_primer_mispriming_library()`** and `p3_set_gs_primer_internal_oligo_mishyb_library()` free the previous library, so do not keep a pointer to it. `NULL` or `""` removes the library. A file that cannot be read is reported by `choose_primers()` in `glob_err`.
 - **`p3_set_gs_pair_compl_end_th()`** sets `pair_compl_end_th`. In 2.6.1 it overwrote `pair_compl_end`.
 - **`p3_read_line()`** returns `NULL` at the end of the file and on errors. `errno` is 0 at the end of the file, otherwise it tells the error.
+- **`p3_get_rv_and_gs_warnings()`** returns `NULL` if there are no warnings (`errno` is 0) or if memory runs out (`errno` is `ENOMEM`).
 - **`p3_reverse_complement()`** writes N for an unknown letter. 2.6.1 left that position of the output unset.
 - **`retval->stop_codon_pos`** is 0-based in the full sequence and -1 without a stop codon. 2.6.1 returned another number if the included region did not start at 0.
 - **Template masking** (`mask_template`): the strand is chosen from the picked sides; `mp.mdir` is ignored. `create_default_formula_parameters()` returns `NULL` on error, with the reason in `parse_err`.

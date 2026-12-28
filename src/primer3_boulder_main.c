@@ -396,6 +396,10 @@ main(int argc, char *argv[])
       if (global_pa->masking_parameters_changed == 1) {
         delete_formula_parameters (global_pa->mp.fp, global_pa->mp.nlists);
         global_pa->mp.fp = create_default_formula_parameters (global_pa->mp.list_prefix, kmer_lists_path, &fatal_parse_err);
+        if (fatal_parse_err.data != NULL
+            && strstr(fatal_parse_err.data, "Memory allocation") != NULL) {
+          out_of_memory_exit();
+        }
         global_pa->masking_parameters_changed = 0;
       }
     }

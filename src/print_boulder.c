@@ -36,6 +36,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 */
 
+#include <errno.h>
 #include <string.h> /* strlen */
 #include "print_boulder.h"
 
@@ -225,6 +226,8 @@ output_all_tags(output_target *out,
   if ((warning = p3_get_rv_and_gs_warnings(retval, pa)) != NULL) { 
     output_text(out, "PRIMER_WARNING", P3_NO_NUMBER, "", warning);
     free(warning);
+  } else if (errno == ENOMEM) {
+    return P3_EXIT_OUT_OF_MEMORY;
   }
 
   combined_retval_err = create_pr_append_str();

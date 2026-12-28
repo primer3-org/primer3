@@ -78,6 +78,17 @@ int _dowildcard = 0;
 #endif
 #endif
 
+/* The functions of the masker report a lack of memory only in the
+   message */
+static int
+error_exit_status (const pr_append_str *parse_err)
+{
+  if (strstr (parse_err->data, "Memory allocation") != NULL) {
+    return P3_EXIT_OUT_OF_MEMORY;
+  }
+  return P3_EXIT_INPUT_ERROR;
+}
+
 int
 main (int argc, const char *argv[])
 {
@@ -318,7 +329,7 @@ main (int argc, const char *argv[])
 
   if (parse_err.data != NULL) {
     fprintf(stderr, "%s -> parsing commandline: ERROR: %s\n", pr_programme_name, parse_err.data);
-    exit(P3_EXIT_INPUT_ERROR);
+    exit(error_exit_status (&parse_err));
   }
   if (warnings.data != NULL) {
     fprintf(stderr, "%s -> parsing commandline: WARNING: %s\n", pr_programme_name, warnings.data);
@@ -380,7 +391,7 @@ main (int argc, const char *argv[])
   if (parse_err.data != NULL) {
     fprintf(stderr, "%s -> building formula: ERROR: %s\n", pr_programme_name, parse_err.data);
     delete_input_sequence (input_seq);
-    exit(P3_EXIT_INPUT_ERROR);
+    exit(error_exit_status (&parse_err));
   }
 
   if (debug > 0) print_parameters (&mp);
@@ -398,7 +409,7 @@ main (int argc, const char *argv[])
     fprintf(stderr, "%s -> masking sequence: ERROR: %s\n", pr_programme_name, parse_err.data);
     delete_input_sequence (input_seq);
     delete_formula_parameters (mp.fp, nlists);
-    exit(P3_EXIT_INPUT_ERROR);
+    exit(error_exit_status (&parse_err));
   }
 
   destroy_pr_append_str_data (&warnings);

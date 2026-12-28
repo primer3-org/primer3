@@ -374,6 +374,7 @@ readParamFile(const char *dirname, const char *fname, jmp_buf _jmp_buf, thal_res
             strcpy(o->msg, "Out of memory");
             free(ret);
             fclose(file);
+            errno = ENOMEM;
             longjmp(_jmp_buf, 1);
          }
          ssz += INIT_BUF_SIZE;

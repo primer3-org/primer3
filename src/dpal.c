@@ -582,6 +582,9 @@ _dpal_generic(const unsigned char *X,
     }
     if (mode > 1) { 
       out->sec_struct = print_align(X,Y,P,I,J,in,mode,out);
+      if (out->sec_struct == NULL && out->msg != NULL) {
+        out->score = DPAL_ERROR_SCORE;
+      }
     }
     return;
  FAIL:
