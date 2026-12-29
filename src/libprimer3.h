@@ -839,35 +839,38 @@ typedef struct oligo_stats {
 
 } oligo_stats;
 
+/* Not int: with large templates there can be billions of pairs */
 typedef struct pair_stats {
-  int considered;          /* Total number of pairs or triples tested.      */
-  int product;             /* Pairs providing incorrect product size.       */
-  int target;              /* Pairs without any target between primers.     */
-  int temp_diff;           /* Melting temperature difference too high.      */
-  int compl_any;           /* Pairwise complementarity larger than allowed. */
-  int compl_end;           /* The same for 3' end complementarity.          */
-  int internal;            /* Internal oligo was not found.                 */
-  int repeat_sim;          /* Complementarity with repeat sequence too high.*/
-  int high_tm;             /* Product Tm too high.                          */
-  int low_tm;              /* Product Tm too low.                           */
-  int template_mispriming; /* Sum of template mispriming scores too high.   */
+  long long considered;    /* Total number of pairs or triples tested.      */
+  long long product;       /* Pairs providing incorrect product size.       */
+  long long target;        /* Pairs without any target between primers.     */
+  long long temp_diff;     /* Melting temperature difference too high.      */
+  long long compl_any;     /* Pairwise complementarity larger than allowed. */
+  long long compl_end;     /* The same for 3' end complementarity.          */
+  long long internal;      /* Internal oligo was not found.                 */
+  long long repeat_sim;    /* Complementarity with repeat sequence too high.*/
+  long long high_tm;       /* Product Tm too high.                          */
+  long long low_tm;        /* Product Tm too low.                           */
+
+  /* Sum of template mispriming scores too high.                            */
+  long long template_mispriming;
 
   /* Neither oligo in the pairs overlaps one of the "required sites".       */
-  int does_not_overlap_a_required_point;
+  long long does_not_overlap_a_required_point;
 
   /* One of the oligos in the pair overlaps an oligo in a better_pair:       */
-  int overlaps_oligo_in_better_pair;
+  long long overlaps_oligo_in_better_pair;
 
   /* The left and right oligos are not in any of the pair of regions given in
      SEQUENCE_PRIMER_PAIR_OK_REGION_LIST. */
-  int not_in_any_ok_region;
+  long long not_in_any_ok_region;
 
   /* Left primer to the right of the right primer, or the two primers run
      past each other. This can occur when the primers are provided by the
      caller. */
-  int reversed;
+  long long reversed;
 
-  int ok;                  /* Number that were ok.                          */
+  long long ok;            /* Number that were ok.                          */
 
 } pair_stats;
 

@@ -6953,29 +6953,29 @@ p3_pair_explain_string(const pair_stats *pair_expl)
   size_t bsize = 10000;
   size_t r;
 
-  SP_AND_CHECK("considered %d", pair_expl->considered)
-  IF_SP_AND_CHECK(", no target %d", pair_expl->target)
-  IF_SP_AND_CHECK(", unacceptable product size %d", pair_expl->product)
-  IF_SP_AND_CHECK(", low product Tm %d", pair_expl->low_tm)
-  IF_SP_AND_CHECK(", high product Tm %d", pair_expl->high_tm)
-  IF_SP_AND_CHECK(", tm diff too large %d",pair_expl->temp_diff)
-  IF_SP_AND_CHECK(", high any compl %d", pair_expl->compl_any)
-  IF_SP_AND_CHECK(", high end compl %d", pair_expl->compl_end)
-  IF_SP_AND_CHECK(", no internal oligo %d", pair_expl->internal)
-  IF_SP_AND_CHECK(", high mispriming library similarity %d",
+  SP_AND_CHECK("considered %lld", pair_expl->considered)
+  IF_SP_AND_CHECK(", no target %lld", pair_expl->target)
+  IF_SP_AND_CHECK(", unacceptable product size %lld", pair_expl->product)
+  IF_SP_AND_CHECK(", low product Tm %lld", pair_expl->low_tm)
+  IF_SP_AND_CHECK(", high product Tm %lld", pair_expl->high_tm)
+  IF_SP_AND_CHECK(", tm diff too large %lld",pair_expl->temp_diff)
+  IF_SP_AND_CHECK(", high any compl %lld", pair_expl->compl_any)
+  IF_SP_AND_CHECK(", high end compl %lld", pair_expl->compl_end)
+  IF_SP_AND_CHECK(", no internal oligo %lld", pair_expl->internal)
+  IF_SP_AND_CHECK(", high mispriming library similarity %lld",
                   pair_expl->repeat_sim)
-  IF_SP_AND_CHECK(", no overlap of required point %d",
+  IF_SP_AND_CHECK(", no overlap of required point %lld",
                   pair_expl->does_not_overlap_a_required_point)
-  IF_SP_AND_CHECK(", primer in pair overlaps a primer in a better pair %d",
+  IF_SP_AND_CHECK(", primer in pair overlaps a primer in a better pair %lld",
                   pair_expl->overlaps_oligo_in_better_pair)
-  IF_SP_AND_CHECK(", high template mispriming score %d",
+  IF_SP_AND_CHECK(", high template mispriming score %lld",
                   pair_expl->template_mispriming)
-  IF_SP_AND_CHECK(", not in any ok region %d", 
+  IF_SP_AND_CHECK(", not in any ok region %lld",
                   pair_expl->not_in_any_ok_region);
-  IF_SP_AND_CHECK(", left primer to right of right primer %d",
+  IF_SP_AND_CHECK(", left primer to right of right primer %lld",
                   pair_expl->reversed);
 
-  SP_AND_CHECK(", ok %d", pair_expl->ok)
+  SP_AND_CHECK(", ok %lld", pair_expl->ok)
 
   return buf;
 }

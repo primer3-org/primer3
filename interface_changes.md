@@ -324,6 +324,7 @@ The format is unchanged: `considered N, <reason> N, ..., ok N`. Changes in the r
 - Corrected: `low faction bound` is now `low fraction bound`.
 - A pair counts for the first reason that rejects it. The internal oligo is now searched before the alignments of the two primers, so `no internal oligo` can be larger, and reasons such as `high end compl` smaller.
 - With default settings `high 3' stability`, `high template mispriming score` and, in the pair string, `primer in pair overlaps a primer in a better pair` now appear regularly. The last one is not a number of pairs and can be larger than `considered`.
+- The numbers in `PRIMER_PAIR_EXPLAIN` can be larger than 2147483647, so read them as 64-bit integers. 2.6.1 printed wrong, often negative numbers in this case (large templates).
 
 ### 5.5 The `*_PROBLEMS` strings
 
@@ -746,6 +747,7 @@ These functions could not be linked from C with 2.6.1, because they were declare
 | `args_for_one_oligo_or_primer` | New after `repeat_lib`: `repeat_lib_out_of_memory`, see `p3_set_gs_primer_mispriming_library()` in 10.7 |
 | `primer_rec` | New: `rev_comp` (1 if the oligo is printed as reverse complement of the template; always 1 for right primers) |
 | `primer_pair` | `template_mispriming_struct` removed; it was never filled |
+| `pair_stats` | All fields are `long long` (were `int`) |
 | `rep_sim` | `min` and `max` are `int` (were `short`) |
 | `dpal_args` | `fail_stop`, `force_long_maxgap1` and `score_max` removed |
 | `dpal_results` | `path` has one more row |
