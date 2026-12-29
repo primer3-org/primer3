@@ -434,7 +434,7 @@ Identical in both releases for sequences of A, C, G and T:
 - `PRIMER_PAIR_n_PRODUCT_TM`, `PRIMER_*_n_GC_PERCENT`, `PRIMER_*_n_END_STABILITY`
 - the scores of the classic alignment (`PRIMER_THERMODYNAMIC_OLIGO_ALIGNMENT=0`): `SELF_ANY`, `SELF_END`, `COMPL_ANY`, `COMPL_END`
 
-With `PRIMER_THERMODYNAMIC_OLIGO_ALIGNMENT=0` and the old defaults, 60 of 60 random templates gave exactly the same primers and values in both releases. So, apart from the special cases in 4.2, differences that remain with the old defaults come from the thermodynamic alignment.
+With `PRIMER_THERMODYNAMIC_OLIGO_ALIGNMENT=0` and the old defaults, 60 of 60 random templates gave exactly the same primers and values in both releases. So, apart from the special cases in 4.2, differences that remain with the old defaults come from the thermodynamic alignment. One exception: with `SEQUENCE_OVERHANG_LEFT` or `SEQUENCE_OVERHANG_RIGHT`, 2.6.1 skipped some valid longer primers. They are found now, so the numbers in the `*_EXPLAIN` strings change, and other pairs can be picked.
 
 Changed:
 

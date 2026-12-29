@@ -173,7 +173,8 @@ static void _optimize_ok_regions_list(const p3_global_settings *pa,
                                       pr_append_str *warning);
 
 static int any_5_prime_ol_extension_has_problem(const primer_rec *,
-                                                const p3_global_settings *);
+                                                const p3_global_settings *,
+                                                const seq_args *, oligo_type);
 
 static int p3_ol_is_uninitialized(const primer_rec *);
 
@@ -3148,7 +3149,7 @@ pick_only_best_primer(const int start,
       else {
         /* Free memory used by this primer. */
         free_primer_repeat_sim_score(&h);
-        if (any_5_prime_ol_extension_has_problem(&h, pa)) {
+        if (any_5_prime_ol_extension_has_problem(&h, pa, sa, oligo->type)) {
           /* Break from the inner for loop, because there is no
              legal longer oligo with the same 3' sequence. */
           break;
@@ -3308,7 +3309,7 @@ pick_primer_range(const int start, const int length, int *extreme,
       } else {
         /* Free memory used by this primer. */
         free_primer_repeat_sim_score(&h);
-        if (any_5_prime_ol_extension_has_problem(&h, pa)) {
+        if (any_5_prime_ol_extension_has_problem(&h, pa, sa, oligo->type)) {
           /* Break from the inner for loop, because there is no
              legal longer oligo with the same 3' sequence. */
           break;
@@ -11062,13 +11063,19 @@ p3_ol_has_any_problem(const primer_rec *oligo) {
 
 static int
 any_5_prime_ol_extension_has_problem(const primer_rec *oligo,
-                                     const p3_global_settings *pa) {
+                                     const p3_global_settings *pa,
+                                     const seq_args *sa,
+                                     oligo_type type) {
   unsigned long int mask = five_prime_problem;
-  if (pa->thermodynamic_oligo_alignment == 1) {
+  if (pa->thermodynamic_oligo_alignment == 1
+      || (type == OT_LEFT && sa->overhang_left != NULL)
+      || (type == OT_RIGHT && sa->overhang_right != NULL)) {
     /* The Tm of a self dimer is not monotone in the oligo length, and
        with PRIMER_INTERNAL_REV_COMP_G_RICH a longer internal oligo may
-       be printed in the other orientation. So a longer oligo with the
-       same 3' sequence can be legal. */
+       be printed in the other orientation. With an overhang the base
+       that a longer primer adds lies between the overhang and the rest
+       of the primer. So a longer oligo with the same 3' sequence can be
+       legal. */
     mask &= ~OP_HIGH_SELF_ANY;
   }
   return (oligo->problems.prob & mask) != 0;

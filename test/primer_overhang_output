@@ -602,8 +602,8 @@ SEQUENCE_TEMPLATE=TGCTTTCAATCATGTGGGTGATTTTATAGATTGTCATCACCATAGTAACTGTTTTAACTCAC
 SEQUENCE_OVERHANG_LEFT=ATCCC
 SEQUENCE_OVERHANG_RIGHT=ATTAGTC
 P3_COMMENT=PRIMER_TASK=pick_primer_list with overhangs
-PRIMER_LEFT_EXPLAIN=considered 2093, GC content failed 7, low tm 711, high tm 1015, high any compl 5, high end compl 104, ok 251
-PRIMER_RIGHT_EXPLAIN=considered 1982, GC content failed 7, low tm 711, high tm 959, high any compl 22, high end compl 93, ok 190
+PRIMER_LEFT_EXPLAIN=considered 2123, GC content failed 7, low tm 711, high tm 1034, high any compl 5, high end compl 112, ok 254
+PRIMER_RIGHT_EXPLAIN=considered 2123, GC content failed 7, low tm 711, high tm 1034, high any compl 44, high end compl 117, ok 210
 PRIMER_PAIR_EXPLAIN=considered 0, ok 0
 PRIMER_LEFT_NUM_RETURNED=3
 PRIMER_RIGHT_NUM_RETURNED=3
