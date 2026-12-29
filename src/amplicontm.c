@@ -585,13 +585,15 @@ amplicon_result amplicontm(const  char *inseq,
             // loop entropy = SUM(sigma*(N + stiffness)^-alpha)
             if (i > 2)
                 U_01_RL[i] += ratio*(U_01_RL[i - 1] - U_01_RL[i]);
-            exp1 = rescale[seq_length - i - 1] - rescale[seq_length - i];
+            /* V_10_RL[i - 1] is from step i - 2: apply the rescaling of
+               step i - 1. DECIPHER takes that of the current step. */
+            exp1 = rescale[seq_length - i + 1] - rescale[seq_length - i];
             switch (exp1) {
                 case 0:
                     U_01_RL[i] += V_10_RL[i - 1]*sigma*LEP;
                     break;
-                case -1:
-                    U_01_RL[i] += V_10_RL[i - 1]*rF1*sigma*LEP;
+                case 1:
+                    U_01_RL[i] += V_10_RL[i - 1]*rescale_F*sigma*LEP;
                     break;
                 default:
                     U_01_RL[i] += V_10_RL[i - 1]*pow(rescale_F, exp1)*sigma*LEP;
@@ -616,8 +618,7 @@ amplicon_result amplicontm(const  char *inseq,
             for (i = 1; i < seq_length - 1; i++) {
                 *(rans + k + i*ret.temp_len) = (U_01_LR[i]*s_010[seq[i]]*U_01_RL[seq_length - i - 1] + U_01_LR[i]*s_end[seq[i]]*U_11_RL[seq_length - i - 1] + U_11_LR[i]*s_end[seq[i]]*U_01_RL[seq_length - i - 1] + U_11_LR[i]*U_11_RL[seq_length - i - 1])/(Beta*Q_tot);
 
-                // there is a minor approximation error LR vs. RL
-                // which sometimes results in p(i) slightly > 1
+                // only rounding could make p(i) slightly > 1
                 if (*(rans + k + i*ret.temp_len) > 1)
                     *(rans + k + i*ret.temp_len) = 1;
             }
@@ -633,8 +634,7 @@ amplicon_result amplicontm(const  char *inseq,
             for (i = 1; i < seq_length - 1; i++) {
                 avg = (U_01_LR[i]*s_010[seq[i]]*U_01_RL[seq_length - i - 1] + U_01_LR[i]*s_end[seq[i]]*U_11_RL[seq_length - i - 1] + U_11_LR[i]*s_end[seq[i]]*U_01_RL[seq_length - i - 1] + U_11_LR[i]*U_11_RL[seq_length - i - 1])/(Beta*Q_tot);
 
-                // there is a minor approximation error LR vs. RL
-                // which sometimes results in p(i) slightly > 1
+                // only rounding could make p(i) slightly > 1
                 if (avg > 1) {
                     *(rans + k) += 1;
                 } else {

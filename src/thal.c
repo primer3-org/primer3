@@ -903,6 +903,11 @@ calc_bulge_internal_monomer(int i, int j, int ii, int jj, double* EntropyEnthalp
          5' k+1 k+2 3'
          3'  i  i-1 5'
 
+   Variants 2 and 3 also apply if the overhanging base could pair with
+   the base on the other side of the stem. LSH() and RSH() use no end
+   term there, but for hairpins the highest melting temperature counts,
+   and closing the end pair can lower it.
+
    The (S, H) value is that of the stem alone. A structure in the prefix
    (bases 1..k) is not added: the melting temperature of two structures
    together, (H1 + H2) / (S1 + S2), lies between the two single values,
