@@ -368,6 +368,8 @@ New warnings that runs without warnings in 2.6.1 can give:
 - `<weight tag> has no effect without <tag>` and `PRIMER_PAIR_WT_IO_PENALTY has no effect when no internal oligo is picked`
 - `SEQUENCE_PRIMER has no effect without PRIMER_PICK_LEFT_PRIMER=1`, `SEQUENCE_PRIMER_REVCOMP has no effect without PRIMER_PICK_RIGHT_PRIMER=1`
 - `SEQUENCE_PRIMER, SEQUENCE_PRIMER_REVCOMP and SEQUENCE_INTERNAL_OLIGO have no effect with this PRIMER_TASK`, `SEQUENCE_FORCE_* positions have no effect with this PRIMER_TASK`
+- `Forced position of the left primer has no effect: SEQUENCE_PRIMER binds elsewhere`, `Forced position of the right primer has no effect: SEQUENCE_PRIMER_REVCOMP binds elsewhere` (the position comes from a `SEQUENCE_FORCE_*` tag, `pick_cloning_primers` or `pick_discriminative_primers`)
+- `SEQUENCE_FORCE_LEFT_START has no effect without PRIMER_PICK_LEFT_PRIMER=1`, and `SEQUENCE_FORCE_LEFT_START has no effect with this PRIMER_TASK` if `pick_cloning_primers` or `pick_discriminative_primers` sets another position; the same for the three other `SEQUENCE_FORCE_*` tags
 - `SEQUENCE_PRIMER_PAIR_OK_REGION_LIST[a,b,c,d] does not allow products of x-ybp`
 - `Unrecognized base in <tag>`, `<tag> starts before the sequence`, `Specified internal oligo has a G at the 5' end`
 

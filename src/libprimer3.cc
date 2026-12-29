@@ -3358,6 +3358,33 @@ pick_primer_range(const int start, const int length, int *extreme,
   else return 0;
 } /* pick_primer_range */
 
+/* Returns 0 if SEQUENCE_FORCE_* or PRIMER_TASK fixes another position
+   for the primer h, otherwise 1 */
+static int
+is_at_forced_position(const primer_rec *h, oligo_type type,
+                      const seq_args *sa)
+{
+  int force_start = PR_NULL_FORCE_POSITION;
+  int force_end = PR_NULL_FORCE_POSITION;
+  int end = h->start + h->length - 1;
+
+  if (type == OT_LEFT) {
+    force_start = sa->force_left_start;
+    force_end = sa->force_left_end;
+  } else if (type == OT_RIGHT) {
+    force_start = sa->force_right_start;
+    force_end = sa->force_right_end;
+    end = h->start - h->length + 1;
+  }
+  if (force_start != PR_NULL_FORCE_POSITION && force_start != h->start) {
+    return 0;
+  }
+  if (force_end != PR_NULL_FORCE_POSITION && force_end != end) {
+    return 0;
+  }
+  return 1;
+}
+
 /* add_one_primer finds one primer in the trimmed sequence and stores
  * it in *oligo The main difference to the general function is that it
  * calculates its length and it will add a primer of any length to the
@@ -3373,6 +3400,7 @@ add_one_primer(const char *primer, int *extreme, oligo_array *oligo,
   int i, j;
   int n;
   int intl_rev_comp;
+  int binds_elsewhere = 0; /* 1 if not only at the forced position */
 
   /* Array to store one primer sequences in */
   char oligo_seq[MAX_PRIMER_LENGTH+1] , test_oligo[MAX_PRIMER_LENGTH+1];
@@ -3461,6 +3489,9 @@ add_one_primer(const char *primer, int *extreme, oligo_array *oligo,
       h.quality = p_obj_fn(pa, &h, oligo->type);
       /* Save the primer in the array */
       add_oligo_to_oligo_array(oligo, &h);
+      if (!is_at_forced_position(&h, oligo->type, sa)) {
+        binds_elsewhere = 1;
+      }
       /* Update the most extreme primer variable */
       if ((h.start < *extreme) && (oligo->type != OT_RIGHT))
         *extreme = h.start;
@@ -3482,6 +3513,13 @@ add_one_primer(const char *primer, int *extreme, oligo_array *oligo,
       pr_append_new_chunk(&retval->warnings, 
                           "More than one position in template for input oligo ");
       pr_append(&retval->warnings, primer);
+    }
+    if (binds_elsewhere && oligo->type == OT_LEFT) {
+      pr_append_new_chunk(&retval->warnings,
+                          "Forced position of the left primer has no effect: SEQUENCE_PRIMER binds elsewhere");
+    } else if (binds_elsewhere) {
+      pr_append_new_chunk(&retval->warnings,
+                          "Forced position of the right primer has no effect: SEQUENCE_PRIMER_REVCOMP binds elsewhere");
     }
     return 0; /* Success */
   }
@@ -7273,6 +7311,27 @@ shift_force_position(int *pos, int first_base_index, int incl_s, int incl_l)
   return 0;
 }
 
+/* Warns if the position given with a SEQUENCE_FORCE_* tag is not used:
+   its primer is not picked, or PRIMER_TASK sets another position */
+static void
+warn_if_position_unused(const char *tag, int given, int used,
+                        int pick_primer, const char *pick_tag,
+                        pr_append_str *warning)
+{
+  if (given == PR_NULL_FORCE_POSITION) {
+    return;
+  }
+  if (pick_primer == 0) {
+    pr_append_new_chunk(warning, tag);
+    pr_append(warning, " has no effect without ");
+    pr_append(warning, pick_tag);
+    pr_append(warning, "=1");
+  } else if (given != used) {
+    pr_append_new_chunk(warning, tag);
+    pr_append(warning, " has no effect with this PRIMER_TASK");
+  }
+}
+
 /* Function to set the included region and fix the start positions */
 static void
 _adjust_seq_args(const p3_global_settings *pa,
@@ -7364,6 +7423,12 @@ _adjust_seq_args(const p3_global_settings *pa,
   }
   seq_len = strlen(sa->sequence);
 
+  /* The two tasks below change the positions */
+  int given_left_start = sa->force_left_start;
+  int given_left_end = sa->force_left_end;
+  int given_right_start = sa->force_right_start;
+  int given_right_end = sa->force_right_end;
+
   /* For pick_cloning_primers set the forced positions */
   if (pa->primer_task == pick_cloning_primers
       && seq_len > 0 && sa->incl_l != 0) {
@@ -7404,6 +7469,25 @@ _adjust_seq_args(const p3_global_settings *pa,
       sa->force_right_end
         = clamp_to_int((long long) sa->tar2.pairs[0][0] + sa->tar2.pairs[0][1]);
     }
+  }
+
+  /* check_primers does not use the picking flags; for the lists see
+     _pr_data_control() */
+  if (pa->primer_task != check_primers
+      && pa->primer_task != pick_primer_list
+      && pa->primer_task != pick_sequencing_primers) {
+    warn_if_position_unused("SEQUENCE_FORCE_LEFT_START", given_left_start,
+                            sa->force_left_start, pa->pick_left_primer,
+                            "PRIMER_PICK_LEFT_PRIMER", warning);
+    warn_if_position_unused("SEQUENCE_FORCE_LEFT_END", given_left_end,
+                            sa->force_left_end, pa->pick_left_primer,
+                            "PRIMER_PICK_LEFT_PRIMER", warning);
+    warn_if_position_unused("SEQUENCE_FORCE_RIGHT_START", given_right_start,
+                            sa->force_right_start, pa->pick_right_primer,
+                            "PRIMER_PICK_RIGHT_PRIMER", warning);
+    warn_if_position_unused("SEQUENCE_FORCE_RIGHT_END", given_right_end,
+                            sa->force_right_end, pa->pick_right_primer,
+                            "PRIMER_PICK_RIGHT_PRIMER", warning);
   }
 
   /* If no included region is specified,
