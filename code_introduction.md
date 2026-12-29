@@ -256,8 +256,9 @@ main()                                     primer3_boulder_main.c
      │   │   ├─ make_internal_oligo_list()     candidates for probes
      │   │   ├─ sort_primer_array()            sort by penalty
      │   │   ├─ choose_pair_or_triple()        search pairs
+     │   │   │   ├─ check_pair_position_and_tm()  check a pair: position and Tm
      │   │   │   ├─ choose_internal_oligo()    choose the probe for a pair
-     │   │   │   ├─ characterize_pair()        check one pair
+     │   │   │   ├─ characterize_pair()        check a pair: alignments
      │   │   │   └─ obj_fn()                   score one pair
      │   │   └─ recalc_secondary_structures()  draw structures (only on request)
      │   └─ p3_print_oligo_lists()         only with P3_FILE_FLAG=1
@@ -378,7 +379,8 @@ repeat until enough pairs have been found:
             if pair (l, r) was rejected before:
                 go on with the next l
             take pair (l, r) from the cache, or:
-                check it with characterize_pair(), score it with obj_fn(), store it
+                check it with check_pair_position_and_tm() and
+                characterize_pair(), score it with obj_fn(), store it
             if it is better than best: remember it
     if best == none:
         switch to the next size range; if there is none left: done
@@ -394,7 +396,7 @@ Three things characterize the method:
 
 So that the output contains clearly different pairs, the function blocks, after each choice, all primers whose 3' end is too close to that of a chosen one (`PRIMER_MIN_LEFT_THREE_PRIME_DISTANCE` and its counterpart for the right side; since release 3.0.0 the default is 3 bases). A side whose 3' end the user has fixed, with a given primer or a tag such as `SEQUENCE_FORCE_LEFT_END`, is left out, because all its pairs share this end. With -1 several pairs may contain the same primer.
 
-**`characterize_pair()`** checks a pair, again from cheap to expensive:
+A pair is checked again from cheap to expensive. **`check_pair_position_and_tm()`** takes the first two steps, **`characterize_pair()`** the others:
 
 1. Position: does the product span a target, and do both primers lie in the allowed regions.
 2. Tm of the product with `long_seq_tm()`, and the difference between the Tm of the two primers.
@@ -402,11 +404,11 @@ So that the output contains clearly different pairs, the function blocks, after 
 4. Sums for the pair: mispriming of both primers together.
 5. Dimer of the two primers with each other: `align_thermod()`, or classic `align()`.
 
-It returns `PAIR_OK` or `PAIR_FAILED`. **`obj_fn()`** then computes the penalty of the pair: the weighted sum of the penalties of the primers and of terms for the pair (difference in Tm, product size, dimer and others). By default only the sum of the primers has a weight.
+Both return `PAIR_OK` or `PAIR_FAILED`. **`obj_fn()`** then computes the penalty of the pair: the weighted sum of the penalties of the primers and of terms for the pair (difference in Tm, product size, dimer and others). By default only the sum of the primers has a weight.
 
 ### 3.10 Probes
 
-If every pair should come with a probe, `choose_internal_oligo()` searches the list `intl` for the oligo with the smallest penalty that lies completely between the two primers. If there is none, the pair is discarded. The penalty of the probe enters that of the pair with its own weight (`PRIMER_PAIR_WT_IO_PENALTY`). Hence the name of the function: it chooses a pair or a triple.
+If every pair should come with a probe, `choose_internal_oligo()` searches the list `intl` for the oligo with the smallest penalty that lies completely between the two primers. If there is none, the pair is discarded. Each search goes through the whole list, so it runs after `check_pair_position_and_tm()`, which costs almost nothing, and before the alignments of `characterize_pair()`. The penalty of the probe enters that of the pair with its own weight (`PRIMER_PAIR_WT_IO_PENALTY`). Hence the name of the function: it chooses a pair or a triple.
 
 ### 3.11 Other tasks
 
@@ -940,7 +942,7 @@ The table maps the most important output values to the function in `libprimer3.c
 | `PRIMER_LEFT_0_TEMPLATE_MISPRIMING` | `primer_mispriming_to_template()` | `dpal()` | `dpal` |
 | `PRIMER_LEFT_0_TEMPLATE_MISPRIMING_TH` | `primer_mispriming_to_template_thermod()` | `thal()` | `thal` |
 | `PRIMER_LEFT_0_PENALTY` | `p_obj_fn()` | | |
-| `PRIMER_PAIR_0_PRODUCT_TM` | `characterize_pair()` | `long_seq_tm()` | `oligotm` |
+| `PRIMER_PAIR_0_PRODUCT_TM` | `check_pair_position_and_tm()` | `long_seq_tm()` | `oligotm` |
 | `PRIMER_PAIR_0_COMPL_ANY_TH`, `…_COMPL_END_TH` | `characterize_pair()` | `thal()` | `thal` |
 | `PRIMER_PAIR_0_PENALTY` | `obj_fn()` | | |
 | `…_STRUCT` | `recalc_secondary_structures()` | `thal()` with `THL_STRUCT` | `thal` |

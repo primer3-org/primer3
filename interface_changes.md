@@ -321,6 +321,7 @@ The format is unchanged: `considered N, <reason> N, ..., ok N`. Changes in the r
 
 - New: `too short`, `too long`, `high GC content at 3' end`.
 - Corrected: `low faction bound` is now `low fraction bound`.
+- A pair counts for the first reason that rejects it. The internal oligo is now searched before the alignments of the two primers, so `no internal oligo` can be larger, and reasons such as `high end compl` smaller.
 - With default settings `high 3' stability`, `high template mispriming score` and, in the pair string, `primer in pair overlaps a primer in a better pair` now appear regularly. The last one is not a number of pairs and can be larger than `considered`.
 
 ### 5.5 The `*_PROBLEMS` strings

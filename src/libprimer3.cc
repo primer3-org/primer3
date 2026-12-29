@@ -263,6 +263,13 @@ static void recalc_pair_sec_struct(primer_pair *ppair,
                                    const dpal_arg_holder *dpal_arg_to_use,
                                    const thal_arg_holder *thal_arg_to_use);
 
+static int    check_pair_position_and_tm(p3retval *,
+                                         const p3_global_settings *,
+                                         const seq_args *,
+                                         int, int,
+                                         primer_pair *,
+                                         int update_stats);
+
 static int    characterize_pair(p3retval *p,
                                 const p3_global_settings *,
                                 const seq_args *,
@@ -2068,34 +2075,33 @@ choose_pair_or_triple(p3retval *retval,
           }
           int pick_intl = pa->pick_right_primer && pa->pick_left_primer
             && pa->pick_internal_oligo;
-          /* Choose the internal oligo before characterize_pair(): it
-             needs only the positions of the primers, while
-             characterize_pair() runs the expensive alignments. Pairs
-             given by the user keep the old order, so that they are
-             assessed and counted as before. */
+          /* The order saves time: first the checks that cost almost
+             nothing, then the internal oligo, for which the whole list
+             is searched, and last the expensive alignments. Pairs given
+             by the user get the internal oligo last, so that they are
+             assessed completely. The first call initializes ppair. */
           int intl_first = pick_intl && !must_use;
-          if (intl_first) {
-            if (choose_internal_oligo(retval, &retval->fwd.oligo[j],
-                                      &retval->rev.oligo[i],
+          int tmp =
+            check_pair_position_and_tm(retval, pa, sa, j, i, &ppair,
+                                       update_stats);
+          if (tmp == PAIR_OK && intl_first) {
+            if (choose_internal_oligo(retval, ppair.left, ppair.right,
                                       &n_int, &more_intl_oligos, sa, pa,
                                       dpal_arg_to_use, thal_oligo_arg_to_use)!=0) {
-              /* No internal oligo: characterize_pair() would have
-                 counted the pair as considered. */
               if (update_stats) {
-                pair_expl->considered++;
                 pair_expl->internal++;
               }
               continue;
             }
           }
-          /* Characterize the pair. ppair is initialized by this
-             call. */
-          int tmp = 
-            characterize_pair(retval, pa, sa, j, i,
-                              product_size_range_index,
-                              &ppair, dpal_arg_to_use,
-                              thal_arg_to_use,
-                              update_stats);
+          if (tmp == PAIR_OK) {
+            tmp =
+              characterize_pair(retval, pa, sa, j, i,
+                                product_size_range_index,
+                                &ppair, dpal_arg_to_use,
+                                thal_arg_to_use,
+                                update_stats);
+          }
           if (tmp == PAIR_OK) {
 
             /* Choose internal oligo if needed */
@@ -4658,33 +4664,23 @@ compare_primer_pair(const void *x1, const void *x2)
 }
 
 /*
- * Defines parameter values for given primer pair. Returns PAIR_OK if the pair is
- * acceptable; PAIR_FAILED otherwise.  This function sets the
- * various elements of *ppair, and also calculates some key EXPENSIVE
- * parameters for individual primers if they have not been set yet.
+ * Begin with the pair of left primer m and right primer n: initialize *ppair
+ * and run the checks that cost almost nothing, because they need no
+ * alignment. Returns PAIR_OK if the pair passed them or must be used;
+ * PAIR_FAILED otherwise. characterize_pair() does the rest.
  */
 static int
-characterize_pair(p3retval *retval,
-                  const p3_global_settings *pa,
-                  const seq_args *sa,
-                  int m, int n, int int_num,
-                  primer_pair *ppair,
-                  const dpal_arg_holder *dpal_arg_to_use,
-                  const thal_arg_holder *thal_arg_to_use,
-                  int update_stats) {
-  char s1[THAL_MAX_ALIGN+1], s2[THAL_MAX_ALIGN+1],
-    s1_rev[THAL_MAX_ALIGN+1], s2_rev[THAL_MAX_ALIGN+1];
-  double compl_end;
+check_pair_position_and_tm(p3retval *retval,
+                           const p3_global_settings *pa,
+                           const seq_args *sa,
+                           int m, int n,
+                           primer_pair *ppair,
+                           int update_stats) {
   pair_stats *pair_expl = &retval->best_pairs.expl;
   int must_use = 0;
-  int newly_checked;  /* a mispriming check ran in this call */
   double min_oligo_tm;
-  int i, overhang_len;
+  int i;
   tm_ret tm_calc;  /* structure with Tm and bound (primer fraction) */
-  const thal_args *thal_args_for_template_mispriming
-    = use_end_for_th_template_mispriming 
-    ? thal_arg_to_use->end1
-    : thal_arg_to_use->any;
 
   memset(ppair, 0, sizeof(*ppair));
 
@@ -4821,7 +4817,36 @@ characterize_pair(p3retval *retval,
 
   /* End of product-temperature related computations. */
   /* ============================================================= */
+  return PAIR_OK;
+} /* check_pair_position_and_tm */
 
+/*
+ * Defines the other parameter values of a pair that passed
+ * check_pair_position_and_tm(). Returns PAIR_OK if the pair is
+ * acceptable; PAIR_FAILED otherwise.  This function sets the
+ * various elements of *ppair, and also calculates some key EXPENSIVE
+ * parameters for individual primers if they have not been set yet.
+ */
+static int
+characterize_pair(p3retval *retval,
+                  const p3_global_settings *pa,
+                  const seq_args *sa,
+                  int m, int n, int int_num,
+                  primer_pair *ppair,
+                  const dpal_arg_holder *dpal_arg_to_use,
+                  const thal_arg_holder *thal_arg_to_use,
+                  int update_stats) {
+  char s1[THAL_MAX_ALIGN+1], s2[THAL_MAX_ALIGN+1],
+    s1_rev[THAL_MAX_ALIGN+1], s2_rev[THAL_MAX_ALIGN+1];
+  double compl_end;
+  pair_stats *pair_expl = &retval->best_pairs.expl;
+  int must_use = ppair->must_use;
+  int newly_checked;  /* a mispriming check ran in this call */
+  int overhang_len;
+  const thal_args *thal_args_for_template_mispriming
+    = use_end_for_th_template_mispriming
+    ? thal_arg_to_use->end1
+    : thal_arg_to_use->any;
 
   /* ============================================================= */
   /* BEGIN "EXPENSIVE" computations on _individual_ primers
