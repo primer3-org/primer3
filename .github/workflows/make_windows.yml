@@ -49,14 +49,15 @@ jobs:
       run: perl p3test.pl --windows --action
       working-directory: ./test
     # primer3-py compiles these files with the Microsoft compiler. P3_THREADS
-    # is for programs that use the library in several threads.
+    # is for programs that use the library in several threads. /we4013 reports
+    # calls of functions that this compiler does not have.
     - name: compile the library with the Microsoft compiler
       if: success() || failure()
       shell: cmd
       run: |
         set "PATH=%PATH%;%ProgramFiles(x86)%\Microsoft Visual Studio\Installer"
         for /f "delims=" %%i in ('vswhere -latest -property installationPath') do call "%%i\VC\Auxiliary\Build\vcvars64.bat"
-        cl /nologo /c /D_CRT_SECURE_NO_WARNINGS /DP3_THREADS thal.c thal_params.c thal_trace.c thal_draw.c thal_util.c oligotm.c dpal.c masker.c p3_seq_lib.c read_boulder.c print_boulder.c || exit /b 1
+        cl /nologo /c /we4013 /D_CRT_SECURE_NO_WARNINGS /DP3_THREADS thal.c thal_params.c thal_trace.c thal_draw.c thal_util.c oligotm.c dpal.c masker.c p3_seq_lib.c read_boulder.c print_boulder.c || exit /b 1
         cl /nologo /c /D_CRT_SECURE_NO_WARNINGS /DP3_THREADS /EHsc /TP libprimer3.cc
       working-directory: ./src
     - name: mkdir results
