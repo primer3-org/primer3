@@ -489,7 +489,7 @@ For all of them:
 - The line for dimers, the `SEQ` and `STR` lines and the output of `-r` (one number per calculation, 0.000000 without a structure) are unchanged.
 - No structure: stdout stays empty, as before, and `No secondary structure could be calculated` is written to stderr, now also for dimers.
 - `-a END1` and `-a END2` report no structure if there is none with the required 3' end.
-- Now errors: letters other than A, C, G, T and N (4), an empty sequence, also as an empty line with `-i -a HAIRPIN` (4; 2.6.1 printed 0), a parameter directory that cannot be loaded (4), and a salt concentration too low for the salt correction, such as `-mv 0 -dv 0` (1).
+- Now errors: letters other than A, C, G, T and N (4), an empty sequence, also as an empty line with `-i -a HAIRPIN` (4; 2.6.1 printed 0), a parameter directory that cannot be loaded (4), a read error with `-i` (4; 2.6.1 ended with 0), and a salt concentration too low for the salt correction, such as `-mv 0 -dv 0` (1).
 - With `-i` the last line needs no line end; 2.6.1 cut the last base of such a line.
 - `-t` sets the temperature for the reported dG only. The structure is always chosen at 37 C.
 
@@ -525,7 +525,7 @@ For all of them:
 - After an error the usage text goes to stderr together with the reason, so stdout holds only masked sequence. A call without arguments ends with 1 (before: 0).
 - FASTA from a pipe keeps its header lines. 2.6.1 lost all of them; with a file name or `<` it kept them.
 - The path of `-lh` does not have to end with `/`.
-- Now errors (1): `-p 0`, `-a 0`, `-m5` above 32, `-m3` above 5000 (before: a crash), an unknown direction after `-d` (before: a warning), more than four values after `-l`. An input file that does not exist ends with 4 (before: 1), and so does `-m5` above the longest k-mer length, 16 with the default lists (before: 0).
+- Now errors (1): `-p 0`, `-a 0`, `-m5` above 32, `-m3` above 5000 (before: a crash), an unknown direction after `-d` (before: a warning), more than four values after `-l`. An input file that does not exist ends with 4 (before: 1), and so does `-m5` above the longest k-mer length, 16 with the default lists (before: 0), and a read error (before: 0, with the masked sequence cut off at that point).
 - `-c` as last argument uses the default character (before: a crash).
 - The default model masks the same bases as before. With lists of k-mers longer than 16 and formula terms for one or two mismatches, more k-mers are counted, so more bases can be masked.
 

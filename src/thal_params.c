@@ -398,6 +398,13 @@ readParamFile(const char *dirname, const char *fname, jmp_buf _jmp_buf, thal_res
       ret[i++] = (char) c;
    }
    ret[i] = '\0';
+   /* A read error looks like the end of the file */
+   if (ferror(file)) {
+      snprintf(o->msg, 255, "Unable to read file %s", fname);
+      free(ret);
+      fclose(file);
+      longjmp(_jmp_buf, 1);
+   }
    fclose(file);
    /* Skip the UTF-8 byte order mark that some Windows editors write */
    if (!strncmp(ret, "\xEF\xBB\xBF", 3)) {

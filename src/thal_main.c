@@ -482,6 +482,11 @@ int main(int argc, char** argv)
          exit(P3_EXIT_OUTPUT_ERROR);
        }
      }
+     /* A read error looks like the end of the input */
+     if (ferror(stdin)) {
+       fprintf(stderr, "Error: cannot read the input\n");
+       exit(P3_EXIT_INPUT_ERROR);
+     }
      free((void*)oligo_str);
    } else {
      /* execute thermodynamical alignment */

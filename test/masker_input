@@ -32,3 +32,4 @@
 -l ../kmer_lists/homo_sapiens_11.list 1 0 sq 1 2 3 4 5 6 ../test/masker.fna
 -l ../test/masker_k20.list 1 1 -a 1000 ../test/masker_k20.fna
 -lh ../kmer_lists ../test/masker.fna
+-p 0.1 .

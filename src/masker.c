@@ -1118,7 +1118,12 @@ read_and_mask_sequence (input_sequence *input_seq, output_sequence *output_seq, 
       }
     }
   }
-  
+
+  /* A read error looks like the end of the file */
+  if (input_seq->sequence_file && ferror (input_seq->sequence_file)) {
+    pr_append_new_chunk_external (parse_err, "Cannot read the input sequence");
+  }
+
   /* wi == ri means a full buffer once a character was added */
   if (!init_round && mbuffer->wi == mbuffer->ri) {
     empty_buffer (output_seq, mp, mbuffer, FLUSH_FULL_BUFFER, parse_err);
