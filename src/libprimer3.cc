@@ -4755,10 +4755,13 @@ check_pair_position_and_tm(p3retval *retval,
   /* Primers in reversed order cannot be analyzed as a pair, even if
      the caller specified them (check_primers or must_use). The same
      applies to primers that run past each other: no product contains
-     both, the calculated one would be shorter than a primer. */
+     both, the calculated one would be shorter than a primer. Primers on
+     the same bases only bind to each other. */
   if (ppair->product_size < 1
       || ppair->product_size < ppair->left->length
-      || ppair->product_size < ppair->right->length) {
+      || ppair->product_size < ppair->right->length
+      || (ppair->product_size == ppair->left->length
+          && ppair->product_size == ppair->right->length)) {
     if (update_stats) {
       pair_expl->reversed++;
     }
@@ -7311,24 +7314,15 @@ shift_force_position(int *pos, int first_base_index, int incl_s, int incl_l)
   return 0;
 }
 
-/* Warns if the position given with a SEQUENCE_FORCE_* tag is not used:
-   its primer is not picked, or PRIMER_TASK sets another position */
+/* Warns if the position given with a SEQUENCE_FORCE_* tag is not used */
 static void
 warn_if_position_unused(const char *tag, int given, int used,
-                        int pick_primer, const char *pick_tag,
-                        pr_append_str *warning)
+                        const char *reason, pr_append_str *warning)
 {
-  if (given == PR_NULL_FORCE_POSITION) {
-    return;
-  }
-  if (pick_primer == 0) {
+  if (given != PR_NULL_FORCE_POSITION && given != used) {
     pr_append_new_chunk(warning, tag);
-    pr_append(warning, " has no effect without ");
-    pr_append(warning, pick_tag);
-    pr_append(warning, "=1");
-  } else if (given != used) {
-    pr_append_new_chunk(warning, tag);
-    pr_append(warning, " has no effect with this PRIMER_TASK");
+    pr_append(warning, " has no effect ");
+    pr_append(warning, reason);
   }
 }
 
@@ -7423,7 +7417,7 @@ _adjust_seq_args(const p3_global_settings *pa,
   }
   seq_len = strlen(sa->sequence);
 
-  /* The two tasks below change the positions */
+  /* The tasks below change the positions */
   int given_left_start = sa->force_left_start;
   int given_left_end = sa->force_left_end;
   int given_right_start = sa->force_right_start;
@@ -7441,14 +7435,6 @@ _adjust_seq_args(const p3_global_settings *pa,
       sa->force_right_start
         = clamp_to_int((long long) sa->incl_s + sa->incl_l - 1);
     }
-    /* Only for the sides that are picked: a given 3' end of the other
-       side must not be checked together with it */
-    if (pa->pick_left_primer == 0) {
-      sa->force_left_start = PR_NULL_FORCE_POSITION;
-    }
-    if (pa->pick_right_primer == 0) {
-      sa->force_right_start = PR_NULL_FORCE_POSITION;
-    }
   }
 
   /* For pick_discriminative_primers set the forced positions */
@@ -7458,37 +7444,48 @@ _adjust_seq_args(const p3_global_settings *pa,
       pr_append_new_chunk(nonfatal_err,
                           "Task pick_discriminative_primers requires exactly one SEQUENCE_TARGET");
     }
-    /* Only for the sides that are picked: the target may lie at the end
-       of the template on the other side */
-    sa->force_left_end = PR_NULL_FORCE_POSITION;
-    sa->force_right_end = PR_NULL_FORCE_POSITION;
-    if (pa->pick_left_primer != 0) {
-      sa->force_left_end = clamp_to_int((long long) sa->tar2.pairs[0][0] - 1);
-    }
-    if (pa->pick_right_primer != 0) {
-      sa->force_right_end
-        = clamp_to_int((long long) sa->tar2.pairs[0][0] + sa->tar2.pairs[0][1]);
-    }
+    sa->force_left_end = clamp_to_int((long long) sa->tar2.pairs[0][0] - 1);
+    sa->force_right_end
+      = clamp_to_int((long long) sa->tar2.pairs[0][0] + sa->tar2.pairs[0][1]);
   }
 
-  /* check_primers does not use the picking flags; for the lists see
-     _pr_data_control() */
-  if (pa->primer_task != check_primers
-      && pa->primer_task != pick_primer_list
-      && pa->primer_task != pick_sequencing_primers) {
-    warn_if_position_unused("SEQUENCE_FORCE_LEFT_START", given_left_start,
-                            sa->force_left_start, pa->pick_left_primer,
-                            "PRIMER_PICK_LEFT_PRIMER", warning);
-    warn_if_position_unused("SEQUENCE_FORCE_LEFT_END", given_left_end,
-                            sa->force_left_end, pa->pick_left_primer,
-                            "PRIMER_PICK_LEFT_PRIMER", warning);
-    warn_if_position_unused("SEQUENCE_FORCE_RIGHT_START", given_right_start,
-                            sa->force_right_start, pa->pick_right_primer,
-                            "PRIMER_PICK_RIGHT_PRIMER", warning);
-    warn_if_position_unused("SEQUENCE_FORCE_RIGHT_END", given_right_end,
-                            sa->force_right_end, pa->pick_right_primer,
-                            "PRIMER_PICK_RIGHT_PRIMER", warning);
+  /* The positions are only used for a primer that is picked, or that is
+     given to check_primers. Otherwise drop them: they must not cause an
+     error, for example if the target lies at the end of the template. */
+  int use_left = 0;
+  int use_right = 0;
+  const char *left_reason = "with this PRIMER_TASK";
+  const char *right_reason = "with this PRIMER_TASK";
+  if (pa->primer_task == check_primers) {
+    use_left = (sa->left_input != NULL);
+    use_right = (sa->right_input != NULL);
+  } else if (pa->primer_task != pick_primer_list
+             && pa->primer_task != pick_sequencing_primers) {
+    use_left = pa->pick_left_primer;
+    use_right = pa->pick_right_primer;
+    if (!use_left) {
+      left_reason = "without PRIMER_PICK_LEFT_PRIMER=1";
+    }
+    if (!use_right) {
+      right_reason = "without PRIMER_PICK_RIGHT_PRIMER=1";
+    }
   }
+  if (!use_left) {
+    sa->force_left_start = PR_NULL_FORCE_POSITION;
+    sa->force_left_end = PR_NULL_FORCE_POSITION;
+  }
+  if (!use_right) {
+    sa->force_right_start = PR_NULL_FORCE_POSITION;
+    sa->force_right_end = PR_NULL_FORCE_POSITION;
+  }
+  warn_if_position_unused("SEQUENCE_FORCE_LEFT_START", given_left_start,
+                          sa->force_left_start, left_reason, warning);
+  warn_if_position_unused("SEQUENCE_FORCE_LEFT_END", given_left_end,
+                          sa->force_left_end, left_reason, warning);
+  warn_if_position_unused("SEQUENCE_FORCE_RIGHT_START", given_right_start,
+                          sa->force_right_start, right_reason, warning);
+  warn_if_position_unused("SEQUENCE_FORCE_RIGHT_END", given_right_end,
+                          sa->force_right_end, right_reason, warning);
 
   /* If no included region is specified,
    * use the whole sequence as included region */
@@ -9003,20 +9000,13 @@ _pr_data_control(const p3_global_settings *pa,
   }
 
   /* make_complete_primer_lists() and pick_sequencing_primer_list() do
-     not use given oligos and forced positions */
+     not use given oligos */
   if (pa->primer_task == pick_primer_list
       || pa->primer_task == pick_sequencing_primers) {
     if (sa->left_input != NULL || sa->right_input != NULL
         || sa->internal_input != NULL) {
       pr_append_new_chunk(warning,
                           "SEQUENCE_PRIMER, SEQUENCE_PRIMER_REVCOMP and SEQUENCE_INTERNAL_OLIGO have no effect with this PRIMER_TASK");
-    }
-    if (sa->force_left_start != PR_NULL_FORCE_POSITION
-        || sa->force_left_end != PR_NULL_FORCE_POSITION
-        || sa->force_right_start != PR_NULL_FORCE_POSITION
-        || sa->force_right_end != PR_NULL_FORCE_POSITION) {
-      pr_append_new_chunk(warning,
-                          "SEQUENCE_FORCE_* positions have no effect with this PRIMER_TASK");
     }
   }
 
@@ -9130,6 +9120,16 @@ _pr_data_control(const p3_global_settings *pa,
      && (sa->force_right_end > sa->force_right_start)) {
     pr_append_new_chunk(nonfatal_err,
                         "SEQUENCE_FORCE_RIGHT_END > SEQUENCE_FORCE_RIGHT_START");
+    return 1;
+  }
+
+  /* Both on the same bases, see the same check of given primers */
+  if (sa->force_left_start != PR_NULL_FORCE_POSITION
+      && sa->force_left_end != PR_NULL_FORCE_POSITION
+      && sa->force_left_start == sa->force_right_end
+      && sa->force_left_end == sa->force_right_start) {
+    pr_append_new_chunk(nonfatal_err,
+                        "Forced left and right primer are reverse complementary");
     return 1;
   }
 
@@ -9651,19 +9651,33 @@ p3_print_oligo_lists(const p3retval *retval,
 
   /* Check if the internal oligos have to be printed */
   if (pa->pick_internal_oligo) {
+    /* If pairs are picked, choose_primers() does not sort them. Sort a
+       copy, because the pairs point to the oligos. */
+    oligo_array sorted = retval->intl;
+    size_t size = sorted.num_elem * sizeof(primer_rec);
+    sorted.oligo = (primer_rec *) malloc(size + 1);
+    if (sorted.oligo == NULL) {
+      free(file);
+      return 1; /* ENOMEM */
+    }
+    memcpy(sorted.oligo, retval->intl.oligo, size);
+    sort_primer_array(&sorted);
+
     /* Create the file name and open file*/
     strcpy(file, file_name);
     strcat(file, ".int");
     if (!(fh = open_list_file(file, err))) {
+      free(sorted.oligo);
       free(file);
       return 1;
     }
     /* Print the content to the file */
-    ret = p3_print_one_oligo_list(sa, retval->intl.num_elem,
-                                  retval->intl.oligo, OT_INTL,
+    ret = p3_print_one_oligo_list(sa, sorted.num_elem,
+                                  sorted.oligo, OT_INTL,
                                   first_base_index, 
                                   NULL != pa->o_args.repeat_lib, 
                                   fh, pa->thermodynamic_oligo_alignment);
+    free(sorted.oligo);
     /* A short list can fail only when the buffer is written in fclose() */
     if (fclose(fh) != 0) {
       ret = 1;

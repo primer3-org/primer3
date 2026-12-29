@@ -754,31 +754,33 @@ amplicon_result ampliconfindsalt(const  char *inseq,
     double mv_min = 10.0;
     double mv_max = 10.0;
     double step = 10.0;
-    double lowest_mv = 0.0;  /* the lowest one with a melting point */
     double melt_point;
+    double last_mv = 10.0;     /* the last one with a lower melting point */
+    double last_point = 0.0;   /* its melting point, 0.0 if below 60 C */
     int found = 0;
     amplicon_result ret;
 
     fs_temp = ((int) (fs_temp * 10.0 + 0.5)) / 10.0;
 
-    while ((cont == 1) && (i < 100)) {
+    /* Up to 1 M in steps of 10 mM, then at most 10 steps of 1 mM */
+    while ((cont == 1) && (mv < 1000.5) && (i < 200)) {
         i++;
         ret = amplicontm(inseq, mv, 0.0, 0.0, dmso, dmso_fact, formamid,
                          tm_parameters, salt_corrections, tm_formula, 1);
         melt_point = ret.melt_points[0];
         if (ret.error == 3 && fs_temp >= 60.0) {
-            /* No melting point from 60 to 100 C. It rises with the salt:
-               it is above 100 C if a lower concentration has one,
-               otherwise below 60 C. */
+            /* No melting point from 60 to 100 C */
             melt_point = 0.0;
-            if (lowest_mv > 0.0 && mv > lowest_mv) {
-                melt_point = 200.0;
-            }
         } else if (ret.error > 0) {
             free_amplicon_result(&ret);
             return ret;
-        } else if (lowest_mv == 0.0 || mv < lowest_mv) {
-            lowest_mv = mv;
+        }
+        /* The melting points rise with the salt, by less than 20 C for
+           ten times as much. The curve ends at 100 C: when the highest
+           one passes it, a lower one or none is found. */
+        if (melt_point < last_point
+            && last_point + 20.0 * log10(mv / last_mv) > 99.0) {
+            melt_point = 200.0;
         }
 
         if (fabs(melt_point - fs_temp) < 0.01) {
@@ -797,27 +799,27 @@ amplicon_result ampliconfindsalt(const  char *inseq,
         }
 
         if (melt_point < fs_temp) {
+            last_mv = mv;
+            last_point = melt_point;
             mv += step;
         } else {
             mv -= step;
             step /= 10.0;
             if (step < 0.5) {
                 found = 1;
+                if (last_point == 0.0) {
+                    mv += 1.0;   /* below 60 C there is no melting point */
+                }
                 free_amplicon_result(&ret);
                 break;
             }
         }
         free_amplicon_result(&ret);
     }
-    /* After 100 steps of 10 mM the melting temperature is still below
-       fs_temp: no salt concentration up to about 1 M reaches it */
+    /* At 1 M the melting temperature is still below fs_temp */
     if (found == 0) {
         ret.error = 11;
         return ret;
-    }
-    /* The last step back can lead below 60 C again */
-    if (mv < lowest_mv) {
-        mv = lowest_mv;
     }
     mv_min = mv;
     while (mv_min > 10) {

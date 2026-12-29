@@ -189,7 +189,7 @@ After a program error the record gets `PRIMER_ERROR=Program error (<place>, <che
 | Weights without optimum (GC, product size, product Tm) | Fatal | Ignored without a message |
 | Given primer or internal oligo shorter than 6 bases | Warning | Record |
 
-Values that 2.6.1 accepted without a check and that are errors now are listed in 4.3. Two more record errors are new: `No room for a left primer between the start of SEQUENCE_INCLUDED_REGION and SEQUENCE_TARGET` (also for the right primer; `pick_discriminative_primers`) and `Thermodynamic alignment gave no finite melting temperature; check the thermodynamic parameters`.
+Values that 2.6.1 accepted without a check and that are errors now are listed in 4.3. Three more record errors are new: `No room for a left primer between the start of SEQUENCE_INCLUDED_REGION and SEQUENCE_TARGET` (also for the right primer; `pick_discriminative_primers`), `Forced left and right primer are reverse complementary` (both on the same bases) and `Thermodynamic alignment gave no finite melting temperature; check the thermodynamic parameters`.
 
 On stderr a fatal error is one line, `<program>: <message>`, where `<program>` is the name or path with which it was called. The additional line `Unrecognized tag: ...` without the program name, which `--strict_tags` printed, is gone. Of the lines without `=` and, with `--strict_tags`, the unknown tags of a record, only the first 10 are listed, each with at most 200 characters. If there are more, the message says so: `only the first 10 of 30001 bad lines are listed`. The error `masking template chosen, but path to kmer lists not specified` is now also written to stderr.
 
@@ -267,7 +267,7 @@ Unless noted otherwise these are fatal errors. Most messages name the tag.
 | `PRIMER_MIN_END_QUALITY` | Within `PRIMER_QUALITY_RANGE_MIN` and `PRIMER_QUALITY_RANGE_MAX`; a value other than 0 without `SEQUENCE_QUALITY` is a record error |
 | Every tag with a number | No `nan` and no `inf` |
 | `SEQUENCE_PRIMER`, `SEQUENCE_PRIMER_REVCOMP`, `SEQUENCE_INTERNAL_OLIGO` | 6 to 36 bases, not empty (record error) |
-| `SEQUENCE_FORCE_*` | Inside `SEQUENCE_INCLUDED_REGION`; start and end of the same primer define 6 to 36 bases, at most 60 with the overhang (record errors) |
+| `SEQUENCE_FORCE_*` | Inside `SEQUENCE_INCLUDED_REGION`; start and end of the same primer define 6 to 36 bases, at most 60 with the overhang (record errors). A position that is not used gives only a warning |
 | `SEQUENCE_INCLUDED_REGION` | No negative length, also not -1 (record error) |
 | `SEQUENCE_TARGET`, `SEQUENCE_EXCLUDED_REGION`, `SEQUENCE_INTERNAL_EXCLUDED_REGION`, `SEQUENCE_PRIMER_PAIR_OK_REGION_LIST` | An interval that lies completely before the first base is a record error; one that starts before it is cut, with a warning |
 | `SEQUENCE_OVERLAP_JUNCTION_LIST`, `SEQUENCE_INTERNAL_OVERLAP_JUNCTION_LIST` | At most 200 positions (record error) |
@@ -367,9 +367,9 @@ New warnings that runs without warnings in 2.6.1 can give:
 - `PRIMER_INTERNAL_SALT_DIVALENT > 0.0 but PRIMER_INTERNAL_DNTP_CONC <= 0.0; use reasonable value for PRIMER_INTERNAL_DNTP_CONC`
 - `<weight tag> has no effect without <tag>` and `PRIMER_PAIR_WT_IO_PENALTY has no effect when no internal oligo is picked`
 - `SEQUENCE_PRIMER has no effect without PRIMER_PICK_LEFT_PRIMER=1`, `SEQUENCE_PRIMER_REVCOMP has no effect without PRIMER_PICK_RIGHT_PRIMER=1`
-- `SEQUENCE_PRIMER, SEQUENCE_PRIMER_REVCOMP and SEQUENCE_INTERNAL_OLIGO have no effect with this PRIMER_TASK`, `SEQUENCE_FORCE_* positions have no effect with this PRIMER_TASK`
+- `SEQUENCE_PRIMER, SEQUENCE_PRIMER_REVCOMP and SEQUENCE_INTERNAL_OLIGO have no effect with this PRIMER_TASK`
 - `Forced position of the left primer has no effect: SEQUENCE_PRIMER binds elsewhere`, `Forced position of the right primer has no effect: SEQUENCE_PRIMER_REVCOMP binds elsewhere` (the position comes from a `SEQUENCE_FORCE_*` tag, `pick_cloning_primers` or `pick_discriminative_primers`)
-- `SEQUENCE_FORCE_LEFT_START has no effect without PRIMER_PICK_LEFT_PRIMER=1`, and `SEQUENCE_FORCE_LEFT_START has no effect with this PRIMER_TASK` if `pick_cloning_primers` or `pick_discriminative_primers` sets another position; the same for the three other `SEQUENCE_FORCE_*` tags
+- `SEQUENCE_FORCE_LEFT_START has no effect without PRIMER_PICK_LEFT_PRIMER=1`, and `SEQUENCE_FORCE_LEFT_START has no effect with this PRIMER_TASK` if the task sets another position or does not use it; the same for the three other `SEQUENCE_FORCE_*` tags
 - `SEQUENCE_PRIMER_PAIR_OK_REGION_LIST[a,b,c,d] does not allow products of x-ybp`
 - `Unrecognized base in <tag>`, `<tag> starts before the sequence`, `Specified internal oligo has a G at the 5' end`
 
@@ -388,7 +388,7 @@ New warnings that runs without warnings in 2.6.1 can give:
 - Messages that are warnings now (3.3) start with `WARNING:` instead of `INPUT PROBLEM:`. With `PRIMER_PICK_ANYWAY=1` the warning `... is unacceptable: ...` has three new reasons: `Too many GCs at 3' end`, `High template mispriming score` and `Does not overlap a required point`. It no longer appears for a given oligo that the task does not use.
 - For primer lists the picture shows the best left primer, internal oligo and right primer together (before: only one of them), and the heading `ADDITIONAL OLIGOS` is printed once.
 
-**Files of `P3_FILE_FLAG=1`** (`<SEQUENCE_ID>.for`, `.rev`, `.int`): the columns are unchanged. The sequence column shows the overhang and the reverse complement as above; the column `ln` still gives the length without the overhang. A file that cannot be written is a record error. If no pair is possible, for example because there is no left primer, `.for` and `.rev` are sorted by penalty as usual, `.int` lists the internal oligos, and `PRIMER_INTERNAL_EXPLAIN` counts them. In 2.6.1 the lists were not sorted then, and `.int` was empty.
+**Files of `P3_FILE_FLAG=1`** (`<SEQUENCE_ID>.for`, `.rev`, `.int`): the columns are unchanged. The sequence column shows the overhang and the reverse complement as above; the column `ln` still gives the length without the overhang. A file that cannot be written is a record error. All three are sorted by penalty. In 2.6.1 `.int` was not sorted if pairs were picked. If no pair was possible, for example because there was no left primer, the two others were not sorted either, `.int` was empty, and `PRIMER_INTERNAL_EXPLAIN` did not count the internal oligos.
 
 ## 7. Files that Primer3 reads
 
