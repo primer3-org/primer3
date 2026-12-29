@@ -370,6 +370,7 @@ New warnings that runs without warnings in 2.6.1 can give:
 - `SEQUENCE_PRIMER, SEQUENCE_PRIMER_REVCOMP and SEQUENCE_INTERNAL_OLIGO have no effect with this PRIMER_TASK`
 - `Forced position of the left primer has no effect: SEQUENCE_PRIMER binds elsewhere`, `Forced position of the right primer has no effect: SEQUENCE_PRIMER_REVCOMP binds elsewhere` (the position comes from a `SEQUENCE_FORCE_*` tag, `pick_cloning_primers` or `pick_discriminative_primers`)
 - `SEQUENCE_FORCE_LEFT_START has no effect without PRIMER_PICK_LEFT_PRIMER=1`, and `SEQUENCE_FORCE_LEFT_START has no effect with this PRIMER_TASK` if the task sets another position or does not use it; the same for the three other `SEQUENCE_FORCE_*` tags
+- `SEQUENCE_OVERLAP_JUNCTION_LIST has no effect when no primer pairs are picked` (only one side, `pick_primer_list` or `pick_sequencing_primers`)
 - `SEQUENCE_PRIMER_PAIR_OK_REGION_LIST[a,b,c,d] does not allow products of x-ybp`
 - `Unrecognized base in <tag>`, `<tag> starts before the sequence`, `Specified internal oligo has a G at the 5' end`
 

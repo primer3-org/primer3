@@ -8999,6 +8999,16 @@ _pr_data_control(const p3_global_settings *pa,
     }
   }
 
+  /* Only pairs are checked for the junctions, see
+     choose_pair_or_triple() */
+  if (sa->primer_overlap_junctions_count > 0
+      && (!pa->pick_left_primer || !pa->pick_right_primer
+          || pa->primer_task == pick_primer_list
+          || pa->primer_task == pick_sequencing_primers)) {
+    pr_append_new_chunk(warning,
+                        "SEQUENCE_OVERLAP_JUNCTION_LIST has no effect when no primer pairs are picked");
+  }
+
   /* make_complete_primer_lists() and pick_sequencing_primer_list() do
      not use given oligos */
   if (pa->primer_task == pick_primer_list
