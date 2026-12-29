@@ -82,12 +82,11 @@ const double TEMP_KELVIN = 310.15;
 const int MAX_LOOP = 30;
 const int MIN_LOOP = 0;
 
-/* tracer-stack node for traceback_monomer */
+/* One step of traceback_monomer */
 struct tracer {
    int i;
    int j;
-   int mtrx; /* 0 = stem (dpt), 1 = prefix (send5/hend5) */
-   struct tracer *next;
+   int mtrx; /* 0 = stem (dpt), 1 = prefix (send5/hend5), -1 = no step */
 };
 
 
@@ -135,9 +134,9 @@ static void end5_candidate(int variant, int i, int k,
 /* finds monomer structure that has maximum Tm */
 static void calc_hairpin(int i, int j, double* EntropyEnthalpy, const struct dpt_entry* const *dpt,
                         const unsigned char *numSeq1, int oligo1_len);
-static void push(struct tracer**, int, int, int, jmp_buf, thal_results*); /* to add elements to struct */
+static void set_step(struct tracer *step, int i, int j, int mtrx);
 static void traceback_monomer(int*, int, const struct dpt_entry* const *dpt, double *send5, double *hend5, double RC,
-                              double salt_S, const unsigned char *numSeq1, int oligo1_len, jmp_buf, thal_results*);
+                              double salt_S, const unsigned char *numSeq1, int oligo1_len);
 
 /* drawDimer / drawHairpin are declared in thal_internal.h (defined in thal_draw.c) */
 
@@ -160,9 +159,8 @@ static double tm_correction(const thal_args *a, const unsigned char *seq,
 //=====================================================================================
 //Functions for allocating memory
 //=====================================================================================
-/* safe_calloc/malloc/realloc live in thal_util.c (declared in thal_internal.h) */
+/* thal_calloc/malloc/realloc live in thal_util.c (declared in thal_internal.h) */
 static struct dpt_entry **allocate_DPT(int oligo1_len, int oligo2_len, jmp_buf _jmp_buf, thal_results *o);
-static void free_DPT(struct dpt_entry **dpt);
 
 //=====================================================================================
 //Functions for string manipulation
@@ -209,26 +207,31 @@ thal(const unsigned char *oligo_f,
    /* Set only if a structure is drawn (THL_STRUCT); NULL on every other
       return, also after an error. The caller frees it. */
    o->sec_struct = NULL;
+   o->num_blocks = 0;
    errno = 0; 
 
    if (setjmp(_jmp_buf) != 0) {
+     /* If we get here, that means we returned via a longjmp.  In this
+        case errno might be ENOMEM, but not necessarily; free() must not
+        change it. */
+     int jump_errno = errno;
+     thal_free_blocks(o);
+     errno = jump_errno;
      o->temp = THAL_ERROR_SCORE;
-     return;  /* If we get here, that means we returned via a
-                 longjmp.  In this case errno might be ENOMEM,
-                 but not necessarily. */
+     return;
    }
 
    if(thal_check_errors(oligo_f, oligo_r, &len_f, &len_r, a, o))
       return;
 
    if(a->type!=3) {
-      oligo1 = (unsigned char*) safe_malloc((len_f + 1) * sizeof(unsigned char), _jmp_buf, o);
-      oligo2 = (unsigned char*) safe_malloc((len_r + 1) * sizeof(unsigned char), _jmp_buf, o);
+      oligo1 = (unsigned char*) thal_malloc((len_f + 1) * sizeof(unsigned char), _jmp_buf, o);
+      oligo2 = (unsigned char*) thal_malloc((len_r + 1) * sizeof(unsigned char), _jmp_buf, o);
       strcpy((char*)oligo1,(const char*)oligo_f);
       strcpy((char*)oligo2,(const char*)oligo_r);
    } else  {
-      oligo1 = (unsigned char*) safe_malloc((len_r + 1) * sizeof(unsigned char), _jmp_buf, o);
-      oligo2 = (unsigned char*) safe_malloc((len_f + 1) * sizeof(unsigned char), _jmp_buf, o);
+      oligo1 = (unsigned char*) thal_malloc((len_r + 1) * sizeof(unsigned char), _jmp_buf, o);
+      oligo2 = (unsigned char*) thal_malloc((len_f + 1) * sizeof(unsigned char), _jmp_buf, o);
       strcpy((char*)oligo1,(const char*)oligo_r);
       strcpy((char*)oligo2,(const char*)oligo_f);
    }
@@ -258,8 +261,8 @@ thal(const unsigned char *oligo_f,
       reverse(oligo2); /* REVERSE oligo2, so it goes to dpt 3'->5' direction */
    }
    /* convert nucleotides to numbers */
-   numSeq1 = (unsigned char*) safe_malloc(oligo1_len + 2, _jmp_buf, o);
-   numSeq2 = (unsigned char*) safe_malloc(oligo2_len + 2, _jmp_buf, o);
+   numSeq1 = (unsigned char*) thal_malloc(oligo1_len + 2, _jmp_buf, o);
+   numSeq2 = (unsigned char*) thal_malloc(oligo2_len + 2, _jmp_buf, o);
 
    //Allocate Dynamic Programming Table
    /* A hairpin uses only oligo1 and indexes dpt up to
@@ -281,9 +284,9 @@ thal(const unsigned char *oligo_f,
          chosen for the given salt conditions and ms needs no correction
          afterwards. */
       double salt_S = saltCorrectS(a->mv, a->dv, a->dntp);
-      double *hend5 = (double*) safe_malloc((oligo1_len + 1) * sizeof(double), _jmp_buf, o);
-      double *send5 = (double*) safe_malloc((oligo1_len + 1) * sizeof(double), _jmp_buf, o);
-      int *bp = (int*) safe_calloc(oligo1_len, sizeof(int), _jmp_buf, o);
+      double *hend5 = (double*) thal_malloc((oligo1_len + 1) * sizeof(double), _jmp_buf, o);
+      double *send5 = (double*) thal_malloc((oligo1_len + 1) * sizeof(double), _jmp_buf, o);
+      int *bp = (int*) thal_calloc(oligo1_len, sizeof(int), _jmp_buf, o);
       initMatrix_monomer(dpt, numSeq1, oligo1_len);
       fillMatrix_monomer(a->maxLoop, dpt, salt_S, numSeq1, oligo1_len, o);
       calc_terminal_bp((const struct dpt_entry **)dpt, send5, hend5, RC, numSeq1, oligo1_len);
@@ -293,8 +296,7 @@ thal(const unsigned char *oligo_f,
       for (int i = 0; i < oligo1_len; ++i) bp[i] = 0;
       if(isFinite(mh)) {
         traceback_monomer(bp, a->maxLoop, (const struct dpt_entry **) dpt,
-                          send5, hend5, RC, salt_S, numSeq1, oligo1_len,
-                          _jmp_buf, o);
+                          send5, hend5, RC, salt_S, numSeq1, oligo1_len);
         /* bp marks both bases of each pair */
         double tm_corr = tm_correction(a, oligo1, bp, oligo1_len);
         /* traceback for unimolecular structure */
@@ -308,14 +310,7 @@ thal(const unsigned char *oligo_f,
       }
 
       if(o->temp==-_INFINITY && (!strcmp(o->msg, ""))) o->temp=0.0;
-      free(bp);
-      free_DPT(dpt);
-      free(numSeq1);
-      free(numSeq2);
-      free(send5);
-      free(hend5);
-      free(oligo1);
-      free(oligo2);
+      thal_free_blocks(o);
       dpt_dump_close();
       return;
    } else if(a->type!=4) { /* Hybridization of two molecules */
@@ -330,8 +325,8 @@ thal(const unsigned char *oligo_f,
          structure with the lowest free energy is chosen for the given
          salt conditions and o->ds needs no correction afterwards. */
       double salt_S = saltCorrectS(a->mv, a->dv, a->dntp);
-      ps1 = (int*) safe_calloc(oligo1_len, sizeof(int), _jmp_buf, o);
-      ps2 = (int*) safe_calloc(oligo2_len, sizeof(int), _jmp_buf, o);
+      ps1 = (int*) thal_calloc(oligo1_len, sizeof(int), _jmp_buf, o);
+      ps2 = (int*) thal_calloc(oligo2_len, sizeof(int), _jmp_buf, o);
       fillMatrix_dimer(a->maxLoop, dpt, salt_S, numSeq1, numSeq2, oligo1_len, oligo2_len, o);
       /* calculate terminal basepairs */
       bestI = bestJ = 1; 
@@ -388,13 +383,7 @@ thal(const unsigned char *oligo_f,
       } else  {
          o->temp = 0.0;
       }
-      free(ps1);
-      free(ps2);
-      free(oligo2);
-      free_DPT(dpt);
-      free(numSeq1);
-      free(numSeq2);
-      free(oligo1);
+      thal_free_blocks(o);
       dpt_dump_close();
       return;
    }
@@ -1045,37 +1034,33 @@ calc_terminal_bp(const struct dpt_entry* const *dpt, double *send5, double *hend
 }
 
 static void 
-push(struct tracer** stack, int i, int j, int mtrx, jmp_buf _jmp_buf, thal_results* o)
+set_step(struct tracer *step, int i, int j, int mtrx)
 {
-   struct tracer* new_top;
-   new_top = (struct tracer*) safe_malloc(sizeof(struct tracer), _jmp_buf, o);
-   new_top->i = i;
-   new_top->j = j;
-   new_top->mtrx = mtrx;
-   new_top->next = *stack;
-   *stack = new_top;
+   step->i = i;
+   step->j = j;
+   step->mtrx = mtrx;
 }
 
 static void 
 traceback_monomer(int* bp, int maxLoop, const struct dpt_entry* const *dpt,
                double *send5, double *hend5, double RC, double salt_S,
-               const unsigned char *numSeq1, int oligo1_len,
-               jmp_buf _jmp_buf, thal_results* o) /* traceback for unimolecular structure */
+               const unsigned char *numSeq1, int oligo1_len) /* traceback for unimolecular structure */
 {
    int i, j;
    i = j = 0;
    int ii, jj, k;
-   struct tracer *top, *stack = NULL;
+   struct tracer step, next;
    double SH[2];
    double T1, H, S, max_tm;
 
-   push(&stack,oligo1_len, 0, 1, _jmp_buf, o);
-   while(stack) {
-      top = stack;
-      stack = stack->next;
-      i = top->i;
-      j = top->j;
-      if(top->mtrx==1) {
+   /* A step is followed by one more at most, so no stack is needed */
+   set_step(&next, oligo1_len, 0, 1);
+   while(next.mtrx != -1) {
+      step = next;
+      next.mtrx = -1;
+      i = step.i;
+      j = step.j;
+      if(step.mtrx==1) {
          while (equal(send5[i], send5[i - 1]) && equal(hend5[i], hend5[i - 1])) //if previous structure is the same as this one 
            --i;
          if (i == 0)
@@ -1089,7 +1074,7 @@ traceback_monomer(int* bp, int maxLoop, const struct dpt_entry* const *dpt,
                T1 = H / (S + RC);
                if (max_tm < T1) {
                   if (equal(send5[i], S) && equal(hend5[i], H)) {
-                     push(&stack, k + 1, i, 0, _jmp_buf, o);
+                     set_step(&next, k + 1, i, 0);
                      break;
                   }
                }
@@ -1102,7 +1087,7 @@ traceback_monomer(int* bp, int maxLoop, const struct dpt_entry* const *dpt,
                T1 = H / (S + RC);
                if (max_tm < T1) {
                   if (equal(send5[i], S) && equal(hend5[i], H)) {
-                     push(&stack, k + 2, i, 0, _jmp_buf, o);
+                     set_step(&next, k + 2, i, 0);
                      break;
                   }
                }
@@ -1115,7 +1100,7 @@ traceback_monomer(int* bp, int maxLoop, const struct dpt_entry* const *dpt,
                T1 = H / (S + RC);
                if (max_tm < T1) {
                   if (equal(send5[i], S) && equal(hend5[i], H)) {
-                     push(&stack, k + 1, i - 1, 0, _jmp_buf, o);
+                     set_step(&next, k + 1, i - 1, 0);
                      break;
                   }
                }
@@ -1128,21 +1113,21 @@ traceback_monomer(int* bp, int maxLoop, const struct dpt_entry* const *dpt,
                T1 = H / (S + RC);
                if (max_tm < T1) {
                   if (equal(send5[i], S) && equal(hend5[i], H)) {
-                     push(&stack, k + 2, i - 1, 0, _jmp_buf, o);
+                     set_step(&next, k + 2, i - 1, 0);
                      break;
                   }
                }
             }
          }
       }
-      if(top->mtrx==0) {
+      if(step.mtrx==0) {
          bp[i - 1] = j;
          bp[j - 1] = i;
          SH[0] = -1.0;
          SH[1] = _INFINITY;
          if (equal(dpt[i][j].s, stackEntropies[numSeq1[i]][numSeq1[i+1]][numSeq1[j]][numSeq1[j-1]] + dpt[i + 1][j - 1].s + salt_S) &&
              equal(dpt[i][j].h, stackEnthalpies[numSeq1[i]][numSeq1[i+1]][numSeq1[j]][numSeq1[j-1]] + dpt[i + 1][j - 1].h)) {
-            push(&stack, i + 1, j - 1, 0, _jmp_buf, o);
+            set_step(&next, i + 1, j - 1, 0);
          }
          else{
             int d, done;
@@ -1154,14 +1139,13 @@ traceback_monomer(int* bp, int maxLoop, const struct dpt_entry* const *dpt,
                  calc_bulge_internal_monomer(i, j, ii, jj, SH, 1, maxLoop, dpt, salt_S, numSeq1);
                  if (equal(dpt[i][j].s, SH[0] + dpt[ii][jj].s) &&
                      equal(dpt[i][j].h, SH[1] + dpt[ii][jj].h)) {
-                    push(&stack, ii, jj, 0, _jmp_buf, o);
+                    set_step(&next, ii, jj, 0);
                     ++done;
                     break;
                  }
               }
          }
       }
-      free(top);
    }
 }
 //=====================================================================================
@@ -1413,8 +1397,8 @@ static struct dpt_entry **
 allocate_DPT(int oligo1_len, int oligo2_len, jmp_buf _jmp_buf, thal_results *o){
    //Add one to each dimension due to the way the DPT is indexed
    //Row i=0 and column j=0 are never used, but the wasted memory is negligible
-   struct dpt_entry *dpt = (struct dpt_entry *) safe_malloc(sizeof(struct dpt_entry) * (oligo1_len + 1) * (oligo2_len +1), _jmp_buf, o);
-   struct dpt_entry **rows = (struct dpt_entry **) safe_malloc(sizeof(struct dpt_entry *) * (oligo1_len + 1), _jmp_buf, o);
+   struct dpt_entry *dpt = (struct dpt_entry *) thal_malloc(sizeof(struct dpt_entry) * (oligo1_len + 1) * (oligo2_len +1), _jmp_buf, o);
+   struct dpt_entry **rows = (struct dpt_entry **) thal_malloc(sizeof(struct dpt_entry *) * (oligo1_len + 1), _jmp_buf, o);
    for(int i = 0; i < oligo1_len+1; i++){
       rows[i] = &dpt[i * (oligo2_len +1)];
    }
@@ -1430,12 +1414,6 @@ allocate_DPT(int oligo1_len, int oligo2_len, jmp_buf _jmp_buf, thal_results *o){
       }
    }
    return rows;
-}
-
-static void
-free_DPT(struct dpt_entry **dpt){
-   free(dpt[0]);
-   free(dpt);
 }
 
 //=====================================================================================

@@ -69,6 +69,9 @@
 #define THAL_MAX_SEQ   10000
 #endif
 
+/* The largest number of memory blocks that one call of thal() uses */
+#define THAL_MAX_BLOCKS 20
+
 /*** BEGIN CONSTANTS ***/
 
 /* A macro and not a variable: it stands in the initial values of the
@@ -135,6 +138,9 @@ typedef struct {
    int align_end_2;
    char *sec_struct; /* Drawn structure (THL_STRUCT) or NULL; set by
                         thal(), freed by the caller */
+   /* Not a result: the memory that thal() uses and frees at its end */
+   int num_blocks;
+   void *blocks[THAL_MAX_BLOCKS];
 } thal_results;
 
 /* The files from the directory primer3_config loaded as strings */

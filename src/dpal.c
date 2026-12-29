@@ -613,8 +613,9 @@ _dpal_long_nopath_generic(const unsigned char *X,
                           const dpal_args *in,
                           dpal_results *out)
 {
-    /* The "score matrix" (matrix of best scores). */
-    int **S, *SI, **P; 
+    /* The "score matrix" (matrix of best scores): S are its rows, which
+       change places, and P is the block that holds them. */
+    int **S, *SI, *P;
 
     register int i, j, k, mg, mgy, c;
     register int gap = in->gap, gapl = in->gapl, max_gap = in->max_gap;
@@ -632,15 +633,15 @@ _dpal_long_nopath_generic(const unsigned char *X,
     out->path_length = 0;
     out->msg = NULL;
 
-    P = (int **) malloc(sizeof(*S)*(max_gap+2));
-    if (!P) { DPAL_OOM_ERROR; }
     S = (int **) malloc(sizeof(*S)*(max_gap+2));
     if (!S) { DPAL_OOM_ERROR; }
-    for(i=0; i<max_gap+2; i++){
-      P[i] = (int *) malloc(sizeof(SI)*xlen);
-      if (!P[i]) { DPAL_OOM_ERROR; }
-      S[i] = P[i];
+    /* calloc() also checks that the product is not too large */
+    P = (int *) calloc(max_gap+2, sizeof(*P)*xlen);
+    if (!P) {
+      free(S);
+      DPAL_OOM_ERROR;
     }
+    for(i=0; i<max_gap+2; i++) S[i] = P + (size_t) i * xlen;
 
     /* Initialize the 0th column of the score matrix. */
     smax = INT_MIN;
@@ -758,7 +759,6 @@ _dpal_long_nopath_generic(const unsigned char *X,
         out->align_end_1 = I;
         out->align_end_2 = J;
     }
-    for(i=0; i< max_gap + 2; i++) free(P[i]);
     free(S);
     free(P);
     return;
@@ -776,7 +776,7 @@ _dpal_long_nopath_maxgap1_local(const unsigned char *X,
 {
     /* The "score matrix" (matrix of best scores). */
     int *S0, *S1, *S2; 
-    int *P0, *P1, *P2;
+    int *P; /* The block that holds the three rows */
     int *S;
 
     register int i, j;
@@ -793,14 +793,10 @@ _dpal_long_nopath_maxgap1_local(const unsigned char *X,
                 "_dpal_long_nopath_maxgap1_local requires ylen >= 3\n");
     /* Note: S2[0] and S2[1] do not get initialized in this case. */
 
-    P0 = (int *) malloc(sizeof(int)*ylen);
-    if (!P0) { DPAL_OOM_ERROR; }
-    P1 = (int *) malloc(sizeof(int)*ylen);
-    if (!P1) { DPAL_OOM_ERROR; }
-    P2 = (int *) malloc(sizeof(int)*ylen);
-    if (!P2) { DPAL_OOM_ERROR; }
+    P = (int *) malloc(3*sizeof(*P)*ylen);
+    if (!P) { DPAL_OOM_ERROR; }
 
-    S0 = P0; S1 = P1; S2 = P2;
+    S0 = P; S1 = S0 + ylen; S2 = S1 + ylen;
 
     smax = 0; /* For local alignment score can never be less than 0. */
 
@@ -852,7 +848,7 @@ _dpal_long_nopath_maxgap1_local(const unsigned char *X,
     }
     out->score = smax;
     out->path_length=0;
-    free(P0); free(P1); free(P2);
+    free(P);
     return;
  FAIL:
     fail_action(out);
@@ -868,7 +864,7 @@ _dpal_long_nopath_maxgap1_global_end(const unsigned char *X,
 {
   /* The "score matrix" (matrix of best scores). */
   int *S0, *S1, *S2, *S; 
-  int *P0, *P1, *P2;
+  int *P; /* The block that holds the three rows */
 
   register int i, j, k;
   register int gap = in->gap;
@@ -880,14 +876,10 @@ _dpal_long_nopath_maxgap1_global_end(const unsigned char *X,
   fprintf(stderr, "_dpal_long_nopath_maxgap1_global_end called\n");
 #endif
 
-  P0 = (int *) malloc(sizeof(int)*xlen);
-  if (!P0) { DPAL_OOM_ERROR; }
-  P1 = (int *) malloc(sizeof(int)*xlen);
-  if (!P1) { DPAL_OOM_ERROR; }
-  P2 = (int *) malloc(sizeof(int)*xlen);
-  if (!P2) { DPAL_OOM_ERROR; }
+  P = (int *) malloc(3*sizeof(*P)*xlen);
+  if (!P) { DPAL_OOM_ERROR; }
 
-  S0 = P0; S1 = P1; S2 = P2;
+  S0 = P; S1 = S0 + xlen; S2 = S1 + xlen;
 
   smax = in->ssm[X[xlen-1]][Y[0]];
            
@@ -954,7 +946,7 @@ _dpal_long_nopath_maxgap1_global_end(const unsigned char *X,
     S = S0; S0 = S1; S1 = S2; S2 = S;
   }
 
-  free(P0); free(P1); free(P2);
+  free(P);
   out->score = smax;
   out->path_length=0;
   return;
@@ -1157,7 +1149,7 @@ _dpal_long_nopath_maxgap1_local_end(const unsigned char *X,
 {
   /* The "score matrix" (matrix of best scores). */
   int *S0, *S1, *S2; 
-  int *P0, *P1, *P2;
+  int *P; /* The block that holds the three rows */
   int *S;
 
   register int i, j;
@@ -1174,14 +1166,10 @@ _dpal_long_nopath_maxgap1_local_end(const unsigned char *X,
               "_dpal_long_nopath_maxgap1_local_end requires ylen >= 3\n");
   /* Note: S2[0] and S2[1] do not get initialized in this case. */
 
-  P0 = (int *) malloc(sizeof(int)*ylen);
-  if (!P0) { DPAL_OOM_ERROR; }
-  P1 = (int *) malloc(sizeof(int)*ylen);
-  if (!P1) { DPAL_OOM_ERROR; }
-  P2 = (int *) malloc(sizeof(int)*ylen);
-  if (!P2) { DPAL_OOM_ERROR; }
+  P = (int *) malloc(3*sizeof(*P)*ylen);
+  if (!P) { DPAL_OOM_ERROR; }
 
-  S0 = P0; S1 = P1; S2 = P2;
+  S0 = P; S1 = S0 + ylen; S2 = S1 + ylen;
 
   smax = 0; /* For local alignment score can never be less than 0. */
 
@@ -1249,7 +1237,7 @@ _dpal_long_nopath_maxgap1_local_end(const unsigned char *X,
   }
   out->score = smax;
   out->path_length=0;
-  free(P0); free(P1); free(P2);
+  free(P);
   return;
  FAIL:
   fail_action(out);

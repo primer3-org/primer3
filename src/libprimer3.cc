@@ -1009,38 +1009,45 @@ create_p3retval(void)
 /* BEGIN functions for dpal_arg_holder                          */
 /* ============================================================ */
 
+/* The holder and what it points to, in one block: if memory runs out,
+   nothing is left over */
+typedef struct dpal_arg_block {
+  dpal_arg_holder holder;
+  dpal_args args[5];
+} dpal_arg_block;
+
 /* Create the dpal arg holder */
 static dpal_arg_holder *
 create_dpal_arg_holder () 
 {
-
-  dpal_arg_holder *h
-    = (dpal_arg_holder *) pr_safe_malloc(sizeof(dpal_arg_holder));
+  dpal_arg_block *block
+    = (dpal_arg_block *) pr_safe_malloc(sizeof(dpal_arg_block));
+  dpal_arg_holder *h = &block->holder;
 
   /* Library sequences and the template (upcased_seq) keep their
      ambiguity codes.  Without PRIMER_LIB_AMBIGUITY_CODES_CONSENSUS
      such a code is an unknown base, so score it like N; set_dpal_args()
      alone leaves INT_MIN there, which no alignment can pass. */
-  h->local = (dpal_args *) pr_safe_malloc(sizeof(*h->local));
+  h->local = &block->args[0];
   set_dpal_args(h->local);
   dpal_set_ambiguity_codes_like_n(h->local);
   h->local->flag = DPAL_LOCAL;
 
-  h->end = (dpal_args *) pr_safe_malloc(sizeof(*h->end));
+  h->end = &block->args[1];
   set_dpal_args(h->end);
   dpal_set_ambiguity_codes_like_n(h->end);
   h->end->flag = DPAL_GLOBAL_END;
 
-  h->local_end = (dpal_args *) pr_safe_malloc(sizeof(*h->local_end));
+  h->local_end = &block->args[2];
   set_dpal_args(h->local_end);
   dpal_set_ambiguity_codes_like_n(h->local_end);
   h->local_end->flag = DPAL_LOCAL_END;
 
-  h->local_ambig  = (dpal_args *) pr_safe_malloc(sizeof(*h->local_ambig));
+  h->local_ambig = &block->args[3];
   *h->local_ambig = *h->local;
   PROGRAM_CHECK(dpal_set_ambiguity_code_matrix(h->local_ambig));
 
-  h->local_end_ambig = (dpal_args *) pr_safe_malloc(sizeof(*h->local_end_ambig));
+  h->local_end_ambig = &block->args[4];
   *h->local_end_ambig = *h->local_end;
   PROGRAM_CHECK(dpal_set_ambiguity_code_matrix(h->local_end_ambig));
 
@@ -1051,14 +1058,7 @@ create_dpal_arg_holder ()
 static void
 destroy_dpal_arg_holder(dpal_arg_holder *h) 
 {
-  if (NULL != h) {
-    free(h->local);
-    free(h->end);
-    free(h->local_end);
-    free(h->local_ambig);
-    free(h->local_end_ambig);
-    free(h);
-  }
+  free(h);  /* The holder is at the start of its dpal_arg_block */
 }
 
 /* This is a static variable that is initialized once
@@ -1074,18 +1074,24 @@ static P3_THREAD_LOCAL dpal_arg_holder *dpal_arg_to_use = NULL;
 /* ============================================================ */
 /* BEGIN functions for thal_arg_holder                           */
 /* ============================================================ */
+/* One block, as for dpal */
+typedef struct thal_arg_block {
+  thal_arg_holder holder;
+  thal_args args[4];
+} thal_arg_block;
+
 /* Create the thal arg holder */
 static thal_arg_holder *
 create_thal_arg_holder (const args_for_one_oligo_or_primer *po_args)
 {
-   
-   thal_arg_holder *h
-     = (thal_arg_holder *) pr_safe_malloc(sizeof(thal_arg_holder));
+   thal_arg_block *block
+     = (thal_arg_block *) pr_safe_malloc(sizeof(thal_arg_block));
+   thal_arg_holder *h = &block->holder;
    /* thal() corrects the Tm of the structures for DMSO and formamide
       as oligotm() corrects the Tm of the oligos, which the structure
       values are compared with. */
    
-   h->any = (thal_args *) pr_safe_malloc(sizeof(*h->any));
+   h->any = &block->args[0];
    set_thal_default_args(h->any);
    h->any->type = thal_any;
    h->any->mv = po_args->salt_conc;
@@ -1096,7 +1102,7 @@ create_thal_arg_holder (const args_for_one_oligo_or_primer *po_args)
    h->any->dmso_fact = po_args->dmso_fact;
    h->any->formamide_conc = po_args->formamide_conc;
    
-   h->end1 = (thal_args *) pr_safe_malloc(sizeof(*h->end1));
+   h->end1 = &block->args[1];
    set_thal_default_args(h->end1);
    h->end1->type = thal_end1;
    h->end1->mv = po_args->salt_conc;
@@ -1107,7 +1113,7 @@ create_thal_arg_holder (const args_for_one_oligo_or_primer *po_args)
    h->end1->dmso_fact = po_args->dmso_fact;
    h->end1->formamide_conc = po_args->formamide_conc;
    
-   h->end2 = (thal_args *) pr_safe_malloc(sizeof(*h->end2));
+   h->end2 = &block->args[2];
    set_thal_default_args(h->end2);
    h->end2->type = thal_end2;
    h->end2->mv = po_args->salt_conc;
@@ -1118,7 +1124,7 @@ create_thal_arg_holder (const args_for_one_oligo_or_primer *po_args)
    h->end2->dmso_fact = po_args->dmso_fact;
    h->end2->formamide_conc = po_args->formamide_conc;
    
-   h->hairpin_th  = (thal_args *) pr_safe_malloc(sizeof(*h->hairpin_th));
+   h->hairpin_th = &block->args[3];
    set_thal_default_args(h->hairpin_th); 
    h->hairpin_th->type = thal_hairpin;
    h->hairpin_th->mv = po_args->salt_conc;
@@ -1137,13 +1143,7 @@ create_thal_arg_holder (const args_for_one_oligo_or_primer *po_args)
 static void
 destroy_thal_arg_holder(thal_arg_holder *h) 
 {  
-  if (NULL != h) {
-    free(h->any);
-    free(h->end1);
-    free(h->end2);
-    free(h->hairpin_th);
-    free(h);
-  }
+  free(h);  /* The holder is at the start of its thal_arg_block */
 }
 
 static P3_THREAD_LOCAL thal_arg_holder *thal_arg_to_use = NULL;
@@ -2086,7 +2086,9 @@ choose_pair_or_triple(p3retval *retval,
             /* Calculate the pair penalty */
             ppair.pair_quality = obj_fn(pa, &ppair);
  
-            /* Save the pair */
+            /* Save the pair. The entry in the hash map comes first: if
+               there is no memory for it, no pair is lost. */
+            (*hmap)[j] = NULL;
             pp = new primer_pair;
             *pp = ppair;
             (*hmap)[j] = pp;
@@ -5527,7 +5529,7 @@ recalc_template_mispriming_struct_th(primer_rec *h, oligo_type l,
 {
   char s[MAX_PRIMER_LENGTH+1], s_r[MAX_PRIMER_LENGTH+1];
   const char *oseq;
-  char *target, *target_r, *st5, *st3;
+  char *target, *target_r, *st3;
   int first, last, site_first, site_last, seqlen;
   double t5, t3;
 
@@ -5537,16 +5539,18 @@ recalc_template_mispriming_struct_th(primer_rec *h, oligo_type l,
   seqlen = strlen(target);
 
   if (h->template_mispriming > 0.0) {
-    /* check the template 5' and 3' around the oligo's binding site */
-    st5 = template_part_struct_th(oseq, target, site_first, a, &t5);
+    /* check the template 5' and 3' around the oligo's binding site. h
+       owns the first structure at once: if memory runs out for the second
+       one, it is not lost. */
+    save_overwrite_sec_struct(&h->template_mispriming_struct,
+                              template_part_struct_th(oseq, target,
+                                                      site_first, a, &t5));
     st3 = template_part_struct_th(oseq, target + site_last + 1,
                                   seqlen - site_last - 1, a, &t3);
     if (t5 > t3) {
-      save_overwrite_sec_struct(&h->template_mispriming_struct, st5);
       free(st3);
     } else {
       save_overwrite_sec_struct(&h->template_mispriming_struct, st3);
-      free(st5);
     }
   }
   if (h->template_mispriming_r > 0.0)
@@ -6838,22 +6842,24 @@ static int
 oligo_in_sequence(const char *seq, const char *oligo)
 {
   char *seq_copy, *oligo_copy;
+  size_t seq_size;
   int found = 0;
 
   if (seq == NULL || oligo == NULL) {
     return 0;
   }
-  seq_copy = (char *) pr_safe_malloc(strlen(seq) + 1);
+  /* One block for both copies: if memory runs out, none is left over */
+  seq_size = strlen(seq) + 1;
+  seq_copy = (char *) pr_safe_malloc(seq_size + strlen(oligo) + 1);
+  oligo_copy = seq_copy + seq_size;
   strcpy(seq_copy, seq);
   dna_to_upper(seq_copy, 0);
-  oligo_copy = (char *) pr_safe_malloc(strlen(oligo) + 1);
   strcpy(oligo_copy, oligo);
   dna_to_upper(oligo_copy, 0);
   if (strstr(seq_copy, oligo_copy) != NULL) {
     found = 1;
   }
   free(seq_copy);
-  free(oligo_copy);
   return found;
 }
 
@@ -7431,41 +7437,34 @@ _adjust_seq_args(const p3_global_settings *pa,
          free(upcased_copy);
          longjmp(_jmp_buf, 1);
        }
-       const char *masked_fwd = NULL, *masked_rev = NULL;
-       if (output_seq->sequence) {
-          if (mp.mdir == fwd) {
-             masked_fwd = output_seq->sequence;
-          } else if (mp.mdir == rev) {
-             masked_rev = output_seq->sequence;
-          }
+       /* sa takes the masked sequences over; delete_output_sequence()
+          must not free them */
+       if (mp.mdir == fwd) {
+          sa->trimmed_masked_seq = output_seq->sequence;
+       } else if (mp.mdir == rev) {
+          sa->trimmed_masked_seq_r = output_seq->sequence;
        } else {
-          masked_fwd = output_seq->sequence_fwd;
-          masked_rev = output_seq->sequence_rev;
+          sa->trimmed_masked_seq = output_seq->sequence_fwd;
+          sa->trimmed_masked_seq_r = output_seq->sequence_rev;
        }
-       /* The masked sequences are indexed like trimmed_seq. A shorter
-          one would leave the bytes behind it uninitialized. */
-       if ((masked_fwd && strlen(masked_fwd) != (size_t) sa->incl_l)
-           || (masked_rev && strlen(masked_rev) != (size_t) sa->incl_l)) {
-          /* After an error in read_and_mask_sequence() this is only its
-             consequence */
-          if (pr_is_empty(nonfatal_err)) {
-            pr_append_new_chunk(nonfatal_err,
-                                "Masking the template failed: masked sequence "
-                                "differs in length from the template");
-          }
-       } else {
-          if (masked_fwd) {
-             sa->trimmed_masked_seq = (char *) pr_safe_malloc(sa->incl_l + 1);
-             strcpy (sa->trimmed_masked_seq, masked_fwd);
-          }
-          if (masked_rev) {
-             sa->trimmed_masked_seq_r = (char *) pr_safe_malloc(sa->incl_l + 1);
-             strcpy (sa->trimmed_masked_seq_r, masked_rev);
-          }
-       }
+       output_seq->sequence = NULL;
+       output_seq->sequence_fwd = NULL;
+       output_seq->sequence_rev = NULL;
        delete_input_sequence (input_seq);
        delete_output_sequence (output_seq);
        free(upcased_copy);
+       /* The masked sequences are indexed like trimmed_seq, so they must
+          have its length. After an error in read_and_mask_sequence() a
+          wrong length is only its consequence. */
+       if (((sa->trimmed_masked_seq
+             && strlen(sa->trimmed_masked_seq) != (size_t) sa->incl_l)
+            || (sa->trimmed_masked_seq_r
+                && strlen(sa->trimmed_masked_seq_r) != (size_t) sa->incl_l))
+           && pr_is_empty(nonfatal_err)) {
+          pr_append_new_chunk(nonfatal_err,
+                              "Masking the template failed: masked sequence "
+                              "differs in length from the template");
+       }
     }
                                                                                                            
     /* Copies the whole sequence into upcased_seq */

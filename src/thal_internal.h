@@ -32,6 +32,14 @@ void *safe_calloc(size_t m, size_t n, jmp_buf _jmp_buf, thal_results *o);
 void *safe_malloc(size_t n, jmp_buf _jmp_buf, thal_results *o);
 void *safe_realloc(void *ptr, size_t n, jmp_buf _jmp_buf, thal_results *o);
 
+/* The same for memory that thal() needs only until its end. The blocks are
+   listed in o, and thal() frees them together with thal_free_blocks(),
+   also after a longjmp(). Do not call free() for them. */
+void *thal_calloc(size_t m, size_t n, jmp_buf _jmp_buf, thal_results *o);
+void *thal_malloc(size_t n, jmp_buf _jmp_buf, thal_results *o);
+void *thal_realloc(void *ptr, size_t n, jmp_buf _jmp_buf, thal_results *o);
+void thal_free_blocks(thal_results *o);
+
 /* Dump API.  No-ops when neither THAL_DPT_DUMP_MD nor THAL_DPT_DUMP_JSON
    is set in the environment.
 

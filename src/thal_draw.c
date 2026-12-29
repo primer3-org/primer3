@@ -27,7 +27,7 @@ save_append_string(char **ret, int *space, thal_results *o,
       return;
    }
    if (*ret == NULL) {
-      *ret = (char *) safe_malloc(sizeof(char) * 500, _jmp_buf, o);
+      *ret = (char *) thal_malloc(sizeof(char) * 500, _jmp_buf, o);
       *ret[0] = '\0';
       *space = 500;
    }
@@ -35,7 +35,7 @@ save_append_string(char **ret, int *space, thal_results *o,
    slen = strlen(str);
    if (xlen + slen + 1 > *space) {
       *space += 4 * (slen + 1);
-      *ret = (char *) safe_realloc(*ret, *space, _jmp_buf, o);
+      *ret = (char *) thal_realloc(*ret, *space, _jmp_buf, o);
    }
    strcpy(*ret + xlen, str);
 }
@@ -72,10 +72,10 @@ drawDimer(int *ps1, int *ps2, const thal_mode mode, double t37,
                (double) o->temp, (double) o->dg, (double) o->dh, (double) o->ds);
    }
 
-   duplex[0] = (char*) safe_malloc(oligo1_len + oligo2_len + 1, _jmp_buf, o);
-   duplex[1] = (char*) safe_malloc(oligo1_len + oligo2_len + 1, _jmp_buf, o);
-   duplex[2] = (char*) safe_malloc(oligo1_len + oligo2_len + 1, _jmp_buf, o);
-   duplex[3] = (char*) safe_malloc(oligo1_len + oligo2_len + 1, _jmp_buf, o);
+   duplex[0] = (char*) thal_malloc(oligo1_len + oligo2_len + 1, _jmp_buf, o);
+   duplex[1] = (char*) thal_malloc(oligo1_len + oligo2_len + 1, _jmp_buf, o);
+   duplex[2] = (char*) thal_malloc(oligo1_len + oligo2_len + 1, _jmp_buf, o);
+   duplex[3] = (char*) thal_malloc(oligo1_len + oligo2_len + 1, _jmp_buf, o);
    duplex[0][0] = duplex[1][0] = duplex[2][0] = duplex[3][0] = 0;
 
    i = 0;
@@ -153,9 +153,9 @@ drawDimer(int *ps1, int *ps2, const thal_mode mode, double t37,
    }
    if (mode == THL_STRUCT) {
      ret_str[3] = NULL;
-     ret_str[0] = (char*) safe_malloc(oligo1_len + oligo2_len + 10, _jmp_buf, o);
-     ret_str[1] = (char*) safe_malloc(oligo1_len + oligo2_len + 10, _jmp_buf, o);
-     ret_str[2] = (char*) safe_malloc(oligo1_len + oligo2_len + 10, _jmp_buf, o);
+     ret_str[0] = (char*) thal_malloc(oligo1_len + oligo2_len + 10, _jmp_buf, o);
+     ret_str[1] = (char*) thal_malloc(oligo1_len + oligo2_len + 10, _jmp_buf, o);
+     ret_str[2] = (char*) thal_malloc(oligo1_len + oligo2_len + 10, _jmp_buf, o);
      ret_str[0][0] = ret_str[1][0] = ret_str[2][0] = '\0';
 
      /* Join top primer */
@@ -243,18 +243,7 @@ drawDimer(int *ps1, int *ps2, const thal_mode mode, double t37,
 
      ret_ptr = (char *) safe_malloc(strlen(ret_str[3]) + 1, _jmp_buf, o);
      strcpy(ret_ptr, ret_str[3]);
-     if (ret_str[3]) {
-       free(ret_str[3]);
-     }
-     free(ret_str[0]);
-     free(ret_str[1]);
-     free(ret_str[2]);
    }
-   free(duplex[0]);
-   free(duplex[1]);
-   free(duplex[2]);
-   free(duplex[3]);
-
    return ret_ptr;
 }
 
@@ -321,7 +310,7 @@ drawHairpin(int *bp, double mh, double ms, const thal_mode mode, double temp,
    }
    /* plain-text output */
    char* asciiRow;
-   asciiRow = (char*) safe_malloc(oligo1_len, _jmp_buf, o);
+   asciiRow = (char*) thal_malloc(oligo1_len, _jmp_buf, o);
    for(i = 0; i < oligo1_len; ++i) asciiRow[i] = '0';
    for(i = 1; i < oligo1_len+1; ++i) {
       if(bp[i-1] == 0) {
@@ -378,8 +367,6 @@ drawHairpin(int *bp, double mh, double ms, const thal_mode mode, double temp,
        save_append_string(&ret_str, &ret_space, o, "\\n", _jmp_buf);
        ret_ptr = (char *) safe_malloc(strlen(ret_str) + 1, _jmp_buf, o);
        strcpy(ret_ptr, ret_str);
-       free(ret_str);
-       free(asciiRow);
        return ret_ptr;
      }
      /* Build the two arms column by column, from the outermost base pair
@@ -388,9 +375,9 @@ drawHairpin(int *bp, double mh, double ms, const thal_mode mode, double temp,
         bases is filled with '-', as in the drawing of dimers.
         ret_arm_t is the 5' arm, ret_arm_m the line with the tics and
         ret_arm_b the 3' arm, written backwards. */
-     ret_arm_t = (char*) safe_malloc(2 * oligo1_len + 2, _jmp_buf, o);
-     ret_arm_m = (char*) safe_malloc(2 * oligo1_len + 2, _jmp_buf, o);
-     ret_arm_b = (char*) safe_malloc(2 * oligo1_len + 2, _jmp_buf, o);
+     ret_arm_t = (char*) thal_malloc(2 * oligo1_len + 2, _jmp_buf, o);
+     ret_arm_m = (char*) thal_malloc(2 * oligo1_len + 2, _jmp_buf, o);
+     ret_arm_b = (char*) thal_malloc(2 * oligo1_len + 2, _jmp_buf, o);
      ret_left_len = 0;
      ret_right_len = 0;
      ret_li = -1;
@@ -510,16 +497,9 @@ drawHairpin(int *bp, double mh, double ms, const thal_mode mode, double temp,
        save_append_char(&ret_str, &ret_space, o, ret_arm_b[i], _jmp_buf);
      }
      save_append_string(&ret_str, &ret_space, o, "U+2518\\n", _jmp_buf);
-     free(ret_arm_t);
-     free(ret_arm_m);
-     free(ret_arm_b);
 
      ret_ptr = (char *) safe_malloc(strlen(ret_str) + 1, _jmp_buf, o);
      strcpy(ret_ptr, ret_str);
-     if (ret_str != NULL) {
-       free(ret_str);
-     }
    }
-   free(asciiRow);
    return ret_ptr;
 }

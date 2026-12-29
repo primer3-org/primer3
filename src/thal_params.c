@@ -327,12 +327,24 @@ removeFirstColumn(char *data)
    }
 }
 
+/* Leave readParamFile() because its memory ran out */
+static void
+param_file_out_of_memory(FILE *file, char *text, jmp_buf _jmp_buf, thal_results *o)
+{
+   free(text);
+   fclose(file);
+   strcpy(o->msg, "Out of memory");
+   errno = ENOMEM;
+   longjmp(_jmp_buf, 1);
+}
+
 /* Slurp <dirname>/<fname> into a heap-allocated null-terminated string. */
 static char *
 readParamFile(const char *dirname, const char *fname, jmp_buf _jmp_buf, thal_results *o)
 {
    FILE *file;
    char *ret = NULL;
+   char *larger;
    char *paramdir = NULL;
    size_t n = strlen(dirname);
    paramdir = (char *) safe_malloc(n + strlen(fname) + 2, _jmp_buf, o);
@@ -360,7 +372,10 @@ readParamFile(const char *dirname, const char *fname, jmp_buf _jmp_buf, thal_res
    int c;
    size_t i = 0;
    size_t ssz = INIT_BUF_SIZE;
-   ret = (char *) safe_malloc(ssz, _jmp_buf, o);
+   ret = (char *) malloc(ssz);
+   if (ret == NULL) {
+      param_file_out_of_memory(file, NULL, _jmp_buf, o);
+   }
    while ((c = fgetc(file)) != EOF) {
       /* CRLF line ends, as text mode on Windows reads them; otherwise
          an empty line "\r\n" would remain as a line with an illegal
@@ -371,14 +386,14 @@ readParamFile(const char *dirname, const char *fname, jmp_buf _jmp_buf, thal_res
       /* Keep room for the terminating '\0'. */
       if (i + 1 >= ssz) {
          if (ssz >= INT_MAX / 2) {
-            strcpy(o->msg, "Out of memory");
-            free(ret);
-            fclose(file);
-            errno = ENOMEM;
-            longjmp(_jmp_buf, 1);
+            param_file_out_of_memory(file, ret, _jmp_buf, o);
          }
          ssz += INIT_BUF_SIZE;
-         ret = (char *) safe_realloc(ret, ssz, _jmp_buf, o);
+         larger = (char *) realloc(ret, ssz);
+         if (larger == NULL) {
+            param_file_out_of_memory(file, ret, _jmp_buf, o);
+         }
+         ret = larger;
       }
       ret[i++] = (char) c;
    }

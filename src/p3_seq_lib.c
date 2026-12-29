@@ -123,22 +123,21 @@ add_seq_to_seq_lib(seq_lib *sl,
 /* See comments in p3_seq_lib.h */
 seq_lib *
 create_empty_seq_lib(void) {
-  seq_lib *lib;
+  seq_lib *lib = (seq_lib*) malloc(sizeof(*lib));
 
-  if (setjmp(_jmp_buf) != 0)
-    return NULL; /* If we get here, there was an error in
-                    p3sl_safe_malloc or p3sl_safe_realloc. */
-
-  lib =  (seq_lib*) p3sl_safe_malloc(sizeof(* lib));
-  
+  if (NULL == lib) {
+    return NULL;
+  }
   memset(lib, 0, sizeof(*lib));
-  lib->repeat_file    = NULL;
-  lib->names          = (char**) p3sl_safe_malloc(INIT_LIB_SIZE*sizeof(*lib->names));
-  lib->seqs           = (char**) p3sl_safe_malloc(INIT_LIB_SIZE*sizeof(*lib->seqs));
+  lib->names          = (char**) malloc(INIT_LIB_SIZE*sizeof(*lib->names));
+  lib->seqs           = (char**) malloc(INIT_LIB_SIZE*sizeof(*lib->seqs));
   /* FIX ME Can we get rid of rev_compl_seqs? */
-  lib->weight         = (double*) p3sl_safe_malloc(INIT_LIB_SIZE*sizeof(*lib->weight));
-  lib->seq_num        = 0;
+  lib->weight         = (double*) malloc(INIT_LIB_SIZE*sizeof(*lib->weight));
   lib->storage_size   = INIT_LIB_SIZE;
+  if (NULL == lib->names || NULL == lib->seqs || NULL == lib->weight) {
+    destroy_seq_lib(lib);
+    return NULL;
+  }
   return lib;
 }
 
@@ -147,27 +146,37 @@ seq_lib *
 read_and_create_seq_lib(const char * filename, const char *errfrag) {
     char  *p;
     FILE *file;
-    char *seq_id_plus = NULL;
-    char *seq = NULL;
+    /* volatile, because they are needed after longjmp() */
+    char *volatile seq_id_plus = NULL;
+    char *volatile seq = NULL;
     size_t seq_storage_size;
     size_t seq_len;
 
     seq_lib *lib = create_empty_seq_lib();
     if (NULL == lib) return NULL; /* ENOMEM */
 
-    if (setjmp(_jmp_buf) != 0)
-      return NULL; /* If we get here, there was an error in
-                      p3sl_safe_malloc or p3sl_safe_realloc. */
+    file = fopen(filename, "r");
+    if (NULL == file && ENOMEM == errno) {
+      destroy_seq_lib(lib);
+      return NULL;
+    }
 
+    if (setjmp(_jmp_buf) != 0) {
+      /* If we get here, there was an error in p3sl_safe_malloc or
+         p3sl_safe_realloc. */
+      free(seq);
+      free(seq_id_plus);
+      if (file) {
+        fclose(file);
+      }
+      destroy_seq_lib(lib);
+      return NULL;
+    }
 
     lib->repeat_file = (char*) p3sl_safe_malloc(strlen(filename) + 1);
     strcpy(lib->repeat_file, filename);
 
-    if((file = fopen(lib->repeat_file,"r")) == NULL) {
-        if (ENOMEM == errno) {
-          destroy_seq_lib(lib);
-          return NULL;
-        }
+    if (NULL == file) {
         p3sl_append_new_chunk(&lib->error,
                             "Cannot open ");
         goto ERROR;
@@ -186,11 +195,7 @@ read_and_create_seq_lib(const char * filename, const char *errfrag) {
         /* Read error, see p3_read_line() */
         int e = errno;
         if (ENOMEM == e) {
-          free(seq);
-          free(seq_id_plus);
-          fclose(file);
-          destroy_seq_lib(lib);
-          return NULL;
+          longjmp(_jmp_buf, 1);
         }
         if (EOVERFLOW == e) {
           p3sl_append_new_chunk(&lib->error, "Line too long in ");
@@ -249,6 +254,7 @@ read_and_create_seq_lib(const char * filename, const char *errfrag) {
               *seq = '\0';
             }
             free(seq_id_plus);
+            seq_id_plus = NULL;  /* The next line may leave by longjmp() */
             seq_id_plus = (char*) p3sl_safe_malloc(strlen(p));
             p++;  /* skip past the '>' */
             strcpy(seq_id_plus, p); 
@@ -284,11 +290,11 @@ read_and_create_seq_lib(const char * filename, const char *errfrag) {
     return lib;
 
  ERROR:
-    free(seq);
-    free(seq_id_plus);
     p3sl_append(&lib->error, errfrag);
     p3sl_append(&lib->error, " ");
     p3sl_append(&lib->error, lib->repeat_file);
+    free(seq);
+    free(seq_id_plus);
     if (file) fclose(file);
     return lib;
 }

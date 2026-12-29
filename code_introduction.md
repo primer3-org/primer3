@@ -444,7 +444,7 @@ The distinction follows lifetime: a wrong `SEQUENCE_` value affects only its rec
 
 Three techniques are worth knowing before reading the code:
 
-- **`setjmp`/`longjmp`.** If memory runs out, `thal` reports an error or a check in the code fails (`PROGRAM_CHECK()`), the code jumps with `longjmp` from any depth back to the start of `choose_primers()`. This replaces error checks in hundreds of places. The jump buffer and a few other variables have file scope, which is why `choose_primers()` is not reentrant. Compiled with `-DP3_THREADS`, each thread has its own copy of them.
+- **`setjmp`/`longjmp`.** If memory runs out, `thal` reports an error or a check in the code fails (`PROGRAM_CHECK()`), the code jumps with `longjmp` from any depth back to the start of `choose_primers()`. This replaces error checks in hundreds of places. Unlike an exception in Python, the jump frees nothing: memory that only a local variable knows would be lost. So `p3retval`, `seq_args` or a variable with file scope owns it before the next call that can jump, or a function gets all it needs in one block. The jump buffer and a few other variables have file scope, which is why `choose_primers()` is not reentrant. Compiled with `-DP3_THREADS`, each thread has its own copy of them.
 - **Sentinel values instead of status codes.** The calculation modules report errors through a special return value: `OLIGOTM_ERROR` (−999999.9999), `THAL_ERROR_SCORE` (minus infinity), `DPAL_ERROR_SCORE`. Code that goes on to use such a value must check for it first.
 - **A flag that remembers.** The functions that read the input append many messages to a `pr_append_str` without checking for memory each time. Like `ferror()` for a file, the member `out_of_memory` remembers that one of them failed, and `p3_set_tag()` looks at it once at the end.
 
@@ -638,7 +638,7 @@ The table is filled in an order in which each cell needs only cells that lie fur
 
 **Choosing the hairpin** (`calc_terminal_bp()`). A sequence can form stems in several places. A second, one-dimensional pair of tables decides between them: `hend5[i]` and `send5[i]` hold the best single hairpin within the first `i` bases, that is, the one with the highest melting temperature. For each `i` the function checks: does base `i` stay free, or does a stem end here? A stem can end with or without a dangling end or a mismatch next to it; `end5_candidate()` supplies the values of these four variants. The stem replaces the best one so far if it melts at a higher temperature. Two hairpins side by side are not added up, and the hairpin does not have to be stable at 37 °C, so nearly every oligo has a hairpin value. The last entry applies to the whole sequence.
 
-**Traceback** (`traceback_monomer()`). It works with an explicit stack instead of recursion and fills an array `bp` that names the partner of each base.
+**Traceback** (`traceback_monomer()`). It follows the stem from its outer base pair to the loop, one pair after the other, and fills an array `bp` that names the partner of each base.
 
 ### 5.5 From the result to the temperature
 
@@ -725,7 +725,7 @@ Every change to the values changes results of `thal` and with them the output of
 | `thal_params.c` | The tables and the loading of the parameter files |
 | `thal_draw.c` | Drawing the structures as text: `drawDimer()`, `drawHairpin()` |
 | `thal_trace.c` | Dumping the table for debugging |
-| `thal_util.c` | Memory allocation with an error jump |
+| `thal_util.c` | Memory allocation with an error jump; the memory of one `thal()` call is listed in `thal_results` and freed together |
 | `thal_internal.h` | Declarations shared by these files, not meant for others |
 
 For debugging, `thal` can write out every intermediate state of the table. `THAL_DPT_DUMP_MD=-` writes Markdown tables to standard error, `THAL_DPT_DUMP_MD=<file>` to a file. For a primer of 20 bases that is about 500 lines, in which the filling can be followed step by step.
