@@ -2735,6 +2735,12 @@ make_detection_primer_lists(p3retval *retval,
     return 1;
   } else if (!((sa->right_input)
                 && (sa->left_input))
+             /* With PRIMER_PICK_ANYWAY=1, primers at forced positions
+                form a pair whatever the product size. They are the
+                only ones in their list. */
+             && !(retval->fwd.num_elem > 0 && retval->rev.num_elem > 0
+                  && retval->fwd.oligo[0].must_use
+                  && retval->rev.oligo[0].must_use)
              && pa->pick_left_primer
              && pa->pick_right_primer
              && (right - left) < (pr_min - 1)) {
