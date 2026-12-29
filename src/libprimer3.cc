@@ -1734,6 +1734,21 @@ choose_pair_or_triple(p3retval *retval,
   primer_pair *pp, *best_pp = NULL;
   int pair_found = 0;
 
+  /* The smallest distance between the 3' ends of two left primers and of
+     two right primers. It is off (-1) on a side whose 3' end the user has
+     fixed: every pair has this end, so a distance would allow only one
+     pair. */
+  int min_left_distance = pa->min_left_three_prime_distance;
+  int min_right_distance = pa->min_right_three_prime_distance;
+  if (sa->left_input != NULL
+      || sa->force_left_end != PR_NULL_FORCE_POSITION) {
+    min_left_distance = -1;
+  }
+  if (sa->right_input != NULL
+      || sa->force_right_end != PR_NULL_FORCE_POSITION) {
+    min_right_distance = -1;
+  }
+
   /* One element more than needed: with an empty list of right primers
      the size would be 0, and calloc() and malloc() may return NULL for
      size 0, which would be taken for out of memory. */
@@ -2198,14 +2213,14 @@ choose_pair_or_triple(p3retval *retval,
       for (i = 0; i < retval->rev.num_elem; i++) {
         if (right_oligo_in_pair_overlaps_used_oligo(&retval->rev.oligo[i],
                                                     &the_best_pair,
-                                                    pa->min_right_three_prime_distance)) {
+                                                    min_right_distance)) {
           retval->rev.oligo[i].overlaps = 1;
         }
       }
       for (j = 0; j < retval->fwd.num_elem; j++) {
         if (left_oligo_in_pair_overlaps_used_oligo(&retval->fwd.oligo[j],
                                                    &the_best_pair,
-                                                   pa->min_left_three_prime_distance)) {
+                                                   min_left_distance)) {
           retval->fwd.oligo[j].overlaps = 1;
         }
       }

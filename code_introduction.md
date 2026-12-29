@@ -392,7 +392,7 @@ Three things characterize the method:
 - **Cache.** Checking a pair is expensive, and every pass of the outer loop would check the same pairs again. So for each right primer there is a hash table (`std::unordered_map`) that holds, for a left primer, the scored pair or the mark "already taken". Rejected pairs are not stored, because there can be millions of them. A pair without an entry was rejected if it had its turn before: in the current size range (`max_j_seen` remembers how far the search got for each right primer) or in an earlier one.
 - **Size ranges.** `PRIMER_PRODUCT_SIZE_RANGE` may name several ranges. The search takes the first one and moves on to the next only when no more pairs can be found in the current one.
 
-So that the output contains clearly different pairs, the function blocks, after each choice, all primers whose 3' end is too close to that of a chosen one (`PRIMER_MIN_LEFT_THREE_PRIME_DISTANCE` and its counterpart for the right side; since release 3.0.0 the default is 3 bases). With -1 several pairs may contain the same primer.
+So that the output contains clearly different pairs, the function blocks, after each choice, all primers whose 3' end is too close to that of a chosen one (`PRIMER_MIN_LEFT_THREE_PRIME_DISTANCE` and its counterpart for the right side; since release 3.0.0 the default is 3 bases). A side whose 3' end the user has fixed, with a given primer or a tag such as `SEQUENCE_FORCE_LEFT_END`, is left out, because all its pairs share this end. With -1 several pairs may contain the same primer.
 
 **`characterize_pair()`** checks a pair, again from cheap to expensive:
 

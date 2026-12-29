@@ -40,7 +40,7 @@ Terms used below:
 | A non-zero exit status as the only sign of an error | More input errors end only their record, with exit status 0 | Look for `PRIMER_ERROR=` in every record (3.3) |
 | `_STUCT` | The output tags are now spelled `_STRUCT` | Rename; to accept both releases, match `_STR?UCT=` (5.1) |
 | Calls that do not set the tags of Section 2 | Twelve defaults changed, so other primers are picked | Set the tags explicitly (2) |
-| `SEQUENCE_PRIMER`, `SEQUENCE_PRIMER_REVCOMP`, `SEQUENCE_FORCE_*`, `pick_discriminative_primers`, `pick_cloning_primers` | With a fixed primer or a fixed 3' end only 1 pair is returned instead of `PRIMER_NUM_RETURN`, with a fixed 5' end only a few, because of the new default 3' distance of 3 | Set `PRIMER_MIN_LEFT_THREE_PRIME_DISTANCE=-1` and `PRIMER_MIN_RIGHT_THREE_PRIME_DISTANCE=-1`. The one of the fixed side brings back the number of pairs; the old pairs need all twelve lines of Section 2 |
+| `SEQUENCE_FORCE_LEFT_START`, `SEQUENCE_FORCE_RIGHT_START`, `pick_cloning_primers` | With a fixed 5' end only a few pairs are returned instead of `PRIMER_NUM_RETURN`, because of the new default 3' distance of 3. A fixed 3' end does not have this effect, see Section 2 | Set `PRIMER_MIN_LEFT_THREE_PRIME_DISTANCE=-1` and `PRIMER_MIN_RIGHT_THREE_PRIME_DISTANCE=-1`. The one of the fixed side brings back the number of pairs; the old pairs need all twelve lines of Section 2 |
 | `check_primers`, or primers given by the user | A given primer that violates a limit is not returned, and there are more limits by default | Set `PRIMER_PICK_ANYWAY=1` to get its values and `PRIMER_LEFT_n_PROBLEMS` (4.2) |
 | `default_version` | `--default_version=1` is an invalid command line; `=2` is accepted and has no effect | Load a settings file instead (2) |
 | `PRIMER_FIRST_BASE_INDEX` with a value other than 0 or 1 | Still works, with a warning | Use the new tag `SEQUENCE_FIRST_BASE_INDEX` (4.1) |
@@ -98,7 +98,7 @@ Terms used below:
 | `PRIMER_MAX_END_STABILITY` | 100.0 | 4.2 | Rejects every primer with 4 or 5 G or C among the last five bases and the more stable ones with 3. The value suits `PRIMER_TM_FORMULA=1` and 2. With `PRIMER_TM_FORMULA=0` it rejects every primer: set about 9.0 or 100.0 there |
 | `PRIMER_MAX_TEMPLATE_MISPRIMING` | -100.00 (off) | 12.00 | Primers that fit elsewhere in the template are rejected |
 | `PRIMER_PAIR_MAX_TEMPLATE_MISPRIMING` | -100.00 (off) | 24.00 | The same for the sum of a pair |
-| `PRIMER_MIN_LEFT_THREE_PRIME_DISTANCE` | -1 | 3 | The 3' ends of the left primers of all returned pairs are at least 3 bases apart. With short templates or narrow regions fewer pairs than `PRIMER_NUM_RETURN` are found, and with a fixed left primer only one |
+| `PRIMER_MIN_LEFT_THREE_PRIME_DISTANCE` | -1 | 3 | The 3' ends of the left primers of all returned pairs are at least 3 bases apart. With short templates or narrow regions fewer pairs than `PRIMER_NUM_RETURN` are found. The distance does not apply if the 3' end of the left primer is fixed, by `SEQUENCE_PRIMER`, `SEQUENCE_FORCE_LEFT_END` or `pick_discriminative_primers`. If you set a distance yourself, 2.6.1 returned only one pair then |
 | `PRIMER_MIN_RIGHT_THREE_PRIME_DISTANCE` | -1 | 3 | The same for right primers |
 | `PRIMER_LIBERAL_BASE` | 0 | 1 | Unknown letters in the template and in given oligos count as N and give a warning instead of a record error |
 | `PRIMER_EXPLAIN_FLAG` | 0 | 1 | The `PRIMER_*_EXPLAIN` lines are printed |
