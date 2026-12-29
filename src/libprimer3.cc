@@ -1497,6 +1497,9 @@ choose_primers(const p3_global_settings *pa,
     thal_oligo_arg_to_use = NULL;
     thal_oligo_arg_to_use = create_thal_arg_holder(&pa->o_args);
   }
+  /* 0 if the pair search cannot find a pair, for example without any
+     left primer. The oligo lists are finished nevertheless. */
+  int pair_possible = 1;
   if (pa->primer_task == pick_primer_list) {
     make_complete_primer_lists(retval, pa, sa,
                                dpal_arg_to_use,thal_arg_to_use,thal_oligo_arg_to_use);
@@ -1510,16 +1513,17 @@ choose_primers(const p3_global_settings *pa,
     /* Populate the forward and reverse primer lists */
     if (make_detection_primer_lists(retval, pa, sa,
                                     dpal_arg_to_use,thal_arg_to_use) != 0) {
-      /* There was an error */
-      return retval;
+      pair_possible = 0;
     }
-    /* Populate the internal oligo lists */
-    if ( pa->pick_internal_oligo) {
+    /* Populate the internal oligo lists. Without a pair they are only
+       needed for the list files and the complete statistics. */
+    if (pa->pick_internal_oligo
+        && (pair_possible || pa->file_flag || pa->explain_flag == 2)) {
       if (make_internal_oligo_list(retval, pa, sa,
                                    dpal_arg_to_use,thal_oligo_arg_to_use) != 0
           && retval->output_type == primer_pairs) {
         /* Without internal oligo there is no pair */
-        return retval;
+        pair_possible = 0;
       }
     }
   }
@@ -1542,8 +1546,10 @@ choose_primers(const p3_global_settings *pa,
 
   /* Select primer pairs if needed */
   if (retval->output_type == primer_pairs) {
-    choose_pair_or_triple(retval, pa, sa, dpal_arg_to_use, thal_arg_to_use,
-       thal_oligo_arg_to_use, &retval->best_pairs);
+    if (pair_possible) {
+      choose_pair_or_triple(retval, pa, sa, dpal_arg_to_use, thal_arg_to_use,
+         thal_oligo_arg_to_use, &retval->best_pairs);
+    }
 
     /* For performance the evaluation is stopped once the primer is not
        valid. With PRIMER_EXPLAIN_FLAG=2 the evaluation is completed

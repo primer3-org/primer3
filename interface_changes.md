@@ -385,7 +385,7 @@ New warnings that runs without warnings in 2.6.1 can give:
 - Messages that are warnings now (3.3) start with `WARNING:` instead of `INPUT PROBLEM:`. With `PRIMER_PICK_ANYWAY=1` the warning `... is unacceptable: ...` has three new reasons: `Too many GCs at 3' end`, `High template mispriming score` and `Does not overlap a required point`. It no longer appears for a given oligo that the task does not use.
 - For primer lists the picture shows the best left primer, internal oligo and right primer together (before: only one of them), and the heading `ADDITIONAL OLIGOS` is printed once.
 
-**Files of `P3_FILE_FLAG=1`** (`<SEQUENCE_ID>.for`, `.rev`, `.int`): the columns are unchanged. The sequence column shows the overhang and the reverse complement as above; the column `ln` still gives the length without the overhang. A file that cannot be written is a record error.
+**Files of `P3_FILE_FLAG=1`** (`<SEQUENCE_ID>.for`, `.rev`, `.int`): the columns are unchanged. The sequence column shows the overhang and the reverse complement as above; the column `ln` still gives the length without the overhang. A file that cannot be written is a record error. If no pair is possible, for example because there is no left primer, `.for` and `.rev` are sorted by penalty as usual, `.int` lists the internal oligos, and `PRIMER_INTERNAL_EXPLAIN` counts them. In 2.6.1 the lists were not sorted then, and `.int` was empty.
 
 ## 7. Files that Primer3 reads
 

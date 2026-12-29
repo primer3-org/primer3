@@ -1,0 +1,8 @@
+ACCEPTABLE RIGHT PRIMERS
+                                  0-based     #               self  self  qual-
+   # sequence                       start ln  N   GC%     Tm   any   end   lity
+   0 GGTGTTCTGCGGGTTCAG                77 18  0 61.11 60.246  3.00  1.00  2.246
+   1 GTGTTCTGCGGGTTCAGC                76 18  0 61.11 60.412  3.00  2.00  2.412
+   2 AAACACGGTGTTCTGCGG                83 18  0 55.56 60.722  9.00  2.00  2.722
+   3 ACGGTGTTCTGCGGGTTC                79 18  0 61.11 62.129  3.00  0.00  4.129
+   4 ACACGGTGTTCTGCGGGT                81 18  0 61.11 62.652  7.00  2.00  4.652

@@ -1,0 +1,16 @@
+ACCEPTABLE INTERNAL OLIGOS
+                                  0-based     #               self  self  qual-
+   # sequence                       start ln  N   GC%     Tm   any   end   lity
+   0 CTGATCGGCCGCAAGTTC                96 18  0 61.11 62.907  6.00  1.00  4.907
+   1 ACCGTGTTTGACGCGAAG                75 18  0 55.56 60.873  4.00  0.00  2.873
+   2 CACCGTGTTTGACGCGAA                74 18  0 55.56 62.946  5.00  2.00  4.946
+   3 ACACCGTGTTTGACGCGA                73 18  0 55.56 62.416  7.00  2.00  4.416
+   4 GAACACCGTGTTTGACGC                71 18  0 55.56 58.620  9.00  2.00  3.380
+   5 AGAACACCGTGTTTGACGC               70 19  0 52.63 59.742  9.00  2.00  1.258
+   6 CAGAACACCGTGTTTGACGC              69 20  0 55.00 62.708  9.00  2.00  2.708
+   7 CTGAACCCGCAGAACACC                60 18  0 61.11 60.246  3.00  0.00  2.246
+   8 GCTGAACCCGCAGAACAC                59 18  0 61.11 60.412  3.00  0.00  2.412
+   9 AACCAGGTGGCGCTGAAC                48 18  0 61.11 62.273  5.00  1.00  4.273
+  10 AAGAACCAGGTGGCGCTG                45 18  0 61.11 62.397  5.00  2.00  4.397
+  11 GATGCGGCCAAGAACCAG                36 18  0 61.11 62.768  4.00  1.00  4.768
+  12 CCTTCACGGACACCGAGC                 7 18  0 66.67 62.888  3.00  2.00  4.888

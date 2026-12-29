@@ -304,7 +304,7 @@ Settings files (`settings_files/*.txt`) have the same format with three fixed he
 2. Call `_adjust_seq_args()` and `_pr_data_control()` (Section 3.5).
 3. Fill the candidate lists. Which function does this depends on the task (Sections 3.6 and 3.11).
 4. Sort the lists by penalty.
-5. If pairs are wanted: call `choose_pair_or_triple()` (Section 3.9).
+5. If pairs are wanted: call `choose_pair_or_triple()` (Section 3.9), unless step 3 shows that no pair is possible, for example because there is no left primer.
 6. If requested: have the structures of the chosen oligos drawn as text.
 
 ### 3.5 Preparing and validating
