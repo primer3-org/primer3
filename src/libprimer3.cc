@@ -7364,6 +7364,14 @@ _adjust_seq_args(const p3_global_settings *pa,
       sa->force_right_start
         = clamp_to_int((long long) sa->incl_s + sa->incl_l - 1);
     }
+    /* Only for the sides that are picked: a given 3' end of the other
+       side must not be checked together with it */
+    if (pa->pick_left_primer == 0) {
+      sa->force_left_start = PR_NULL_FORCE_POSITION;
+    }
+    if (pa->pick_right_primer == 0) {
+      sa->force_right_start = PR_NULL_FORCE_POSITION;
+    }
   }
 
   /* For pick_discriminative_primers set the forced positions */
@@ -7373,9 +7381,17 @@ _adjust_seq_args(const p3_global_settings *pa,
       pr_append_new_chunk(nonfatal_err,
                           "Task pick_discriminative_primers requires exactly one SEQUENCE_TARGET");
     }
-    sa->force_left_end = clamp_to_int((long long) sa->tar2.pairs[0][0] - 1);
-    sa->force_right_end
-      = clamp_to_int((long long) sa->tar2.pairs[0][0] + sa->tar2.pairs[0][1]);
+    /* Only for the sides that are picked: the target may lie at the end
+       of the template on the other side */
+    sa->force_left_end = PR_NULL_FORCE_POSITION;
+    sa->force_right_end = PR_NULL_FORCE_POSITION;
+    if (pa->pick_left_primer != 0) {
+      sa->force_left_end = clamp_to_int((long long) sa->tar2.pairs[0][0] - 1);
+    }
+    if (pa->pick_right_primer != 0) {
+      sa->force_right_end
+        = clamp_to_int((long long) sa->tar2.pairs[0][0] + sa->tar2.pairs[0][1]);
+    }
   }
 
   /* If no included region is specified,
