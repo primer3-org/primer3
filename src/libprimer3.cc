@@ -1000,6 +1000,9 @@ create_p3retval(void)
   state->program_error = 0;
   state->tag_error = 0;
 
+  memset(&state->checked_oligo, 0, sizeof(state->checked_oligo));
+  memset(&state->best_checked_oligo, 0, sizeof(state->best_checked_oligo));
+
   return state;
 }
 /* ============================================================ */
@@ -2970,8 +2973,9 @@ pick_sequencing_primer_list(p3retval *retval,
   return 0;
 } /* pick_sequencing_primer_list */
 
+/* Add *orec to the list, which owns its scores against the library then */
 static void
-add_oligo_to_oligo_array(oligo_array *oarray, primer_rec orec) {
+add_oligo_to_oligo_array(oligo_array *oarray, primer_rec *orec) {
   /* Allocate some space for primers if needed */
   if (NULL == oarray->oligo) {
     oarray->storage_size = INITIAL_LIST_LEN;
@@ -2987,8 +2991,9 @@ add_oligo_to_oligo_array(oligo_array *oarray, primer_rec orec) {
       pr_safe_realloc(oarray->oligo,
                       oarray->storage_size * sizeof(*oarray->oligo));
   }
-  oarray->oligo[oarray->num_elem] = orec;
+  oarray->oligo[oarray->num_elem] = *orec;
   oarray->num_elem++;
+  orec->repeat_sim.score = NULL;
 }
 
 /* Return 1 if s is already in x as a chunk of pr_append_new_chunk(). The
@@ -3033,8 +3038,8 @@ pick_only_best_primer(const int start,
   char oligo_seq[MAX_PRIMER_LENGTH+1];
 
   /* Struct to store the primer parameters in */
-  primer_rec h;
-  primer_rec best;
+  primer_rec &h = retval->checked_oligo;
+  primer_rec &best = retval->best_checked_oligo;
   memset(&h, 0, sizeof(primer_rec));
   memset(&best, 0, sizeof(primer_rec));
   best.quality = DBL_MAX;  /* a large penalty must not hide every primer */
@@ -3111,6 +3116,7 @@ pick_only_best_primer(const int start,
           /* Free memory used by previous best primer. */
           free_primer_repeat_sim_score(&best);
           best = h;
+          h.repeat_sim.score = NULL;
           found_primer = 1;
         } else {
           /* Free memory used by this primer. */
@@ -3131,7 +3137,7 @@ pick_only_best_primer(const int start,
 
   if (found_primer == 1) {
     /* Add the best to the array */
-    add_oligo_to_oligo_array(oligo, best);
+    add_oligo_to_oligo_array(oligo, &best);
     /* Update statistics with how many primers are good */
     oligo->expl.ok = oligo->expl.ok + 1;
   } else {
@@ -3172,7 +3178,7 @@ pick_primer_range(const int start, const int length, int *extreme,
   char oligo_seq[MAX_PRIMER_LENGTH+1];
 
   /* Struct to store the primer parameters in */
-  primer_rec h;
+  primer_rec &h = retval->checked_oligo;
   memset(&h, 0, sizeof(primer_rec));
 
   /* Set pr_min to the very smallest
@@ -3270,7 +3276,7 @@ pick_primer_range(const int start, const int length, int *extreme,
         /* Calculate the penalty */
         h.quality = p_obj_fn(pa, &h, oligo->type);
         /* Save the primer in the array */
-        add_oligo_to_oligo_array(oligo, h);
+        add_oligo_to_oligo_array(oligo, &h);
         /* Update the most extreme primer variable */
         if (( h.start < *extreme) && (oligo->type != OT_RIGHT))
           *extreme = h.start;
@@ -3316,7 +3322,7 @@ add_one_primer(const char *primer, int *extreme, oligo_array *oligo,
   char oligo_seq[MAX_PRIMER_LENGTH+1] , test_oligo[MAX_PRIMER_LENGTH+1];
 
   /* Struct to store the primer parameters in */
-  primer_rec h;
+  primer_rec &h = retval->checked_oligo;
   memset(&h, 0, sizeof(primer_rec));
 
   /* Copy *primer into test_oligo */
@@ -3398,7 +3404,7 @@ add_one_primer(const char *primer, int *extreme, oligo_array *oligo,
       /* Calculate the penalty */
       h.quality = p_obj_fn(pa, &h, oligo->type);
       /* Save the primer in the array */
-      add_oligo_to_oligo_array(oligo,  h);
+      add_oligo_to_oligo_array(oligo, &h);
       /* Update the most extreme primer variable */
       if ((h.start < *extreme) && (oligo->type != OT_RIGHT))
         *extreme = h.start;
@@ -3444,7 +3450,7 @@ add_one_primer_by_position(int start, int length, int *extreme, oligo_array *oli
   char oligo_seq[MAX_PRIMER_LENGTH+1];
 
   /* Struct to store the primer parameters in */
-  primer_rec h;
+  primer_rec &h = retval->checked_oligo;
   memset(&h, 0, sizeof(primer_rec));
 
   /* Return 1 for no primer found */
@@ -3522,7 +3528,7 @@ add_one_primer_by_position(int start, int length, int *extreme, oligo_array *oli
     /* Calculate the penalty */
       h.quality = p_obj_fn(pa, &h, oligo->type);
       /* Save the primer in the array */
-      add_oligo_to_oligo_array(oligo, h);
+      add_oligo_to_oligo_array(oligo, &h);
       found_primer = 0;
       /* Update the most extreme primer variable */
       if (( h.start < *extreme) &&
@@ -6491,6 +6497,9 @@ free_repeat_sim_score(p3retval *state)
 {
   int i;
 
+  free_primer_repeat_sim_score(&state->checked_oligo);
+  free_primer_repeat_sim_score(&state->best_checked_oligo);
+
   for (i = 0; i < state->fwd.num_elem; i++) {
     if (state->fwd.oligo[i].repeat_sim.score != NULL) {
       free(state->fwd.oligo[i].repeat_sim.score);
@@ -8849,6 +8858,12 @@ _pr_data_control(const p3_global_settings *pa,
                         "PRIMER_PAIR_WT_IO_PENALTY has no effect when no internal oligo is picked");
   }
 
+  /* As for any other lack of memory, choose_primers() returns NULL */
+  if (pa->p_args.repeat_lib_out_of_memory
+      || pa->o_args.repeat_lib_out_of_memory) {
+    errno = ENOMEM;
+    longjmp(_jmp_buf, 1);
+  }
   /* A library that could not be read completely; primer3_core reports
      this already when it reads the record */
   if (pa->p_args.repeat_lib != NULL
@@ -9344,6 +9359,22 @@ _check_and_adjust_1_interval(const char *tag_name,
 
 /* START OF WHAT SHOULD GO TO IO_PRIMER_FILES.C */
 
+/* Open a file for p3_print_oligo_lists(). Returns NULL on error; err holds
+   the message then, or none if memory ran out. */
+static FILE *
+open_list_file(const char *name, pr_append_str *err)
+{
+  FILE *fh = fopen(name, "w");
+
+  if (NULL == fh && errno != ENOMEM) {
+    if (!pr_append_new_chunk_external(err, "Unable to open file ")
+        && !pr_append_external(err, name)) {
+      pr_append_external(err, " for writing");
+    }
+  }
+  return fh;
+}
+
 /* 
    Creates up to three files, the names of which are based on the
    argument 'file_name'.  One file is a table of forward primers, one
@@ -9393,11 +9424,7 @@ p3_print_oligo_lists(const p3retval *retval,
     /* Create the file name and open file*/
     strcpy(file, file_name);
     strcat(file, ".for");
-    if (!(fh = fopen(file,"w"))) {
-      if (pr_append_new_chunk_external(err, "Unable to open file "))
-        return 1;
-      if (pr_append_external(err, file)) return 1;
-      if (pr_append_external(err, " for writing")) return 1;
+    if (!(fh = open_list_file(file, err))) {
       free(file);
       return 1;
     }
@@ -9425,10 +9452,7 @@ p3_print_oligo_lists(const p3retval *retval,
   if (pa->pick_right_primer) {
     strcpy(file, file_name);
     strcat(file, ".rev");
-    if (!(fh = fopen(file,"w"))) {
-      pr_append_new_chunk(err, "Unable to open file ");
-      pr_append(err, file);
-      pr_append(err, " for writing");
+    if (!(fh = open_list_file(file, err))) {
       free(file);
       return 1;
     }
@@ -9456,11 +9480,7 @@ p3_print_oligo_lists(const p3retval *retval,
     /* Create the file name and open file*/
     strcpy(file, file_name);
     strcat(file, ".int");
-    if (!(fh = fopen(file,"w"))) {
-      if (pr_append_new_chunk_external(err, "Unable to open file "))
-        return 1;
-      if (pr_append_external(err, file)) return 1;
-      if (pr_append_external(err, " for writing")) return 1;
+    if (!(fh = open_list_file(file, err))) {
       free(file);
       return 1;
     }
@@ -10468,16 +10488,20 @@ p3_set_gs_primer_outside_penalty(p3_global_settings * p , double val) {
 
 /*
  * Replace the library; a NULL or empty path removes it.  The new
- * library is NULL on ENOMEM.  On other errors the library is only
- * partly read and repeat_lib->error.data is set; choose_primers()
- * returns that error.
+ * library is NULL on ENOMEM, and repeat_lib_out_of_memory is set.  On
+ * other errors the library is only partly read and
+ * repeat_lib->error.data is set.  choose_primers() returns both errors.
  */
 void
 p3_set_gs_primer_mispriming_library(p3_global_settings * p , char * path) {
   destroy_seq_lib(p->p_args.repeat_lib);
   p->p_args.repeat_lib = NULL;
+  p->p_args.repeat_lib_out_of_memory = 0;
   if (NULL != path && '\0' != *path) {
     p->p_args.repeat_lib = read_and_create_seq_lib(path, "mispriming library");
+    if (NULL == p->p_args.repeat_lib) {
+      p->p_args.repeat_lib_out_of_memory = 1;
+    }
   }
 }
 
@@ -10486,8 +10510,12 @@ void
 p3_set_gs_primer_internal_oligo_mishyb_library(p3_global_settings * p , char * path) {
   destroy_seq_lib(p->o_args.repeat_lib);
   p->o_args.repeat_lib = NULL;
+  p->o_args.repeat_lib_out_of_memory = 0;
   if (NULL != path && '\0' != *path) {
     p->o_args.repeat_lib = read_and_create_seq_lib(path, "internal oligo mishyb library");
+    if (NULL == p->o_args.repeat_lib) {
+      p->o_args.repeat_lib_out_of_memory = 1;
+    }
   }
 }
 

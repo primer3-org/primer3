@@ -37,6 +37,7 @@
 
 #include <stdlib.h>
 #include <string.h>
+#include <errno.h>
 #include <stdio.h>
 #include <limits.h>
 #include <math.h>
@@ -150,9 +151,13 @@ main (int argc, const char *argv[])
       if (file){
         fclose(file);
       } else {
+        int status = P3_EXIT_INPUT_ERROR;
+        if (errno == ENOMEM) {
+          status = P3_EXIT_OUT_OF_MEMORY;
+        }
         fprintf(stderr, "%s -> parsing commandline: ERROR: Cannot open input file: %s\n",
                 pr_programme_name, sequence_file_name);
-        exit(P3_EXIT_INPUT_ERROR);
+        exit(status);
       }
 
     } else if (!strcmp (argv[idx], "-lf") || !strcmp (argv[idx], "--lists_file")) {

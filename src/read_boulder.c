@@ -290,8 +290,12 @@ p3_delete_library(p3_record_state *rec, const char *tag)
   if (NULL == lib) {
     return check_memory(rec, P3_EXIT_INPUT_ERROR);
   }
-  destroy_seq_lib(*lib);
-  *lib = NULL;
+  /* Without a path, these two remove the library */
+  if (lib == &rec->pa->o_args.repeat_lib) {
+    p3_set_gs_primer_internal_oligo_mishyb_library(rec->pa, NULL);
+  } else {
+    p3_set_gs_primer_mispriming_library(rec->pa, NULL);
+  }
   return P3_EXIT_OK;
 }
 
@@ -1095,43 +1099,28 @@ finish_record(p3_record_state *rec)
    * primer3_boulder_main.c or libprimer3.c.
    */
 
-  /* Read in the repeat libraries */
+  /* Read in the repeat libraries; an empty path means no library */
   if (NULL != rec->repeat_file_path) {
-    destroy_seq_lib(pa->p_args.repeat_lib);
-    if ('\0' == *rec->repeat_file_path) {
-      /* Input now specifies no repeat library. */
-      pa->p_args.repeat_lib = NULL;
+    p3_set_gs_primer_mispriming_library(pa, rec->repeat_file_path);
+    if (pa->p_args.repeat_lib_out_of_memory) {
+      return P3_EXIT_OUT_OF_MEMORY;
     }
-    else {
-      pa->p_args.repeat_lib
-        = read_and_create_seq_lib(rec->repeat_file_path, 
-                                  "mispriming library");
-      if (NULL == pa->p_args.repeat_lib) {
-        return P3_EXIT_OUT_OF_MEMORY;
-      }
-      if(pa->p_args.repeat_lib->error.data != NULL) {
-        pr_append_new_chunk(glob_err, pa->p_args.repeat_lib->error.data);
-      }
+    if (NULL != pa->p_args.repeat_lib
+        && pa->p_args.repeat_lib->error.data != NULL) {
+      pr_append_new_chunk(glob_err, pa->p_args.repeat_lib->error.data);
     }
   }
 
   /* Read in the repeat libraries for internal oligo */
   if (NULL != rec->int_repeat_file_path) {
-    destroy_seq_lib(pa->o_args.repeat_lib);
-    if ('\0' == *rec->int_repeat_file_path) {
-      /* Input now specifies no mishybridization library. */
-      pa->o_args.repeat_lib = NULL;
+    p3_set_gs_primer_internal_oligo_mishyb_library(pa,
+                                                   rec->int_repeat_file_path);
+    if (pa->o_args.repeat_lib_out_of_memory) {
+      return P3_EXIT_OUT_OF_MEMORY;
     }
-    else {
-      pa->o_args.repeat_lib = 
-        read_and_create_seq_lib(rec->int_repeat_file_path,
-                                "internal oligo mishyb library");
-      if (NULL == pa->o_args.repeat_lib) {
-        return P3_EXIT_OUT_OF_MEMORY;
-      }
-      if(pa->o_args.repeat_lib->error.data != NULL) {
-        pr_append_new_chunk(glob_err, pa->o_args.repeat_lib->error.data);
-      }
+    if (NULL != pa->o_args.repeat_lib
+        && pa->o_args.repeat_lib->error.data != NULL) {
+      pr_append_new_chunk(glob_err, pa->o_args.repeat_lib->error.data);
     }
   }
 
@@ -1593,6 +1582,9 @@ read_p3_file(const char *file_name,
   if (NULL == file_name) {
     pr_append_new_chunk(fatal_err, "No file name given");
   } else if (!(file = fopen(file_name,"r"))) {
+    if (errno == ENOMEM) {
+      return P3_EXIT_OUT_OF_MEMORY;
+    }
     pr_append2(fatal_err, "Cannot open ", file_name);
   } else {
     ret_par = read_open_p3_file(file, file_name, expected_file_type,

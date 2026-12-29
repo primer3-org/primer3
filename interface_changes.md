@@ -740,7 +740,8 @@ These functions could not be linked from C with 2.6.1, because they were declare
 | `_INFINITY` (`thal.h`) | A macro, was a variable. Use it as before, but do not declare it yourself |
 | `p3_global_settings` | New: `rev_comp_internal_oligo_g_c`, `no_internal_oligo_5_G`, `explain_flag`; `saved_pick_valid`, `saved_pick_left`, `saved_pick_right` and `saved_pick_intl` are only for reading `check_primers` records, `kmer_lists_loaded` only for `p3_run_record()` |
 | `seq_args` | New: `first_base_index`, `ok_regions_given`, `used_by_choose_primers`. Removed: `sequence_file`. Always create it with `create_seq_arg()`: a zeroed `first_base_index` would mean index 0 and not "not set" |
-| `p3retval` | New at the end: `program_error`, see `p3_get_rv_error_code()`, and `tag_error`, 1 if `p3_run_record()` calculated nothing because of an error in a tag |
+| `p3retval` | New at the end: `program_error`, see `p3_get_rv_error_code()`, and `tag_error`, 1 if `p3_run_record()` calculated nothing because of an error in a tag. `checked_oligo` and `best_checked_oligo` are only for `choose_primers()`, not a result |
+| `args_for_one_oligo_or_primer` | New after `repeat_lib`: `repeat_lib_out_of_memory`, see `p3_set_gs_primer_mispriming_library()` in 10.7 |
 | `primer_rec` | New: `rev_comp` (1 if the oligo is printed as reverse complement of the template; always 1 for right primers) |
 | `primer_pair` | `template_mispriming_struct` removed; it was never filled |
 | `rep_sim` | `min` and `max` are `int` (were `short`) |
@@ -782,7 +783,7 @@ pa->o_args.max_tm = 63.0;
 - **`symmetry()`** returns 0 for every sequence with an N. In 2.6.1 an N opposite an N counted as a match.
 - **`dpal()`** never ends the program. It sets `score` to `DPAL_ERROR_SCORE` and `msg` to the reason. A negative `max_gap` is an error.
 - **`p3_print_oligo_lists()`** uses its argument `file_name` as base name (before: always `sa->sequence_name`). Unless `choose_primers()` returned lists, `p3_set_gs_primer_file_flag(pa, 1)` must be called before `choose_primers()`; otherwise it returns an error.
-- **`p3_set_gs_primer_mispriming_library()`** and `p3_set_gs_primer_internal_oligo_mishyb_library()` free the previous library, so do not keep a pointer to it. `NULL` or `""` removes the library. A file that cannot be read is reported by `choose_primers()` in `glob_err`.
+- **`p3_set_gs_primer_mispriming_library()`** and `p3_set_gs_primer_internal_oligo_mishyb_library()` free the previous library, so do not keep a pointer to it. `NULL` or `""` removes the library. A file that cannot be read is reported by `choose_primers()` in `glob_err`. If the memory is too small for the library, `choose_primers()` returns `NULL`; 2.6.1 calculated without the library.
 - **`p3_set_gs_pair_compl_end_th()`** sets `pair_compl_end_th`. In 2.6.1 it overwrote `pair_compl_end`.
 - **`p3_read_line()`** returns `NULL` at the end of the file and on errors. `errno` is 0 at the end of the file, otherwise it tells the error.
 - **`p3_get_rv_and_gs_warnings()`** returns `NULL` if there are no warnings (`errno` is 0) or if memory runs out (`errno` is `ENOMEM`).
@@ -798,7 +799,7 @@ The library never calls `exit()` or `abort()`. A bug in Primer3 that a check in 
 ## 11. Building, packaging, tests
 
 - **Programs:** `primer3_core`, `ntthal`, `ntdpal`, `oligotm`, `amplicon3_core`, `primer3_masker`. `long_seq_tm_test` is gone; `primer3_masker` is now also built on Windows. `make install` still copies only the programs to `$(PREFIX)/bin`.
-- **Compilers:** the code compiles with compilers that use C23 by default, such as GCC 15. (2.6.1 needs `-std=gnu17` there.) `libprimer3.cc` needs C++11, as before.
+- **Compilers:** the code compiles with compilers that use C23 by default, such as GCC 15. (2.6.1 needs `-std=gnu17` there.) `libprimer3.cc` needs C++11, as before. The files of the library also compile with the Microsoft compiler (`cl /c /TP /EHsc libprimer3.cc`), so patches for it can be dropped.
 - **Flags:** `CPPFLAGS`, `CFLAGS`, `CXXFLAGS` and `LDFLAGS` are taken from the environment or the command line and are added after the options of the Makefile. In 2.6.1, `make CFLAGS=...` replaced them. Patches of distributions for this can be dropped. `P_DEFINES` and the rules for shared libraries, which did not work, were removed.
 - **`P3_THREADS`** is new: `make CPPFLAGS=-DP3_THREADS`, or the same option in your own build, gives each thread its own copy of the static variables of `thal()`, `dpal()` and `choose_primers()`. The programs of Primer3 do not need it.
 - **After a change of flags** run `make clean_src` first.

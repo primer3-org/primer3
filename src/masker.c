@@ -45,8 +45,13 @@ create_input_sequence_from_file_name (const char *input_file_name, pr_append_str
     input_seq->sequence_file = fopen(input_file_name, "rb");
   }
   if (!input_seq->sequence_file) {
-    pr_append_new_chunk_external (parse_err, "Input file not found: ");
-    pr_append_external (parse_err, input_file_name);
+    if (errno == ENOMEM) {
+      pr_append_new_chunk_external (parse_err, "Memory allocation for input file failed!");
+    } else {
+      pr_append_new_chunk_external (parse_err, "Input file not found: ");
+      pr_append_external (parse_err, input_file_name);
+    }
+    free (input_seq);
     return NULL;
   }
   return input_seq;
@@ -198,11 +203,17 @@ create_formula_parameters_from_list_file_name (const char *list_file_name, pr_ap
     return NULL;
   }
   strcpy(fp->list_file_name, list_file_name);
+  errno = 0;
   data = mmap_by_filename (fp->list_file_name, &size);
   if (!data) {
-    pr_append_new_chunk_external (parse_err, "Cannot read list file: ");
-    pr_append_external (parse_err, fp->list_file_name);
-    pr_append_external (parse_err, ". Lists can be specified by names or prefixes from the commandline or text file.");
+    if (errno == ENOMEM) {
+      pr_append_new_chunk_external (parse_err, "Memory allocation for list file failed: ");
+      pr_append_external (parse_err, fp->list_file_name);
+    } else {
+      pr_append_new_chunk_external (parse_err, "Cannot read list file: ");
+      pr_append_external (parse_err, fp->list_file_name);
+      pr_append_external (parse_err, ". Lists can be specified by names or prefixes from the commandline or text file.");
+    }
     free(fp);
     return NULL;
   }
@@ -449,8 +460,12 @@ read_formula_parameters_from_file (const char *lists_file_name, unsigned int *nl
   int line_read;
   
   if (!lists) {
-    pr_append_new_chunk_external (parse_err, "File not found: ");
-    pr_append_external (parse_err, lists_file_name);
+    if (errno == ENOMEM) {
+      pr_append_new_chunk_external (parse_err, "Memory allocation for lists file failed!");
+    } else {
+      pr_append_new_chunk_external (parse_err, "File not found: ");
+      pr_append_external (parse_err, lists_file_name);
+    }
     return NULL;
   }
   skip_byte_order_mark (lists);
@@ -1143,6 +1158,9 @@ mmap_by_filename (const char *filename, size_t *size)
     return NULL;
   }
   data = (const char *) MapViewOfFile (mapping, FILE_MAP_READ, 0, 0, 0);
+  if (data == NULL && GetLastError () == ERROR_NOT_ENOUGH_MEMORY) {
+    errno = ENOMEM;
+  }
   CloseHandle (mapping);
   if (data == NULL) {
     return NULL;
@@ -1155,7 +1173,7 @@ const char *
 mmap_by_filename (const char *filename, size_t *size)
 {
   struct stat st;
-  int status, handle;
+  int status, handle, mmap_errno;
   const char *data;
 
   status = stat (filename, &st);
@@ -1170,7 +1188,9 @@ mmap_by_filename (const char *filename, size_t *size)
 
   data = (const char *) mmap (NULL, st.st_size, PROT_READ, MAP_PRIVATE, handle, 0);
   if (data == (const char *) -1) {
+    mmap_errno = errno;
     close (handle);
+    errno = mmap_errno;
     return NULL;
   } else {
     *size = (size_t)st.st_size;

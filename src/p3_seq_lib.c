@@ -164,6 +164,10 @@ read_and_create_seq_lib(const char * filename, const char *errfrag) {
     strcpy(lib->repeat_file, filename);
 
     if((file = fopen(lib->repeat_file,"r")) == NULL) {
+        if (ENOMEM == errno) {
+          destroy_seq_lib(lib);
+          return NULL;
+        }
         p3sl_append_new_chunk(&lib->error,
                             "Cannot open ");
         goto ERROR;

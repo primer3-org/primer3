@@ -209,6 +209,8 @@ typedef struct sequencing_parameters {
 
 typedef struct args_for_one_oligo_or_primer {
   seq_lib       *repeat_lib;
+  int            repeat_lib_out_of_memory; /* 1 if the memory was too small to
+                                              read repeat_lib */
   oligo_weights weights;
   double opt_tm;
   double min_tm;
@@ -1033,6 +1035,13 @@ typedef struct p3retval {
   int tag_error;      /* 1 if nothing was calculated because of an error in
                          the tags, see p3_run_record() in read_boulder.h */
 
+  /* Not a result: the oligo that is being checked and, for
+     pick_sequencing_primers, the best one so far. They are not local
+     variables, so that destroy_p3retval() frees their scores against the
+     library if an error ends the search. */
+  primer_rec checked_oligo;
+  primer_rec best_checked_oligo;
+
 } p3retval;
 
 /* An empty result, to report an error without choose_primers(). Returns
@@ -1260,7 +1269,8 @@ void p3_set_gs_primer_inside_penalty(p3_global_settings * p , double val);
 void p3_set_gs_primer_outside_penalty(p3_global_settings * p , double val);
 /* Read the library from the file 'val'; NULL or an empty string removes
    it. If the file cannot be read completely, repeat_lib->error.data
-   holds the message, and choose_primers() returns it in glob_err. */
+   holds the message, and choose_primers() returns it in glob_err. If
+   memory runs out, choose_primers() returns NULL. */
 void p3_set_gs_primer_mispriming_library(p3_global_settings * p , char * val);
 void p3_set_gs_primer_internal_oligo_mishyb_library(p3_global_settings * p , char * val);
 void p3_set_gs_primer_max_end_stability(p3_global_settings * p , double val);
