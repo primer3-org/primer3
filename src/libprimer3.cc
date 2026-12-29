@@ -8373,7 +8373,9 @@ _pr_data_control(const p3_global_settings *pa,
                             "No codon provided in SEQUENCE_START_CODON_SEQUENCE");
         return 1;
       }
-      if (sa->start_codon_pos >= 0) {
+      /* Left of the included region the codon only sets the reading
+         frame, but it is compared if the template contains it */
+      if (sa->incl_s + sa->start_codon_pos >= 0) {
         const char *codon = sa->sequence + sa->incl_s + sa->start_codon_pos;
         if (((char) toupper((unsigned char) codon[0]) != sa->start_codon_seq[0])
             || ((char) toupper((unsigned char) codon[1]) != sa->start_codon_seq[1])
