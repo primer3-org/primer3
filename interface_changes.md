@@ -424,7 +424,7 @@ The tables are compiled into the programs, as before, so no directory is needed 
 
 ### 7.4 k-mer lists
 
-The binary format, the file names (`<prefix>_11.list`, `<prefix>_16.list`) and the search order (`PRIMER_MASK_KMERLIST_PATH`, `../kmer_lists/`, `/opt/kmer_lists/`) are unchanged. The path no longer has to end with `/`. Damaged or truncated lists are reported.
+The binary format, the file names (`<prefix>_11.list`, `<prefix>_16.list`) and the search order (`PRIMER_MASK_KMERLIST_PATH`, `../kmer_lists/`, `/opt/kmer_lists/`) are unchanged. The path no longer has to end with `/`. Damaged or truncated lists are reported. Lists with 0 as the header size, such as the mouse lists in `kmer_lists/`, are read correctly now; 2.6.1 masked nothing with them.
 
 ## 8. Numerical results
 

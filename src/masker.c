@@ -240,6 +240,16 @@ create_formula_parameters_from_list_file_name (const char *list_file_name, pr_ap
            pr_append_external (parse_err, fp->list_file_name);
      goto error;
   }
+  /* GenomeTester4 does not read this field in lists of version 4.0, and
+     some of them, such as mus_musculus_16.list, have 0 here */
+  if (header_size == 0) {
+    header_size = 40;
+  }
+  if (header_size < 40) {
+    pr_append_new_chunk_external (parse_err, "Invalid header in list file: ");
+    pr_append_external (parse_err, fp->list_file_name);
+    goto error;
+  }
   if (header_size > size
       || fp->words_in_list > (size - header_size) / (sizeof(unsigned long long) + sizeof(unsigned int))) {
     pr_append_new_chunk_external (parse_err, "List file is truncated: ");

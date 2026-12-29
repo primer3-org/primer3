@@ -3992,13 +3992,13 @@ Statistics
          con   too    in    in   not          no    tm    tm  high  high        high lower      
          sid  many   tar  excl    ok   bad    GC   too   too   any    3'  poly   end  case      
         ered    Ns   get   reg   reg   GC% clamp   low  high compl compl     X  stab   end  ok  
-Left  180225     0     0     0     0  9272     0 34005 101808     0     2  1142     0     0 33996
-Right 180230     0     0     0     0  9290     0 33987 101882     0     1  1129     0     0 33941
+Left  180373     0     0     0     0  8613     0 33981 101784     0     2  1109     0   900 33984
+Right 180401     0     0     0     0  8637     0 33938 101875     0     1  1093     0   940 33917
 Intl  180500     0     0     0     0  9272     0 34043 102015     0     0  1142     0     0 34028
 Left Stats:
-considered 180225, GC content failed 9272, low tm 34005, high tm 101808, high end compl 2, long poly-x seq 1142, ok 33996
+considered 180373, GC content failed 8613, low tm 33981, high tm 101784, high end compl 2, long poly-x seq 1109, lowercase masking of 3' end 900, ok 33984
 Right Stats:
-considered 180230, GC content failed 9290, low tm 33987, high tm 101882, high end compl 1, long poly-x seq 1129, ok 33941
+considered 180401, GC content failed 8637, low tm 33938, high tm 101875, high end compl 1, long poly-x seq 1093, lowercase masking of 3' end 940, ok 33917
 Intl Stats:
 considered 180500, GC content failed 9272, low tm 34043, high tm 102015, long poly-x seq 1142, ok 34028
 Pair Stats:
@@ -4994,13 +4994,13 @@ Statistics
          con   too    in    in   not          no    tm    tm  high  high        high lower      
          sid  many   tar  excl    ok   bad    GC   too   too   any    3'  poly   end  case      
         ered    Ns   get   reg   reg   GC% clamp   low  high compl compl     X  stab   end  ok  
-Left  180225     0     0     0     0  9272     0 34005 101808     0     2  1142     0     0 33996
-Right 180230     0     0     0     0  9290     0 33987 101882     0     1  1129     0     0 33941
+Left  180373     0     0     0     0  8613     0 33981 101784     0     2  1109     0   900 33984
+Right 180401     0     0     0     0  8637     0 33938 101875     0     1  1093     0   940 33917
 Intl  180500     0     0     0     0  9272     0 34043 102015     0     0  1142     0     0 34028
 Left Stats:
-considered 180225, GC content failed 9272, low tm 34005, high tm 101808, high end compl 2, long poly-x seq 1142, ok 33996
+considered 180373, GC content failed 8613, low tm 33981, high tm 101784, high end compl 2, long poly-x seq 1109, lowercase masking of 3' end 900, ok 33984
 Right Stats:
-considered 180230, GC content failed 9290, low tm 33987, high tm 101882, high end compl 1, long poly-x seq 1129, ok 33941
+considered 180401, GC content failed 8637, low tm 33938, high tm 101875, high end compl 1, long poly-x seq 1093, lowercase masking of 3' end 940, ok 33917
 Intl Stats:
 considered 180500, GC content failed 9272, low tm 34043, high tm 102015, long poly-x seq 1142, ok 34028
 Pair Stats:

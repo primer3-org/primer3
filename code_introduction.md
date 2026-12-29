@@ -825,7 +825,7 @@ The command-line program `primer3_masker` can compose the model differently with
 
 The lists are binary files of the program GenomeTester4. They are named `<prefix>_<k>.list`, by default `homo_sapiens_11.list` and `homo_sapiens_16.list`.
 
-- **Layout.** A header with a magic number, the word length, the number of words and the size of the header. Then records of 12 bytes, sorted by word: 8 bytes for the word, 4 bytes for its count.
+- **Layout.** A header with a magic number, the word length, the number of words and the size of the header (0 in some lists, which means 40). Then records of 12 bytes, sorted by word: 8 bytes for the word, 4 bytes for its count.
 - **Encoding.** A word is an integer with 2 bits per base: A = 0, C = 1, G = 2, T = 3. A word of 16 bases takes 32 bits.
 - **Access.** `create_formula_parameters_from_list_file_name()` maps the file into memory with `mmap` and checks header and size. `binary_search()` looks up a word in the sorted sequence.
 - **Both strands.** The lists keep a word and its reverse complement as one entry. `get_frequency_of_canonical_oligo()` therefore looks up the word first and then its reverse complement.
