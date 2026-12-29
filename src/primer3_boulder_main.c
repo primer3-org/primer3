@@ -200,22 +200,22 @@ main(int argc, char *argv[])
   /* Open the output and error files specified */
 
   if (!pr_is_empty(&error_path)) {
-    /* Test the file first: a failed freopen() closes stderr, so the
-       message below could not be printed any more */
-    FILE *test_file = fopen(pr_append_str_chars(&error_path), "w");
-    if (test_file == NULL) {
-      fprintf(stderr, "Error creating file %s\n",
-              pr_append_str_chars(&error_path));
-      exit(P3_EXIT_OUTPUT_ERROR);
-    }
-    fclose(test_file);
+    /* A failed freopen() closes stderr, so keep a copy for the message.
+       Do not open the file for a test before: with a named pipe the
+       second open can wait forever. */
+    int stderr_copy = dup(fileno(stderr));
     /* reassign stderr */
     if (freopen(pr_append_str_chars(&error_path), "w", stderr)
         == NULL) {
-      fprintf(stderr, "Error creating file %s\n",
-              pr_append_str_chars(&error_path));
+      FILE *old_stderr = fdopen(stderr_copy, "w");
+      if (old_stderr != NULL) {
+        fprintf(old_stderr, "Error creating file %s\n",
+                pr_append_str_chars(&error_path));
+        fclose(old_stderr);
+      }
       exit(P3_EXIT_OUTPUT_ERROR);
     }
+    close(stderr_copy);
     destroy_pr_append_str_data(&error_path);
   }
 

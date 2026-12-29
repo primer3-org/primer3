@@ -48,7 +48,7 @@ create_input_sequence_from_file_name (const char *input_file_name, pr_append_str
     if (errno == ENOMEM) {
       pr_append_new_chunk_external (parse_err, "Memory allocation for input file failed!");
     } else {
-      pr_append_new_chunk_external (parse_err, "Input file not found: ");
+      pr_append_new_chunk_external (parse_err, "Cannot open input file: ");
       pr_append_external (parse_err, input_file_name);
     }
     free (input_seq);

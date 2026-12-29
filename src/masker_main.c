@@ -37,7 +37,6 @@
 
 #include <stdlib.h>
 #include <string.h>
-#include <errno.h>
 #include <stdio.h>
 #include <limits.h>
 #include <math.h>
@@ -146,19 +145,9 @@ main (int argc, const char *argv[])
       print_version();
 
     } else if ((int)idx == argc - 1 && argv[idx][0] != '-') {
+      /* Opened only once, below: with a named pipe the data would be
+         lost after a first open for a test */
       sequence_file_name = argv[idx];
-      FILE *file = fopen(sequence_file_name, "r");
-      if (file){
-        fclose(file);
-      } else {
-        int status = P3_EXIT_INPUT_ERROR;
-        if (errno == ENOMEM) {
-          status = P3_EXIT_OUT_OF_MEMORY;
-        }
-        fprintf(stderr, "%s -> parsing commandline: ERROR: Cannot open input file: %s\n",
-                pr_programme_name, sequence_file_name);
-        exit(status);
-      }
 
     } else if (!strcmp (argv[idx], "-lf") || !strcmp (argv[idx], "--lists_file")) {
       /* lists specified from the file */

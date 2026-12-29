@@ -234,6 +234,11 @@ sub main() {
     $cmd = "$valgrind_prefix$exe --default_version=2 --strict --output=cmd_test10.tmp $input";
     $exit_stat = -1 if runtest(10, $cmd, $output, 0);
 
+    # Test 11 : an error file that cannot be created is reported on stderr
+    $valgrind_prefix = valgrind_prefix('cmd_test11', '');
+    $cmd = "$valgrind_prefix$exe --error=no_such_dir/errors.txt 2> cmd_test11.tmp";
+    $exit_stat = -1 if runtest(11, $cmd, 'cmd_test11_output', 5);
+
     # ================================================== 
     # If we were running under valgrind to look for memory-related
     # errors (reading uninitialized memory, writing off the end of
