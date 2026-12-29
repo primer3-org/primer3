@@ -172,6 +172,13 @@ fraction_bound(double x)
   return 4.0 / (4.0 + z + sqrt(z) * sqrt(z + 8.0)) * 100.0;
 }
 
+/* The upper case of a letter; much faster than toupper() */
+static char
+upper_base(char c)
+{
+  return (char) (c & ~0x20);
+}
+
 /* Calculate the melting temperature of oligo s.  See
    oligotm.h for documentation of arguments.
 */
@@ -232,7 +239,7 @@ oligotm(const  char *s,
   /* Translate to int array */
   len = len - 1;
   for (i = 0; i < len + 1; i++) {
-    switch (s[i]) {
+    switch (upper_base(s[i])) {
       case 'A':
         oligo_int[i] = 0;
         break;
@@ -263,7 +270,7 @@ oligotm(const  char *s,
     }
 
     /** Terminal penalty **/
-    switch (s[0]) {
+    switch (upper_base(s[0])) {
       case 'A':
       case 'T':
         ds += -41;
@@ -282,7 +289,7 @@ oligotm(const  char *s,
       dh += SantaLucia_1998_dH[oligo_int[i]][oligo_int[i+1]];
     }
     /** Terminal penalty **/
-    switch (s[len]) {
+    switch (upper_base(s[len])) {
       case 'A':
       case 'T':
         ds += -41;
@@ -304,7 +311,7 @@ oligotm(const  char *s,
     }
 
     /** Terminal penalty **/
-    switch (s[0]) {
+    switch (upper_base(s[0])) {
       case 'A':
       case 'T':
         ds += -69;
@@ -317,7 +324,7 @@ oligotm(const  char *s,
       dh += SantaLucia_2004_dH[oligo_int[i]][oligo_int[i+1]];
     }
     /** Terminal penalty **/
-    switch (s[len]) {
+    switch (upper_base(s[len])) {
       case 'A':
       case 'T':
         ds += -69;
@@ -485,7 +492,7 @@ oligodg(const char *s,      /* The sequence. */
   /* Translate to int array */
   len = len - 1;
   for (i = 0; i < len + 1; i++) {
-    switch (s[i]) {
+    switch (upper_base(s[i])) {
       case 'A':
         oligo_int[i] = 0;
         break;
@@ -515,7 +522,7 @@ oligodg(const char *s,      /* The sequence. */
     }
 
     /** Terminal penalty **/
-    switch (s[0]) {
+    switch (upper_base(s[0])) {
       case 'A':
       case 'T':
         dg += -50; /* terminal AT penalty */
@@ -526,7 +533,7 @@ oligodg(const char *s,      /* The sequence. */
       dg += SantaLucia_1998_dG[oligo_int[i]][oligo_int[i+1]];
     }
     /** Terminal penalty **/
-    switch (s[len]) {
+    switch (upper_base(s[len])) {
       case 'A':
       case 'T':
         dg += -50; /* terminal AT penalty */
@@ -628,8 +635,10 @@ long_seq_tm(const char *s,
   end = &s[start + len];
   /* Length <= 0 is nonsensical. */
   for (p = &s[start]; p < end; p++) {
-    if ('G' == *p || 'C' == *p)
+    char base = upper_base(*p);
+    if ('G' == base || 'C' == base) {
       GC_count++;
+    }
   }
 
   ret.Tm = 81.5 - dmso_conc * dmso_fact
@@ -656,8 +665,8 @@ int symmetry(const char* seq) {
   seq_end--;
   while(i<mp) {
     i++;
-    s=*seq;
-    e=*seq_end;
+    s=upper_base(*seq);
+    e=upper_base(*seq_end);
     /* Only Watson-Crick pairs count; an N may be any base, so the
        sequence is not known to be symmetric (as symmetry_thermo() in
        thal.c) */

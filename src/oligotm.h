@@ -45,6 +45,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #define OLIGOTM_ERROR -999999.9999
 
+/* In all functions below lowercase letters count like uppercase letters. */
+
 typedef struct tm_ret {
   double Tm;
   double bound;
