@@ -3705,8 +3705,8 @@ pick_primers_by_position(const int start, const int end, int *extreme,
  * Compute various characteristics of the oligo, and determine
  * if it is acceptable.
  */
-#define OUTSIDE_START_WT  30.0
-#define INSIDE_START_WT   20.0
+#define OUTSIDE_START_WT  20.0
+#define INSIDE_START_WT   30.0
 #define INSIDE_STOP_WT   100.0
 #define OUTSIDE_STOP_WT    0.5
 static void
