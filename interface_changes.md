@@ -517,7 +517,7 @@ For all of them:
 - `-mf 1`, the default, gives the same melting points as before, except at the end of the old curve: points between 95 and 100 C are new and come first in the list, and a point of 2.6.1 just below 95 C can be missing. `-mf 0` gives lower ones, because dNTPs are considered and a rounding error was fixed: 84.8 instead of 86.9 C for one amplicon of 126 bases with the default salt.
 - `-sc 0` applies the salt correction to the whole curve, so it now finds melting points at normal salt concentrations.
 - A low `-mv` is accepted if the divalent cations make up for it.
-- `-fs` accepts 0 to 100 and reports a temperature that cannot be reached as an error (4).
+- `-fs` accepts 0 to 100 and reports a temperature that cannot be reached as an error (4). It also finds the concentration if the melting point is below 60 C with 10 mM sodium; 2.6.1 stopped with `no melting temperature found` then.
 
 ### 9.5 primer3_masker
 

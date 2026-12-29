@@ -754,6 +754,8 @@ amplicon_result ampliconfindsalt(const  char *inseq,
     double mv_min = 10.0;
     double mv_max = 10.0;
     double step = 10.0;
+    double lowest_mv = 0.0;  /* the lowest one with a melting point */
+    double melt_point;
     int found = 0;
     amplicon_result ret;
 
@@ -763,17 +765,23 @@ amplicon_result ampliconfindsalt(const  char *inseq,
         i++;
         ret = amplicontm(inseq, mv, 0.0, 0.0, dmso, dmso_fact, formamid,
                          tm_parameters, salt_corrections, tm_formula, 1);
-        if (ret.error > 0) {
+        melt_point = ret.melt_points[0];
+        if (ret.error == 3 && fs_temp >= 60.0) {
+            /* No melting point from 60 to 100 C. It rises with the salt:
+               it is above 100 C if a lower concentration has one,
+               otherwise below 60 C. */
+            melt_point = 0.0;
+            if (lowest_mv > 0.0 && mv > lowest_mv) {
+                melt_point = 200.0;
+            }
+        } else if (ret.error > 0) {
             free_amplicon_result(&ret);
             return ret;
-        }
-       if (ret.melt_len == 0) {
-            ret.error = 3;
-            free_amplicon_result(&ret);
-            return ret;
+        } else if (lowest_mv == 0.0 || mv < lowest_mv) {
+            lowest_mv = mv;
         }
 
-        if (fabs(ret.melt_points[0] - fs_temp) < 0.01) {
+        if (fabs(melt_point - fs_temp) < 0.01) {
             found = 1;
             free_amplicon_result(&ret);
             break;
@@ -782,13 +790,13 @@ amplicon_result ampliconfindsalt(const  char *inseq,
         /* The search starts at the lowest allowed concentration; if the
            melting temperature is already too high there, no salt
            concentration reaches fs_temp */
-        if (mv < 10.0 + 0.5 && ret.melt_points[0] > fs_temp) {
+        if (mv < 10.0 + 0.5 && melt_point > fs_temp) {
             ret.error = 10;
             free_amplicon_result(&ret);
             return ret;
         }
 
-        if (ret.melt_points[0] < fs_temp) {
+        if (melt_point < fs_temp) {
             mv += step;
         } else {
             mv -= step;
@@ -806,6 +814,10 @@ amplicon_result ampliconfindsalt(const  char *inseq,
     if (found == 0) {
         ret.error = 11;
         return ret;
+    }
+    /* The last step back can lead below 60 C again */
+    if (mv < lowest_mv) {
+        mv = lowest_mv;
     }
     mv_min = mv;
     while (mv_min > 10) {

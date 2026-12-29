@@ -200,7 +200,8 @@ sub main() {
                   'only_mv',
                   'no_dmso',
                   'schildkraut',
-                  'schildkraut_only_mv'
+                  'schildkraut_only_mv',
+                  'find_salt'
                 );
 
     # The range of this for loop is a set of test names
