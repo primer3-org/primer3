@@ -375,6 +375,8 @@ repeat until enough pairs have been found:
                 go on with the next r      # no later l can be better
             if the product size is outside the current size range:
                 go on with the next l
+            if pair (l, r) was rejected before:
+                go on with the next l
             take pair (l, r) from the cache, or:
                 check it with characterize_pair(), score it with obj_fn(), store it
             if it is better than best: remember it
@@ -387,7 +389,7 @@ repeat until enough pairs have been found:
 Three things characterize the method:
 
 - **Stopping at a bound.** The penalty of a pair is never smaller than the sum of the penalties of its primers. Because the lists are sorted, the search can stop as soon as that sum alone is worse than the best pair found so far. In the example from Section 1.5 the program looked at 279 of the 1,650 possible pairs, and 275 of them failed already at the cheap check of the product size.
-- **Cache.** Checking a pair is expensive, and every pass of the outer loop would check the same pairs again. So for each right primer there is a hash table (`std::unordered_map`) that holds the result for every left primer already checked: the scored pair, or the mark "not allowed or already taken".
+- **Cache.** Checking a pair is expensive, and every pass of the outer loop would check the same pairs again. So for each right primer there is a hash table (`std::unordered_map`) that holds, for a left primer, the scored pair or the mark "already taken". Rejected pairs are not stored, because there can be millions of them. A pair without an entry was rejected if it had its turn before: in the current size range (`max_j_seen` remembers how far the search got for each right primer) or in an earlier one.
 - **Size ranges.** `PRIMER_PRODUCT_SIZE_RANGE` may name several ranges. The search takes the first one and moves on to the next only when no more pairs can be found in the current one.
 
 So that the output contains clearly different pairs, the function blocks, after each choice, all primers whose 3' end is too close to that of a chosen one (`PRIMER_MIN_LEFT_THREE_PRIME_DISTANCE` and its counterpart for the right side; since release 3.0.0 the default is 3 bases). With -1 several pairs may contain the same primer.

@@ -1660,6 +1660,22 @@ complete_oligo_stats(p3retval *retval, const p3_global_settings *pa,
 /* END complete_oligo_stats()                                   */
 /* ============================================================ */
 
+/* For choose_pair_or_triple(): return 1 if product_size lies in a product
+   size range before range_index, otherwise 0 */
+static int
+is_in_earlier_range(const p3_global_settings *pa, double product_size,
+                    int range_index)
+{
+  int k;
+
+  for (k = 0; k < range_index; k++) {
+    if (product_size >= pa->pr_min[k] && product_size <= pa->pr_max[k]) {
+      return 1;
+    }
+  }
+  return 0;
+}
+
 /* ============================================================ */
 /* BEGIN choose_pair_or_triple
 
@@ -1702,7 +1718,8 @@ choose_pair_or_triple(p3retval *retval,
   int trace_me = 0;
   int the_best_i, the_best_j;
 
-  /* Hash maps used to store pairs that were computed */
+  /* Hash maps used to store the acceptable pairs that were computed. A
+     NULL marks a pair that was selected or has no internal oligo left. */
 
   /* std::unordered_map<int, primer_pair*> **pairs; */
   /* pairs is an array of pointers to hash maps.  It will be indexed
@@ -1968,7 +1985,8 @@ choose_pair_or_triple(p3retval *retval,
             /* it->second is the second element (i.e. the 'value', as
                opposed to the 'key'). */
             pp = it->second; 
-            if (pp && pp->intl && pp->intl->overlaps) {
+            if (pp && pa->pick_internal_oligo
+                && (NULL == pp->intl || pp->intl->overlaps)) {
               /* The stored internal oligo was used by a selected triple:
                  choose another one. The other values of the pair do not
                  depend on it. */
@@ -2010,7 +2028,8 @@ choose_pair_or_triple(p3retval *retval,
               if (the_best_pair.pair_quality == 0) {
                 break;
               } 
-            } /* else - pp is NULL - it's illegal or already selected */
+            } /* else - pp is NULL - it has no internal oligo left or
+                 is already selected */
           }
         } else {
           /* Create this hashmap */
@@ -2019,6 +2038,18 @@ choose_pair_or_triple(p3retval *retval,
         }
 
         if (!pair_found) {
+          /* Rejected pairs are not stored, because there can be millions
+             of them. A pair without an entry was rejected if it was
+             examined before: in this range (update_stats is 0) or in an
+             earlier one, which is left only after all its pairs were
+             examined. The first range also examines all pairs that must
+             be used, whatever their size. */
+          if (!update_stats
+              || (must_use && product_size_range_index > 0)
+              || is_in_earlier_range(pa, product_size,
+                                     product_size_range_index)) {
+            continue;
+          }
           int pick_intl = pa->pick_right_primer && pa->pick_left_primer
             && pa->pick_internal_oligo;
           /* Choose the internal oligo before characterize_pair(): it
@@ -2038,9 +2069,6 @@ choose_pair_or_triple(p3retval *retval,
                 pair_expl->considered++;
                 pair_expl->internal++;
               }
-              /* Mark the pair as not good - the entry in the hash
-                 map will be a NULL */
-              (*hmap)[j] = NULL;
               continue;
             }
           }
@@ -2064,10 +2092,6 @@ choose_pair_or_triple(p3retval *retval,
                 if (update_stats) { 
                   pair_expl->internal++;
                 }
-
-                /* Mark the pair as not good - the entry in the hash
-                   map will be a NULL */
-                (*hmap)[j] = NULL;
                 continue;
               }
             }
@@ -2108,10 +2132,7 @@ choose_pair_or_triple(p3retval *retval,
             if (the_best_pair.pair_quality == 0) {
               break;
             }
-          } else if (tmp == PAIR_FAILED) {
-            /* Illegal pair */
-            (*hmap)[j] = NULL;
-          } 
+          }
         }
       }  /* for (j=0; j<retval->fwd.num_elem; j++) -- inner loop */
 
@@ -2162,9 +2183,8 @@ choose_pair_or_triple(p3retval *retval,
           add_pair(&the_best_pair, best_pairs);
         } else {
           /* The stored internal oligo is used by a selected triple;
-             evaluate the primer pair again with another internal oligo */
-          delete best_pp;
-          best_hmap->erase(the_best_j);
+             the next pass chooses another one for this pair */
+          best_pp->intl = NULL;
           continue;
         }
       }
