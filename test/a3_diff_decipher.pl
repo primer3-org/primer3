@@ -299,7 +299,8 @@ sub perldifffloat($$) {
 
         # Check for difference between two edited lines (line by line)
         if ($linErr != 0) {
-            print "\n   Difference found at line $linenumber!\n";
+            print "\n   Difference found at line " . ($linenumber + 2) . " of $f1\n";
+            print "   and line " . ($linenumber + 1) . " of $f2!\n";
             print "   There may be additional differences.\n";
             print "   On command line in test directory run\n\n";
             print "   diff $f1 $f2\n\n";

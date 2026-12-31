@@ -60,7 +60,8 @@ sub read_file($$)
     # skip first line
     my $line = <IN>;
     while ($line = <IN>) {
-    chomp($line);
+    # LF or CRLF, as primer3_core reads both
+    $line =~ s/\r?\n\z//;
     # skip empty lines and comments
     if ($line =~ /^\s*$/) { next; }
     if ($line =~ "^#") { next; }

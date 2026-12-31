@@ -19,7 +19,7 @@ if (length(args) > 0) {
 }
 
 if (isTRUE(draw_all)) {
-    filenames <- list.files("amplicon3", pattern="*.tmp$|*_output$", full.names=TRUE)
+    filenames <- list.files("amplicon3", pattern="(\\.tmp|_output)$", full.names=TRUE)
 }
 if (isTRUE(only_one)) {
     only_one <- FALSE
@@ -32,10 +32,8 @@ if (isTRUE(only_one)) {
 
 if (isTRUE(draw_all) | isTRUE(only_one)) {
     for (filename in filenames) {
-        outname <- gsub(".tmp", "_tmp.jpg", filename)
-        outname <- gsub("_output", "_output.jpg", outname)
-
-        cat("Creating: ", outname, "\n")
+        # always a new name, the input file must not be overwritten
+        outname <- paste0(sub("\\.tmp$", "_tmp", filename), ".jpg")
 
         file_str <- readChar(filename, file.info(filename)$size)
         file_arr1 <- unlist(strsplit(file_str, "\n"))
@@ -62,6 +60,9 @@ if (isTRUE(draw_all) | isTRUE(only_one)) {
         }
 
         if (found_temp & found_melt & found_deri) {
+            # range() would sort the text, not the numbers
+            deriv <- as.numeric(deriv)
+            cat("Creating: ", outname, "\n")
             jpeg(file=outname)
             plot(temp, melt, type = "l", col="grey")
             par(new = TRUE)

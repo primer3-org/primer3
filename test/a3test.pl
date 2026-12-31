@@ -175,7 +175,7 @@ sub main() {
         . "$log_file_arg_for_valgrind=%s.vg ";
 
     if ($winFlag) {
-        $exe = '..\\src\\amplicon3_core.exe';
+        $exe = '..\\src\\amplicon3_core.exe' if !defined $args{'executable'};
         $set_files = '..\\test\\amplicon3\\';
     }
 

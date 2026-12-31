@@ -141,6 +141,16 @@ ifneq (,$(wildcard ../test/set_tag_test.c))
 TEST_EXES=$(SET_TAG_EXE)
 endif
 
+# ar replaces only members with the same name. An object that was renamed
+# or removed since the last build would stay in the library, in front of
+# the new one, so each library is deleted first. The libraries depend on
+# this file because it lists their members.
+ifeq ($(TESTOPTS),--windows)
+REMOVE_LIB = -del /Q /F $@
+else
+REMOVE_LIB = rm -f $@
+endif
+
 all: $(EXES) $(LIBRARIES) $(TEST_EXES)
 
 clean_src:
@@ -157,27 +167,33 @@ else
 	cd ../test/; make clean
 endif
 
-$(LIBOLIGOTM): oligotm.o
+$(LIBOLIGOTM): oligotm.o Makefile
+	$(REMOVE_LIB)
 	$(AR) rv $@ oligotm.o
 	$(RANLIB) $@
 
-$(LIBAMPTM): amplicontm.o
+$(LIBAMPTM): amplicontm.o Makefile
+	$(REMOVE_LIB)
 	$(AR) rv $@ amplicontm.o
 	$(RANLIB) $@
 
-$(LIBDPAL): dpal.o
+$(LIBDPAL): dpal.o Makefile
+	$(REMOVE_LIB)
 	$(AR) rv $@ dpal.o
 	$(RANLIB) $@
 
-$(LIBTHAL): thal.o thal_trace.o thal_draw.o thal_params.o thal_util.o
+$(LIBTHAL): thal.o thal_trace.o thal_draw.o thal_params.o thal_util.o Makefile
+	$(REMOVE_LIB)
 	$(AR) rv $@ thal.o thal_trace.o thal_draw.o thal_params.o thal_util.o
 	$(RANLIB) $@
 
-$(LIBPRIMER3): libprimer3.o p3_seq_lib.o read_boulder.o print_boulder.o
+$(LIBPRIMER3): libprimer3.o p3_seq_lib.o read_boulder.o print_boulder.o Makefile
+	$(REMOVE_LIB)
 	$(AR) rv $@ libprimer3.o p3_seq_lib.o read_boulder.o print_boulder.o
 	$(RANLIB) $@
 
-$(LIBMASKER): masker.o
+$(LIBMASKER): masker.o Makefile
+	$(REMOVE_LIB)
 	$(AR) rv $@ masker.o
 	$(RANLIB) $@
 

@@ -826,6 +826,7 @@ The library never calls `exit()` or `abort()`. A bug in Primer3 that a check in 
 - **Flags:** `CPPFLAGS`, `CFLAGS`, `CXXFLAGS` and `LDFLAGS` are taken from the environment or the command line and are added after the options of the Makefile. In 2.6.1, `make CFLAGS=...` replaced them. Patches of distributions for this can be dropped. `P_DEFINES` and the rules for shared libraries, which did not work, were removed.
 - **`P3_THREADS`** is new: `make CPPFLAGS=-DP3_THREADS`, or the same option in your own build, gives each thread its own copy of the static variables of `thal()`, `dpal()` and `choose_primers()`. The programs of Primer3 do not need it.
 - **After a change of flags** run `make clean_src` first.
+- **Update of an old build:** `make` deletes each library before it builds it, so it also works in a directory with a build of 2.6.1, whose object files had other names.
 - **`make test`** runs all suites, prints a summary that ends with a `RESULT:` line and returns non-zero if a test fails. In 2.6.1 the output had to be searched for `FAILED`. It needs Perl and takes about two minutes.
 - **Windows:** a native `mingw32-make` selects `TESTOPTS=--windows` by itself.
 
