@@ -225,7 +225,7 @@ No tag of 2.6.1 was removed or renamed.
 | `PRIMER_MASK_TEMPLATE` | Lowercase letters of the template no longer count as masked; add `PRIMER_LOWERCASE_MASKING=1` for that. Works with only left or only right primers (2.6.1 crashed) and on Windows |
 | `PRIMER_MASK_KMERLIST_PATH` | Can be changed from record to record. In 2.6.1 the first path stayed for the whole run |
 | `PRIMER_PICK_ANYWAY=1` if both primers are fixed by `SEQUENCE_FORCE_*`, `pick_cloning_primers` or `pick_discriminative_primers` | The pair is returned even if its product is too small for `PRIMER_PRODUCT_SIZE_RANGE`. 2.6.1 did this only if it was too large, so `pick_discriminative_primers` with a target of one base returned nothing with the default range |
-| `PRIMER_TASK=check_primers` | If both primers are given and one violates a limit for single primers, nothing is returned. 2.6.1 returned the pair if the limit was one for self-complementarity, hairpin or mispriming. The reason is counted in `PRIMER_LEFT_EXPLAIN` and `PRIMER_RIGHT_EXPLAIN`; with `PRIMER_PICK_ANYWAY=1` the pair is returned with the violated limits in `PRIMER_LEFT_n_PROBLEMS`. Without `SEQUENCE_TEMPLATE` and `PRIMER_PRODUCT_OPT_SIZE` the product is as long as the middle of the first range in `PRIMER_PRODUCT_SIZE_RANGE` (112 for 75-150; 2.6.1 used the width of the range, 75), so `PRIMER_RIGHT_n`, the product size and the product Tm change. A single given primer that violates a limit was not returned before either. Without any given oligo the record gets the error `No primers provided`, also if there is a template. The task no longer switches off primer sides for later records with another task |
+| `PRIMER_TASK=check_primers` | If both primers are given and one violates a limit for single primers, nothing is returned. 2.6.1 returned the pair if the limit was one for self-complementarity, hairpin or mispriming. The reason is counted in `PRIMER_LEFT_EXPLAIN` and `PRIMER_RIGHT_EXPLAIN`; with `PRIMER_PICK_ANYWAY=1` the pair is returned with the violated limits in `PRIMER_LEFT_n_PROBLEMS`. Without `SEQUENCE_TEMPLATE` and `PRIMER_PRODUCT_OPT_SIZE` the product is as long as the middle of the first range in `PRIMER_PRODUCT_SIZE_RANGE` (112 for 75-150; 2.6.1 used the width of the range, 75), so `PRIMER_RIGHT_n`, the product size and the product Tm change. With `PRIMER_THERMODYNAMIC_TEMPLATE_ALIGNMENT=1` it has at most 10000 bases; 2.6.1 reported an error for a longer one. A single given primer that violates a limit was not returned before either. Without any given oligo the record gets the error `No primers provided`, also if there is a template. The task no longer switches off primer sides for later records with another task |
 | `PRIMER_TASK=pick_sequencing_primers` | The 3' end is searched from the calculated position - `PRIMER_SEQUENCING_ACCURACY` to + `PRIMER_SEQUENCING_ACCURACY`, both included; 2.6.1 left out the last position |
 | `pick_primer_list`, `pick_sequencing_primers` with given oligos or `SEQUENCE_FORCE_*` | As before without effect, now with a warning |
 | `PRIMER_PICK_INTERNAL_OLIGO=1` with only one primer side | Internal oligos are returned even if no primer was found |
@@ -336,6 +336,7 @@ The format is unchanged: `considered N, <reason> N, ..., ok N`. Changes in the r
 - `Similary to 3' end of self too high;` is now `Similarity to 3' end of self too high;`.
 - New: `Does not overlap a required point;` for a given internal oligo that overlaps no junction of `SEQUENCE_INTERNAL_OVERLAP_JUNCTION_LIST`.
 - `Failed must_match requirements;` is now also listed for given oligos (`PRIMER_PICK_ANYWAY=1` with a `PRIMER_*MUST_MATCH_*` tag).
+- `Template sequence quality at 3' end too low;` is now also listed if `Template sequence quality too low;` is. 2.6.1 listed only the latter.
 
 ### 5.6 Texts of errors and warnings
 
@@ -435,7 +436,7 @@ The tables are compiled into the programs, as before, so no directory is needed 
 
 ### 7.4 k-mer lists
 
-The binary format, the file names (`<prefix>_11.list`, `<prefix>_16.list`) and the search order (`PRIMER_MASK_KMERLIST_PATH`, `../kmer_lists/`, `/opt/kmer_lists/`) are unchanged. The path no longer has to end with `/`. Damaged or truncated lists are reported. Lists with 0 as the header size, such as the mouse lists in `kmer_lists/`, are read correctly now; 2.6.1 masked nothing with them.
+The binary format, the file names (`<prefix>_11.list`, `<prefix>_16.list`) and the search order (`PRIMER_MASK_KMERLIST_PATH`, `../kmer_lists/`, `/opt/kmer_lists/`) are unchanged. The path no longer has to end with `/`. Damaged or truncated lists are reported, and so is a list with another k-mer length than its file name says. Lists with 0 as the header size, such as the mouse lists in `kmer_lists/`, are read correctly now; 2.6.1 masked nothing with them.
 
 ## 8. Numerical results
 

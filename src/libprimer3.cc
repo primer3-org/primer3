@@ -4322,13 +4322,18 @@ sequence_quality_is_ok(const p3_global_settings *pa,
     op_set_low_sequence_quality(h);
     global_oligo_stats->seq_quality++;
     retval = 0;
-    return retval;
+    if (!h->must_use) {
+      return retval;
+    }
   }
 
   if (OT_LEFT == l || OT_RIGHT == l) {
     if (h->seq_end_quality < po_args->min_end_quality) {
       op_set_low_end_sequence_quality(h);
-      global_oligo_stats->seq_quality++;
+      /* Both limits share one count */
+      if (retval != 0) {
+        global_oligo_stats->seq_quality++;
+      }
       retval = 0;
     }
   }
@@ -7884,6 +7889,12 @@ fake_a_sequence(seq_args *sa, const p3_global_settings *pa)
     product_size = 0;
   } else if (product_size > PR_MAX_PRODUCT_SIZE) {
     product_size = PR_MAX_PRODUCT_SIZE;
+  }
+  /* The length is made up, so keep it short enough for thal(), which
+     checks the template mispriming */
+  if (pa->thermodynamic_template_alignment == 1
+      && product_size > THAL_MAX_SEQ) {
+    product_size = THAL_MAX_SEQ;
   }
 
   /* Calculate how many Ns have to be added, never below 0. */

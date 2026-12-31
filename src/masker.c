@@ -305,6 +305,13 @@ create_formula_parameters_from_list_file_prefix (const char *list_name_prefix, c
     return NULL;
   }
   fp = create_formula_parameters_from_list_file_name (list_file_name, parse_err);
+  /* The default formula is made for this k-mer length */
+  if (fp != NULL && fp->oligo_length != word_length) {
+    pr_append_new_chunk_external (parse_err, "k-mer length in list file differs from its name: ");
+    pr_append_external (parse_err, list_file_name);
+    delete_one_formula_parameters (fp);
+    return NULL;
+  }
   return fp;
 }
 
