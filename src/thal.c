@@ -764,9 +764,6 @@ calc_hairpin(int i, int j, double* EntropyEnthalpy, const struct dpt_entry* cons
    int loopSize = j - i - 1;
    double G1, G2;
    G1 = G2 = -_INFINITY;
-   double SH[2];
-   SH[0] = -1.0;
-   SH[1] = _INFINITY;
 
    if(loopSize <= 30) {
       EntropyEnthalpy[1] = hairpinLoopEnthalpies[loopSize - 1];
@@ -815,10 +812,12 @@ calc_hairpin(int i, int j, double* EntropyEnthalpy, const struct dpt_entry* cons
       EntropyEnthalpy[0] = -1.0;
    }
 
-   RSH(i, j, SH, numSeq1, numSeq1);
-   G1 = EntropyEnthalpy[1]+SH[1] -TEMP_KELVIN*(EntropyEnthalpy[0]+SH[0]);
-   G2 = dpt[i][j].h+SH[1] -TEMP_KELVIN*(dpt[i][j].s+SH[0]);
-     if(G2 < G1) {
+   /* Take the better one of this loop and the best structure so far that
+      this pair closes. What follows outside of the pair adds the same to
+      both, so it is not needed here. */
+   G1 = EntropyEnthalpy[1] - TEMP_KELVIN * EntropyEnthalpy[0];
+   G2 = dpt[i][j].h - TEMP_KELVIN * dpt[i][j].s;
+   if(G2 < G1) {
       EntropyEnthalpy[0] = dpt[i][j].s;
       EntropyEnthalpy[1] = dpt[i][j].h;
    }
