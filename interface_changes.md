@@ -318,6 +318,7 @@ The format of the string is the same (`\n` as two characters, `&deg;`, `U+2510` 
 - **`PRIMER_STOP_CODON_POSITION`** counts from the first base index like all other positions (before: always from 0). "No stop codon" is -1, or -1000000 if the first base index is negative.
 - **`PRIMER_PAIR_n_TEMPLATE_MISPRIMING` and `_TH`** are the sum for the two primers on opposite strands, the orientation that can give a product. 2.6.1 added the values of the other orientation.
 - **`PRIMER_LEFT_n_LIBRARY_MISPRIMING`** (also `RIGHT`, `PAIR` and `INTERNAL_n_LIBRARY_MISHYB`): the pair value has decimals and is no longer cut to a whole number; the library entry named after the score can be another one.
+- **`_STRUCT` tags with `PRIMER_THERMODYNAMIC_OLIGO_ALIGNMENT=0`:** `_SELF_ANY_STRUCT` and `_COMPL_ANY_STRUCT` mark only the base pairs that belong to the score. 2.6.1 also marked pairs to the left of them. A drawing is always one block of three lines; 2.6.1 started a new block after 70 columns.
 - **`PRIMER_WARNING`** appears at most once per record. Several warnings are separated by `; `, as before.
 
 ### 5.4 The `*_EXPLAIN` strings
@@ -508,6 +509,7 @@ For all of them:
 - `-g` and `-l` accept 0 to 10000, `-m` accepts 0 to 1600. Negative values are an invalid command line. The penalties are rounded and no longer cut (`-g 0.29` was 0.28).
 - `-f3` was removed.
 - With `-s -e` the line after `align_end_2=` no longer starts with a space.
+- `-p` marks only the base pairs that belong to the score, and no empty block follows an alignment of 70 columns.
 - The scores are the same, except for sequences shorter than 4 bases. The path of a local alignment no longer starts with a pair that adds nothing to the score, and some end positions printed with `-e` were corrected. In mode `L`, `-s -e` prints no end positions if nothing aligns (score 0).
 
 ### 9.3 oligotm

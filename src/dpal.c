@@ -982,7 +982,9 @@ print_align(const unsigned char *X,
   n=k;
   JX[k] = I;
   JY[k] = J;
-  while(JX[k]!=0&&JY[k]!=0){
+  /* A local alignment can start before row 0 or column 0 is reached;
+     path_length counts only its own base pairs */
+  while(JX[k]!=0&&JY[k]!=0 && n - k + 1 < out->path_length){
     JX[k-1] = P[JX[k]][JY[k]][1];
     JY[k-1] = P[JX[k]][JY[k]][2];
     k--;
@@ -1038,9 +1040,9 @@ print_align(const unsigned char *X,
   else sxy[m]=' ';
   m++;
   if (strlen((char *) X) - I > strlen((char *) Y)-J) {
-    k = m + strlen((char *) X) - I;
+    k = m + strlen((char *) X) - I - 1;
   } else {
-    k = m + strlen((char *) Y) - J;
+    k = m + strlen((char *) Y) - J - 1;
   }
   if (mode == DPM_DEBUG) {
     j=0;
@@ -1058,13 +1060,14 @@ print_align(const unsigned char *X,
     return NULL;
   }
   if (mode == DPM_STRUCT) {
+    /* One block without line breaks, as thal() draws it */
     j=0;
     ret_nr = 0;
     while(j<k){
       strcpy(ret_str + ret_nr, "   ");
       ret_nr += 3;
       ret_pr_once = -1;
-      for(i=j;i<j+70;i++) {
+      for(i=j;i<k;i++) {
         if (ret_pr_once < 0 && sx[i] != ' ') {
           ret_str[ret_nr - 3] = '5';
           ret_str[ret_nr - 2] = '\'';
@@ -1077,7 +1080,7 @@ print_align(const unsigned char *X,
       }
       strcpy(ret_str + ret_nr, " 3\'\\n   ");
       ret_nr += 8;
-      for(i=j;i<j+70;i++) {
+      for(i=j;i<k;i++) {
         ret_str[ret_nr++] = sxy[i];
       }
       while (ret_nr > 0 && ret_str[ret_nr - 1] == ' ') {
@@ -1086,7 +1089,7 @@ print_align(const unsigned char *X,
       strcpy(ret_str + ret_nr, "\\n   ");
       ret_nr += 5;
       ret_pr_once = -1;
-      for(i=j;i<j+70;i++) {
+      for(i=j;i<k;i++) {
         if (ret_pr_once < 0 && sy[i] != ' ') {
           ret_str[ret_nr - 3] = '3';
           ret_str[ret_nr - 2] = '\'';
@@ -1109,7 +1112,7 @@ print_align(const unsigned char *X,
       }
       strcpy(ret_str + ret_nr, " 5\'\\n");
       ret_nr += 5;
-      j +=70;
+      j = k;
     }
     ret_str[ret_nr++] = '\0';
     ret_ptr = (char *) malloc(strlen(ret_str) + 1);

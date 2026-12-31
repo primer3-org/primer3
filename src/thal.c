@@ -1114,10 +1114,11 @@ traceback_monomer(int* bp, int maxLoop, const struct dpt_entry* const *dpt,
                }
             }
 
-            /* END5_4: stem (k+2..i-1) with both flanks (terminal mismatch) */
+            /* END5_4: stem (k+2..i-1) with both flanks (terminal mismatch);
+               not used for complementary flanks, as in calc_terminal_bp() */
             end5_candidate(4, i, k, dpt, numSeq1, SH);
             S = SH[0]; H = SH[1];
-            if (H <= 0 && S <= 0) {
+            if (H <= 0 && S <= 0 && !is_complement[numSeq1[i]][numSeq1[k+1]]) {
                T1 = H / (S + RC);
                if (max_tm < T1) {
                   if (equal(send5[i], S) && equal(hend5[i], H)) {
