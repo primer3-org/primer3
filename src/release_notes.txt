@@ -6,8 +6,29 @@ speed increase. A huge code cleanup, in which oligotm was rewritten
 without macros and all compiler warnings were fixed, brought a further
 significant speed increase.
 
-A huge code audit was performed with Claude Fable 5.2 and Claude
-Opus 5.5. All issues were validated and fixed by Andreas Untergasser.
+A huge code audit was performed with Claude Fable 5.2, Claude Opus 5.5
+and Claude Opus 5.6. All issues were validated and fixed by Andreas
+Untergasser.
+
+Primer3 and Amplicon3 now also run in the browser, without a server.
+"make wasm" in src/ builds them with Emscripten as JavaScript modules
+(WebAssembly): an object with the input tags goes in, an object with the
+output tags comes back. wasm/README.md explains how to build the modules
+and how to use them in a web page.
+
+The library can take its input and return its output as pairs of tag and
+value, without Boulder-IO text, for example for Python bindings:
+p3_set_tag() in read_boulder.h stores one tag, p3_run_record()
+calculates the record, and p3_output_tags() in print_boulder.h returns
+each output tag with its value. Tags, checks and messages are those of
+primer3_core. After an error the library returns the reason and no
+longer ends the program. read_boulder_record() and print_boulder() still
+read a file and print to stdout; they have no argument io_version any
+more and return an error code.
+
+The library can calculate in several threads at the same time if it is
+compiled with "make CPPFLAGS=-DP3_THREADS". primer3_core itself still
+uses one thread.
 
 Errors in the Tm calculation, in the thermodynamic alignments (thal) and
 in their parameters were fixed. Tm, hairpin, dimer and template
@@ -282,7 +303,10 @@ Minor fixes:
    concentration -n) is an error. -a END1 and -a END2 report no
    structure (0 with -r) if there is none with the required 3' end.
 
-8. amplicon3_core calculates the melting curve from 60 to 100 C (before:
+8. A search that finds no acceptable pair needs far less memory (4000
+   bases: about 10 instead of 400 MB).
+
+9. amplicon3_core calculates the melting curve from 60 to 100 C (before:
    95 C), so AMPLICON_TEMPERATURES, AMPLICON_MELT_CURVE,
    AMPLICON_DERIVATIVE_CURVE and the helicity table have 401 instead of
    351 values, curve values change slightly, and no melting point is
@@ -295,20 +319,19 @@ Minor fixes:
    1 M salt are lower. The help text gives -formamid in mol/l, as it is
    used.
 
-9. All programs accept --help, which prints the usage message to stdout,
-   and --version, which prints the release; both end with exit status 0.
-   -h and -v work as well, except -h in ntdpal, which still selects the
-   other scoring matrix. A bug in reading the command line parameters of
-   amplicon3_core and oligotm was fixed. The Makefile takes CPPFLAGS,
-   CFLAGS, CXXFLAGS and LDFLAGS from the environment or the command line
-   and adds them after its own options. On Windows, a native make such
-   as mingw32-make selects TESTOPTS=--windows by itself; TESTOPTS on the
-   command line overrides it.
+10. All programs accept --help, which prints the usage message to
+    stdout, and --version, which prints the release; both end with exit
+    status 0. -h and -v work as well, except -h in ntdpal, which still
+    selects the other scoring matrix. A bug in reading the command line
+    parameters of amplicon3_core and oligotm was fixed. The Makefile
+    takes CPPFLAGS, CFLAGS, CXXFLAGS and LDFLAGS from the environment or
+    the command line and adds them after its own options. On Windows, a
+    native make such as mingw32-make selects TESTOPTS=--windows by
+    itself; TESTOPTS on the command line overrides it. The code compiles
+    with GCC 15 (2.6.1 does not), the library also with the Microsoft
+    compiler.
 
-10. Library: The library can take its input and return its output as
-    pairs of tag and value, without a file (p3_set_tag() in
-    read_boulder.h, p3_output_tags() in print_boulder.h).
-    libprimer3.h matches the library.
+11. Library: libprimer3.h matches the library.
     p3_get_global_settings_p_args/o_args() are now named
     p3_get_gs_p_args/o_args() and p3_set_gs_primer_io_wt_wt_coml_any()
     and its _th variant ..._compl_any(), the prototype of
@@ -326,10 +349,11 @@ Minor fixes:
     fail_stop of dpal_args and DPAL_EXIT_ON_ERROR were removed; dpal()
     no longer ends the program on an error.
 
-11. interface_changes.md in the root directory lists the changes of
+12. interface_changes.md in the root directory lists the changes of
     options, tags, defaults, allowed values, messages, output, exit
     status codes and library functions since 2.6.1, for everybody who
-    has to adapt software to this release.
+    has to adapt software to this release. code_introduction.md explains
+    to programmers how Primer3 works.
 
 
 release 2.6.1 2022-01-26  ===============================================

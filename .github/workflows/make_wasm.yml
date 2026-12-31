@@ -1,0 +1,42 @@
+name: make test WebAssembly
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+  workflow_dispatch:
+
+env:
+  EMSDK_VERSION: 7.0.5
+
+jobs:
+  build-wasm:
+
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v7
+    # The test compares the modules with these programs
+    - name: make
+      run: make
+      working-directory: ./src
+    - name: install Emscripten
+      run: |
+        git clone --depth 1 --branch "$EMSDK_VERSION" https://github.com/emscripten-core/emsdk.git "$HOME/emsdk"
+        "$HOME/emsdk/emsdk" install "$EMSDK_VERSION"
+        "$HOME/emsdk/emsdk" activate "$EMSDK_VERSION"
+    - name: make wasm
+      run: |
+        source "$HOME/emsdk/emsdk_env.sh"
+        make wasm
+      working-directory: ./src
+    - name: make test
+      run: |
+        source "$HOME/emsdk/emsdk_env.sh"
+        make test
+      working-directory: ./wasm
+    - name: Upload the modules
+      uses: actions/upload-artifact@v7
+      with:
+        name: primer3-wasm
+        path: wasm/dist

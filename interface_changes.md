@@ -11,7 +11,7 @@ If you are an AI and were asked to adapt a program to the new interface of Prime
 1. Find out for which release the program was written. Work through every release section below that is newer.
 2. Go through the checklist in Section 1 row by row and search the program for what the left column names. A row without a hit needs no change.
 3. Decide about the defaults (Section 2). They change which primers are picked, so ask the owner of the program whether the old or the new defaults are wanted. If you cannot ask, set the old values explicitly and say so in your report.
-4. Read the sections about the interfaces that the program uses: 3 to 8 for `primer3_core`, 9 for the other programs, 10 for the C library, 11 for building and packaging.
+4. Read the sections about the interfaces that the program uses: 3 to 8 for `primer3_core`, 9 for the other programs, 10 for the C library (10.8 for JavaScript), 11 for building and packaging.
 5. Check the result with Section 13 and regenerate stored expected results. Section 8 tells which values change.
 
 Terms used below:
@@ -818,6 +818,35 @@ pa->o_args.max_tm = 63.0;
 - `amplicontm()` and `ampliconfindsalt()` have the new error codes 6 to 11, explained in `amplicontm.h`. `error` 3 (no melting point) is now also set by `amplicontm()`. The melting curve changed slightly, see 9.4.
 
 The library never calls `exit()` or `abort()`. A bug in Primer3 that a check in `choose_primers()` finds is a fatal error in `glob_err` (`Program error (...)`), and the library can be used again. `oligotm()`, `oligodg()` and `seqtm()` can now be called in several threads at the same time, and so can `thal()`, `dpal()` and `choose_primers()` if the library is compiled with `-DP3_THREADS` (Section 11); without it `choose_primers()` is not reentrant, as before. Each thread needs its own settings and `seq_args` and calls `destroy_dpal_thal_arg_holder()` before it ends; otherwise it leaves 1.3 MB behind. All threads share the thermodynamic parameters and the path of the k-mer lists: load other parameter files and set `PRIMER_MASK_KMERLIST_PATH` before the threads start. `destroy_thal_structures()` and `destroy_dpal_thal_arg_holder()` free what the library keeps between two calls. Both can now be called at any time, and the library can be used again afterwards; after `destroy_thal_structures()` load your own parameter files again.
+
+### 10.8 JavaScript modules (new)
+
+Primer3 and Amplicon3 also run in the browser or in Node, without a server. `make wasm` in `src/` builds two WebAssembly modules in `wasm/dist/`; it needs Emscripten (tested with 7.0.5). `wasm/README.md` explains the build and the use in a web page. Each module has two files, which must be in the same directory: `primer3.mjs` and `primer3.wasm`, `amplicon3.mjs` and `amplicon3.wasm`. The module `amplicon3` is under GPL 3, as `amplicontm.c` is.
+
+Each call takes an object and returns an object. A calculation can take seconds, so make the calls in a Web Worker, otherwise the page does not respond meanwhile:
+
+```js
+// primer3_worker.mjs, started with new Worker(url, { type: 'module' })
+import createPrimer3 from './primer3.mjs';
+
+const primer3 = createPrimer3();   // a promise
+
+onmessage = async (event) => {
+  postMessage((await primer3).run(event.data));
+};
+```
+
+| Call | Argument and result |
+|---|---|
+| `primer3.run(tags)` | The input tags, for example `{ SEQUENCE_TEMPLATE: template, PRIMER_OPT_SIZE: 20 }`; the values are strings, numbers or booleans. Returns the output tags with values in their types: `PRIMER_LEFT_0_TM` is a number, not rounded, `PRIMER_LEFT_0` is `[start, length]` and `PRIMER_LEFT_0_LIBRARY_MISPRIMING` is `[score, name]` |
+| `primer3.runText(tags)` | The same with all values as strings, as `primer3_core` prints them: `'59.023'`, `'3,20'` |
+| `primer3.version()` | The release |
+| `amplicon3.run(options)` | The sequence and the options of `amplicon3_core` without the `-`, for example `{ sequence: amplicon, mv: 50, dv: 1.5 }`. Returns the tags that `amplicon3_core` prints with `-o 2`; melting points and curves are lists of numbers |
+
+- An error is in `PRIMER_ERROR` or `AMPLICON_ERROR`. Unknown tags and options are errors.
+- Every call starts with the default settings, unlike the records of a Boulder-IO file.
+- `PRIMER_MISPRIMING_LIBRARY` and `PRIMER_INTERNAL_MISHYB_LIBRARY` can be lists: `[['ALU*2.5', sequence], ...]`.
+- The module `primer3` has a file system of its own in memory. Write the files that a tag names into it first, such as the k-mer lists: `primer3.FS.writeFile('/homo_sapiens_11.list', bytes)`. A module has at most 2 GB of memory, too little for the full 16-mer list of a mammalian genome.
 
 ## 11. Building, packaging, tests
 

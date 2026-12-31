@@ -31,6 +31,7 @@ make clean_src        # cleans src only; `make clean` also deletes test temp fil
 - Windows builds use MinGW. A native Windows make (such as `mingw32-make` from Strawberry Perl, which has no `make.exe`) sets `TESTOPTS=--windows` by itself, in `src/Makefile` and `test/Makefile`; the make of MSYS2 and Cygwin does not. `TESTOPTS` on the command line overrides it.
 - primer3-py compiles the files of the library with the Microsoft compiler, so they need to build there, too; a step in `make_windows.yml` checks it. Don't use `<unistd.h>` on Windows, GNU extensions or the words `or`, `and` and `not` instead of `||`, `&&` and `!`, and no variable in an initial value of a static or global table, not even a `const` one: gcc and clang accept it without a warning.
 - `make CPPFLAGS=-DP3_THREADS` builds the library for programs that use it in several threads, such as primer3-py. Mark every static variable that library code writes with `P3_THREAD_LOCAL` (`p3_threads.h`): with the option each thread has its own copy, without it the macro is empty. Allocate large tables instead, as `dpal.c` does. `oligotm.c` has no such variables; keep it that way.
+- `make wasm` builds the JavaScript modules in `wasm/` with Emscripten (first `source <emsdk>/emsdk_env.sh`), and `make -C ../wasm test` compares them with the programs in `src/`. `wasm/Makefile` has its own list of the library's object files. `wasm/README.md` explains the modules to web developers; a change of their build or their calls updates it in the same change.
 
 ## Code style
 
@@ -122,7 +123,7 @@ Primer settings are in `pa->p_args` and internal-oligo (probe) settings are in `
 
 ### State, coordinates and errors
 
-- **Python and WebAssembly.** The library also has to work inside other programs: Python and, later, WebAssembly in the browser. A new or changed library function therefore never ends the process, keeps no new static state and also works without files.
+- **Python and WebAssembly.** The library also has to work inside other programs: Python and WebAssembly in the browser (`wasm/`). A new or changed library function therefore never ends the process, keeps no new static state and also works without files.
 - **Per-record and global state.** `seq_args` is created fresh for every record. `p3_global_settings` persists into all later records, and so does the global `kmer_lists_path` in `read_boulder.c`. Don't store values derived from one record's input in the global settings; derive them where they are used. When you change code that reads or writes global settings, test it with a multi-record input.
 - **Validation order.** `choose_primers()` calls `_adjust_seq_args()` before `_pr_data_control()`, so code in `_adjust_seq_args()` sees input that hasn't been validated yet. Settings that must be valid before masking, such as `PRIMER_MASK_TEMPLATE`, are therefore also checked in `read_boulder.c`.
 - **Unvalidated input.** Values that pass parsing but are out of range often end in a program error deep in the code (exit status 6). For new numeric input, check the range, and 0 where the value is a divisor or a step. `parse_double()` rejects NaN and infinity (it reports a syntax error and stores 0); values read with plain `strtod()`, as in the standalone CLIs, still need that check.
@@ -158,7 +159,7 @@ Follow the pattern of commit 010c4e8:
 3. Parse it in `p3_set_tag()` in `read_boulder.c`.
 4. Validate it in `_pr_data_control()`, including the allowed range of enum-like integers.
 5. Implement the logic in `libprimer3.cc`.
-6. If the tag affects output, update `print_boulder.c` and `format_output.c`. In `print_boulder.c`, pass a new tag to the `output_...()` function of its type and never print it directly, because Python bindings get the tags through these functions; guard every per-oligo line with `go_fwd`, `go_rev` or `go_int`, because list output can leave the oligo arrays empty.
+6. If the tag affects output, update `print_boulder.c` and `format_output.c`. In `print_boulder.c`, pass a new tag to the `output_...()` function of its type and never print it directly, because the Python bindings and the JavaScript module get the tags through these functions; guard every per-oligo line with `go_fwd`, `go_rev` or `go_int`, because list output can leave the oligo arrays empty.
 7. Add the tag to `interface_changes.md`, and update `code_introduction.md` if it describes the changed part. Propose a test (input and output), an entry in the release notes and the text for the manual (see Overview). Add the test and the entry only after the maintainer confirms them.
 
 When you add a value to an existing enum, update every place that checks it. For Tm methods (`tm_method_type`) that means `oligotm()`, `oligodg()`, `end_oligodg()` and `seqtm()`, the input validation, and the `-tp` check in `oligotm_main.c`. Salt corrections (`salt_correction_type`) work the same way with `-sc`.
@@ -186,7 +187,7 @@ Each library also has a standalone CLI in a `*_main.c` file.
   - primer3_core looks for the lists in `PRIMER_MASK_KMERLIST_PATH`, then `../kmer_lists/`, then `/opt/kmer_lists/`. That is why masking tests run from `test/`.
 - `amplicontm.c` (`amplicon3_core`): amplicon melting curves (Amplicon3). It is **GPL-3** because it derives from DECIPHER. The rest of the code is GPL-2+.
 
-A new thal source file needs an object rule, an entry in `LIBTHAL`, one in the `NTTHAL_EXE` link line and one in the Microsoft step of `make_windows.yml`. There are no shared-library targets.
+A new thal source file needs an object rule, an entry in `LIBTHAL`, one in the `NTTHAL_EXE` link line, one in the Microsoft step of `make_windows.yml` and one in `wasm/Makefile`. There are no shared-library targets.
 
 ### Deliberate behavior
 
@@ -240,4 +241,4 @@ To debug thal:
 
 ## CI
 
-The workflows in `.github/workflows/` build and test on Ubuntu, macOS and Windows for pushes to `main`, pull requests and by hand, each test script in its own step. The "paranoid" workflow (pushes to `main`, by hand) tests at -O2, with AddressSanitizer and UBSan and at -O3, and runs `make valgrnda` and `make valgrndb` on an -O0 build. A failed test step does not stop the later ones, `src` and `test` are always uploaded as artifacts, and the job still fails.
+The workflows in `.github/workflows/` build and test on Ubuntu, macOS and Windows for pushes to `main`, pull requests and by hand, each test script in its own step. The "paranoid" workflow (pushes to `main`, by hand) tests at -O2, with AddressSanitizer and UBSan and at -O3, and runs `make valgrnda` and `make valgrndb` on an -O0 build. A failed test step does not stop the later ones, `src` and `test` are always uploaded as artifacts, and the job still fails. `make_wasm.yml` builds and tests the JavaScript modules and uploads them.

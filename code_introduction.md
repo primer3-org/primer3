@@ -164,6 +164,8 @@ The build produces six command-line programs. Five of them are thin wrappers aro
 | `primer3_masker` | `masker_main.c` | `masker.c` | Mask a template |
 | `amplicon3_core` | `amplicontm_main.c` | `amplicontm.c` | Melting curve of a product |
 
+The directory `wasm/` makes JavaScript modules of the library and of Amplicon3 (Section 8.3).
+
 The remaining files belong to `primer3_core`:
 
 | File | Task |
@@ -917,7 +919,15 @@ A long piece of DNA does not melt all at once but in sections: regions with a lo
 
 The code comes from the DECIPHER package and is therefore under GPL 3, while the rest of Primer3 is under GPL 2 or later.
 
-### 8.3 Tests
+### 8.3 Primer3 in the browser: `wasm/`
+
+`make wasm` compiles the library and `amplicontm.c` with Emscripten to WebAssembly, which runs in the browser or in Node without a server. The result is two JavaScript modules, `primer3` and `amplicon3`; `wasm/README.md` explains how to build and use them.
+
+`primer3_wasm.cc` does for JavaScript what `main()` does for files. Its function `run()` takes an object with the input tags, passes each of them to `p3_set_tag()` and calls `p3_run_record()`. Then `p3_output_tags()` fills a new object with the output tags. No other file knows about JavaScript. `amplicon3_wasm.cc` does the same for `amplicontm()`; it is a module of its own because of its license.
+
+The test `wasm_test.mjs` calculates the records of `test/*_input` with the module and with `primer3_core` and compares the results.
+
+### 8.4 Tests
 
 The tests in `test/` are Perl scripts. Each one calls a program with an input file and compares the output character by character with a stored expected output. Three exceptions: `oligotm_test.pl` allows a difference of 0.00001, `thal_test.pl` rounds the thermodynamic values to one decimal, and `p3test.pl` ignores the release number. `cd src && make test` builds everything and runs all tests.
 

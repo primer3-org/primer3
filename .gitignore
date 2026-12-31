@@ -21,6 +21,10 @@ src/amplicon3_core
 src/set_tag_test
 src/*.exe
 
+# JavaScript modules
+wasm/build/
+wasm/dist/
+
 # Temporary Test Files
 test/primer1_list_tmp/*
 test/primer1_th_list_tmp/*

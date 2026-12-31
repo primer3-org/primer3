@@ -307,6 +307,11 @@ else
 	cd ../test; make test
 endif
 
+# Primer3 and Amplicon3 as JavaScript modules for the browser. This needs
+# Emscripten, see ../wasm/README.md.
+wasm:
+	$(MAKE) -C ../wasm
+
 install: $(EXES) $(LIBRARIES)
 	install -d "$(PREFIX)/bin"
 	install -m 755 $(EXES) "$(PREFIX)/bin"
