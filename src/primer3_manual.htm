@@ -276,10 +276,12 @@ run after 60 seconds.</li>
 </ul>
 <h2><a id="earlierVersions">6. CHANGES FROM EARLIER VERSIONS</a></h2>
 <p>This chapter lists the default values that changed in release
-3.0.0 and the changes from release 2.2.3 to 2.3.0. The section
+3.0.0 and the changes from release 2.2.3 to 2.3.5. The section
 <a href="#migrateTags">"HOW TO MIGRATE TAGS TO IO VERSION 4"</a>
 describes the modified tags in detail. The file release_notes.txt in
-the src directory of the distribution describes all changes.</p>
+the src directory of the distribution describes the changes;
+interface_changes.md in its main directory lists what programs that call
+Primer3 have to adapt.</p>
 <h3><a id="changesIn3.0.0">Changes in version 3.0.0</a></h3>
 <p>We changed the following default values:<br>
 <br>
@@ -302,7 +304,7 @@ mean no limit, as before.<br>
 <br>
 Settings files and inputs that set these tags are not affected. The
 settings file settings_files/primer3_v2_6_1_default_settings.txt
-restores the defaults of releases 2.3.0 to 2.6.1.</p>
+restores the defaults of releases 2.3.5 to 2.6.1.</p>
 <p>Other changes in release 3.0.0 can break scripts that use
 primer3_core: the exit status codes changed (see
 <a href="#exitStatusCodes">"EXIT STATUS CODES"</a>); the output tags
@@ -311,6 +313,34 @@ oligos must have at least 6 bases (<a href="#PRIMER_MIN_SIZE">PRIMER_MIN_SIZE</a
 such as <a href="#PRIMER_PICK_LEFT_PRIMER">PRIMER_PICK_LEFT_PRIMER</a> accept only 0 and 1; and an
 error in the input of one record no longer ends the run, the record
 gets <a href="#PRIMER_ERROR">PRIMER_ERROR</a> instead.</p>
+<p>With the same input, release 3.0.0 also gives other results than
+release 2.6.1 in these cases (interface_changes.md describes further
+ones):</p>
+<ul>
+<li><a href="#SEQUENCE_START_CODON_POSITION">SEQUENCE_START_CODON_POSITION</a>: the position penalty of a
+right primer is now 0 if its 5' end is on the last base of the stop codon
+(before: on the first base), so that the product contains the whole stop
+codon.</li>
+<li><a href="#SEQUENCE_START_CODON_POSITION">SEQUENCE_START_CODON_POSITION</a>: a left primer that starts to
+the left of the start codon is now preferred to one at the same distance
+to the right (before: the other way round), so that the product contains
+the whole start codon.</li>
+<li><a href="#PRIMER_TASK">PRIMER_TASK</a>=pick_sequencing_primers also considers the
+primer whose 3' end is <a href="#PRIMER_SEQUENCING_ACCURACY">PRIMER_SEQUENCING_ACCURACY</a> bases behind
+the calculated position.</li>
+<li><a href="#PRIMER_TASK">PRIMER_TASK</a>=check_primers without
+<a href="#SEQUENCE_TEMPLATE">SEQUENCE_TEMPLATE</a> and <a href="#PRIMER_PRODUCT_OPT_SIZE">PRIMER_PRODUCT_OPT_SIZE</a>
+assumes a product in the middle of the first range in
+<a href="#PRIMER_PRODUCT_SIZE_RANGE">PRIMER_PRODUCT_SIZE_RANGE</a> (before: as long as the range is
+wide). The position of the right primer, the product size and the
+product melting temperature change.</li>
+<li>oligotm rejects sequences longer than 36 bases with exit status 4.
+Before, it printed a value.</li>
+<li>ntdpal: the option -f3, which had no effect, was removed.</li>
+<li>primer3_masker: -p 0, -a 0 and -m5 above the longest k-mer length (16
+with the default lists) are now an invalid command line (exit status
+1).</li>
+</ul>
 <h3><a id="changesFrom2.2.3">Changes from version 2.2.3</a></h3>
 <p>
 1. We changed the following default values:<br>
@@ -346,10 +376,10 @@ alignment is too slow or the template is too long (there is a hard
 limit THAL_MAX_SEQ=10k on the length of sequences involved in
 thermodynamic alignments).
 <br><br>
-3. We changed the NULL value for SEQUENCE_FORCE_{LEFT,RIGHT}_START_END to
+3. We changed the NULL value for SEQUENCE_FORCE_{LEFT,RIGHT}_{START,END} to
 -1000000, and made it an error to select <a href="#PRIMER_FIRST_BASE_INDEX">PRIMER_FIRST_BASE_INDEX</a> &lt;=
 this value.  This is to correct an error when
-SEQUENCE_FORCE_{LEFT,RIGHT}_START_END was -1 (value previously used to
+SEQUENCE_FORCE_{LEFT,RIGHT}_{START,END} was -1 (value previously used to
 indicate a NULL) but <a href="#PRIMER_FIRST_BASE_INDEX">PRIMER_FIRST_BASE_INDEX</a> was &lt; 0, which caused the
 intended NULL value (-1) to be treated as a constraint on primer
 location (a constraint that was not possible to satisfy).<br>
@@ -558,7 +588,8 @@ known to work.<br>
     'cd c:/Documents and Settings/YourName/primer3-&lt;release&gt;/test/'<br>
     <br>
     B. you can also type 'cd ' (don't forget the space
-    after cd) and drag the primer3-&lt;release&gt; folder onto the
+    after cd) and drag the test folder (it is inside the
+    primer3-&lt;release&gt; folder) onto the
     command-line window from windows explorer, this will
     fill in the location for you<br>
 <br>
@@ -588,13 +619,14 @@ information, if needed.  Here is a quick summary:<br>
     'cd c:/Documents and Settings/YourName/Temp'<br>
 <br>
     B. you can also type 'cd ' (don't forget the space
-    after cd) and drag the Primer3 folder onto the
+    after cd) and drag the src folder (it is inside the
+    Primer3 folder) onto the
     command-line window from windows explorer, this will
     fill in the location for you<br>
 <br>
 5. Run the example file by typing:<br>
 <br>
-    primer3_core.exe &lt; example<br>
+    primer3_core.exe &lt; ..\example<br>
 <br>
 Other files may be run in a similar fashion.  If your input
 filename is 'MyData.txt' you can run Primer3 using this
@@ -665,7 +697,7 @@ oligotm, amplicon3_core and primer3_masker) also accept --version and
 <h3>--default_version=n</h3>
 <p><i>n</i>=2 is the only value that is accepted. The option has
 no effect: primer3_core always uses the default values documented here.
-It does not restore the defaults of releases 2.3.0 to 2.6.1; the
+It does not restore the defaults of releases 2.3.5 to 2.6.1; the
 settings file settings_files/primer3_v2_6_1_default_settings.txt
 restores those. <i>n</i>=1, the defaults of release 2.2.3 and before,
 was removed in release 3.0.0 and is an invalid command line (exit
@@ -842,7 +874,7 @@ sequence that is meaningful to the user, for example when Primer3
 processes multiple records, and by default this tag is optional.
 However, this tag is _required_ when <a href="#P3_FILE_FLAG">P3_FILE_FLAG</a> is non-0,
 because it provides the names of the files that contain lists
-of oligos that Primer3 considered.<br>
+of the acceptable oligos.<br>
 <br>
 <a href="#SEQUENCE_TEMPLATE">SEQUENCE_TEMPLATE</a>=GTAGTCAGTAGACNATGACNACTGACGATGCAGACNACACACACACACACAGCACACAGGTATTAGTGGGCCATTCGATCCCGACCCAAATCGATAGCTACGATGACG<br>
 <br>
@@ -907,12 +939,13 @@ few possibilities to choose from.<br>
 Because we have a short sequence with many Ns and
 with a simple sequence repeat that we must amplify,
 Primer3 might fail to
-pick any primers. Therefore, we want to get the list of primers it
-considered, so that we could manually pick primers
-ourselves if Primer3 fails to do so. Setting this flag to 1
+pick any primers. Therefore, we want to get the lists of all
+acceptable primers, so that we could manually pick primers
+ourselves if Primer3 finds no pair. Setting this flag to 1
 asks Primer3 to write the left primers, right primers and internal
-oligos it considered to the files example.for, example.rev and
-example.int (named after <a href="#SEQUENCE_ID">SEQUENCE_ID</a>).<br>
+oligos that passed all checks to the files example.for, example.rev and
+example.int (named after <a href="#SEQUENCE_ID">SEQUENCE_ID</a>). Rejected oligos are not
+listed; <a href="#PRIMER_EXPLAIN_FLAG">PRIMER_EXPLAIN_FLAG</a> shows why they were rejected.<br>
 <br>
 <a href="#SEQUENCE_INTERNAL_EXCLUDED_REGION">SEQUENCE_INTERNAL_EXCLUDED_REGION</a>=37,21<br>
 <br>
@@ -998,7 +1031,7 @@ NEW VERSION                       - OLD VERSION
 <a href="#PRIMER_INTERNAL_MAX_LIBRARY_MISHYB">PRIMER_INTERNAL_MAX_LIBRARY_MISHYB</a>- PRIMER_INTERNAL_OLIGO_MAX_MISHYB
 <a href="#PRIMER_PAIR_MAX_LIBRARY_MISPRIMING">PRIMER_PAIR_MAX_LIBRARY_MISPRIMING</a>- PRIMER_PAIR_MAX_MISPRIMING
 <a href="#PRIMER_WT_LIBRARY_MISPRIMING">PRIMER_WT_LIBRARY_MISPRIMING</a>      - PRIMER_WT_REP_SIM
-<a href="#PRIMER_INTERNAL_WT_LIBRARY_MISHYB">PRIMER_INTERNAL_WT_LIBRARY_MISHYB</a> - PRIMER_INTERNAL_WT_REP_SIM
+<a href="#PRIMER_INTERNAL_WT_LIBRARY_MISHYB">PRIMER_INTERNAL_WT_LIBRARY_MISHYB</a> - PRIMER_IO_WT_REP_SIM
 <a href="#PRIMER_PAIR_WT_LIBRARY_MISPRIMING">PRIMER_PAIR_WT_LIBRARY_MISPRIMING</a> - PRIMER_PAIR_WT_REP_SIM
 <a href="#PRIMER_MAX_NS_ACCEPTED">PRIMER_MAX_NS_ACCEPTED</a>            - PRIMER_NUM_NS_ACCEPTED
 <a href="#PRIMER_PAIR_MAX_DIFF_TM">PRIMER_PAIR_MAX_DIFF_TM</a>           - PRIMER_MAX_DIFF_TM
@@ -1135,7 +1168,7 @@ source of the chosen primers.<br>
 This tag must be present and must not be empty if
 <a href="#P3_FILE_FLAG">P3_FILE_FLAG</a> is non-zero. Its value is then the first part of
 the names of the output files and must not contain a slash or a
-backslash.</p>
+backslash, on Windows also no colon.</p>
 <h3><a id="SEQUENCE_TEMPLATE">SEQUENCE_TEMPLATE (nucleotide sequence; default empty)</a></h3>
 <p>The sequence from which to choose primers.  The sequence
 must be presented 5' -> 3' (i.e., in the normal way).
@@ -1239,7 +1272,10 @@ primer anywhere)
 <br><br>
 If a quadruple allows none of the product sizes in
 <a href="#PRIMER_PRODUCT_SIZE_RANGE">PRIMER_PRODUCT_SIZE_RANGE</a>, Primer3 prints a warning
-(<a href="#PRIMER_WARNING">PRIMER_WARNING</a>) that gives the region as in the input.
+(<a href="#PRIMER_WARNING">PRIMER_WARNING</a>) with the region, without a part that lies
+before the sequence. The check is only approximate: it does not consider
+the length of the primers or gaps between the size ranges, and it is
+skipped if a primer is given.
 </p>
 <h3><a id="SEQUENCE_OVERLAP_JUNCTION_LIST">SEQUENCE_OVERLAP_JUNCTION_LIST (space separated integers; default empty)</a></h3>
 <p>If this list is not empty, then
@@ -1247,6 +1283,11 @@ the forward OR the reverse primer must overlap one of
 these junction points by at least <a href="#PRIMER_MIN_3_PRIME_OVERLAP_OF_JUNCTION">PRIMER_MIN_3_PRIME_OVERLAP_OF_JUNCTION</a>
 nucleotides at the 3' end and at least <a href="#PRIMER_MIN_5_PRIME_OVERLAP_OF_JUNCTION">PRIMER_MIN_5_PRIME_OVERLAP_OF_JUNCTION</a>
 nucleotides at the 5' end.
+<br><br>
+The list only applies when primer pairs are picked. If only left or only
+right primers are picked, or with
+<a href="#PRIMER_TASK">PRIMER_TASK</a>=pick_primer_list or pick_sequencing_primers, it has
+no effect and gives a <a href="#PRIMER_WARNING">PRIMER_WARNING</a>.
 <br><br>
 In more detail: The junction associated with a given position is the space immediately to the right
 of that position in the template sequence on the strand given as input.
@@ -1298,7 +1339,12 @@ at most 36 bases; otherwise the record ends with
 limit at <a href="#SEQUENCE_OVERHANG_LEFT">SEQUENCE_OVERHANG_LEFT</a>.  The primer is used only
 with <a href="#PRIMER_PICK_LEFT_PRIMER">PRIMER_PICK_LEFT_PRIMER</a>=1 (the default;
 <a href="#PRIMER_TASK">PRIMER_TASK</a>=check_primers does not need it). With 0 it has no
-effect on the right primers that are returned.</p>
+effect on the right primers that are returned.  If the position of the
+left primer is also forced, by <a href="#SEQUENCE_FORCE_LEFT_START">SEQUENCE_FORCE_LEFT_START</a>,
+<a href="#SEQUENCE_FORCE_LEFT_END">SEQUENCE_FORCE_LEFT_END</a> or
+<a href="#PRIMER_TASK">PRIMER_TASK</a>=pick_cloning_primers or
+pick_discriminative_primers, the given primer is used where it binds.
+<a href="#PRIMER_WARNING">PRIMER_WARNING</a> tells if this is another position.</p>
 <h3><a id="SEQUENCE_INTERNAL_OLIGO">SEQUENCE_INTERNAL_OLIGO (nucleotide sequence; default empty)</a></h3>
 <p>The sequence of an internal oligo to check and around which to
 design left and right primers.  Must be a substring of
@@ -1323,7 +1369,12 @@ primer is identical to <a href="#SEQUENCE_PRIMER">SEQUENCE_PRIMER</a>, Primer3 p
 warning; if it is the reverse complement of
 <a href="#SEQUENCE_PRIMER">SEQUENCE_PRIMER</a>, the record ends with an error. The primer
 is used only with <a href="#PRIMER_PICK_RIGHT_PRIMER">PRIMER_PICK_RIGHT_PRIMER</a>=1, see
-<a href="#SEQUENCE_PRIMER">SEQUENCE_PRIMER</a>.</p>
+<a href="#SEQUENCE_PRIMER">SEQUENCE_PRIMER</a>. If the position of the right primer is also
+forced, by <a href="#SEQUENCE_FORCE_RIGHT_START">SEQUENCE_FORCE_RIGHT_START</a>,
+<a href="#SEQUENCE_FORCE_RIGHT_END">SEQUENCE_FORCE_RIGHT_END</a> or
+<a href="#PRIMER_TASK">PRIMER_TASK</a>=pick_cloning_primers or
+pick_discriminative_primers, the given primer is used where it binds.
+<a href="#PRIMER_WARNING">PRIMER_WARNING</a> tells if this is another position.</p>
 <h3><a id="SEQUENCE_OVERHANG_LEFT">SEQUENCE_OVERHANG_LEFT (string; default empty)</a></h3>
 <p>The provided sequence is added to the 5' end of the left
 primer. The overhang sequences are utilized in calculating SELF_ANY,
@@ -1384,11 +1435,14 @@ Primer3 to select primer pairs to create in-frame amplicons
 e.g. to create a template for a fusion protein.  Primer3 will
 attempt to select an in-frame left primer, ideally starting at or
 to the left of the start codon, or to the right if necessary.
-Negative values of this parameter are legal if the actual start
-codon is to the left of available sequence. If this parameter is
-non-negative, the record ends with <a href="#PRIMER_ERROR">PRIMER_ERROR</a> if the codon at
-this position is not <a href="#SEQUENCE_START_CODON_SEQUENCE">SEQUENCE_START_CODON_SEQUENCE</a> (ATG by
-default) or does not end inside <a href="#SEQUENCE_INCLUDED_REGION">SEQUENCE_INCLUDED_REGION</a>. The
+The start codon may lie to the left of the available sequence (a
+position before the first base) or to the left of
+<a href="#SEQUENCE_INCLUDED_REGION">SEQUENCE_INCLUDED_REGION</a>; it only sets the reading frame then,
+and a stop codon between it and the region is not considered. If the
+position lies in <a href="#SEQUENCE_TEMPLATE">SEQUENCE_TEMPLATE</a>, the record ends with
+<a href="#PRIMER_ERROR">PRIMER_ERROR</a> if the codon there is not
+<a href="#SEQUENCE_START_CODON_SEQUENCE">SEQUENCE_START_CODON_SEQUENCE</a> (ATG by default) or if it
+reaches beyond the end of <a href="#SEQUENCE_INCLUDED_REGION">SEQUENCE_INCLUDED_REGION</a>. The
 tag cannot be combined with non-default values of
 <a href="#PRIMER_INSIDE_PENALTY">PRIMER_INSIDE_PENALTY</a> or <a href="#PRIMER_OUTSIDE_PENALTY">PRIMER_OUTSIDE_PENALTY</a>;
 the record then ends with <a href="#PRIMER_ERROR">PRIMER_ERROR</a> as well.  A value less
@@ -1814,6 +1868,10 @@ Legal values are:<br>
    provided in <a href="#SEQUENCE_PRIMER">SEQUENCE_PRIMER</a>, <a href="#SEQUENCE_INTERNAL_OLIGO">SEQUENCE_INTERNAL_OLIGO</a> and
    <a href="#SEQUENCE_PRIMER_REVCOMP">SEQUENCE_PRIMER_REVCOMP</a>. It is the only task that does not
    require a sequence. However, if <a href="#SEQUENCE_TEMPLATE">SEQUENCE_TEMPLATE</a> is provided, it is used.
+   Without it Primer3 joins the oligos with Ns to an artificial template:
+   the positions, the product size, the product melting temperature and
+   the template mispriming in the output come from this template and have
+   no meaning.
    A primer that violates a constraint for single oligos (for example
    <a href="#PRIMER_MAX_TM">PRIMER_MAX_TM</a> or <a href="#PRIMER_MAX_SELF_ANY_TH">PRIMER_MAX_SELF_ANY_TH</a>) is not
    returned, and no pair is returned; <a href="#PRIMER_LEFT_EXPLAIN">PRIMER_LEFT_EXPLAIN</a>
@@ -2182,7 +2240,11 @@ valid.</p>
 <h3><a id="PRIMER_INTERNAL_WT_SIZE_GT">PRIMER_INTERNAL_WT_SIZE_GT (float; default 1.0)</a></h3>
 <p>Equivalent parameter of <a href="#PRIMER_WT_SIZE_GT">PRIMER_WT_SIZE_GT</a> for the internal oligo.</p>
 <h3><a id="PRIMER_MIN_GC">PRIMER_MIN_GC (float; default 20.0)</a></h3>
-<p>Minimum allowable percentage of Gs and Cs in any primer.</p>
+<p>Minimum allowable percentage of Gs and Cs in any primer. A
+value below 0, a <a href="#PRIMER_MAX_GC">PRIMER_MAX_GC</a> above 100 and a minimum above
+the maximum are a fatal error. Use 0 and 100 for no limit. The same
+applies to <a href="#PRIMER_INTERNAL_MIN_GC">PRIMER_INTERNAL_MIN_GC</a> and
+<a href="#PRIMER_INTERNAL_MAX_GC">PRIMER_INTERNAL_MAX_GC</a>.</p>
 <h3><a id="PRIMER_INTERNAL_MIN_GC">PRIMER_INTERNAL_MIN_GC (float; default 20.0)</a></h3>
 <p>Equivalent parameter of <a href="#PRIMER_MIN_GC">PRIMER_MIN_GC</a> for the internal oligo.</p>
 <h3><a id="PRIMER_OPT_GC_PERCENT">PRIMER_OPT_GC_PERCENT (float; default -1.0)</a></h3>
@@ -2190,7 +2252,8 @@ valid.</p>
 set: there is no optimum (the Primer3 default is -1.0). This parameter influences
 primer selection only if it is 0 or more and
 <a href="#PRIMER_WT_GC_PERCENT_GT">PRIMER_WT_GC_PERCENT_GT</a> or <a href="#PRIMER_WT_GC_PERCENT_LT">PRIMER_WT_GC_PERCENT_LT</a> are non-0.
-Without an optimum these weights are ignored.</p>
+Without an optimum these weights are ignored. A value above 100 is a
+fatal error.</p>
 <h3><a id="PRIMER_INTERNAL_OPT_GC_PERCENT">PRIMER_INTERNAL_OPT_GC_PERCENT (float; default -1.0)</a></h3>
 <p>Equivalent parameter of <a href="#PRIMER_OPT_GC_PERCENT">PRIMER_OPT_GC_PERCENT</a> for the internal oligo.</p>
 <h3><a id="PRIMER_MAX_GC">PRIMER_MAX_GC (float; default 80.0)</a></h3>
@@ -2252,7 +2315,9 @@ of the oligo as it is printed is tested. A
 warning.</p>
 <h3><a id="PRIMER_MIN_TM">PRIMER_MIN_TM (float; default 57.0)</a></h3>
 <p>Minimum acceptable melting temperature (Celsius) for a primer
-oligo.</p>
+oligo. <a href="#PRIMER_MIN_TM">PRIMER_MIN_TM</a>, <a href="#PRIMER_OPT_TM">PRIMER_OPT_TM</a>,
+<a href="#PRIMER_MAX_TM">PRIMER_MAX_TM</a> and the same tags for internal oligos must be
+between -200 and 200; other values are a fatal error.</p>
 <h3><a id="PRIMER_INTERNAL_MIN_TM">PRIMER_INTERNAL_MIN_TM (float; default 63.0)</a></h3>
 <p>Equivalent parameter of <a href="#PRIMER_MIN_TM">PRIMER_MIN_TM</a> for the internal oligo.</p>
 <h3><a id="PRIMER_OPT_TM">PRIMER_OPT_TM (float; default 60.0)</a></h3>
@@ -2298,7 +2363,8 @@ optimum temperature. The value 0 has no special meaning.
 This parameter influences primer pair selection only if it is 0 or
 more and <a href="#PRIMER_PAIR_WT_PRODUCT_TM_GT">PRIMER_PAIR_WT_PRODUCT_TM_GT</a> or
 <a href="#PRIMER_PAIR_WT_PRODUCT_TM_LT">PRIMER_PAIR_WT_PRODUCT_TM_LT</a> is non-0.
-Without an optimum these weights are ignored.</p>
+Without an optimum these weights are ignored. A value above 200 is a
+fatal error.</p>
 <h3><a id="PRIMER_PRODUCT_MAX_TM">PRIMER_PRODUCT_MAX_TM (float; default 100.0)</a></h3>
 <p>The maximum allowed melting temperature of the amplicon. A
 value of 100 or above, such as the default, means that there is no
@@ -2318,7 +2384,9 @@ Press).</p>
 </pre>
 <p>Where [Na+] is the molar sodium concentration, (%GC) is the
 percent of Gs and Cs in the sequence, and length is the length of
-the sequence.<br>
+the sequence. This value is then corrected for DMSO and formamide like
+the melting temperature of the primers, see
+<a href="#PRIMER_DMSO_FACTOR">PRIMER_DMSO_FACTOR</a> and <a href="#PRIMER_FORMAMIDE_CONC">PRIMER_FORMAMIDE_CONC</a>.<br>
 <br>
 A similar formula is used by the prime primer selection program
 in GCG (<a href="http://www.gcg.com">http://www.gcg.com</a>), which instead uses 675.0 / length in
@@ -2473,7 +2541,8 @@ et al. (2008) uses the concentration of free divalent cations
 <br>
 If <a href="#PRIMER_SALT_DIVALENT">PRIMER_SALT_DIVALENT</a> > 0.0, be sure to
 set tag <a href="#PRIMER_DNTP_CONC">PRIMER_DNTP_CONC</a> to specify the concentration of dNTPs;
-if it is 0.0 or less, Primer3 prints a warning.</p>
+if it is 0.0, Primer3 prints a warning. A negative value of one of the
+two tags is a fatal error.</p>
 <h3><a id="PRIMER_INTERNAL_SALT_DIVALENT">PRIMER_INTERNAL_SALT_DIVALENT (float; default 1.5)</a></h3>
 <p>Equivalent parameter of <a href="#PRIMER_SALT_DIVALENT">PRIMER_SALT_DIVALENT</a> for the internal oligo.
 Internal oligos and primers are usually in the same reaction. If
@@ -2483,7 +2552,7 @@ internal oligos are picked together with primers and
 <a href="#PRIMER_INTERNAL_DNTP_CONC">PRIMER_INTERNAL_DNTP_CONC</a> differ from the primer values,
 Primer3 prints a warning.
 If internal oligos are picked, <a href="#PRIMER_INTERNAL_SALT_DIVALENT">PRIMER_INTERNAL_SALT_DIVALENT</a> &gt; 0.0 and
-<a href="#PRIMER_INTERNAL_DNTP_CONC">PRIMER_INTERNAL_DNTP_CONC</a> &lt;= 0.0, Primer3 prints a warning as for primers.</p>
+<a href="#PRIMER_INTERNAL_DNTP_CONC">PRIMER_INTERNAL_DNTP_CONC</a> = 0.0, Primer3 prints a warning as for primers.</p>
 <h3><a id="PRIMER_DNTP_CONC">PRIMER_DNTP_CONC (float; default 0.6)</a></h3>
 <p>The millimolar concentration of the sum of all
 deoxyribonucleotide triphosphates. A reaction mix containing
@@ -2504,7 +2573,7 @@ internal oligos are picked together with primers and
 <a href="#PRIMER_INTERNAL_DNTP_CONC">PRIMER_INTERNAL_DNTP_CONC</a> differ from the primer values,
 Primer3 prints a warning.
 If internal oligos are picked, <a href="#PRIMER_INTERNAL_SALT_DIVALENT">PRIMER_INTERNAL_SALT_DIVALENT</a> &gt; 0.0 and
-<a href="#PRIMER_INTERNAL_DNTP_CONC">PRIMER_INTERNAL_DNTP_CONC</a> &lt;= 0.0, Primer3 prints a warning as for primers.</p>
+<a href="#PRIMER_INTERNAL_DNTP_CONC">PRIMER_INTERNAL_DNTP_CONC</a> = 0.0, Primer3 prints a warning as for primers.</p>
 <h3><a id="PRIMER_SALT_CORRECTIONS">PRIMER_SALT_CORRECTIONS (int; default 1)</a></h3>
 <p>Specifies the salt correction formula for the melting temperature
 calculation.  (New in v. 1.1.0, added by Maido Remm and Triinu
@@ -2587,6 +2656,9 @@ The same limits apply as for <a href="#PRIMER_DMSO_CONC">PRIMER_DMSO_CONC</a>.</
 <br>
 Tm = Tm (without DMSO) - PRIMER_DMSO_FACTOR * PRIMER_DMSO_CONC<br>
 <br>
+The melting temperature of the product
+(<a href="#PRIMER_PAIR_4_PRODUCT_TM">PRIMER_PAIR_4_PRODUCT_TM</a>) is corrected in the same way.<br>
+<br>
 The PRIMER_DMSO_CONC concentration must be given in %. By default the
 PRIMER_DMSO_FACTOR for correction is 0.6 as suggested by Musielski et
 al (H Musielski, W Mann, R Laue and S Michel. Z allg Microbiol,
@@ -2622,9 +2694,9 @@ The PRIMER_FORMAMIDE_CONC correction was suggested by Blake and
 Delcourt (R D Blake and S G Delcourt. Nucleic Acids Research, 24,
 11:2095–2103, 1996).<br>
 <br>
-The correction also applies to the melting temperatures of the
-secondary structures (see <a href="#PRIMER_DMSO_FACTOR">PRIMER_DMSO_FACTOR</a>); for a
-structure Primer3 uses the GC fraction of its paired bases.<br>
+The correction also applies to the melting temperatures of the product
+and of the secondary structures (see <a href="#PRIMER_DMSO_FACTOR">PRIMER_DMSO_FACTOR</a>); for
+a structure Primer3 uses the GC fraction of its paired bases.<br>
 <br>
 Convert % into mol/l:<br>
 <br>
@@ -2654,7 +2726,13 @@ The same limits apply as for <a href="#PRIMER_FORMAMIDE_CONC">PRIMER_FORMAMIDE_C
 <p>If the associated value = 1, then Primer3 will use
 thermodynamic models to calculate the
 propensity of oligos to form hairpins and dimers.
-</p>
+The limits and weights with _TH, such as
+<a href="#PRIMER_MAX_SELF_ANY_TH">PRIMER_MAX_SELF_ANY_TH</a>, <a href="#PRIMER_MAX_HAIRPIN_TH">PRIMER_MAX_HAIRPIN_TH</a> and
+<a href="#PRIMER_WT_SELF_ANY_TH">PRIMER_WT_SELF_ANY_TH</a>, are then used, and the same tags without
+_TH, such as <a href="#PRIMER_MAX_SELF_ANY">PRIMER_MAX_SELF_ANY</a>,
+<a href="#PRIMER_MAX_SELF_END">PRIMER_MAX_SELF_END</a>, <a href="#PRIMER_PAIR_MAX_COMPL_ANY">PRIMER_PAIR_MAX_COMPL_ANY</a> and
+<a href="#PRIMER_PAIR_MAX_COMPL_END">PRIMER_PAIR_MAX_COMPL_END</a>, have no effect. With 0 it is the
+other way round, and hairpins are not checked.</p>
 <h3><a id="PRIMER_THERMODYNAMIC_TEMPLATE_ALIGNMENT">PRIMER_THERMODYNAMIC_TEMPLATE_ALIGNMENT (boolean; default 0)</a></h3>
 <p>If the associated value = 1, then Primer3 will use
 thermodynamic models to calculate the
@@ -2728,8 +2806,10 @@ sets the tag to an empty value; from then on the compiled-in parameters
 are used again.</p>
 <p>The *.dh files hold the enthalpies (cal/mol), the *.ds files the
 entropies (cal/(mol K)). The values are read by their position; the
-labels in the first column only help the reader. Each file names its
-sources in its header. The files and their sources are:</p>
+labels in the first column only help the reader. In triloop.* and
+tetraloop.* the first column is the loop with its closing base pair; the
+bonus is found by it, and the lines may be in any order. Each file names
+its sources in its header. The files and their sources are:</p>
 <table class="p3p_tab_help_table" style="text-align: left; width: 800px; border: 1px;">
   <tr>
     <td><b>Files</b></td>
@@ -2773,7 +2853,8 @@ The duplex initiation and the terminal AT penalty are not read from
 files. They are part of the program and follow SantaLucia (1998), as
 does the gas constant R = 1.987 cal/(mol K), so a perfect duplex gets
 the same Tm as with
-<a href="#PRIMER_TM_FORMULA">PRIMER_TM_FORMULA</a>=1.
+<a href="#PRIMER_TM_FORMULA">PRIMER_TM_FORMULA</a>=1 and <a href="#PRIMER_SALT_CORRECTIONS">PRIMER_SALT_CORRECTIONS</a>=1 (the
+defaults).
 The terminal mismatches were measured by S. Varma and J. SantaLucia but
 never published in a journal; SantaLucia and Hicks (2004) cite them as
 unpublished. The patent is the only published table.</p>
@@ -2816,7 +2897,9 @@ details.</p>
 <p>Minimum acceptable fraction of primer bound at <a href="#PRIMER_ANNEALING_TEMP">PRIMER_ANNEALING_TEMP</a>
 for a primer oligo in percent. Only used if <a href="#PRIMER_ANNEALING_TEMP">PRIMER_ANNEALING_TEMP</a> is above 0, see
 <a href="#primerBinding">"GENERAL THOUGHTS ON PRIMER BINDING"</a> for more
-details.</p>
+details. <a href="#PRIMER_MIN_BOUND">PRIMER_MIN_BOUND</a>, <a href="#PRIMER_OPT_BOUND">PRIMER_OPT_BOUND</a>,
+<a href="#PRIMER_MAX_BOUND">PRIMER_MAX_BOUND</a> and the same tags for internal oligos must be
+between -10 and 110; other values are a fatal error.</p>
 <h3><a id="PRIMER_INTERNAL_MIN_BOUND">PRIMER_INTERNAL_MIN_BOUND (float; default -10.0)</a></h3>
 <p>Equivalent parameter of <a href="#PRIMER_MIN_BOUND">PRIMER_MIN_BOUND</a> for the internal oligo.</p>
 <h3><a id="PRIMER_OPT_BOUND">PRIMER_OPT_BOUND (float; default 97.0)</a></h3>
@@ -3161,6 +3244,12 @@ A left primer is acceptable if:<br>
 NOT(3' end of left primer closer than <i>n</i> to the 3' end of a previously
 used left primer)<br>
 <br>
+The distance does not apply if the 3' end of the left primer is fixed by
+<a href="#SEQUENCE_PRIMER">SEQUENCE_PRIMER</a>, <a href="#SEQUENCE_FORCE_LEFT_END">SEQUENCE_FORCE_LEFT_END</a> or
+<a href="#PRIMER_TASK">PRIMER_TASK</a>=pick_discriminative_primers, because all pairs
+share this end. The same applies to the right primer and
+<a href="#PRIMER_MIN_RIGHT_THREE_PRIME_DISTANCE">PRIMER_MIN_RIGHT_THREE_PRIME_DISTANCE</a>.<br>
+<br>
 A value below -1 is a fatal error.</p>
 <h3><a id="PRIMER_INTERNAL_MIN_THREE_PRIME_DISTANCE">PRIMER_INTERNAL_MIN_THREE_PRIME_DISTANCE (int; default -1)</a></h3>
 <p>Analogous to <a href="#PRIMER_MIN_LEFT_THREE_PRIME_DISTANCE">PRIMER_MIN_LEFT_THREE_PRIME_DISTANCE</a>,
@@ -3311,7 +3400,9 @@ that an ambiguity code in the template is never treated as a
 consensus (see <a href="#PRIMER_LIB_AMBIGUITY_CODES_CONSENSUS">PRIMER_LIB_AMBIGUITY_CODES_CONSENSUS</a>): it is
 scored like an N. The check aligns each primer that comes into question
 for a pair with the whole template; for long templates with many
-repeats this can take long, and a negative value turns it off.</p>
+repeats this can take long. To turn it off, set
+<a href="#PRIMER_PAIR_MAX_TEMPLATE_MISPRIMING">PRIMER_PAIR_MAX_TEMPLATE_MISPRIMING</a> to a negative value as
+well.</p>
 <h3><a id="PRIMER_MAX_TEMPLATE_MISPRIMING_TH">PRIMER_MAX_TEMPLATE_MISPRIMING_TH (decimal, 9999.99; default -100.00)</a></h3>
 <p>Similar to <a href="#PRIMER_MAX_TEMPLATE_MISPRIMING">PRIMER_MAX_TEMPLATE_MISPRIMING</a> but
 assesses alternative binding sites in the template using thermodynamic models
@@ -3513,9 +3604,11 @@ empty value to return to this search after an earlier record has set a
 directory. If template masking
 is switched on and no directory is found, primer3_core stops with an
 error. The directory must contain the files &lt;prefix&gt;_11.list and
-&lt;prefix&gt;_16.list, see <a href="#PRIMER_MASK_KMERLIST_PREFIX">PRIMER_MASK_KMERLIST_PREFIX</a>. On
-Primer3Web the species is selected from a drop-down menu; Primer3Plus
-offers no template masking.</p>
+&lt;prefix&gt;_16.list, see <a href="#PRIMER_MASK_KMERLIST_PREFIX">PRIMER_MASK_KMERLIST_PREFIX</a>. The
+lists in the directory kmer_lists of the distribution are only test
+files and mask too little; kmer_lists/readme.txt tells where to get
+complete lists. On Primer3Web the species is selected from a drop-down
+menu; Primer3Plus offers no template masking.</p>
 <h3><a id="PRIMER_MASK_KMERLIST_PREFIX">PRIMER_MASK_KMERLIST_PREFIX (string; default homo_sapiens)</a></h3>
 <p>This tag specifies the species whose k-mer lists are used for
 pre-masking.</p>
@@ -3544,9 +3637,10 @@ than 0 below this value is a fatal error.</p>
 record ends with <a href="#PRIMER_ERROR">PRIMER_ERROR</a>. With <a href="#SEQUENCE_QUALITY">SEQUENCE_QUALITY</a>, a
 <a href="#PRIMER_MIN_QUALITY">PRIMER_MIN_QUALITY</a> or <a href="#PRIMER_INTERNAL_MIN_QUALITY">PRIMER_INTERNAL_MIN_QUALITY</a> above
 this value is a fatal error. The penalties of
-<a href="#PRIMER_WT_SEQ_QUAL">PRIMER_WT_SEQ_QUAL</a>, <a href="#PRIMER_INTERNAL_WT_SEQ_QUAL">PRIMER_INTERNAL_WT_SEQ_QUAL</a> and
-<a href="#PRIMER_WT_END_QUAL">PRIMER_WT_END_QUAL</a> use the difference between this value and
-the lowest quality of the oligo.</p>
+<a href="#PRIMER_WT_SEQ_QUAL">PRIMER_WT_SEQ_QUAL</a> and <a href="#PRIMER_INTERNAL_WT_SEQ_QUAL">PRIMER_INTERNAL_WT_SEQ_QUAL</a>
+use the difference between this value and the lowest quality of the
+oligo, <a href="#PRIMER_WT_END_QUAL">PRIMER_WT_END_QUAL</a> the difference between this value and
+the lowest quality of the five 3' bases.</p>
 <h3><a id="PRIMER_WT_SEQ_QUAL">PRIMER_WT_SEQ_QUAL (float; default 0.0)</a></h3>
 <p>Penalty weight for the sequence quality of the primer.
 Without <a href="#SEQUENCE_QUALITY">SEQUENCE_QUALITY</a> the weight has no effect, and
@@ -3586,7 +3680,7 @@ a primer that lies completely inside a long target it is larger than
 the primer length.  The effect of
 this parameter is to allow Primer3 to include overlap with the
 target as a term in the objective function. Other negative values
-are a fatal error.<br>
+and values above 1000000 are a fatal error.<br>
 <br>
 Non-default values of this tag or of <a href="#PRIMER_OUTSIDE_PENALTY">PRIMER_OUTSIDE_PENALTY</a>
 are valid only for sequences with 0 or 1 target regions: with more
@@ -3600,9 +3694,10 @@ target and does not overlap the target, then multiply this value
 times the number of nucleotide positions from the 3' end to the
 (unique) target to get the 'position penalty'.  The effect of
 this parameter is to allow Primer3 to include nearness to the
-target as a term in the objective function. Negative values are a
-fatal error. Non-default values are valid only for sequences with 0
-or 1 target regions (see <a href="#PRIMER_INSIDE_PENALTY">PRIMER_INSIDE_PENALTY</a>).</p>
+target as a term in the objective function. Negative values and
+values above 1000000 are a fatal error. Non-default values are valid
+only for sequences with 0 or 1 target regions (see
+<a href="#PRIMER_INSIDE_PENALTY">PRIMER_INSIDE_PENALTY</a>).</p>
 <h3><a id="PRIMER_WT_POS_PENALTY">PRIMER_WT_POS_PENALTY (float; default 1.0)</a></h3>
 <p>Penalty weight for the position penalty of a primer
 (<a href="#PRIMER_LEFT_4_POSITION_PENALTY">PRIMER_LEFT_4_POSITION_PENALTY</a>), which Primer3 calculates from
@@ -3660,11 +3755,11 @@ flag --echo_settings_file,
 which causes the tags read from the settings file to be echoed in
 primer3_core's output.
 </p>
-<h3><a id="P3_FILE_TYPE">P3_FILE_TYPE (string; default sequence)</a></h3>
-<p>This tag is only valid in the header of Primer3 settings files,
-in the second line, and gives the type of the file. Primer3 accepts
-sequence, settings and all_parameters; other values are a fatal
-error. A file loaded with --p3_settings_file should use settings;
+<h3><a id="P3_FILE_TYPE">P3_FILE_TYPE (string; default not set)</a></h3>
+<p>This tag is only valid in the header of Primer3 settings files.
+It is required in the second line and gives the type of the file.
+Primer3 accepts sequence, settings and all_parameters; other values are
+a fatal error. A file loaded with --p3_settings_file should use settings;
 with another of these types Primer3 prints a warning and reads the
 file anyway. Primer3Plus uses the tag to decide which parameters it
 loads.</p>
@@ -3678,8 +3773,8 @@ lists all acceptable right primers for &lt;sequence_id&gt;, where
 must be supplied).  If internal oligos are requested, Primer3
  produces a file &lt;sequence_id&gt;.int, which lists all
 acceptable internal oligos.  &lt;sequence_id&gt; must not contain a
-slash or a backslash, otherwise the record ends with a
-<a href="#PRIMER_ERROR">PRIMER_ERROR</a>. The files are written to the working directory,
+slash or a backslash, on Windows also no colon, otherwise the record
+ends with a <a href="#PRIMER_ERROR">PRIMER_ERROR</a>. The files are written to the working directory,
 and existing files are overwritten. A program that passes input of other
 users to Primer3 should therefore not pass this tag on. P3_FILE_FLAG
 stays in effect for all following records until it is set to 0.
@@ -3986,8 +4081,10 @@ more. By default neither is set, so these terms are 0.</p>
 <p>
 The primers are then sorted by penalty and Primer3 tries to pick
 the primers with the lowest penalty. For the <a href="#PRIMER_TASK">PRIMER_TASK</a>
-<i>pick_primer_list</i> or <i>pick_sequencing_primers</i> the selection ends at
-this point. If primer pairs have to be selected, a
+<i>pick_primer_list</i> the selection ends at this point.
+<i>pick_sequencing_primers</i> does not sort: it returns the best primer
+of each position in the order of the positions. If primer pairs have to
+be selected, a
 <a href="#PRIMER_PAIR_4_PENALTY">PRIMER_PAIR_4_PENALTY</a> is calculated:</p>
 <p>The product Tm terms are only used if <a href="#PRIMER_PRODUCT_OPT_TM">PRIMER_PRODUCT_OPT_TM</a>
 is 0 or more, and the product size terms only if
@@ -4009,6 +4106,9 @@ so these terms are 0.</p>
        this is added (+):
        + <a href="#PRIMER_PAIR_WT_PRODUCT_TM_LT">PRIMER_PAIR_WT_PRODUCT_TM_LT</a> *
             ( <a href="#PRIMER_PRODUCT_OPT_TM">PRIMER_PRODUCT_OPT_TM</a> - <a href="#PRIMER_PAIR_4_PRODUCT_TM">PRIMER_PAIR_4_PRODUCT_TM</a> )
+   The two product size terms use the product size without
+   <a href="#SEQUENCE_OVERHANG_LEFT">SEQUENCE_OVERHANG_LEFT</a> and <a href="#SEQUENCE_OVERHANG_RIGHT">SEQUENCE_OVERHANG_RIGHT</a>, while
+   <a href="#PRIMER_PAIR_4_PRODUCT_SIZE">PRIMER_PAIR_4_PRODUCT_SIZE</a> includes them.
    If <a href="#PRIMER_PAIR_4_PRODUCT_SIZE">PRIMER_PAIR_4_PRODUCT_SIZE</a> &gt; <a href="#PRIMER_PRODUCT_OPT_SIZE">PRIMER_PRODUCT_OPT_SIZE</a> then
        this is added (+):
        + <a href="#PRIMER_PAIR_WT_PRODUCT_SIZE_GT">PRIMER_PAIR_WT_PRODUCT_SIZE_GT</a> *
@@ -4116,7 +4216,7 @@ set by default has an empty value. Only
 cannot be used together with the three tags it sets.
 primer3_v2_6_1_input_v1.txt, primer3_v2_6_1_default_settings.txt and
 primer3_v3_0_0_default_settings.txt hold the defaults of release 2.2.3
-and before (the former --default_version=1), of releases 2.3.0 to
+and before (the former --default_version=1), of releases 2.3.5 to
 2.6.1 and of release 3.0.0. Loaded with --p3_settings_file, the first
 two restore the old defaults; the third can be the starting point for
 your own settings file.</p>
@@ -4205,7 +4305,7 @@ PRIMER_INTERNAL_EXPLAIN=considered 87, too many Ns 39, overlap excluded region 4
 </pre>
 <p>
 All the categories are exclusive, except the 'considered' category.
-There is one exception: with <a href="#PRIMER_PICK_ANYWAY">PRIMER_PICK_ANYWAY</a>=1, oligos at
+There are two exceptions. With <a href="#PRIMER_PICK_ANYWAY">PRIMER_PICK_ANYWAY</a>=1, oligos at
 a forced position (<a href="#SEQUENCE_FORCE_LEFT_START">SEQUENCE_FORCE_LEFT_START</a>,
 <a href="#SEQUENCE_FORCE_LEFT_END">SEQUENCE_FORCE_LEFT_END</a>, <a href="#SEQUENCE_FORCE_RIGHT_START">SEQUENCE_FORCE_RIGHT_START</a>,
 <a href="#SEQUENCE_FORCE_RIGHT_END">SEQUENCE_FORCE_RIGHT_END</a>, and the tasks pick_cloning_primers
@@ -4213,6 +4313,10 @@ and pick_discriminative_primers) are used even if they violate
 constraints. For them every violated constraint is counted, and the
 oligo is counted as ok as well, for example 'considered 3, too many
 Ns 3, low tm 3, ok 3'.
+A primer that is given or has two forced ends, and is shorter than
+<a href="#PRIMER_MIN_SIZE">PRIMER_MIN_SIZE</a> or longer than <a href="#PRIMER_MAX_SIZE">PRIMER_MAX_SIZE</a>, can
+count twice: for 'too short' or 'too long' and for 'high template
+mispriming score'.
 If <a href="#PRIMER_INSIDE_PENALTY">PRIMER_INSIDE_PENALTY</a> or <a href="#PRIMER_OUTSIDE_PENALTY">PRIMER_OUTSIDE_PENALTY</a>
 is set to a non-default value, 'overlap target' also counts primers on
 the far side of the target (left primers whose 3' end is right of the
@@ -4254,7 +4358,12 @@ for several reasons:</p>
 <li>When there are multiple <a href="#PRIMER_PRODUCT_SIZE_RANGE">PRIMER_PRODUCT_SIZE_RANGE</a>s,
 a primer pair may not be ok in one size range but ok
 in another.  Approximately, the counts for each statistic
-are summed over all product size ranges.
+are summed over all product size ranges. This also applies to a pair
+that is returned whatever its product size
+(<a href="#PRIMER_TASK">PRIMER_TASK</a>=check_primers, or both primers given or at forced
+positions with <a href="#PRIMER_PICK_ANYWAY">PRIMER_PICK_ANYWAY</a>=1): 'unacceptable product
+size' can then be larger than 'considered', although one of the ranges
+allows the product.
 </li>
 <li>When <a href="#PRIMER_MIN_LEFT_THREE_PRIME_DISTANCE">PRIMER_MIN_LEFT_THREE_PRIME_DISTANCE</a> or
 <a href="#PRIMER_MIN_RIGHT_THREE_PRIME_DISTANCE">PRIMER_MIN_RIGHT_THREE_PRIME_DISTANCE</a> is &gt; -1 (the default
@@ -4722,7 +4831,9 @@ recent, and the optimal parameters still have to be found. As a start the
 fraction of bound primers may be calculated with no big impact on
 primer selection by solely providing an annealing temperature
 (<a href="#PRIMER_ANNEALING_TEMP">PRIMER_ANNEALING_TEMP</a>). For true dG matching the selection on
-melting temperature has to be switched off.</p>
+melting temperature has to be switched off. The following lines can be
+used in a settings file; in a Boulder-IO record leave out the lines that
+start with #.</p>
 <pre>
 # Activate statistics
 <a href="#PRIMER_EXPLAIN_FLAG">PRIMER_EXPLAIN_FLAG</a>=1
@@ -5045,6 +5156,9 @@ below. Each code has the same meaning in every program.</p>
 5  the output cannot be written: an output or error file
    (--output, --error) cannot be created, or writing the output
    fails
+6  program error (primer3_core): a bug in Primer3 and not an error in
+   the input. The message is in PRIMER_ERROR ("Program error (...)"),
+   and the program stops. Please report it together with the input.
 </pre>
 <p>Errors in the input of a single record (for example a bad
 SEQUENCE_* tag, or a .for, .rev or .int list file that cannot be
@@ -5053,10 +5167,8 @@ record, continues with the next record and ends with 0.<br>
 <br>
 Up to release 2.6.1 the programs called exit() with -1 to -4, which
 calling programs on Unix-like systems saw as 255 to 252.</p>
-<p>Primer3 calls abort() and dumps core (if possible) if a
-programming error is detected by an assertion violation.<br>
-<br>
-In all of the error cases above Primer3 prints a message to stderr.<br>
+<p>In all of the error cases above except the errors of a single
+record Primer3 prints a message to stderr.<br>
 <br>
 Primer3 does not catch SIGINT and SIGTERM. The program is terminated
 by the signal without a message, and the shell reports the exit status
