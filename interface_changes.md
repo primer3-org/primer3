@@ -233,6 +233,8 @@ No tag of 2.6.1 was removed or renamed.
 | `PRIMER_INTERNAL_MIN_THREE_PRIME_DISTANCE` with `SEQUENCE_INTERNAL_OVERLAP_JUNCTION_LIST` | If the internal oligo of a pair is too close to one that was already returned, the pair gets another internal oligo. 2.6.1 dropped the pair, so other pairs and internal oligos can be returned |
 | `SEQUENCE_START_CODON_POSITION`, `PRIMER_RIGHT_n_POSITION_PENALTY` | The position penalty of a right primer is 0 if its 5' end is on the last base of the stop codon (2.6.1: on the first base), so other right primers can be picked |
 | `SEQUENCE_START_CODON_POSITION`, `PRIMER_LEFT_n_POSITION_PENALTY` | The position penalty of a left primer is 20 per base to the left of the start codon and 30 per base to the right (2.6.1: 30 and 20). At the same distance the primer to the left is preferred, so that the product contains the whole start codon; other left primers can be picked |
+| `SEQUENCE_START_CODON_POSITION` with `SEQUENCE_TARGET` and `PRIMER_PICK_ANYWAY=1` | If a given primer, or one at a forced position, overlaps the target, its penalty contains its position penalty. 2.6.1 printed the position penalty but did not add it, so such primers came first |
+| Weights that are not whole numbers, for example `PRIMER_WT_SIZE_LT=0.1` | If several pairs have the same penalty, the position decides which one comes first. 2.6.1 missed some of these pairs because of rounding, so another pair with the same penalty can be returned |
 | `SEQUENCE_PRIMER_PAIR_OK_REGION_LIST` | Correct for regions that start at 0 with `PRIMER_FIRST_BASE_INDEX=1`; 2.6.1 allowed every position there. A region that allows none of the product sizes gives a warning |
 | `P3_FILE_FLAG=1` | `SEQUENCE_ID` must not be empty or contain `/` or `\` (record errors) |
 
@@ -257,6 +259,7 @@ Unless noted otherwise these are fatal errors. Most messages name the tag.
 | `PRIMER_PRODUCT_MIN_TM`, `PRIMER_PRODUCT_MAX_TM` | Minimum not above the maximum, if both are limits |
 | `PRIMER_PAIR_MAX_DIFF_TM` | Not negative |
 | `PRIMER_MAX_LIBRARY_MISPRIMING`, `PRIMER_INTERNAL_MAX_LIBRARY_MISHYB`, `PRIMER_PAIR_MAX_LIBRARY_MISPRIMING` | 0 to 32767 |
+| `PRIMER_DNTP_CONC`, `PRIMER_INTERNAL_DNTP_CONC` | Not negative. 2.6.1 accepted a negative value if there were no divalent cations |
 | `PRIMER_DMSO_CONC`, `PRIMER_DMSO_FACTOR`, `PRIMER_FORMAMIDE_CONC` and the `INTERNAL` tags | 0 to 100, 0 to 10, 0 to 25.1 |
 | `PRIMER_GC_CLAMP` | Not above `PRIMER_MAX_END_GC`, if that is below 5 |
 | `PRIMER_SEQUENCING_SPACING` | 25 to 10000 |
@@ -326,6 +329,7 @@ The format is unchanged: `considered N, <reason> N, ..., ok N`. Changes in the r
 - A pair counts for the first reason that rejects it. The internal oligo is now searched before the alignments of the two primers, so `no internal oligo` can be larger, and reasons such as `high end compl` smaller.
 - With default settings `high 3' stability`, `high template mispriming score` and, in the pair string, `primer in pair overlaps a primer in a better pair` now appear regularly. The last one is not a number of pairs and can be larger than `considered`.
 - The numbers in `PRIMER_PAIR_EXPLAIN` can be larger than 2147483647, so read them as 64-bit integers. 2.6.1 printed wrong, often negative numbers in this case (large templates).
+- If primers may not overlap the target (the default) and it starts on the first base or reaches beyond the included region, `considered` is 0 for that side and for the pairs. 2.6.1 counted primers and pairs there (`no target`), which took long for large templates.
 
 ### 5.5 The `*_PROBLEMS` strings
 
@@ -447,7 +451,7 @@ Changed:
 
 | Values | Change |
 |---|---|
-| Hairpins: `*_HAIRPIN_TH` | The Tm of the most stable single hairpin, also if it is not stable at 37 C. Of 4000 random oligos of 18 to 25 bases, 1616 had 0.00 in 2.6.1 and 92 have it now; the new values are mostly below 34 C. Values that were above 0 mostly change by -3 to +4 C, in single cases by more, in both directions |
+| Hairpins: `*_HAIRPIN_TH` | The Tm of the most stable single hairpin, also if it is not stable at 37 C. Of 4000 random oligos of 18 to 25 bases, 1616 had 0.00 in 2.6.1 and 92 have it now; the new values are mostly below 34 C. Values that were above 0 mostly change by -3 to +4 C, in single cases by more, in both directions. Loops of more than 30 bases, which occur with overhangs and in `ntthal`, now cost more than one with 30, so their Tm is a few degrees lower |
 | Dimers: `*_SELF_ANY_TH`, `*_SELF_END_TH`, `*_COMPL_ANY_TH`, `*_COMPL_END_TH` | New end terms and corrected tables. Weak dimers are mostly lower, some by more than 10 C; strong dimers change by about 0.1 C. `PRIMER_PAIR_n_COMPL_END_TH` is the larger value of the two 3' ends; 2.6.1 also counted the 5' ends and could report a higher one |
 | Thermodynamic template mispriming (`*_TEMPLATE_MISPRIMING_TH`) | As for dimers, and the pair value uses the other orientation (5.3) |
 | All `_TH` values with DMSO or formamide | Corrected like the Tm of the oligos |
@@ -789,6 +793,7 @@ pa->o_args.max_tm = 63.0;
 - **`thal()`** always sets `sec_struct`; it is `NULL` unless a structure was drawn (`THL_STRUCT`). A hairpin of more than 60 bases, a `maxLoop` outside 0 to 30, a DNA concentration of 0 or less (except for hairpins) and too little salt are errors: `temp` is `THAL_ERROR_SCORE` and `msg` holds the reason. For a dimer `THL_DEBUG_F` now prints the line with the values to stdout (before: nothing), and `THL_DEBUG` no longer prints the drawing.
 - **`oligotm()`** returns `OLIGOTM_ERROR` for a single base, more than 36 bases, a DNA concentration of 0 or less, a negative salt concentration and no salt at all. 2.6.1 returned a number. `oligodg()` has the same length limit. `seqtm()` uses `oligotm()` up to `nn_max_len` bases, so it returns `OLIGOTM_ERROR` for 37 to `nn_max_len` bases if you pass more than 36.
 - **`long_seq_tm()`** returns `OLIGOTM_ERROR` if there is no salt (before: -inf).
+- **`divalent_to_monovalent()`**, `oligotm()`, `seqtm()` and `long_seq_tm()` return `OLIGOTM_ERROR` for a negative dNTP concentration, now also without divalent cations.
 - **`symmetry()`** returns 0 for every sequence with an N. In 2.6.1 an N opposite an N counted as a match.
 - **Lowercase letters** count like uppercase letters in `oligotm()`, `oligodg()`, `end_oligodg()`, `seqtm()`, `long_seq_tm()` and `symmetry()`. 2.6.1 returned `OLIGOTM_ERROR` for a short sequence in lowercase letters, and a far too low Tm for one longer than `nn_max_len`.
 - **`dpal()`** never ends the program. It sets `score` to `DPAL_ERROR_SCORE` and `msg` to the reason. A negative `max_gap` is an error.
@@ -825,7 +830,7 @@ If you build from your own list of source files:
 | Needed for the library | `libprimer3.cc` (C++), `dpal.c`, `masker.c`, `oligotm.c`, `p3_seq_lib.c`, `print_boulder.c`, `read_boulder.c`, `thal.c`, `thal_draw.c`, `thal_params.c`, `thal_trace.c`, `thal_util.c`, with the headers of the same names and `thal_internal.h`, `thal_default_params.h`, `p3_exit_codes.h`, `p3_threads.h` and `p3_version.h` |
 | Needed in addition for `primer3_core` | `primer3_boulder_main.c`, `format_output.c` and its header |
 
-Compile `thal.c` with `-ffloat-store` if the compiler knows it (GCC), so that results do not depend on the platform.
+Compile all files with `-ffp-contract=off` (GCC and Clang, new in the Makefile), and `thal.c` also with `-ffloat-store` if the compiler knows it (GCC), so that results do not depend on the platform. Without `-ffp-contract=off`, oligos with the same penalty can come in another order on ARM64 than on x86-64.
 
 `src/primer3_config/` lost `tstack.dh`, `tstack_tm_inf.ds` and the directory `interpretations/`. It is not needed at run time.
 

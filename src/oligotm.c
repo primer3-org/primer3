@@ -416,6 +416,8 @@ oligotm(const  char *s,
     double a = 0,b = 0,c = 0,d = 0,e = 0,f = 0,g = 0;
     if(K_mM==0) {
       div_monov_ratio = 6.0;
+    } else if (dntp_conc >= divalent_conc) {
+      div_monov_ratio = 0.0; /* no free divalent cations: Eq 22 */
     } else {
       div_monov_ratio = (sqrt(free_divalent))/(K_mM/1000); /* if conc of monov cations is provided
                                                               a ratio is calculated to further calculate
@@ -686,7 +688,6 @@ int symmetry(const char* seq) {
 double divalent_to_monovalent(double divalent,
                               double dntp)
 {
-  if(divalent==0) dntp=0;
   if(divalent<0 || dntp<0) return OLIGOTM_ERROR;
   if(divalent<dntp)
     /* According to theory, melting temperature does not depend on

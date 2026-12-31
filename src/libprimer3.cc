@@ -1841,7 +1841,7 @@ choose_pair_or_triple(p3retval *retval,
        * selected, then we can skip remaining reverse primers */
       if (pa->pr_pair_weights.primer_quality *
            (retval->rev.oligo[i].quality + retval->fwd.oligo[0].quality)
-              > the_best_pair.pair_quality) {
+              > the_best_pair.pair_quality + PAIR_QUALITY_EPSILON) {
         break;
       }
       /* The same with the smallest possible internal oligo part, in
@@ -1919,7 +1919,7 @@ choose_pair_or_triple(p3retval *retval,
          * for this reverse primer */
         if (pa->pr_pair_weights.primer_quality *
             (retval->fwd.oligo[j].quality + retval->rev.oligo[i].quality) 
-            > the_best_pair.pair_quality) {
+            > the_best_pair.pair_quality + PAIR_QUALITY_EPSILON) {
           break;
         }
         if (intl_bound > 0.0
@@ -2650,12 +2650,11 @@ make_detection_primer_lists(p3retval *retval,
       tar_l = sa->tar2.pairs[i][0] + sa->tar2.pairs[i][1] - 1;
   }
 
-  if (_PR_DEFAULT_POSITION_PENALTIES(pa)) {
-    if (0 == tar_r) tar_r = n;
-    if (tar_l == n) tar_l = 0;
-  } else {
+  /* Without a target, or if primers may overlap it, the target does not
+     limit the primers. A target can start at 0, so test the count. */
+  if (sa->tar2.count == 0 || !_PR_DEFAULT_POSITION_PENALTIES(pa)) {
     tar_r = n;
-    tar_l = 0;
+    tar_l = -1;
   }
 
   /* We use some global information to restrict the region
@@ -3883,6 +3882,8 @@ calc_and_check_oligo_features(const p3_global_settings *pa,
   }
 
   if (!PR_START_CODON_POS_IS_NULL(sa)) {
+    /* The distances below replace an infinite penalty */
+    bf_set_infinite_pos_penalty(h,0);
     if (OT_LEFT == l) {
       if (sa->start_codon_pos > h->start)
         h->position_penalty
@@ -4489,11 +4490,9 @@ p_obj_fn(const p3_global_settings *pa,
         sum += pa->p_args.weights.repeat_sim
           * h->repeat_sim.score[h->repeat_sim.max];
       }
-      if (!bf_get_overlaps_target(h)) {
-        /* We might be evaluating p_obj_fn with h->target if
-           the client supplied 'pick_anyway' and specified
-           a primer or oligo. */
-        PROGRAM_CHECK(!(bf_get_infinite_pos_penalty(h)));
+      /* An infinite penalty is possible here if the client supplied
+         'pick_anyway' and the primer overlaps the target. */
+      if (!bf_get_infinite_pos_penalty(h)) {
         if(pa->p_args.weights.pos_penalty)
           sum += pa->p_args.weights.pos_penalty * h->position_penalty;
       }
@@ -8765,7 +8764,7 @@ _pr_data_control(const p3_global_settings *pa,
     return 1;
   }
 
-  if((pa->p_args.dntp_conc < 0 && pa->p_args.divalent_conc !=0 )
+  if(pa->p_args.dntp_conc < 0
      || pa->p_args.divalent_conc<0){ /* added by T.Koressaar */
     pr_append_new_chunk(glob_err, "Illegal value for primer divalent salt or dNTP concentration");
     return 1;
@@ -8777,7 +8776,7 @@ _pr_data_control(const p3_global_settings *pa,
     return 1;
   }
 
-  if((pa->o_args.dntp_conc<0 && pa->o_args.divalent_conc!=0)
+  if(pa->o_args.dntp_conc < 0
      || pa->o_args.divalent_conc < 0) { /* added by T.Koressaar */
     pr_append_new_chunk(glob_err,
                         "Illegal value for internal oligo divalent salt or dNTP concentration");

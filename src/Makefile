@@ -70,12 +70,17 @@ CC_OPTS    = -g -Wall
 # read by the -include after the object rules below.
 DEPFLAGS   = -MMD -MP
 
+# Without this option the compilers for ARM64 join a multiplication and an
+# addition into one operation, which changes the last bit. Oligos with
+# equal penalties would then be sorted differently than on x86-64.
+FP_OPTS    = -ffp-contract=off
+
 # CPPFLAGS, CFLAGS, CXXFLAGS and LDFLAGS are not set in this file: they
 # come from the environment or the command line and follow the options
 # above, so that distributions can add their flags. Every object has its
 # own rule below, because make's built-in rules use only CPPFLAGS and CFLAGS.
-ALL_CFLAGS   = $(CC_OPTS) $(O_OPTS) $(DEPFLAGS) $(CPPFLAGS) $(CFLAGS)
-ALL_CXXFLAGS = $(CC_OPTS) $(O_OPTS) $(DEPFLAGS) -std=c++11 $(CPPFLAGS) $(CXXFLAGS)
+ALL_CFLAGS   = $(CC_OPTS) $(O_OPTS) $(FP_OPTS) $(DEPFLAGS) $(CPPFLAGS) $(CFLAGS)
+ALL_CXXFLAGS = $(CC_OPTS) $(O_OPTS) $(FP_OPTS) $(DEPFLAGS) -std=c++11 $(CPPFLAGS) $(CXXFLAGS)
 ALL_LDFLAGS  = -g $(LDFLAGS)
 # Note, for profiling, use
 # make O_OPTS='-pg -O0' LDFLAGS='-g -pg'

@@ -773,8 +773,11 @@ calc_hairpin(int i, int j, double* EntropyEnthalpy, const struct dpt_entry* cons
       EntropyEnthalpy[1] = hairpinLoopEnthalpies[loopSize - 1];
       EntropyEnthalpy[0] = hairpinLoopEntropies[loopSize - 1];
    } else {
+      /* Loops above the table: Jacobson-Stockmayer extrapolation as in
+         SantaLucia & Hicks (2004) */
       EntropyEnthalpy[1] = hairpinLoopEnthalpies[29];
-      EntropyEnthalpy[0] = hairpinLoopEntropies[29];
+      EntropyEnthalpy[0] = hairpinLoopEntropies[29]
+                           - 2.44 * R * log(loopSize / 30.0);
    }
 
    if (loopSize > 3) { /* for loops 4 bp and more in length, terminal mm are accounted */

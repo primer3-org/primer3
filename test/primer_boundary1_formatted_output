@@ -1046,14 +1046,14 @@ Statistics
          con   too    in    in   not          no    tm    tm  high  high        high      
          sid  many   tar  excl    ok   bad    GC   too   too   any    3'  poly   end      
         ered    Ns   get   reg   reg   GC% clamp   low  high compl compl     X  stab    ok
-Left       5     4     0     0     0     0     0     0     0     0     0     0     0     1
+Left       0     0     0     0     0     0     0     0     0     0     0     0     0     0
 Right      5     4     0     0     0     0     0     0     0     0     0     0     0     1
 Left Stats:
-considered 5, too many Ns 4, ok 1
+considered 0, ok 0
 Right Stats:
 considered 5, too many Ns 4, ok 1
 Pair Stats:
-considered 1, no target 1, ok 0
+considered 0, ok 0
 libprimer3 release 2.2.1
 
 
@@ -2394,14 +2394,14 @@ Statistics
          con   too    in    in   not          no    tm    tm  high  high        high      
          sid  many   tar  excl    ok   bad    GC   too   too   any    3'  poly   end      
         ered    Ns   get   reg   reg   GC% clamp   low  high compl compl     X  stab    ok
-Left       1     0     0     0     0     0     0     0     0     0     0     0     0     1
+Left       0     0     0     0     0     0     0     0     0     0     0     0     0     0
 Right      1     0     0     0     0     0     0     0     0     0     0     0     0     1
 Left Stats:
-considered 1, ok 1
+considered 0, ok 0
 Right Stats:
 considered 1, ok 1
 Pair Stats:
-considered 1, no target 1, ok 0
+considered 0, ok 0
 libprimer3 release 2.2.1
 
 
@@ -2428,10 +2428,10 @@ Statistics
          con   too    in    in   not          no    tm    tm  high  high        high      
          sid  many   tar  excl    ok   bad    GC   too   too   any    3'  poly   end      
         ered    Ns   get   reg   reg   GC% clamp   low  high compl compl     X  stab    ok
-Left       1     0     1     0     0     0     0     0     0     0     0     0     0     0
+Left       0     0     0     0     0     0     0     0     0     0     0     0     0     0
 Right      1     0     0     0     0     0     0     0     0     0     0     0     0     1
 Left Stats:
-considered 1, overlap target 1, ok 0
+considered 0, ok 0
 Right Stats:
 considered 1, ok 1
 Pair Stats:
@@ -2469,13 +2469,13 @@ Statistics
          sid  many   tar  excl    ok   bad    GC   too   too   any    3'  poly   end      
         ered    Ns   get   reg   reg   GC% clamp   low  high compl compl     X  stab    ok
 Left       1     0     0     0     0     0     0     0     0     0     0     0     0     1
-Right      1     0     0     0     0     0     0     0     0     0     0     0     0     1
+Right      0     0     0     0     0     0     0     0     0     0     0     0     0     0
 Left Stats:
 considered 1, ok 1
 Right Stats:
-considered 1, ok 1
+considered 0, ok 0
 Pair Stats:
-considered 1, no target 1, ok 0
+considered 0, ok 0
 libprimer3 release 2.2.1
 
 
@@ -2539,11 +2539,11 @@ Statistics
          sid  many   tar  excl    ok   bad    GC   too   too   any    3'  poly   end      
         ered    Ns   get   reg   reg   GC% clamp   low  high compl compl     X  stab    ok
 Left       6     5     0     0     0     0     0     0     0     0     0     0     0     1
-Right      6     5     1     0     0     0     0     0     0     0     0     0     0     0
+Right      0     0     0     0     0     0     0     0     0     0     0     0     0     0
 Left Stats:
 considered 6, too many Ns 5, ok 1
 Right Stats:
-considered 6, too many Ns 5, overlap target 1, ok 0
+considered 0, ok 0
 Pair Stats:
 considered 0, ok 0
 libprimer3 release 2.2.1
