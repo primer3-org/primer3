@@ -64,7 +64,8 @@ typedef struct amplicon_result {
     double seq_gc;    /* GC content of the sequence in % . */
     int temp_len;  /* Number of temperatures. */
     double *temp;  /* The list of temperatures. */
-    double *pos_prob;  /* The table of positional probabilities [temp_len][seq_len]. */
+    double *pos_prob;  /* The table of positional probabilities. The value of
+                          position i at temperature k is pos_prob[i * temp_len + k]. */
     double *melt;  /* The melt curve as list [temp_len]. */
     double *deriv;  /* The derivative of the melt curve as list [temp_len].  */
     int melt_len;  /* Number of melting points found. */

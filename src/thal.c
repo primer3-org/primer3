@@ -131,7 +131,7 @@ static void end5_candidate(int variant, int i, int k,
                            const struct dpt_entry* const *dpt,
                            const unsigned char *numSeq1,
                            double *EntropyEnthalpy);
-/* finds monomer structure that has maximum Tm */
+/* finds the monomer structure with the lowest free energy at 37 C */
 static void calc_hairpin(int i, int j, double* EntropyEnthalpy, const struct dpt_entry* const *dpt,
                         const unsigned char *numSeq1, int oligo1_len);
 static void set_step(struct tracer *step, int i, int j, int mtrx);
@@ -300,8 +300,7 @@ thal(const unsigned char *oligo_f,
         /* bp marks both bases of each pair */
         double tm_corr = tm_correction(a, oligo1, bp, oligo1_len);
         /* traceback for unimolecular structure */
-        /* if mode=THL_FAST or THL_DEBUG_F then return after printing basic
-           therm data */
+        /* with mode=THL_FAST or THL_DEBUG_F nothing is printed */
         o->sec_struct=drawHairpin(bp, mh, ms, mode, a->temp, tm_corr,
                                   oligo1, oligo2, oligo1_len, oligo2_len,
                                   _jmp_buf, o);
@@ -808,7 +807,7 @@ calc_hairpin(int i, int j, double* EntropyEnthalpy, const struct dpt_entry* cons
 
    /* Closing a hairpin loop always costs entropy. An entropy of 0 or more
       can only come from wrong parameters, for example a tetraloop.ds of a
-      release before 2.7.0 with bonuses 1000 times too large. Such a loop
+      release before 3.0.0 with bonuses 1000 times too large. Such a loop
       is not formed; compared by free energy it would win against every
       valid structure. */
    if (EntropyEnthalpy[0] >= 0.0) {

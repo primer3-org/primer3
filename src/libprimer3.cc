@@ -2635,8 +2635,8 @@ make_detection_primer_lists(p3retval *retval,
   /* Get the length of the sequence */
   n = strlen(sa->trimmed_seq);
 
-  tar_r = 0; /* Target start position */
-  tar_l = n; /* Target length */
+  tar_r = 0; /* Rightmost target start */
+  tar_l = n; /* Leftmost target end */
 
   /* Iterate over target array */
   for (i=0; i < sa->tar2.count; i++) {
@@ -2645,7 +2645,7 @@ make_detection_primer_lists(p3retval *retval,
     if (sa->tar2.pairs[i][0] > tar_r)
       tar_r = sa->tar2.pairs[i][0];
 
-    /* Select the rightmost target end */
+    /* Select the leftmost target end */
     if (sa->tar2.pairs[i][0] + sa->tar2.pairs[i][1] - 1 < tar_l)
       tar_l = sa->tar2.pairs[i][0] + sa->tar2.pairs[i][1] - 1;
   }
@@ -2794,9 +2794,7 @@ make_internal_oligo_list(p3retval *retval,
  * Make lists of acceptable left and right primers.  After return, the
  * lists are stored in retval->fwd.oligo and retval->rev.oligo and the
  * corresponding list sizes are stored in retval->fwd.num_elem and
- * retval->rev.num_elem.  Return 1 if one of lists is empty or if
- * leftmost left primer and rightmost right primer do not provide
- * sufficient product size.
+ * retval->rev.num_elem.  Always return 0; an empty list is no error.
  */
 static int
 make_complete_primer_lists(p3retval *retval,
@@ -2888,9 +2886,7 @@ add_primers_to_check(p3retval *retval,
  * Make lists of acceptable left and right primers.  After return, the
  * lists are stored in retval->fwd.oligo and retval->rev.oligo and the
  * corresponding list sizes are stored in retval->fwd.num_elem and
- * retval->rev.num_elem.  Return 1 if one of lists is empty or if
- * leftmost left primer and rightmost right primer do not provide
- * sufficient product size.
+ * retval->rev.num_elem.  Always return 0; an empty list is no error.
  */
 static int
 pick_sequencing_primer_list(p3retval *retval,
@@ -6502,7 +6498,7 @@ set_retval_both_stop_codons(const seq_args *sa, p3retval *retval) {
   /* The position of the initial base of the rightmost stop codon that
    * is to the left of sa->start_codon_pos; valid only if
    * sa->start_codon_pos is "not null".  We will not want to include
-   * a stop codon to the right of the start codon in the
+   * a stop codon to the left of the start codon in the
    * amplicon.
    * Both values are stored as positions in the full sequence (0-based);
    * PRIMER_STOP_CODON_POSITION prints them plus PRIMER_FIRST_BASE_INDEX.
@@ -8092,12 +8088,6 @@ check_given_oligo_bases(const p3_global_settings *pa,
   return 1;
 }
 
-/*
- * Return 1 on error, 0 on success.  Set sa->trimmed_seq and possibly modify
- * sa->tar.  Upcase and check all bases in sa->trimmed_seq.
- * TO DO -- this would probably be cleaner if it only
- * checked, rather than updated, sa.
- */
 /* Set *lowest and *highest to the lowest and highest value that
    end_oligodg() gives for the last five bases of a primer of A, C, G
    and T with the Tm method tm_method (for SantaLucia 0.86 and 6.86, for
@@ -8135,7 +8125,11 @@ end_stability_range(int tm_method, double *lowest, double *highest)
   *highest = high;
 }
 
-/* Check if the input in sa and pa makes sense */
+/* Check if the input in sa and pa makes sense. Return 1 on error, 0 on
+ * success. Upcase and check all bases in sa->trimmed_seq.
+ * TO DO -- this would probably be cleaner if it only
+ * checked, rather than updated, sa.
+ */
 int
 _pr_data_control(const p3_global_settings *pa,
                  const seq_args *sa,

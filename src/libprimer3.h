@@ -351,11 +351,10 @@ typedef struct p3_global_settings {
 
   int    first_base_index;  /* 
                              * The index of the first base in the input
-                             * sequence.  This parameter is ignored within
-                             * pr_choice; pr_choice's caller must assure that
-                             * all indexes are 0-based.  However, this
-                             * parameter should used by output routines to
-                             * adjust base indexes.
+                             * sequence.  choose_primers() subtracts it from
+                             * all positions in seq_args, so they must be
+                             * given with this index.  Output routines add it
+                             * to the 0-based positions of the results.
                              * PRIMER_FIRST_BASE_INDEX should be 0 or 1.
                              * Another value applies as SEQUENCE_FIRST_BASE_INDEX
                              * to each record that does not set that tag,
@@ -564,8 +563,9 @@ typedef struct p3_global_settings {
   thal_parameters thermodynamic_parameters;
   /*
      The parameter files loaded with thal_load_parameters(), see
-     PRIMER_THERMODYNAMIC_PARAMETERS_PATH. Without them (all pointers
-     NULL) thal uses the built-in tables of thal_default_params.h.
+     PRIMER_THERMODYNAMIC_PARAMETERS_PATH. thal does not read them: it
+     uses the tables that get_thermodynamic_values() stored last in this
+     process, at first the built-in ones (see thal.h).
   */
 
   int show_secondary_structure_alignment;
@@ -669,7 +669,9 @@ typedef struct primer_rec {
         
   int    start;    /* Position of the 5'-most base within the primer
                       WITH RESPECT TO THE seq_args FIELD
-                      trimmed_seq. */
+                      trimmed_seq. For an internal oligo that is printed
+                      as its reverse complement (rev_comp) it is the
+                      leftmost base as well, which is its 3' end. */
         
   int    seq_quality; /* Minimum quality score of bases included. */   
   int    seq_end_quality;  /* Minimum quality core of the 5 3' bases. */
@@ -683,11 +685,10 @@ typedef struct primer_rec {
         
   double template_mispriming;
   /* Max 3' complementarity to any ectopic site in template
-     on the given template strand. */
+     on the strand that the primer binds at its own site. */
   double template_mispriming_r;
   /* Max 3' complementarity to any ectopic site in the
-     template on the reverse complement of the given template
-     strand. */
+     template on the other strand. */
 
   char *self_any_struct; /* Secondary structure of self_any */
 
@@ -715,6 +716,8 @@ typedef struct primer_rec {
         
 } primer_rec;
 
+/* Return 1 if the oligo was checked to the end. It can still violate
+   constraints (PRIMER_PICK_ANYWAY), see p3_ol_has_any_problem(). */
 int p3_ol_is_ok(const primer_rec *);
 
 /* 
@@ -768,7 +771,8 @@ typedef struct primer_pair {
   int    product_size;  /* Product size. */
   int    target;        /* 
                          * 1 if there is a target between the right and left
-                         * primers.
+                         * primers, -1 if there is none but there should be
+                         * (forced pair), 0 if there are no targets.
                          */
   char   *rep_name;
 } primer_pair;
@@ -919,7 +923,11 @@ typedef struct seq_args {
 
   int intl_overlap_junctions_count;
 
-  int incl_s;             /* The 0-based start of included region. */
+  int incl_s;             /*
+                           * The start of the included region, given with
+                           * the first base index like all positions here;
+                           * 0-based after choose_primers().
+                           */
   int incl_l;             /* 
                            * The length of the included region, which is
                            * also the length of the trimmed_seq field.
@@ -967,10 +975,12 @@ typedef struct seq_args {
 
   char *internal_input;   /* An internal oligo to check or design around. */
   
-  int force_left_start;   /* The 0-based forced 5' start left primer. */
-  int force_left_end;     /* The 0-based forced 3' end left primer. */
-  int force_right_start;  /* The 0-based forced 5' start right primer. */
-  int force_right_end;    /* The 0-based forced 3' end right primer. */
+  /* Forced positions, given with the first base index; after
+     choose_primers() 0-based in the included region. */
+  int force_left_start;   /* The forced 5' start left primer. */
+  int force_left_end;     /* The forced 3' end left primer. */
+  int force_right_start;  /* The forced 5' start right primer. */
+  int force_right_end;    /* The forced 3' end right primer. */
   char *overhang_left;    /* sequence added to the 5' end of the left primer */
   char *overhang_right;   /* sequence added to the 5' end of the right primer */
   char *overhang_right_rv;  /* the reverse complement of *overhang_right

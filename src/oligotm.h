@@ -161,9 +161,10 @@ typedef enum salt_correction_type {
    "Dependence of the melting temperature of DNA on salt
    concentration", Biopolymers 3:195-208 (not available on-line)] is
    used.  This is the formula that primer3 used up to and including
-   version 1.0.1.  Self-complementary oligos are calculated like all
-   others here.  They are useless as PCR primers, so the old formula is
-   kept.
+   version 1.0.1.  Self-complementary oligos get the symmetry
+   correction of the entropy (only with the two SantaLucia tables), but
+   not that of the concentration.  They are useless as PCR primers, so
+   the old formula is kept.
 
    If salt_corrections==santalucia, then formula for
    salt correction suggested by the paper [SantaLucia JR (1998) "A

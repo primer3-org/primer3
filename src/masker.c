@@ -212,7 +212,6 @@ create_formula_parameters_from_list_file_name (const char *list_file_name, pr_ap
     } else {
       pr_append_new_chunk_external (parse_err, "Cannot read list file: ");
       pr_append_external (parse_err, fp->list_file_name);
-      pr_append_external (parse_err, ". Lists can be specified by names or prefixes from the commandline or text file.");
     }
     free(fp);
     return NULL;

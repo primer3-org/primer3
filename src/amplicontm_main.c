@@ -107,7 +107,8 @@ main(int argc, char **argv)
     "\n"
     "-formamid formamid_conc - concentration of formamide in mol/l, by default 0 mol/l\n"
     "\n"
-    "-fs find_salt_conc  - provide a measured Tm (0 to 100) and obtain a suitable salt concentration (experimental)\n"
+    "-fs find_salt_conc  - provide a measured Tm (0 to 100) and obtain a suitable salt concentration (experimental);\n"
+    "                      -mv, -dv and -n have no effect\n"
     "\n"
 
     "-tp [0|1]     - Specifies the table of thermodynamic parameters and\n"
@@ -118,7 +119,7 @@ main(int argc, char **argv)
     "                    *This is the default and recommended value*\n"
     "\n"
     "-sc [0..2]    - Specifies salt correction formula for the melting \n"
-    "                 temperature calculation\n"
+    "                 temperature calculation (only with -mf 1)\n"
     "                  0  Schildkraut and Lifson 1965, used by primer3 up to \n"
     "                     and including release 1.0.1.\n"
     "                  1  SantaLucia 1998\n"
@@ -327,7 +328,7 @@ main(int argc, char **argv)
     fprintf(stderr, msg, argv[0]);
     exit(P3_EXIT_USAGE);
   }
-  /* input sequence to uppercase */
+  /* amplicontm() converts the sequence to uppercase */
   seq = argv[i];
 
   if (fs_temp < 0.0) {

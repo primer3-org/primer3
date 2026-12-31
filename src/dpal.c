@@ -101,9 +101,6 @@ static void _dpal_long_nopath_maxgap1_global_end(const unsigned char *,
                                                  dpal_results *);
 
 /* Set dpal args to appropriate values for primer picking. */
-/* IMPORTANT -- if the scoring system changes, then
-   the value returned by align() for short target sequences
-   must be adjusted. */
 void
 set_dpal_args(dpal_args *a) {
   unsigned int i, j;
@@ -323,10 +320,8 @@ dpal(const unsigned char *X,
     return;
   }
   if (1 == in->force_generic || mode != 0 ) {
-    /* 
-     * A true value of in->mode really means "print alignment on stderr"
-     * and implies 0 == a.score_only.
-     */
+    /* A mode other than DPM_FAST needs _dpal_generic(), the only
+       implementation that keeps the path of the alignment. */
     CHECK_ERROR(xlen > DPAL_MAX_ALIGN,
                 "Sequence 1 longer than DPAL_MAX_ALIGN and alignment is requested");
     CHECK_ERROR(ylen > DPAL_MAX_ALIGN,
@@ -519,8 +514,8 @@ _dpal_generic(const unsigned char *X,
             if (score >= smax)
                 /* 
                  * Because of comparison '>=' immediately above, dpal reports
-                 * ungapped (i.e. diagonal) alignments if there is a choice
-                 * of more than one optimum alignment.
+                 * the last of several optimum alignments. Among those with
+                 * the same end it prefers ungapped (i.e. diagonal) steps.
                  */
                 /* Move code to get 'g' and 'e' maxima to a separate loop ? */
                 if (DPAL_LOCAL == in->flag 
@@ -712,8 +707,8 @@ _dpal_long_nopath_generic(const unsigned char *X,
             if (score >= smax)
                 /* 
                  * Because of comparison '>=' immediately above, dpal reports
-                 * ungapped (i.e. diagonal) alignments if there is a choice
-                 * of more than one optimum alignment.
+                 * the last of several optimum alignments. Among those with
+                 * the same end it prefers ungapped (i.e. diagonal) steps.
                  */
                 /* Move code to get 'g' and 'e' maxima to a separate loop ? */
                 if (DPAL_LOCAL == in->flag 

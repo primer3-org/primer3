@@ -453,9 +453,9 @@ double stackint2Enthalpies[5][5][5][5];  ther params for perfect match and inter
 double interiorLoopEntropies[30];  interior loop params according to length of the loop 
 double bulgeLoopEntropies[30];  bulge loop params according to length of the loop 
 double hairpinLoopEntropies[30];  hairpin loop params according to length of the loop
-double interiorLoopEnthalpies[30];  same as interiorLoopEntropies but values of entropy 
-double bulgeLoopEnthalpies[30];  same as bulgeLoopEntropies but values of entropy 
-double hairpinLoopEnthalpies[30];  same as hairpinLoopEntropies but values of entropy 
+double interiorLoopEnthalpies[30];  same as interiorLoopEntropies but values of enthalpy 
+double bulgeLoopEnthalpies[30];  same as bulgeLoopEntropies but values of enthalpy 
+double hairpinLoopEnthalpies[30];  same as hairpinLoopEntropies but values of enthalpy 
 double tstack2Entropies[5][5][5][5];  ther params for internal terminal mismatches 
 double tstack2Enthalpies[5][5][5][5];  ther params for internal terminal mismatches 
 struct triloop* triloopEntropies;  ther penalties for given triloop seq-s 

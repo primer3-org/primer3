@@ -103,13 +103,14 @@ typedef struct {
               2 THAL_END1,
               3 THAL_END2,
               4 THAL_HAIRPIN */
-   int maxLoop;  /* maximum size of loop to consider; longer than 30 bp are not allowed */
+   int maxLoop;  /* maximum size of a bulge or internal loop, 0 to 30; the loop
+                    at the end of a hairpin is not limited */
    double mv; /* concentration of monovalent cations */
    double dv; /* concentration of divalent cations */
    double dntp; /* concentration of dNTP-s */
    double dna_conc; /* concentration of oligonucleotides */
    double temp; /* temperature (Kelvin) of the reported dG; the structure is chosen at 37 C */
-   int dimer; /* if non zero, dimer structure is calculated */
+   int dimer; /* used only by ntthal; thal() looks at type */
    /* DMSO and formamide correct the reported melting temperature of a
       structure, also in the drawing, as oligotm() corrects the Tm of an
       oligo: Tm - dmso_conc * dmso_fact

@@ -359,7 +359,7 @@ The format is unchanged: `considered N, <reason> N, ..., ok N`. Changes in the r
 | `Final record not terminated by '='` for a settings file | `Settings file not terminated by '='` |
 | `Unexpected P3 file type parsed`, an additional output record with `PRIMER_ERROR` before the first one | The warning `Unexpected P3_FILE_TYPE in <file>` in the first record |
 | `Cannot find list file` | `Cannot find list file: <path>` |
-| `List file not found: <path>...` | `Cannot read list file: <path>...` |
+| `List file not found: <path>...` | `Cannot read list file: <path>`, without the second sentence |
 | `Unknown file type in at line 2 ...` | `Unknown file type at line 2 ...` |
 | `Calculation error in forward sequencing position calculation` | `Forward sequencing primer position beyond end of sequence, moved to the end`, once per record and only if left primers are picked |
 | `Calculation error in reverse sequencing position calculation` | `Reverse sequencing primer position before start of sequence, moved to the start`, once per record and only if right primers are picked |

@@ -181,7 +181,7 @@ else
 	-rm -f oligotm.*.valg    # valgrind output from oligotm_test.pl --valgrind
 	-rm -f ntdpal.*.valg     # valgrind output from dpal_test.pl --valgrind
 	-rm -f ntthal.*.valg     # valgrind output from thal_test.pl --valgrind
-	-rm -f masker.*.valg     # valgrind output from thal_test.pl --valgrind
+	-rm -f masker.*.valg     # valgrind output from masker_test.pl --valgrind
 	-rm -f oligotm.*.valg.*  # valgrind output from oligotm_test.pl --valgrind
 	-rm -f ntdpal.*.valg.*   # valgrind output from dpal_test.pl --valgrind
 	-rm -f ntthal.*.valg.*   # valgrind output from thal_test.pl --valgrind
