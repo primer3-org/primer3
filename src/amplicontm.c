@@ -156,7 +156,9 @@ amplicon_result amplicontm(const  char *inseq,
         ret.error = 4;
         return ret;
     }
-    if (mv < 0.0 || dv < 0.0 || dntp < 0.0) {
+    /* The negated tests also reject NaN */
+    if (!(mv >= 0.0) || !(dv >= 0.0) || !(dntp >= 0.0)
+        || isnan(dmso) || isnan(dmso_fact) || isnan(formamid)) {
         ret.error = 9;
         return ret;
     }

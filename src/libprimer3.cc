@@ -4293,7 +4293,9 @@ sequence_quality_is_ok(const p3_global_settings *pa,
 
   q = pa->quality_range_max;
 
-  if (OT_LEFT == l || OT_INTL == l) {
+  /* The 3' end of an internal oligo that is printed as its reverse
+     complement is its leftmost base, as for a right primer */
+  if (OT_LEFT == l || (OT_INTL == l && !h->rev_comp)) {
 
     for(i = k-4; i <= k; i++) {
       if(i < j) continue;
@@ -4308,7 +4310,7 @@ sequence_quality_is_ok(const p3_global_settings *pa,
     }
     min_q = q;
 
-  } else if (OT_RIGHT == l) {
+  } else if (OT_RIGHT == l || OT_INTL == l) {
     for(i = j; i < j+5; i++) {
       if(i > k) break;
       m = sa->quality[i + sa->incl_s];
@@ -6413,7 +6415,7 @@ oligo_repeat_library_mispriming(primer_rec *h,
         h->repeat_sim.max = i;
         h->repeat_sim.name = lib->names[i];
       }
-      if(w < min){
+      if (i == 0 || w < min) {
         min = w;
         h->repeat_sim.min = i;
       }
@@ -8795,27 +8797,29 @@ _pr_data_control(const p3_global_settings *pa,
   }
    
   /* The salt corrections take the logarithm of the concentration in
-     mol/l, so a value that is 0 after the division is no salt */
-  if (pa->p_args.salt_conc / 1000.0 <= 0 || pa->p_args.dna_conc<=0){
+     mol/l, so a value that is 0 after the division is no salt. The
+     negated tests down to formamide also reject NaN, which a program
+     that uses the library can set. */
+  if (!(pa->p_args.salt_conc / 1000.0 > 0) || !(pa->p_args.dna_conc > 0)) {
     pr_append_new_chunk(glob_err,
                         "Illegal value for primer salt or dna concentration");
     return 1;
   }
 
-  if(pa->p_args.dntp_conc < 0
-     || pa->p_args.divalent_conc<0){ /* added by T.Koressaar */
+  if (!(pa->p_args.dntp_conc >= 0)
+      || !(pa->p_args.divalent_conc >= 0)) { /* added by T.Koressaar */
     pr_append_new_chunk(glob_err, "Illegal value for primer divalent salt or dNTP concentration");
     return 1;
   }
 
-  if(pa->o_args.salt_conc / 1000.0 <= 0||pa->o_args.dna_conc<=0){
+  if (!(pa->o_args.salt_conc / 1000.0 > 0) || !(pa->o_args.dna_conc > 0)) {
     pr_append_new_chunk(glob_err,
                         "Illegal value for internal oligo salt or dna concentration");
     return 1;
   }
 
-  if(pa->o_args.dntp_conc < 0
-     || pa->o_args.divalent_conc < 0) { /* added by T.Koressaar */
+  if (!(pa->o_args.dntp_conc >= 0)
+      || !(pa->o_args.divalent_conc >= 0)) { /* added by T.Koressaar */
     pr_append_new_chunk(glob_err,
                         "Illegal value for internal oligo divalent salt or dNTP concentration");
     return 1;
@@ -8823,20 +8827,22 @@ _pr_data_control(const p3_global_settings *pa,
 
   /* Negative values would reverse the DMSO and formamide corrections
      and raise the Tm */
-  if (pa->p_args.dmso_conc < 0.0 || pa->p_args.dmso_conc > 100.0
-      || pa->p_args.dmso_fact < 0.0 || pa->p_args.dmso_fact > PR_MAX_DMSO_FACTOR
-      || pa->p_args.formamide_conc < 0.0
-      || pa->p_args.formamide_conc > PR_MAX_FORMAMIDE_CONC) {
+  if (!(pa->p_args.dmso_conc >= 0.0 && pa->p_args.dmso_conc <= 100.0)
+      || !(pa->p_args.dmso_fact >= 0.0
+           && pa->p_args.dmso_fact <= PR_MAX_DMSO_FACTOR)
+      || !(pa->p_args.formamide_conc >= 0.0
+           && pa->p_args.formamide_conc <= PR_MAX_FORMAMIDE_CONC)) {
     pr_append_new_chunk(glob_err,
                         "Illegal value for primer DMSO or formamide concentration "
                         "or DMSO factor");
     return 1;
   }
 
-  if (pa->o_args.dmso_conc < 0.0 || pa->o_args.dmso_conc > 100.0
-      || pa->o_args.dmso_fact < 0.0 || pa->o_args.dmso_fact > PR_MAX_DMSO_FACTOR
-      || pa->o_args.formamide_conc < 0.0
-      || pa->o_args.formamide_conc > PR_MAX_FORMAMIDE_CONC) {
+  if (!(pa->o_args.dmso_conc >= 0.0 && pa->o_args.dmso_conc <= 100.0)
+      || !(pa->o_args.dmso_fact >= 0.0
+           && pa->o_args.dmso_fact <= PR_MAX_DMSO_FACTOR)
+      || !(pa->o_args.formamide_conc >= 0.0
+           && pa->o_args.formamide_conc <= PR_MAX_FORMAMIDE_CONC)) {
     pr_append_new_chunk(glob_err,
                         "Illegal value for internal oligo DMSO or formamide concentration "
                         "or DMSO factor");

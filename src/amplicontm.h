@@ -26,6 +26,8 @@
 
 #define AMP_MIN_LENGTH 20
 
+#include <stddef.h> /* size_t */
+
 #ifdef __cplusplus
   extern "C" {
 #endif
@@ -40,7 +42,7 @@
                 7 - the sequence has fewer than AMP_MIN_LENGTH A, C, G or T
                 8 - unknown value of tm_parameters or salt_corrections
                 9 - a concentration of salt, divalent cations or dNTPs
-                    is negative
+                    is negative, or one of the values is not a number
                10 - ampliconfindsalt(): the melting temperature at the
                     lowest sodium concentration (10 mM) is already above
                     fs_temp

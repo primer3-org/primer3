@@ -6,6 +6,10 @@
 #include <string.h>
 #include <stdio.h>
 
+#ifdef __cplusplus
+  extern "C" {
+#endif
+
 /* ALPHABET defines which characters are considered as nucleotides */
 #define ALPHABET "ACGTUacgtu"
 
@@ -332,6 +336,10 @@ void strip_string (char string[]);
 char **split_string (char string[], char c, unsigned int *nchunks);
 void free_split_string (char **string_chunks, unsigned int nchunks);
 
+
+#ifdef __cplusplus
+    }
+#endif
 
 #endif
 

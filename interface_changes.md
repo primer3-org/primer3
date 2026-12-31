@@ -692,6 +692,7 @@ if (r.temp == THAL_ERROR_SCORE) { /* r.msg holds the reason */ }
 - Removed: `thal_parameters.h` and `libthalpara.a`. `libthal.a` contains everything.
 - New: `p3_version.h` (`P3_RELEASE`) and `p3_exit_codes.h` (`P3_EXIT_*`). `thal_internal.h` and `thal_default_params.h` are private.
 - `read_boulder.o` is now part of `libprimer3.a`, so you need not link it separately. `read_boulder.h` can be included from C++.
+- `thal.h` and `masker.h` can be included directly from C++. With 2.6.1 you had to put `extern "C"` around the `#include`; that still works. `amplicontm.h` no longer needs a standard header before it.
 - Link order: `libprimer3.a libdpal.a libthal.a liboligotm.a libmasker.a -lm`, with the C++ compiler or with `-lstdc++`. On Windows `libmasker.a` is needed now, too.
 - `libthal.a` exports helper functions and tables with short names, among them `safe_malloc`, `safe_calloc`, `safe_realloc`, `str2int`, `getStack`, `getLoop`, `getDangle` and `stackEntropies`. Rename your own global functions with these names. `thal.h` now declares `struct triloop` and `struct tetraloop`.
 
@@ -770,6 +771,7 @@ These functions could not be linked from C with 2.6.1, because they were declare
 | `PR_DEFAULT_PRODUCT_MAX_TM`, `PR_DEFAULT_PRODUCT_MIN_TM` | 100.0 and 0.0. Compare with `<` and `>`, not with `!=` |
 | `PR_OPT_NOT_SET` | New, -1: no optimum for `p_args.opt_gc_content`, `o_args.opt_gc_content`, `product_opt_size` and `product_opt_tm`. The old mark `DBL_MIN` for `product_opt_tm` would now be an optimum of 0 C |
 | `PR_FIRST_BASE_INDEX_NOT_SET`, `PR_MAX_FIRST_BASE_INDEX`, `PR_MAX_PRODUCT_SIZE` | New |
+| `_PR_DEFAULT_POSITION_PENALTIES(PA)` | Uses its argument. 2.6.1 always read a variable named `pa` |
 | `DPAL_EXIT_ON_ERROR`, `PR_ASSERT` | Removed |
 
 ### 10.7 Changed behavior
@@ -811,6 +813,8 @@ pa->o_args.max_tm = 63.0;
 - **`p3_reverse_complement()`** writes N for an unknown letter. 2.6.1 left that position of the output unset.
 - **`retval->stop_codon_pos`** is 0-based in the full sequence and -1 without a stop codon. 2.6.1 returned another number if the included region did not start at 0.
 - **Template masking** (`mask_template`): the strand is chosen from the picked sides; `mp.mdir` is ignored. `create_default_formula_parameters()` returns `NULL` on error, with the reason in `parse_err`. `p3_run_record()` loads the k-mer lists itself, and `p3_destroy_global_settings()` frees them. If you set `mp.fp` yourself, your lists are used, and you free them as before.
+- NaN as concentration of salt, DNA or dNTPs or as DMSO or formamide setting is a fatal error in `glob_err`, and `error` 9 in `amplicontm()`. 2.6.1 calculated with it.
+- `repeat_sim.min` in `primer_rec` is the index of the library sequence with the smallest score. In 2.6.1 it was always 0.
 - `amplicontm()` and `ampliconfindsalt()` have the new error codes 6 to 11, explained in `amplicontm.h`. `error` 3 (no melting point) is now also set by `amplicontm()`. The melting curve changed slightly, see 9.4.
 
 The library never calls `exit()` or `abort()`. A bug in Primer3 that a check in `choose_primers()` finds is a fatal error in `glob_err` (`Program error (...)`), and the library can be used again. `oligotm()`, `oligodg()` and `seqtm()` can now be called in several threads at the same time, and so can `thal()`, `dpal()` and `choose_primers()` if the library is compiled with `-DP3_THREADS` (Section 11); without it `choose_primers()` is not reentrant, as before. Each thread needs its own settings and `seq_args` and calls `destroy_dpal_thal_arg_holder()` before it ends; otherwise it leaves 1.3 MB behind. All threads share the thermodynamic parameters and the path of the k-mer lists: load other parameter files and set `PRIMER_MASK_KMERLIST_PATH` before the threads start. `destroy_thal_structures()` and `destroy_dpal_thal_arg_holder()` free what the library keeps between two calls. Both can now be called at any time, and the library can be used again afterwards; after `destroy_thal_structures()` load your own parameter files again.

@@ -41,6 +41,9 @@
 #include <math.h>
 #include <limits.h>
 
+#ifdef __cplusplus
+  extern "C" {
+#endif
 
 #ifndef THAL_ERROR_SCORE
 # define THAL_ERROR_SCORE -_INFINITY
@@ -255,5 +258,9 @@ void thal(const unsigned char *oligo1,
           const thal_args* a,
           const thal_mode mode, 
           thal_results* o);
+
+#ifdef __cplusplus
+    }
+#endif
 
 #endif

@@ -96,8 +96,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #define PR_START_CODON_POS_IS_NULL(SA) ((SA)->start_codon_pos <= PR_NULL_START_CODON_POS)
 
 #define _PR_DEFAULT_POSITION_PENALTIES(PA) \
-    (PR_DEFAULT_INSIDE_PENALTY == pa->inside_penalty \
-     && PR_DEFAULT_OUTSIDE_PENALTY == pa->outside_penalty)
+    (PR_DEFAULT_INSIDE_PENALTY == (PA)->inside_penalty \
+     && PR_DEFAULT_OUTSIDE_PENALTY == (PA)->outside_penalty)
 
 #define PR_ALIGN_SCORE_PRECISION 100.0
 
@@ -620,7 +620,7 @@ typedef struct rep_sim {
                      */
 
   int min;          /*
-                     * The minimum score in slot 'score' (below).
+                     * The index of the minimum score in slot 'score' (below).
                      * (Used when the objective function involves
                      * minimization of mispriming possibilities.)
                      */

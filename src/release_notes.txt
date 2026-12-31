@@ -199,8 +199,8 @@ before) and no longer crashes when only left or only right primers are
 picked; the template is masked on the strand of the picked primers. With
 k-mer lists longer than 16 and one or two mismatches (not the default
 model), mismatches in the 5' part of the k-mer are counted.
-primer3_masker -c as last argument uses the default masking character,
-and a fifth value after -l is reported as an unknown parameter.
+primer3_masker reports a missing option value as an error, and a fifth
+value after -l as an unknown parameter.
 
 Minor fixes:
 1. SEQUENCE_PRIMER_PAIR_OK_REGION_LIST is calculated correctly for a
