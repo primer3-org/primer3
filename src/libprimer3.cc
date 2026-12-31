@@ -6839,7 +6839,6 @@ p3_reverse_complement(const char *seq, char *s)
       case 'C': *q='G'; break;
       case 'G': *q='C'; break;
       case 'T': *q='A'; break;
-      case 'U': *q='A'; break;
 
       case 'B': *q='V'; break;
       case 'D': *q='H'; break;
@@ -6858,7 +6857,6 @@ p3_reverse_complement(const char *seq, char *s)
       case 'c': *q='g'; break;
       case 'g': *q='c'; break;
       case 't': *q='a'; break;
-      case 'u': *q='a'; break;
 
       case 'b': *q='v'; break;
       case 'd': *q='h'; break;
@@ -8064,18 +8062,17 @@ check_tm_and_bound(const p3_global_settings *pa, pr_append_str *glob_err)
 }
 
 /* Checks the letters of a given primer or internal oligo (NULL if there
-   is none); accepted holds the letters of the known bases. As in the
-   template, other letters count as N with PRIMER_LIBERAL_BASE=1 and give
-   a warning; with 0 they are an error. Returns 1 on error, otherwise 0. */
+   is none). As in the template, letters other than A, C, G, T and N count
+   as N with PRIMER_LIBERAL_BASE=1 and give a warning; with 0 they are an
+   error. Returns 1 on error, otherwise 0. */
 static int
 check_given_oligo_bases(const p3_global_settings *pa,
                         const char *oligo,
-                        const char *accepted,
                         const char *tag,
                         pr_append_str *nonfatal_err,
                         pr_append_str *warning)
 {
-  if (oligo == NULL || strspn(oligo, accepted) == strlen(oligo)) {
+  if (oligo == NULL || strspn(oligo, "ACGTNacgtn") == strlen(oligo)) {
     return 0;
   }
   if (pa->liberal_base) {
@@ -8566,14 +8563,13 @@ _pr_data_control(const p3_global_settings *pa,
   }
 
   /* Checked before the template, which was made from these oligos if
-     there is no SEQUENCE_TEMPLATE. p3_reverse_complement() reads a U in
-     the right primer as T, so U is accepted there. */
-  if (check_given_oligo_bases(pa, sa->left_input, "ACGTNacgtn",
+     there is no SEQUENCE_TEMPLATE */
+  if (check_given_oligo_bases(pa, sa->left_input,
                               "SEQUENCE_PRIMER", nonfatal_err, warning)
-      || check_given_oligo_bases(pa, sa->right_input, "ACGTUNacgtun",
+      || check_given_oligo_bases(pa, sa->right_input,
                                  "SEQUENCE_PRIMER_REVCOMP",
                                  nonfatal_err, warning)
-      || check_given_oligo_bases(pa, sa->internal_input, "ACGTNacgtn",
+      || check_given_oligo_bases(pa, sa->internal_input,
                                  "SEQUENCE_INTERNAL_OLIGO",
                                  nonfatal_err, warning)) {
     return 1;

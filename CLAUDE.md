@@ -207,6 +207,7 @@ Don't "fix" these:
 - Templates are at most about 10 kb in practice. Don't rebuild code only to make longer ones faster.
 - Checked less strictly on purpose: parameter files of the user (`thal_params.c` accepts some damaged files that the generator rejects) and masking that a program switches on with `mask_template = 1` before it calls `choose_primers()` itself; `p3_run_record()` loads the lists and checks the values.
 - thal rates a single N opposite a base lower than every mismatch, because `getStackint2()` has no values for N.
+- The part of `drawHairpin()` in `thal_draw.c` that returns the sequence with brackets instead of a drawing is never reached, because `traceback_monomer()` follows only one stem. Don't remove it.
 - The numbers in the `*_EXPLAIN` strings are approximate for given primers and forced positions: a pair that is returned whatever its size counts once for every size range that does not fit, a primer of a wrong length can count for two reasons, and a forced primer counts once for every similar library sequence.
 - Not reported on purpose: some entries of `SEQUENCE_PRIMER_PAIR_OK_REGION_LIST` that allow no product size, a NUL byte in some input files, and a second `-l` term of `primer3_masker` with the same list and mismatches, which replaces the first.
 

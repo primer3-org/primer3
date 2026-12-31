@@ -220,7 +220,7 @@ No tag of 2.6.1 was removed or renamed.
 | `PRIMER_PAIR_MAX_TEMPLATE_MISPRIMING_TH` | 0 is a limit; negative means off. In 2.6.1, 0 meant off |
 | `PRIMER_PAIR_MAX_COMPL_END`, `PRIMER_PAIR_MAX_COMPL_END_TH` | Always enforced. 2.6.1 let some pairs above the limit pass |
 | `PRIMER_MAX_LIBRARY_MISPRIMING`, `PRIMER_INTERNAL_MAX_LIBRARY_MISHYB`, `PRIMER_PAIR_MAX_LIBRARY_MISPRIMING` | Compared with the exact score. 2.6.1 cut the single limits and the pair score to whole numbers |
-| `PRIMER_LIBERAL_BASE` | Also applies to `SEQUENCE_PRIMER`, `SEQUENCE_PRIMER_REVCOMP` and `SEQUENCE_INTERNAL_OLIGO`. A letter that is not A, C, G, T or N matches only an N or another such letter of the template |
+| `PRIMER_LIBERAL_BASE` | Also applies to `SEQUENCE_PRIMER`, `SEQUENCE_PRIMER_REVCOMP` and `SEQUENCE_INTERNAL_OLIGO`. A letter that is not A, C, G, T or N matches only an N or another such letter of the template. This includes a U in `SEQUENCE_PRIMER_REVCOMP`, which 2.6.1 read as T |
 | `PRIMER_MAX_POLY_X`, `PRIMER_INTERNAL_MAX_POLY_X` | An N counts as any base wherever it stands, so more oligos with several Ns are rejected |
 | `PRIMER_MASK_TEMPLATE` | Lowercase letters of the template no longer count as masked; add `PRIMER_LOWERCASE_MASKING=1` for that. Works with only left or only right primers (2.6.1 crashed) and on Windows |
 | `PRIMER_MASK_KMERLIST_PATH` | Can be changed from record to record. In 2.6.1 the first path stayed for the whole run |
@@ -810,7 +810,7 @@ pa->o_args.max_tm = 63.0;
 - **`p3_get_rv_and_gs_warnings()`** returns `NULL` if there are no warnings (`errno` is 0) or if memory runs out (`errno` is `ENOMEM`).
 - **Wrong arguments** ended in `abort()` in 2.6.1. Now `pr_oligo_sequence()` and the four similar functions return `NULL` if the oligo does not lie in the sequence, and `interval_array_t2_get_pair()` if there is no such pair. `choose_primers()` reports `NULL` for `pa` or `sa` in `glob_err`. In `pr_append_external()` and the similar functions a `NULL` text appends nothing.
 - **`p3_set_program_name()`** has no effect any more; you can delete the call.
-- **`p3_reverse_complement()`** writes N for an unknown letter. 2.6.1 left that position of the output unset.
+- **`p3_reverse_complement()`** writes N for an unknown letter. 2.6.1 left that position of the output unset. U is an unknown letter, too; 2.6.1 wrote A for it.
 - **`retval->stop_codon_pos`** is 0-based in the full sequence and -1 without a stop codon. 2.6.1 returned another number if the included region did not start at 0.
 - **Template masking** (`mask_template`): the strand is chosen from the picked sides; `mp.mdir` is ignored. `create_default_formula_parameters()` returns `NULL` on error, with the reason in `parse_err`. `p3_run_record()` loads the k-mer lists itself, and `p3_destroy_global_settings()` frees them. If you set `mp.fp` yourself, your lists are used, and you free them as before.
 - NaN as concentration of salt, DNA or dNTPs or as DMSO or formamide setting is a fatal error in `glob_err`, and `error` 9 in `amplicontm()`. 2.6.1 calculated with it.
