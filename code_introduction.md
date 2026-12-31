@@ -151,7 +151,7 @@ With `--format_output` the program writes a readable report instead of the tag l
 
 ### 2.1 Programs and files
 
-The code is in `src/`. It is C, with one exception: `libprimer3.cc` is C++11. That file, too, is written in C style; it needs C++ almost only for a hash table in the pair search. Everything is built with `make` in `src/`.
+The code is in `src/`. It is C, with one exception: `libprimer3.cc` is C++11 (`masker_main.c` is compiled as C++, too). That file, too, is written in C style; it needs C++ almost only for a hash table in the pair search. Everything is built with `make` in `src/`.
 
 The build produces six command-line programs. Five of them are thin wrappers around one module each and are a good way to try a module on its own:
 
@@ -204,7 +204,7 @@ All of them are in `libprimer3.h`.
 | `seq_args` | `sa` | One record (tags starting with `SEQUENCE_`): template, targets, excluded regions, primers given by the user. |
 | `primer_rec` | `h` | One candidate: position (`start`, `length`), computed values (`temp`, `gc_content`, `self_any`, `self_end`, `hairpin_th`, `template_mispriming` …), penalty (`quality`) and a bit field `problems` with the violated limits. |
 | `oligo_array` | `retval->fwd`, `rev`, `intl` | List of `primer_rec` of one kind, plus the statistics `oligo_stats`: how many candidates failed at which limit. |
-| `primer_pair` | `h`, `ppair` | Pointers to the left primer, the right primer and the probe, plus the values of the pair: `product_size`, `product_tm`, `diff_tm`, `compl_any`, `compl_end`, `pair_quality`. |
+| `primer_pair` | `ppair`, `pp` | Pointers to the left primer, the right primer and the probe, plus the values of the pair: `product_size`, `product_tm`, `diff_tm`, `compl_any`, `compl_end`, `pair_quality`. |
 | `p3retval` | `retval` | The result of one record: the three lists `fwd`, `rev`, `intl`, the chosen pairs `best_pairs`, error and warning texts. |
 
 The most important difference is lifetime: `p3_global_settings` stays in effect for all following records of the input, while `seq_args` and `p3retval` are created anew for each record.
@@ -213,10 +213,10 @@ The most important difference is lifetime: `p3_global_settings` stays in effect 
 
 Positions are the most common source of errors, so here are the rules up front:
 
-- In the input, positions count from `PRIMER_FIRST_BASE_INDEX` (default 0).
-- With `SEQUENCE_INCLUDED_REGION` the user can restrict the search to a part of the template, the *included region*. `_adjust_seq_args()` copies this part to `sa->trimmed_seq`. From then on **all** internal positions are 0-based and refer to `trimmed_seq`. `sa->incl_s` remembers where the part starts in the template.
-- The output converts back: `incl_s + first_base_index + position`.
-- `primer_rec.start` is always the 5' end of the oligo: the leftmost base for a left primer and a probe, the **rightmost** base for a right primer.
+- In the input, positions count from `SEQUENCE_FIRST_BASE_INDEX` or, if the record does not set it, from `PRIMER_FIRST_BASE_INDEX` (default 0). `p3_get_first_base_index()` returns the index that applies.
+- With `SEQUENCE_INCLUDED_REGION` the user can restrict the search to a part of the template, the *included region*. `_adjust_seq_args()` copies this part to `sa->trimmed_seq`. From then on **all** internal positions are 0-based and refer to `trimmed_seq`; only the two positions of stop codons in `p3retval` refer to the whole template. `sa->incl_s` remembers where the part starts in the template.
+- The output converts back: `incl_s` + this index + position.
+- `primer_rec.start` is the 5' end of the oligo: the leftmost base for a left primer and a probe, the **rightmost** base for a right primer. For a probe that is printed as its reverse complement (`rev_comp`) it is still the leftmost base, which is then the 3' end.
 
 `seq_args` holds several versions of the sequence, each for one purpose:
 
@@ -270,7 +270,7 @@ main()                                     primer3_boulder_main.c
 
 `main()` reads the command line, creates the settings with default values and reads a settings file if `--p3_settings_file` is given. Then, in a loop, it processes one record after another from standard input until the input ends. For each record it only reads, calls `p3_run_record()` and prints. Everything in between is in the library, so that other programs, for example a Python binding, get the same results with the same call.
 
-The default values are in `pr_set_default_global_args()`. Older releases had a second set, selected with `--default_version=1`; it differed in a few points (older Tm formula, classic instead of thermodynamic alignment, no magnesium) and was removed. Release 3.0.0 changed seven more defaults: primer3_core now checks the stability of the 3' end and mispriming within the template, keeps the 3' ends of the returned primers at least 3 bases apart, accepts unknown bases with a warning and prints the explain statistics. Most tests still use the old values; they set them at the top of the first record of their input. `settings_files/primer3_v2_6_1_input_v1.txt`, `primer3_v2_6_1_default_settings.txt` and `primer3_v3_0_0_default_settings.txt` hold the defaults of release 2.2.3 and before, of releases 2.3.5 to 2.6.1 and of release 3.0.0 as settings files. Like all files in `settings_files/`, each lists all tags in the same order, so `diff` shows which defaults changed.
+The default values are in `pr_set_default_global_args()`. Older releases had a second set, selected with `--default_version=1`; it differed in a few points (older Tm formula, classic instead of thermodynamic alignment, no magnesium) and was removed. Release 3.0.0 changed twelve more defaults: primer3_core now checks the stability of the 3' end and mispriming within the template, keeps the 3' ends of the returned primers at least 3 bases apart, accepts unknown bases with a warning, prints the explain statistics, looks for probes with a Tm of 63 to 69 °C and calculates them with the magnesium and dNTP concentrations of the primers. Most tests still use the old values; they set them at the top of the first record of their input. `settings_files/primer3_v2_6_1_input_v1.txt`, `primer3_v2_6_1_default_settings.txt` and `primer3_v3_0_0_default_settings.txt` hold the defaults of release 2.2.3 and before, of releases 2.3.5 to 2.6.1 and of release 3.0.0 as settings files. Like all files in `settings_files/`, each lists all tags in the same order, so `diff` shows which defaults changed.
 
 Because the settings persist across the loop, a `PRIMER_` tag from the first record also applies to all later ones until a record sets it again. This makes it easy to process many sequences with the same requirements.
 
@@ -390,7 +390,7 @@ repeat until enough pairs have been found:
 
 Three things characterize the method:
 
-- **Stopping at a bound.** The penalty of a pair is never smaller than the sum of the penalties of its primers. Because the lists are sorted, the search can stop as soon as that sum alone is worse than the best pair found so far. In the example from Section 1.5 the program looked at 279 of the 1,650 possible pairs, and 275 of them failed already at the cheap check of the product size.
+- **Stopping at a bound.** The penalty of a pair is never smaller than the sum of the penalties of its primers times `PRIMER_PAIR_WT_PR_PENALTY` (default 1.0; the pseudocode leaves the factor out). Because the lists are sorted, the search can stop as soon as that sum alone is worse than the best pair found so far. In the example from Section 1.5 the program looked at 279 of the 1,650 possible pairs, and 275 of them failed already at the cheap check of the product size.
 - **Cache.** Checking a pair is expensive, and every pass of the outer loop would check the same pairs again. So for each right primer there is a hash table (`std::unordered_map`) that holds, for a left primer, the scored pair or the mark "already taken". Rejected pairs are not stored, because there can be millions of them. A pair without an entry was rejected if it had its turn before: in the current size range (`max_j_seen` remembers how far the search got for each right primer) or in an earlier one.
 - **Size ranges.** `PRIMER_PRODUCT_SIZE_RANGE` may name several ranges. The search takes the first one and moves on to the next only when no more pairs can be found in the current one.
 
@@ -676,9 +676,9 @@ void thal(const unsigned char *oligo1, const unsigned char *oligo2,
 | Part | Content |
 |---|---|
 | `oligo1`, `oligo2` | The two sequences, both from 5' to 3'. For a hairpin the same sequence is passed twice. |
-| `thal_args` | Task type (`type`), concentrations of salt, magnesium, dNTPs and DNA (`mv`, `dv`, `dntp`, `dna_conc`), largest loop (`maxLoop`), temperature for the reported ΔG (`temp`). |
-| `thal_mode` | `THL_FAST`: numbers only. `THL_STRUCT`: additionally the drawing as text. `THL_GENERAL`, `THL_DEBUG`: drawing to standard output, for `ntthal`. |
-| `thal_results` | `temp` (Tm of the structure), `dg`, `dh`, `ds`, the position of the last pair (`align_end_1`, `align_end_2`), the drawing (`sec_struct`), an error message (`msg`). |
+| `thal_args` | Task type (`type`), concentrations of salt, magnesium, dNTPs and DNA (`mv`, `dv`, `dntp`, `dna_conc`), largest bulge or internal loop (`maxLoop`), temperature for the reported ΔG (`temp`). |
+| `thal_mode` | `THL_FAST`: numbers only. `THL_STRUCT`: additionally the drawing as text. `THL_GENERAL`, `THL_DEBUG`: values and drawing to standard output, for `ntthal` (`THL_DEBUG` draws only hairpins). |
+| `thal_results` | `temp` (Tm of the structure), `dg`, `dh`, `ds`, the position of the last pair of a dimer (`align_end_1`, `align_end_2`; -1 for a hairpin), the drawing (`sec_struct`), an error message (`msg`). |
 
 On an error `temp` is set to `THAL_ERROR_SCORE` and `msg` gives the reason. The caller must free the drawing in `sec_struct`.
 
@@ -714,7 +714,7 @@ The first sequence is in the upper two lines, the second one, reversed, in the l
 
 The tables from Section 5.2 exist in three forms:
 
-1. **Source:** the text files in `src/primer3_config/`. Each file states in a comment which publication its values come from. The values are read by their order; the label at the start of each line is for orientation only.
+1. **Source:** the text files in `src/primer3_config/`. Each file states in a comment which publication its values come from. The values are read by their order; the label at the start of each line is for orientation only. Exception: in `triloop` and `tetraloop` the first column is the loop with its closing pair, and `calc_hairpin()` looks the bonus up with it.
 2. **Built in:** `thal_default_params.h`. The script `thal_default_params_create.py` generates this file from the text files. It is not edited by hand. It holds each table twice: the table that `thal` uses, with the built-in values as initial values, and a constant copy named `default...`.
 3. **Loaded at run time:** with `PRIMER_THERMODYNAMIC_PARAMETERS_PATH` or `ntthal -path`, `thal_load_parameters()` reads a directory of such files, and `get_thermodynamic_values()` overwrites the tables with them. They then apply for the rest of the program run, unless a later record sets `PRIMER_THERMODYNAMIC_PARAMETERS_PATH` to an empty value: then `thal_restore_default_values()` copies the built-in values back from the constant copies.
 
@@ -736,7 +736,7 @@ For debugging, `thal` can write out every intermediate state of the table. `THAL
 
 ### 5.10 How `libprimer3.cc` uses `thal`
 
-All calls go through a small wrapper, `align_thermod()`. It calls `thal()` with `THL_FAST`, reports a negative Tm as 0 and, on an error, jumps out of the calculation with `longjmp`.
+All calls that need only the value go through a small wrapper, `align_thermod()`; the drawings come from direct calls with `THL_STRUCT`. The wrapper calls `thal()` with `THL_FAST`, reports a negative Tm as 0 and, on an error, jumps out of the calculation with `longjmp`.
 
 | Function | Call | Meaning | Limit |
 |---|---|---|---|
@@ -772,9 +772,9 @@ There are four kinds (`flag` in `dpal_args`):
 
 | Kind | Meaning | Used for |
 |---|---|---|
-| `DPAL_LOCAL` | Best section anywhere in both sequences | `…_SELF_ANY`, `…_COMPL_ANY` |
+| `DPAL_LOCAL` | Best section anywhere in both sequences | `…_SELF_ANY`, `…_COMPL_ANY`, mispriming of probes in their library |
 | `DPAL_GLOBAL_END` | Alignment that ends at the end of the first sequence | `…_SELF_END`, `…_COMPL_END` |
-| `DPAL_LOCAL_END` | Best section that includes the end of the first sequence | Mispriming in libraries and in the template |
+| `DPAL_LOCAL_END` | Best section that includes the end of the first sequence | Mispriming of primers in libraries and in the template |
 | `DPAL_GLOBAL` | Alignment up to the end of one of the two sequences | only in `ntdpal` |
 
 `dpal()` itself is a dispatcher. Depending on kind and length it calls one of several versions of the same algorithm: `_dpal_generic()` with the full table and a traceback for the drawing, `_dpal_long_nopath_generic()` with little memory for long sequences, and three versions tuned for speed for the most common case with gaps of length 1.
@@ -819,7 +819,7 @@ failure rate = e^x / (1 + e^x)
 | 100 | 10 | 0.049 | no |
 | 1,000 | 100 | 0.118 | yes |
 
-A word that is not in the list counts as occurring once. `calculate_scores()` computes the failure rate; `get_oligo_frequencies()` fetches the counts.
+A word that is not in the list counts as occurring once. If both words count as 1, the failure rate is set to 0 instead of the 0.013 of the formula, so such a position is never masked. `calculate_scores()` computes the failure rate; `get_oligo_frequencies()` fetches the counts.
 
 The command-line program `primer3_masker` can compose the model differently with `-l` and `-lf`: other lists, other coefficients, and also counts of words with one or two differing bases. These terms are stored in `formula_parameters`.
 
@@ -838,10 +838,10 @@ The files in `kmer_lists/` are test files. Complete lists have to be downloaded;
 
 The function reads the sequence character by character and slides a window of the length of the longest word (16) over it:
 
-1. **Maintaining the window.** Each new base is taken into the word `word_fwd` with a shift and an OR. In parallel the function maintains `word_rev`, the reverse complement of the window. This way it never has to rebuild a word from the characters. A character that is not a base empties the window.
+1. **Maintaining the window.** Each new base is taken into the word `word_fwd` with a shift and an OR. In parallel the function maintains `word_rev`, the reverse complement of the window. This way it never has to rebuild a word from the characters. A character that is not a base empties the window; spaces and line ends are skipped.
 2. **Scoring.** As soon as the window is full, it calls `mask_oligo_region()`, which computes the failure rate for both strands with `calculate_scores()`. For the shorter word (11) it takes the last bits of the window.
 3. **Marking.** If the failure rate is above the threshold, the place where the 3' end of a primer would lie is marked. For the forward strand that is the **last** base of the window: a left primer ends there. For the reverse strand it is the **first** base: a right primer ends there. How many bases around this place are marked is set by `PRIMER_MASK_5P_DIRECTION` (default 1) and `PRIMER_MASK_3P_DIRECTION` (default 0).
-4. **Writing out.** The characters are held in a ring buffer (`masking_buffer`, 5,000 characters). A character may be written out only when no later window can mark it any more. `empty_buffer()` writes everything that is final. This lets `primer3_masker` process sequences of any length as a stream.
+4. **Writing out.** The characters are held in a ring buffer (`masking_buffer`, 10,000 characters, about half of them for line ends). A character may be written out only when no later window can mark it any more. `empty_buffer()` writes everything that is final. This lets `primer3_masker` process sequences of any length as a stream.
 
 The direction (`masking_direction`) determines which strands are scored: forward only, reverse only, both into one common output, or both into two separate outputs.
 
@@ -919,7 +919,7 @@ The code comes from the DECIPHER package and is therefore under GPL 3, while the
 
 ### 8.3 Tests
 
-The tests in `test/` are Perl scripts. Each one calls a program with an input file and compares the output character by character with a stored expected output. `cd src && make test` builds everything and runs all tests.
+The tests in `test/` are Perl scripts. Each one calls a program with an input file and compares the output character by character with a stored expected output. Three exceptions: `oligotm_test.pl` allows a difference of 0.00001, `thal_test.pl` rounds the thermodynamic values to one decimal, and `p3test.pl` ignores the release number. `cd src && make test` builds everything and runs all tests.
 
 For work on the code this means: every change to a formula, a table or an order of operations shows up as a difference in these files. An intended change requires renewing the expected outputs and checking the differences one by one. Details are in `CLAUDE.md`.
 
@@ -927,7 +927,7 @@ For work on the code this means: every change to a formula, a table or an order 
 
 ## 9. How it all fits together
 
-The table maps the most important output values to the function in `libprimer3.cc` that computes them and to the module that does the calculation. The examples are for the left primer; the same applies to the right primer and the probe.
+The table maps the most important output values to the function in `libprimer3.cc` that computes them and to the module that does the calculation. The examples are for the left primer; the same applies to the right primer and the probe. A probe has no `END_STABILITY` and no `TEMPLATE_MISPRIMING`, and its library value is called `LIBRARY_MISHYB`.
 
 | Output | Function in `libprimer3.cc` | Calls | Module |
 |---|---|---|---|
@@ -945,7 +945,7 @@ The table maps the most important output values to the function in `libprimer3.c
 | `PRIMER_PAIR_0_PRODUCT_TM` | `check_pair_position_and_tm()` | `long_seq_tm()` | `oligotm` |
 | `PRIMER_PAIR_0_COMPL_ANY_TH`, `…_COMPL_END_TH` | `characterize_pair()` | `thal()` | `thal` |
 | `PRIMER_PAIR_0_PENALTY` | `obj_fn()` | | |
-| `…_STRUCT` | `recalc_secondary_structures()` | `thal()` with `THL_STRUCT` | `thal` |
+| `…_STRUCT` | `recalc_secondary_structures()` | `thal()` with `THL_STRUCT` or `dpal()` with `DPM_STRUCT` | `thal`, `dpal` |
 
 If you do not understand a value in the output, this table leads you to the place where it is produced, and you can recompute it on its own with `oligotm`, `ntthal` or `ntdpal`.
 

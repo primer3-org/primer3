@@ -114,8 +114,8 @@ without internal oligos, and PRIMER_WT_SEQ_QUAL,
 PRIMER_INTERNAL_WT_SEQ_QUAL and PRIMER_WT_END_QUAL without
 SEQUENCE_QUALITY are ignored with a PRIMER_WARNING. Negative weights
 (PRIMER_WT_*, PRIMER_INTERNAL_WT_*, PRIMER_PAIR_WT_*) are a fatal error
-"<TAG> must be >= 0"; to prefer stable 3' ends use PRIMER_GC_CLAMP or
-PRIMER_MAX_END_GC instead of a negative PRIMER_WT_END_STABILITY.
+"<TAG> must be >= 0"; to prefer stable 3' ends use PRIMER_GC_CLAMP
+instead of a negative PRIMER_WT_END_STABILITY.
 PRIMER_WT_END_QUAL, which had no effect, now adds PRIMER_WT_END_QUAL *
 (PRIMER_QUALITY_RANGE_MAX - lowest SEQUENCE_QUALITY value of the five 3'
 bases) to the penalty of left and right primers; the new output tags
@@ -204,10 +204,9 @@ value after -l as an unknown parameter.
 
 Minor fixes:
 1. SEQUENCE_PRIMER_PAIR_OK_REGION_LIST is calculated correctly for a
-   region that starts at 0 with PRIMER_FIRST_BASE_INDEX=1 and for
-   regions larger than the maximum product size. A warning is printed if
-   an OK region allows none of the product sizes; it gives the region
-   starts as in the input.
+   region that starts at 0 with PRIMER_FIRST_BASE_INDEX=1. A warning is
+   printed if an OK region allows none of the product sizes; it gives
+   the region starts as in the input.
 
 2. PRIMER_INTERNAL_REV_COMP_G_RICH=1 prints internal oligos with more Gs
    than Cs as reverse complement, so that probes have more Cs than Gs,
@@ -234,7 +233,11 @@ Minor fixes:
    primer3web_v3_0_0_default_settings.txt,
    primer3web_v4_0_0_default_settings.txt and p3_th_settings.txt set
    PRIMER_MAX_END_STABILITY=100.0 instead of 9.0, which had no effect
-   with their PRIMER_TM_FORMULA=1.
+   with their PRIMER_TM_FORMULA=1, and PRIMER_MAX_HAIRPIN_TH=31.50
+   instead of 24.00. p3_th_settings.txt also sets
+   PRIMER_INTERNAL_MIN_TM, _OPT_TM and _MAX_TM to 63, 66 and 69
+   (before: not set, so 57, 60 and 63) and uses the built-in
+   thermodynamic parameters.
 
 4. SEQUENCE_INTERNAL_OVERLAP_JUNCTION_LIST: a SEQUENCE_INTERNAL_OLIGO
    used with PRIMER_PICK_ANYWAY=1 that overlaps no junction is reported
@@ -284,10 +287,13 @@ Minor fixes:
    AMPLICON_DERIVATIVE_CURVE and the helicity table have 401 instead of
    351 values, curve values change slightly, and no melting point is
    reported at the upper end for amplicons that melt above it. The
-   Bolton formula was corrected, which lowers melting points by up to
-   almost 1 C, and with -sc 0 (Schildkraut) the salt correction is
-   applied to the whole curve, so melting points below 1 M salt are
-   lower. The help text gives -formamid in mol/l, as it is used.
+   melting curve no longer depends on which strand is given; a few
+   melting points change, mostly by 0.1 C. The Bolton formula was
+   corrected, which lowers melting points by 1 to 2.5 C at the default
+   salt concentrations, and with -sc 0 (Schildkraut) the salt
+   correction is applied to the whole curve, so melting points below
+   1 M salt are lower. The help text gives -formamid in mol/l, as it is
+   used.
 
 9. All programs accept --help, which prints the usage message to stdout,
    and --version, which prints the release; both end with exit status 0.
@@ -319,6 +325,11 @@ Minor fixes:
     tstack_dh and tstack_tm_inf_ds of struct thal_parameters, the field
     fail_stop of dpal_args and DPAL_EXIT_ON_ERROR were removed; dpal()
     no longer ends the program on an error.
+
+11. interface_changes.md in the root directory lists the changes of
+    options, tags, defaults, allowed values, messages, output, exit
+    status codes and library functions since 2.6.1, for everybody who
+    has to adapt software to this release.
 
 
 release 2.6.1 2022-01-26  ===============================================
