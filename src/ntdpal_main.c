@@ -224,6 +224,11 @@ main(int argc, const char**argv)
     s1 = (unsigned char *) argv[i];
     s2 = (unsigned char *) argv[i+1];
     mode = *argv[i+2];
+    if (strlen(argv[i+2]) != 1) {
+        /* Only the letters themselves, not words that begin with one */
+        fprintf(stderr, msg, argv[0]);
+        exit(P3_EXIT_USAGE);
+    }
     if ('l' == mode)
         a.flag = DPAL_LOCAL;
     else if ('e' == mode || 'G' == mode)

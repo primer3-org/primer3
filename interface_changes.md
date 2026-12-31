@@ -236,7 +236,7 @@ No tag of 2.6.1 was removed or renamed.
 | `SEQUENCE_START_CODON_POSITION` with `SEQUENCE_TARGET` and `PRIMER_PICK_ANYWAY=1` | If a given primer, or one at a forced position, overlaps the target, its penalty contains its position penalty. 2.6.1 printed the position penalty but did not add it, so such primers came first |
 | Weights that are not whole numbers, for example `PRIMER_WT_SIZE_LT=0.1` | If several pairs have the same penalty, the position decides which one comes first. 2.6.1 missed some of these pairs because of rounding, so another pair with the same penalty can be returned |
 | `SEQUENCE_PRIMER_PAIR_OK_REGION_LIST` | Correct for regions that start at 0 with `PRIMER_FIRST_BASE_INDEX=1`; 2.6.1 allowed every position there. A region that allows none of the product sizes gives a warning |
-| `P3_FILE_FLAG=1` | `SEQUENCE_ID` must not be empty or contain `/` or `\` (record errors) |
+| `P3_FILE_FLAG=1` | `SEQUENCE_ID` must not be empty or contain `/` or `\`, on Windows also no `:` (record errors) |
 
 ### 4.3 Values that are errors now
 
@@ -508,6 +508,7 @@ For all of them:
 
 - `-g` and `-l` accept 0 to 10000, `-m` accepts 0 to 1600. Negative values are an invalid command line. The penalties are rounded and no longer cut (`-g 0.29` was 0.28).
 - `-f3` was removed.
+- The mode must be a single letter. 2.6.1 looked only at the first letter of a word, so `Local` worked like `L`.
 - With `-s -e` the line after `align_end_2=` no longer starts with a space.
 - `-p` marks only the base pairs that belong to the score, and no empty block follows an alignment of 70 columns.
 - The scores are the same, except for sequences shorter than 4 bases. The path of a local alignment no longer starts with a pair that adds nothing to the score, and some end positions printed with `-e` were corrected. In mode `L`, `-s -e` prints no end positions if nothing aligns (score 0).
@@ -538,8 +539,7 @@ For all of them:
 - After an error the usage text goes to stderr together with the reason, so stdout holds only masked sequence. A call without arguments ends with 1 (before: 0).
 - FASTA from a pipe keeps its header lines. 2.6.1 lost all of them; with a file name or `<` it kept them.
 - The path of `-lh` does not have to end with `/`.
-- Now errors (1): `-p 0`, `-a 0`, `-m5` above 32, `-m3` above 5000 (before: a crash), an unknown direction after `-d` (before: a warning), more than four values after `-l`. An input file that does not exist ends with 4 (before: 1), and so does `-m5` above the longest k-mer length, 16 with the default lists (before: 0), and a read error (before: 0, with the masked sequence cut off at that point).
-- `-c` as last argument uses the default character (before: a crash).
+- Now errors (1): `-p 0`, `-a 0`, `-m5` above the longest k-mer length, 16 with the default lists, `-m3` above 5000 (before: a crash), an unknown direction after `-d` (before: a warning), more than four values after `-l`, `nan` as coefficient, and a missing value of `-p`, `-a`, `-m5`, `-m3`, `-c` or `-d` (before: a warning and the default value, for `-c` a crash). An input file that does not exist ends with 4 (before: 1), and so does a read error (before: 0, with the masked sequence cut off at that point).
 - The default model masks the same bases as before. With lists of k-mers longer than 16 and formula terms for one or two mismatches, more k-mers are counted, so more bases can be masked.
 
 ## 10. C library

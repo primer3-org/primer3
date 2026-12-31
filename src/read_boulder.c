@@ -50,6 +50,14 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include "p3_exit_codes.h"
 
+/* Characters that would lead the list files of P3_FILE_FLAG=1 out of the
+   working directory; on Windows, "C:x" is a file on another drive */
+#ifdef _WIN32
+#define PATH_CHARACTERS "/\\:"
+#else
+#define PATH_CHARACTERS "/\\"
+#endif
+
 /* The Microsoft compiler has stat(), but not this macro */
 #ifndef S_ISDIR
 #define S_ISDIR(MODE) (((MODE) & S_IFMT) == S_IFDIR)
@@ -399,7 +407,7 @@ p3_run_record(p3_record_state *rec)
      which must not end up in other directories */
   if (pa->file_flag
       && sa->sequence_name != NULL
-      && strpbrk(sa->sequence_name, "/\\") != NULL) {
+      && strpbrk(sa->sequence_name, PATH_CHARACTERS) != NULL) {
     pr_append_new_chunk(rec->nonfatal_err,
                         "SEQUENCE_ID must not contain a path");
     if (check_memory(rec, P3_EXIT_INPUT_ERROR) == P3_EXIT_OUT_OF_MEMORY) {

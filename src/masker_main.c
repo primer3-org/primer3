@@ -95,6 +95,7 @@ main (int argc, const char *argv[])
   unsigned int idx;
   char *end;
   int debug = 0;
+  int wrong_value = 0; /* 1: the formula fails because of an option value */
 
   /* sequence file name specified by the user, otherwise STDIN will be used */
   const char *sequence_file_name = NULL;
@@ -112,10 +113,8 @@ main (int argc, const char *argv[])
   input_sequence *input_seq = NULL;
 
   pr_append_str parse_err;
-  pr_append_str warnings;
 
   init_pr_append_str (&parse_err);
-  init_pr_append_str (&warnings);
 
   /* fill mp with default parameters */
   mp.mdir = DEFAULT_MASKING_DIRECTION;
@@ -214,9 +213,8 @@ main (int argc, const char *argv[])
          idx += 1;
     } else if (!strcmp (argv[idx], "-p") || !strcmp (argv[idx], "--probability_cutoff")) {
       if (!argv[idx + 1]) {
-        pr_append_new_chunk_external (&warnings, "No cutoff value specified! Using the default value.");
-        idx += 1;
-        continue;
+        pr_append_new_chunk_external (&parse_err, "No cutoff value specified with -p");
+        print_error_and_help (&parse_err);
       }
       mp.failure_rate = strtod (argv[idx + 1], &end);
       mp.abs_cutoff = 0;
@@ -231,9 +229,8 @@ main (int argc, const char *argv[])
 
     } else if (!strcmp (argv[idx], "-a") || !strcmp (argv[idx], "--absolute_value_cutoff")) {
       if (!argv[idx + 1]) {
-        pr_append_new_chunk_external (&warnings, "No absolute cutoff value specified! Using the default value.");
-        idx += 1;
-        break;
+        pr_append_new_chunk_external (&parse_err, "No absolute cutoff value specified with -a");
+        print_error_and_help (&parse_err);
       }
       mp.failure_rate = 0.0;
       if (!parse_count (argv[idx + 1], (double) UINT_MAX, &mp.abs_cutoff)
@@ -246,9 +243,8 @@ main (int argc, const char *argv[])
 
     } else if (!strcmp (argv[idx], "-m5") || !strcmp (argv[idx], "--mask_5p")) {
       if (!argv[idx + 1]) {
-        pr_append_new_chunk_external (&warnings, "Number of nucleotides masked in 5' direction not specified! Using the default value.");
-        idx += 1;
-        continue;
+        pr_append_new_chunk_external (&parse_err, "Number of nucleotides masked in 5' direction not specified with -m5");
+        print_error_and_help (&parse_err);
       }
       unsigned int n;
       if (!parse_count (argv[idx + 1], MAX_NUCL_MASKED_5P, &n)) {
@@ -261,9 +257,8 @@ main (int argc, const char *argv[])
 
     } else if (!strcmp (argv[idx], "-m3") || !strcmp (argv[idx], "--mask_3p")) {
       if (!argv[idx + 1]) {
-        pr_append_new_chunk_external (&warnings, "Number of nucleotides masked in 3' direction not specified! Using the default value.");
-        idx += 1;
-        continue;
+        pr_append_new_chunk_external (&parse_err, "Number of nucleotides masked in 3' direction not specified with -m3");
+        print_error_and_help (&parse_err);
       }
       unsigned int n;
       if (!parse_count (argv[idx + 1], MAX_NUCL_MASKED, &n)) {
@@ -277,9 +272,8 @@ main (int argc, const char *argv[])
     } else if (!strcmp (argv[idx], "-c") || !strcmp (argv[idx], "--masking_char")) {
       /* A dash is a valid masking character */
       if (!argv[idx + 1]) {
-        pr_append_new_chunk_external (&warnings, "Character for masking not specified! Using the default value.");
-        idx += 1;
-        continue;
+        pr_append_new_chunk_external (&parse_err, "Character for masking not specified with -c");
+        print_error_and_help (&parse_err);
       }
       mp.masking_char = argv[idx + 1][0];
       if (strlen(argv[idx + 1]) > 1 || mp.masking_char < 33 || mp.masking_char > 126) {
@@ -291,9 +285,8 @@ main (int argc, const char *argv[])
 
     } else if (!strcmp (argv[idx], "-d") || !strcmp (argv[idx], "--masking_direction")) {
       if (!argv[idx + 1] || argv[idx + 1][0] == '-') {
-        /* Do not consume the next argument, it is another option */
-        pr_append_new_chunk_external (&warnings, "Masking direction not specified! Masking both strands by default.");
-        continue;
+        pr_append_new_chunk_external (&parse_err, "Masking direction not specified with -d");
+        print_error_and_help (&parse_err);
       } else if (!strcmp (argv[idx + 1], "both")) {
         mp.mdir = both_on_same;
       } else if (!strcmp (argv[idx + 1], "fwd")) {
@@ -325,9 +318,6 @@ main (int argc, const char *argv[])
     fprintf(stderr, "%s -> parsing commandline: ERROR: %s\n", pr_programme_name, parse_err.data);
     exit(error_exit_status (&parse_err));
   }
-  if (warnings.data != NULL) {
-    fprintf(stderr, "%s -> parsing commandline: WARNING: %s\n", pr_programme_name, warnings.data);
-  }
 
   if (lists_file_name) {
     /* if lists are given in a text file */
@@ -353,7 +343,10 @@ main (int argc, const char *argv[])
           continue;
         }
       }
-      add_variable_to_formula_parameters (values, nvalues, &pbuilder, &parse_err);
+      /* Above 1: a value is wrong, not the list file */
+      if (add_variable_to_formula_parameters (values, nvalues, &pbuilder, &parse_err) > 1) {
+        wrong_value = 1;
+      }
     }
     nlists = pbuilder.nfp;
     mp.fp = pbuilder.fp_array;
@@ -377,15 +370,34 @@ main (int argc, const char *argv[])
     }
   }
 
-  if (mp.abs_cutoff > 0 && nlist_parameters != 1) {
-    fprintf (stderr, "Error: Absolute value cutoff works with one list and one k-mer frequency parameter only. Currently you are using %u lists and %u parameters.\n", nlists, nlist_parameters);
-    print_help(P3_EXIT_USAGE);
+  /* read_and_mask_sequence() checks this, too, but not as a wrong option */
+  if (parse_err.data == NULL) {
+    unsigned int longest = 0;
+    for (idx = 0; idx < nlists; idx++) {
+      if (mp.fp[idx]->oligo_length > longest) {
+        longest = mp.fp[idx]->oligo_length;
+      }
+    }
+    if (mp.nucl_masked_in_5p_direction > (int) longest) {
+      pr_append_new_chunk_external (&parse_err,
+          "Nucleotides masked in 5' direction must not exceed the longest k-mer length");
+      wrong_value = 1;
+    }
   }
 
   if (parse_err.data != NULL) {
     fprintf(stderr, "%s -> building formula: ERROR: %s\n", pr_programme_name, parse_err.data);
     delete_input_sequence (input_seq);
+    if (wrong_value) {
+      exit(P3_EXIT_USAGE);
+    }
     exit(error_exit_status (&parse_err));
+  }
+
+  /* After an error above, the lists and terms are not all counted */
+  if (mp.abs_cutoff > 0 && nlist_parameters != 1) {
+    fprintf (stderr, "Error: Absolute value cutoff works with one list and one k-mer frequency parameter only. Currently you are using %u lists and %u parameters.\n", nlists, nlist_parameters);
+    print_help(P3_EXIT_USAGE);
   }
 
   if (debug > 0) print_parameters (&mp);
@@ -406,7 +418,6 @@ main (int argc, const char *argv[])
     exit(error_exit_status (&parse_err));
   }
 
-  destroy_pr_append_str_data (&warnings);
   destroy_pr_append_str_data (&parse_err);
   delete_input_sequence (input_seq);
   delete_formula_parameters (mp.fp, nlists);
