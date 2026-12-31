@@ -226,7 +226,7 @@ No tag of 2.6.1 was removed or renamed.
 | `PRIMER_MASK_KMERLIST_PATH` | Can be changed from record to record. In 2.6.1 the first path stayed for the whole run |
 | `PRIMER_PICK_ANYWAY=1` if both primers are fixed by `SEQUENCE_FORCE_*`, `pick_cloning_primers` or `pick_discriminative_primers` | The pair is returned even if its product is too small for `PRIMER_PRODUCT_SIZE_RANGE`. 2.6.1 did this only if it was too large, so `pick_discriminative_primers` with a target of one base returned nothing with the default range |
 | `PRIMER_TASK=check_primers` | If both primers are given and one violates a limit for single primers, nothing is returned. 2.6.1 returned the pair if the limit was one for self-complementarity, hairpin or mispriming. The reason is counted in `PRIMER_LEFT_EXPLAIN` and `PRIMER_RIGHT_EXPLAIN`; with `PRIMER_PICK_ANYWAY=1` the pair is returned with the violated limits in `PRIMER_LEFT_n_PROBLEMS`. Without `SEQUENCE_TEMPLATE` and `PRIMER_PRODUCT_OPT_SIZE` the product is as long as the middle of the first range in `PRIMER_PRODUCT_SIZE_RANGE` (112 for 75-150; 2.6.1 used the width of the range, 75), so `PRIMER_RIGHT_n`, the product size and the product Tm change. With `PRIMER_THERMODYNAMIC_TEMPLATE_ALIGNMENT=1` it has at most 10000 bases; 2.6.1 reported an error for a longer one. A single given primer that violates a limit was not returned before either. Without any given oligo the record gets the error `No primers provided`, also if there is a template. The task no longer switches off primer sides for later records with another task |
-| `PRIMER_TASK=pick_sequencing_primers` | The 3' end is searched from the calculated position - `PRIMER_SEQUENCING_ACCURACY` to + `PRIMER_SEQUENCING_ACCURACY`, both included; 2.6.1 left out the last position |
+| `PRIMER_TASK=pick_sequencing_primers` | The 3' end is searched from the calculated position - `PRIMER_SEQUENCING_ACCURACY` to + `PRIMER_SEQUENCING_ACCURACY`, both included; 2.6.1 left out the last position. A template shorter than the smallest product is no longer an error, only one shorter than `PRIMER_MIN_SIZE`: `SEQUENCE_TEMPLATE length < PRIMER_MIN_SIZE` |
 | `pick_primer_list`, `pick_sequencing_primers` with given oligos or `SEQUENCE_FORCE_*` | As before without effect, now with a warning |
 | `PRIMER_PICK_INTERNAL_OLIGO=1` with only one primer side | Internal oligos are returned even if no primer was found |
 | `SEQUENCE_START_CODON_POSITION` with `SEQUENCE_INCLUDED_REGION` | Works for included regions that do not start at the first base. 2.6.1 looked for the start codon in the wrong place and reported `No start codon at SEQUENCE_START_CODON_POSITION`. This error now also comes if the position lies to the left of the included region and the template has another codon there. If you only want to set the reading frame, give that codon in `SEQUENCE_START_CODON_SEQUENCE` |
@@ -336,6 +336,7 @@ The format is unchanged: `considered N, <reason> N, ..., ok N`. Changes in the r
 - `Similary to 3' end of self too high;` is now `Similarity to 3' end of self too high;`.
 - New: `Does not overlap a required point;` for a given internal oligo that overlaps no junction of `SEQUENCE_INTERNAL_OVERLAP_JUNCTION_LIST`.
 - `Failed must_match requirements;` is now also listed for given oligos (`PRIMER_PICK_ANYWAY=1` with a `PRIMER_*MUST_MATCH_*` tag).
+- `Not in any ok region;` is no longer listed for two primers at forced positions only because the size of their product is not allowed.
 - `Template sequence quality at 3' end too low;` is now also listed if `Template sequence quality too low;` is. 2.6.1 listed only the latter.
 
 ### 5.6 Texts of errors and warnings
@@ -359,8 +360,8 @@ The format is unchanged: `considered N, <reason> N, ..., ok N`. Changes in the r
 | `Cannot find list file` | `Cannot find list file: <path>` |
 | `List file not found: <path>...` | `Cannot read list file: <path>...` |
 | `Unknown file type in at line 2 ...` | `Unknown file type at line 2 ...` |
-| `Calculation error in forward sequencing position calculation` | `Forward sequencing primer position beyond end of sequence, moved to the end` |
-| `Calculation error in reverse sequencing position calculation` | `Reverse sequencing primer position before start of sequence, moved to the start` |
+| `Calculation error in forward sequencing position calculation` | `Forward sequencing primer position beyond end of sequence, moved to the end`, once per record and only if left primers are picked |
+| `Calculation error in reverse sequencing position calculation` | `Reverse sequencing primer position before start of sequence, moved to the start`, once per record and only if right primers are picked |
 | `No left primer found in range a - b` | Same text; `b` is now the last position that was searched (before: one more) |
 
 New warnings that runs without warnings in 2.6.1 can give:

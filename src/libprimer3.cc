@@ -2913,6 +2913,10 @@ pick_sequencing_primer_list(p3retval *retval,
   /* best location for the 3' end of the rev primer: */
   int pr_position_r;
 
+  /* Give the warnings about moved positions only once */
+  int warned_f = 0;
+  int warned_r = 0;
+
   /* Get the length of the sequence */
   n = strlen(sa->trimmed_seq);
 
@@ -2961,17 +2965,23 @@ pick_sequencing_primer_list(p3retval *retval,
       if (pr_position_f > (n - pa->p_args.min_size - 1)) {
         pr_position_f = n - pa->p_args.min_size - 1;
         /* Happens e.g. with a target at the end of the sequence */
-        pr_append_new_chunk(&retval->warnings,
-                            "Forward sequencing primer position beyond "
-                            "end of sequence, moved to the end");
+        if (pa->pick_left_primer && !warned_f) {
+          warned_f = 1;
+          pr_append_new_chunk(&retval->warnings,
+                              "Forward sequencing primer position beyond "
+                              "end of sequence, moved to the end");
+        }
       }
       /* position_r cannot be outside included region */
       if (pr_position_r < (pa->p_args.min_size - 1)) {
         pr_position_r = pa->p_args.min_size - 1;
         /* Happens e.g. with a small interval and a target at the start */
-        pr_append_new_chunk(&retval->warnings,
-                            "Reverse sequencing primer position before "
-                            "start of sequence, moved to the start");
+        if (pa->pick_right_primer && !warned_r) {
+          warned_r = 1;
+          pr_append_new_chunk(&retval->warnings,
+                              "Reverse sequencing primer position before "
+                              "start of sequence, moved to the start");
+        }
       }
       if (pr_position_r > (n - pa->p_args.min_size - 1)) {
         pr_position_r = n - pa->p_args.min_size - 1;
@@ -7718,6 +7728,15 @@ _optimize_ok_regions_list(const p3_global_settings *pa,
     return;
   }
 
+  /* A pair given by forced positions is used with any product size */
+  if (pa->pick_anyway
+      && (sa->force_left_start != PR_NULL_FORCE_POSITION
+          || sa->force_left_end != PR_NULL_FORCE_POSITION)
+      && (sa->force_right_start != PR_NULL_FORCE_POSITION
+          || sa->force_right_end != PR_NULL_FORCE_POSITION)) {
+    return;
+  }
+
   int pmin = INT_MAX;
   int pmax = 0;
   int omin = pa->p_args.min_size;
@@ -8423,6 +8442,14 @@ _pr_data_control(const p3_global_settings *pa,
   if (sa->incl_s < 0 || sa->incl_l < 0
       || (long long) sa->incl_s + sa->incl_l > seq_len) {
     pr_append_new_chunk(nonfatal_err, "Illegal value for SEQUENCE_INCLUDED_REGION");
+    return 1;
+  }
+
+  /* A sequencing primer has no product, but must fit in the template */
+  if (pa->primer_task == pick_sequencing_primers
+      && sa->incl_l < pa->p_args.min_size) {
+    pr_append_new_chunk(nonfatal_err,
+                        "SEQUENCE_TEMPLATE length < PRIMER_MIN_SIZE");
     return 1;
   }
 
