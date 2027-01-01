@@ -1,0 +1,8 @@
+# Commits that git blame skips: they change only names or the format.
+# GitHub reads this file by itself. Locally run once:
+#   git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# Rename variables, struct fields and functions
+07d63a3a1120a4d86514a8df5de499216df7c36a
+# Format all C and C++ files with clang-format, add missing braces
+801500c5dd0b7563f39b14bacb3d16143afcc882

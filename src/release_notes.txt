@@ -226,8 +226,9 @@ value after -l as an unknown parameter.
 The C code is easier to read: comments describe the functions and the
 critical places, and variables, struct fields and functions were renamed
 so that a name says what it holds and the same thing has the same name
-everywhere. Tags, command lines and results do not change. Programs that
-use the C library have to be adapted: for example, pa->p_args is now
+everywhere. All C and C++ files now have a uniform format (clang-format).
+Tags, command lines and results do not change. Programs that use the C
+library have to be adapted: for example, pa->p_args is now
 pa->primer_args, retval->fwd is retval->left_list, and quality in
 primer_rec is penalty. interface_changes.md lists all old and new names.
 
