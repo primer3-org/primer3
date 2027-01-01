@@ -21,7 +21,7 @@
    into one of them */
 typedef struct tag_value {
   const char *tag;
-  const char *value;
+  const char *val;
 } tag_value;
 
 #define TEMPLATE \
@@ -30,12 +30,12 @@ typedef struct tag_value {
   "ACTCTGGACATAAAAATATTGGAAGTTGTTGAGCAAGTNAAAAAAATGTTTGGAAGTGTTACTTTAGCAATGGCAAG" \
   "ATGATAGTATGGAATAGATTGGCAGAATGAAGGCAAAATGATTAGACATATTGCATTAAGGTAAAAAATGATAACTG"
 
-static pr_append_str fatal_err, nonfatal_err;
+static pr_append_str glob_err, per_sequence_err;
 
 static void
-fail(const char *message)
+fail(const char *error_msg)
 {
-  printf("%s\n", message);
+  printf("%s\n", error_msg);
   exit(EXIT_FAILURE);
 }
 
@@ -67,37 +67,37 @@ static int
 set_record(p3_global_settings *pa, seq_args *sa, const tag_value *tags)
 {
   p3_record_state *rec;
-  int i, status;
+  int i, error_code;
 
-  pr_set_empty(&fatal_err);
-  pr_set_empty(&nonfatal_err);
-  rec = p3_begin_record(pa, sa, &fatal_err, &nonfatal_err);
+  pr_set_empty(&glob_err);
+  pr_set_empty(&per_sequence_err);
+  rec = p3_begin_record(pa, sa, &glob_err, &per_sequence_err);
   for (i = 0; tags[i].tag != NULL; i++) {
-    status = p3_set_tag(rec, tags[i].tag, tags[i].value);
-    printf("%d  %s=%.40s\n", status, tags[i].tag, tags[i].value);
+    error_code = p3_set_tag(rec, tags[i].tag, tags[i].val);
+    printf("%d  %s=%.40s\n", error_code, tags[i].tag, tags[i].val);
   }
-  status = p3_end_record(rec);
-  printf("%d  end of record\n", status);
-  if (!pr_is_empty(&fatal_err)) {
-    printf("fatal: %s\n", pr_append_str_chars(&fatal_err));
+  error_code = p3_end_record(rec);
+  printf("%d  end of record\n", error_code);
+  if (!pr_is_empty(&glob_err)) {
+    printf("fatal: %s\n", pr_append_str_chars(&glob_err));
   }
-  if (!pr_is_empty(&nonfatal_err)) {
-    printf("nonfatal: %s\n", pr_append_str_chars(&nonfatal_err));
+  if (!pr_is_empty(&per_sequence_err)) {
+    printf("nonfatal: %s\n", pr_append_str_chars(&per_sequence_err));
   }
   p3_destroy_record(rec);
-  return status;
+  return error_code;
 }
 
 static void
 print_picking_flags(const char *when, const p3_global_settings *pa)
 {
   printf("%s: left %d, right %d, internal %d\n", when, pa->pick_left_primer,
-         pa->pick_right_primer, pa->pick_internal_oligo);
+         pa->pick_right_primer, pa->pick_intl_oligo);
 }
 
 /* Right values are stored, and the functions do not write into them */
 static void
-test_values(void)
+test_vals(void)
 {
   static const tag_value tags[] = {
     { "SEQUENCE_ID", "a=b" },
@@ -120,12 +120,12 @@ test_values(void)
   printf("--- values\n");
   set_record(pa, sa, tags);
   printf("id %s, targets %d, qualities %d, junctions %d, ok regions %d, "
-         "start codon %.3s\n", sa->sequence_name, sa->tar2.count,
-         sa->n_quality, sa->primer_overlap_junctions_count,
-         sa->ok_regions.count, sa->start_codon_seq);
+         "start codon %.3s\n", sa->sequence_name, sa->targets.num_intervals,
+         sa->num_quality_vals, sa->num_primer_overlap_junctions,
+         sa->ok_regs.num_intervals, sa->start_codon_seq);
   printf("size %d, Tm %.1f, ranges %d: %d-%d %d-%d, explain %d, file %d\n",
-         pa->p_args.opt_size, pa->p_args.opt_tm, pa->num_intervals,
-         pa->pr_min[0], pa->pr_max[0], pa->pr_min[1], pa->pr_max[1],
+         pa->primer_args.opt_size, pa->primer_args.opt_tm, pa->num_product_size_ranges,
+         pa->product_min_sizes[0], pa->product_max_sizes[0], pa->product_min_sizes[1], pa->product_max_sizes[1],
          pa->explain_flag, pa->file_flag);
   destroy_seq_args(sa);
   p3_destroy_global_settings(pa);
@@ -181,9 +181,9 @@ test_null(void)
   printf("%d  end without a record\n", p3_end_record(NULL));
   p3_destroy_record(NULL);
 
-  pr_set_empty(&fatal_err);
-  pr_set_empty(&nonfatal_err);
-  rec = p3_begin_record(pa, sa, &fatal_err, &nonfatal_err);
+  pr_set_empty(&glob_err);
+  pr_set_empty(&per_sequence_err);
+  rec = p3_begin_record(pa, sa, &glob_err, &per_sequence_err);
   printf("%d  no tag\n", p3_set_tag(rec, NULL, "1"));
   printf("%d  no value\n", p3_set_tag(rec, "SEQUENCE_ID", NULL));
   printf("%d  end of record\n", p3_end_record(rec));
@@ -208,7 +208,7 @@ test_check_primers(void)
     { NULL, NULL }
   };
   p3_global_settings *pa = new_settings();
-  p3_global_settings *other = new_settings();
+  p3_global_settings *other_pa = new_settings();
   seq_args *sa = new_sequence();
 
   printf("--- check_primers\n");
@@ -217,15 +217,15 @@ test_check_primers(void)
   destroy_seq_args(sa);
 
   sa = new_sequence();
-  set_record(other, sa, generic);
-  print_picking_flags("other settings", other);
+  set_record(other_pa, sa, generic);
+  print_picking_flags("other settings", other_pa);
   destroy_seq_args(sa);
 
   sa = new_sequence();
   set_record(pa, sa, generic);
   print_picking_flags("next record", pa);
   destroy_seq_args(sa);
-  p3_destroy_global_settings(other);
+  p3_destroy_global_settings(other_pa);
   p3_destroy_global_settings(pa);
 }
 
@@ -241,7 +241,7 @@ print_pairs(const seq_args *sa, const p3retval *retval)
            pr_oligo_sequence(sa, pairs->pairs[i].left));
     printf("right %d,%d %s\n", pairs->pairs[i].right->start,
            pairs->pairs[i].right->length,
-           pr_oligo_rev_c_sequence(sa, pairs->pairs[i].right));
+           pr_right_sequence(sa, pairs->pairs[i].right));
   }
 }
 
@@ -289,115 +289,115 @@ typedef struct expected_output {
 /* Compare a tag and its value with the next line. The parts of the tag are
    joined as a program would do it that needs the names in the manual. */
 static int
-compare_line(expected_output *expected, const char *group, int number,
-             const char *field, const char *value)
+compare_line(expected_output *expected, const char *tag_group, int tag_number,
+             const char *tag_field, const char *tag_val)
 {
-  char line[2000];
-  size_t length;
+  char input_line[2000];
+  size_t line_len;
 
-  if (number == P3_NO_NUMBER) {
-    snprintf(line, sizeof(line), "%s=%s\n", group, value);
-  } else if (field[0] == '\0') {
-    snprintf(line, sizeof(line), "%s_%d=%s\n", group, number, value);
+  if (tag_number == P3_NO_NUMBER) {
+    snprintf(input_line, sizeof(input_line), "%s=%s\n", tag_group, tag_val);
+  } else if (tag_field[0] == '\0') {
+    snprintf(input_line, sizeof(input_line), "%s_%d=%s\n", tag_group, tag_number, tag_val);
   } else {
-    snprintf(line, sizeof(line), "%s_%d_%s=%s\n", group, number, field,
-             value);
+    snprintf(input_line, sizeof(input_line), "%s_%d_%s=%s\n", tag_group, tag_number, tag_field,
+             tag_val);
   }
-  length = strlen(line);
-  if (strncmp(expected->next_line, line, length) != 0) {
-    printf("different: %s", line);
+  line_len = strlen(input_line);
+  if (strncmp(expected->next_line, input_line, line_len) != 0) {
+    printf("different: %s", input_line);
     expected->differences++;
     return 1;
   }
-  expected->next_line += length;
+  expected->next_line += line_len;
   return 0;
 }
 
 static int
-compare_text(void *context, const char *group, int number,
-             const char *field, const char *text)
+compare_text(void *callback_data, const char *tag_group, int tag_number,
+             const char *tag_field, const char *tag_val)
 {
-  expected_output *expected = (expected_output *) context;
+  expected_output *expected = (expected_output *) callback_data;
 
   expected->texts++;
-  return compare_line(expected, group, number, field, text);
+  return compare_line(expected, tag_group, tag_number, tag_field, tag_val);
 }
 
 static int
-compare_integer(void *context, const char *group, int number,
-                const char *field, int value)
+compare_integer(void *callback_data, const char *tag_group, int tag_number,
+                const char *tag_field, int int_val)
 {
-  expected_output *expected = (expected_output *) context;
-  char text[50];
+  expected_output *expected = (expected_output *) callback_data;
+  char tag_val[50];
 
   expected->integers++;
-  snprintf(text, sizeof(text), "%d", value);
-  return compare_line(expected, group, number, field, text);
+  snprintf(tag_val, sizeof(tag_val), "%d", int_val);
+  return compare_line(expected, tag_group, tag_number, tag_field, tag_val);
 }
 
 static int
-compare_number(void *context, const char *group, int number,
-               const char *field, double value)
+compare_number(void *callback_data, const char *tag_group, int tag_number,
+               const char *tag_field, double double_val)
 {
-  expected_output *expected = (expected_output *) context;
+  expected_output *expected = (expected_output *) callback_data;
   const char *digit = strchr(expected->next_line, '.');
-  char text[400];
-  int decimals = 0;
+  char tag_val[400];
+  int num_decimals = 0;
 
   expected->numbers++;
   /* Round to as many decimals as the expected line has */
   if (digit != NULL) {
     for (digit++; isdigit((unsigned char) *digit); digit++) {
-      decimals++;
+      num_decimals++;
     }
   }
-  snprintf(text, sizeof(text), "%.*f", decimals, value);
-  if (atof(text) != value) {
+  snprintf(tag_val, sizeof(tag_val), "%.*f", num_decimals, double_val);
+  if (atof(tag_val) != double_val) {
     expected->not_rounded = 1;
   }
-  return compare_line(expected, group, number, field, text);
+  return compare_line(expected, tag_group, tag_number, tag_field, tag_val);
 }
 
 static int
-compare_position(void *context, const char *group, int number,
-                 const char *field, int start, int length)
+compare_position(void *callback_data, const char *tag_group, int tag_number,
+                 const char *tag_field, int printed_start, int length)
 {
-  expected_output *expected = (expected_output *) context;
-  char text[50];
+  expected_output *expected = (expected_output *) callback_data;
+  char tag_val[50];
 
   expected->positions++;
-  snprintf(text, sizeof(text), "%d,%d", start, length);
-  return compare_line(expected, group, number, field, text);
+  snprintf(tag_val, sizeof(tag_val), "%d,%d", printed_start, length);
+  return compare_line(expected, tag_group, tag_number, tag_field, tag_val);
 }
 
 static int
-compare_library_hit(void *context, const char *group, int number,
-                    const char *field, double score, const char *name)
+compare_library_hit(void *callback_data, const char *tag_group, int tag_number,
+                    const char *tag_field, double repeat_sim, const char *library_seq_name)
 {
-  expected_output *expected = (expected_output *) context;
-  char text[500];
+  expected_output *expected = (expected_output *) callback_data;
+  char tag_val[500];
 
   expected->library_hits++;
-  snprintf(text, sizeof(text), "%.2f, %s", score, name);
-  return compare_line(expected, group, number, field, text);
+  snprintf(tag_val, sizeof(tag_val), "%.2f, %s", repeat_sim, library_seq_name);
+  return compare_line(expected, tag_group, tag_number, tag_field, tag_val);
 }
 
-/* Get the output with functions and compare it with text */
+/* Get the output with functions and compare it with boulder_text */
 static void
-compare_output(const char *title, const p3_output_functions *functions,
-               const char *text, const p3_global_settings *pa,
+compare_output(const char *title, const p3_output_functions *output_functions,
+               const char *boulder_text, const p3_global_settings *pa,
                const seq_args *sa, const p3retval *retval)
 {
   expected_output expected = {NULL, 0, 0, 0, 0, 0, 0, 0};
-  int status;
+  int error_code;
 
-  expected.next_line = text;
-  status = p3_output_tags(pa, sa, retval, functions, &expected);
+  expected.next_line = boulder_text;
+  error_code = p3_output_tags(pa, sa, retval, output_functions, &expected);
   if (strcmp(expected.next_line, "=\n") != 0) {
     printf("tags are missing before: %.40s\n", expected.next_line);
   }
   printf("%d  %s: %d text, %d integer, %d number, %d position, "
-         "%d library_hit, %d different, more digits %d\n", status, title,
+         "%d library_hit, %d different, more digits %d\n", error_code, title,
          expected.texts, expected.integers, expected.numbers,
          expected.positions, expected.library_hits, expected.differences,
          expected.not_rounded);
@@ -415,28 +415,28 @@ check_output(const p3_global_settings *pa, const seq_args *sa,
     compare_text, compare_integer, compare_number, compare_position,
     compare_library_hit
   };
-  char *text = p3_get_boulder_text(pa, sa, retval);
+  char *boulder_text = p3_get_boulder_text(pa, sa, retval);
 
-  if (NULL == text) {
+  if (NULL == boulder_text) {
     fail("out of memory");
   }
   printf("%d  error code of the result\n", p3_get_rv_error_code(retval));
-  printf("%s", text);
-  compare_output("only text", &only_text, text, pa, sa, retval);
-  compare_output("all types", &all_types, text, pa, sa, retval);
-  free(text);
+  printf("%s", boulder_text);
+  compare_output("only text", &only_text, boulder_text, pa, sa, retval);
+  compare_output("all types", &all_types, boulder_text, pa, sa, retval);
+  free(boulder_text);
 }
 
 /* Stops the output with the third tag. -1 is what functions in Python
    extensions return for an error. */
 static int
-stop_at_third_tag(void *context, const char *group, int number,
-                  const char *field, const char *text)
+stop_at_third_tag(void *callback_data, const char *tag_group, int tag_number,
+                  const char *tag_field, const char *tag_val)
 {
-  int *count = (int *) context;
+  int *num_tags = (int *) callback_data;
 
-  (*count)++;
-  if (*count == 3) {
+  (*num_tags)++;
+  if (*num_tags == 3) {
     return -1;
   }
   return 0;
@@ -447,26 +447,26 @@ static void
 test_stop_and_null(const p3_global_settings *pa, const seq_args *sa,
                    const p3retval *retval)
 {
-  p3_output_functions functions = {
+  p3_output_functions output_functions = {
     stop_at_third_tag, NULL, NULL, NULL, NULL
   };
-  int count = 0;
-  int status;
+  int num_tags = 0;
+  int error_code;
 
   printf("--- output that stops early, and NULL\n");
-  status = p3_output_tags(pa, sa, retval, &functions, &count);
-  printf("%d  stopped after %d tags\n", status, count);
+  error_code = p3_output_tags(pa, sa, retval, &output_functions, &num_tags);
+  printf("%d  stopped after %d tags\n", error_code, num_tags);
   printf("%d  no settings\n",
-         p3_output_tags(NULL, sa, retval, &functions, &count));
+         p3_output_tags(NULL, sa, retval, &output_functions, &num_tags));
   printf("%d  no sequence\n",
-         p3_output_tags(pa, NULL, retval, &functions, &count));
+         p3_output_tags(pa, NULL, retval, &output_functions, &num_tags));
   printf("%d  no result\n",
-         p3_output_tags(pa, sa, NULL, &functions, &count));
+         p3_output_tags(pa, sa, NULL, &output_functions, &num_tags));
   printf("%d  no functions\n",
-         p3_output_tags(pa, sa, retval, NULL, &count));
-  functions.text = NULL;
+         p3_output_tags(pa, sa, retval, NULL, &num_tags));
+  output_functions.text = NULL;
   printf("%d  no function for text\n",
-         p3_output_tags(pa, sa, retval, &functions, &count));
+         p3_output_tags(pa, sa, retval, &output_functions, &num_tags));
   printf("%d  error code without a result\n", p3_get_rv_error_code(NULL));
   printf("%d  text without a result is NULL\n",
          p3_get_boulder_text(pa, sa, NULL) == NULL);
@@ -565,7 +565,7 @@ run_record(const char *title, const tag_value *tags)
   int i;
 
   for (i = 0; tags[i].tag != NULL; i++) {
-    p3_set_tag(rec, tags[i].tag, tags[i].value);
+    p3_set_tag(rec, tags[i].tag, tags[i].val);
   }
   retval = p3_run_record(rec);
   p3_destroy_record(rec);
@@ -574,7 +574,7 @@ run_record(const char *title, const tag_value *tags)
   }
   printf("%d  %s: tag error %d, masked %d left and %d right\n",
          p3_get_rv_error_code(retval), title, retval->tag_error,
-         retval->fwd.expl.gmasked, retval->rev.expl.gmasked);
+         retval->left_list.oligo_stats.masked_3_prime, retval->right_list.oligo_stats.masked_3_prime);
   if (!pr_is_empty(&retval->glob_err)) {
     printf("fatal: %s\n", pr_append_str_chars(&retval->glob_err));
   }
@@ -658,22 +658,22 @@ static void
 run_library_record(p3_global_settings *pa, seq_args *sa, p3_record_state *rec)
 {
   p3retval *retval = p3_run_record(rec);
-  char *text, *line;
+  char *boulder_text, *input_line;
 
   p3_destroy_record(rec);
-  text = p3_get_boulder_text(pa, sa, retval);
-  if (NULL == text) {
+  boulder_text = p3_get_boulder_text(pa, sa, retval);
+  if (NULL == boulder_text) {
     fail("out of memory");
   }
   printf("%d  record, %d sequences with the reverse complements\n",
          p3_get_rv_error_code(retval),
-         seq_lib_num_seq(pa->p_args.repeat_lib));
-  for (line = strtok(text, "\n"); line != NULL; line = strtok(NULL, "\n")) {
-    if (strstr(line, "LIBRARY") != NULL) {
-      printf("%s\n", line);
+         seq_lib_num_seqs(pa->primer_args.seq_lib));
+  for (input_line = strtok(boulder_text, "\n"); input_line != NULL; input_line = strtok(NULL, "\n")) {
+    if (strstr(input_line, "LIBRARY") != NULL) {
+      printf("%s\n", input_line);
     }
   }
-  free(text);
+  free(boulder_text);
   destroy_p3retval(retval);
 }
 
@@ -739,10 +739,10 @@ test_library(void)
 int
 main(void)
 {
-  init_pr_append_str(&fatal_err);
-  init_pr_append_str(&nonfatal_err);
+  init_pr_append_str(&glob_err);
+  init_pr_append_str(&per_sequence_err);
 
-  test_values();
+  test_vals();
   test_errors();
   test_null();
   test_check_primers();
@@ -754,8 +754,8 @@ main(void)
 
   /* Free everything, so that valgrind and AddressSanitizer find leaks */
   free(kmer_lists_path);
-  destroy_pr_append_str_data(&fatal_err);
-  destroy_pr_append_str_data(&nonfatal_err);
+  destroy_pr_append_str_data(&glob_err);
+  destroy_pr_append_str_data(&per_sequence_err);
   destroy_dpal_thal_arg_holder();
   destroy_thal_structures();
   return EXIT_SUCCESS;

@@ -28,30 +28,30 @@
 using emscripten::val;
 
 typedef struct option {
-  const char *name;
-  double min;
-  double max;
+  const char *option_name;
+  double min_allowed;
+  double max_allowed;
   int whole_number;
-  double value;       /* the default, replaced by the value of the call */
+  double option_val;       /* the default, replaced by the value of the call */
 } option;
 
-/* The options in the order of the table in run() */
-enum { MV, DV, N, DMSO, DMSO_FACT, FORMAMID, FS, TP, SC, MF, OPTION_COUNT };
+/* The options in the order of those in run() */
+enum { SALT_CONC, DIVALENT_CONC, DNTP_CONC, DMSO_CONC, DMSO_FACT, FORMAMIDE_CONC, WANTED_TM, TM_METHOD, SALT_CORRECTIONS, TM_FORMULA, NUM_OPTIONS };
 
 static val
-error_result(const std::string &message)
+error_res(const std::string &error_msg)
 {
-  val result = val::object();
+  val output_tags = val::object();
 
-  result.set("AMPLICON_ERROR", message);
-  return result;
+  output_tags.set("AMPLICON_ERROR", error_msg);
+  return output_tags;
 }
 
 /* The errors of amplicon_result, see amplicontm.h */
 static std::string
-error_text(int error)
+error_text(int amp_error)
 {
-  switch (error) {
+  switch (amp_error) {
     case 1:
       return "out of memory";
     case 2:
@@ -76,43 +76,43 @@ error_text(int error)
   }
 }
 
-/* Store the value of one option in the table. Returns an error text or "". */
+/* Store the value of one option. Returns an error text or "". */
 static std::string
-set_option(option *table, const std::string &name, const val &value)
+set_option(option *options, const std::string &option_name, const val &js_val)
 {
   int i;
 
-  for (i = 0; i < OPTION_COUNT; i++) {
-    if (name == table[i].name) {
+  for (i = 0; i < NUM_OPTIONS; i++) {
+    if (option_name == options[i].option_name) {
       break;
     }
   }
-  if (i == OPTION_COUNT) {
-    return "unknown option " + name;
+  if (i == NUM_OPTIONS) {
+    return "unknown option " + option_name;
   }
-  if (value.isUndefined() || value.isNull()) {
+  if (js_val.isUndefined() || js_val.isNull()) {
     return "";
   }
-  if (value.isNumber()) {
-    double number = value.as<double>();
+  if (js_val.isNumber()) {
+    double double_val = js_val.as<double>();
     /* A NaN fails the comparisons */
-    if (number >= table[i].min && number <= table[i].max
-        && (!table[i].whole_number || number == floor(number))) {
-      table[i].value = number;
+    if (double_val >= options[i].min_allowed && double_val <= options[i].max_allowed
+        && (!options[i].whole_number || double_val == floor(double_val))) {
+      options[i].option_val = double_val;
       return "";
     }
   }
-  return "wrong value of " + name;
+  return "wrong value of " + option_name;
 }
 
 /* run() of the module: takes an object with the sequence and the options and
    returns one with the output tags, or with AMPLICON_ERROR */
 static val
-run(val input)
+run(val input_options)
 {
   /* Defaults and limits as in amplicontm_main.c: change both together. Pure
      formamide has about 25.1 mol/l. */
-  option table[OPTION_COUNT] = {
+  option options[NUM_OPTIONS] = {
     { "mv",        0.0, DBL_MAX, 0, 50.0 },
     { "dv",        0.0, DBL_MAX, 0,  1.5 },
     { "n",         0.0, DBL_MAX, 0,  0.6 },
@@ -124,84 +124,84 @@ run(val input)
     { "sc",        0.0, 2.0,     1,  1.0 },
     { "mf",        0.0, 1.0,     1,  1.0 }
   };
-  val entries = val::global("Object").call<val>("entries", input);
-  int count = entries["length"].as<int>();
-  int output = 2;     /* with curves */
-  std::string sequence;
+  val entries = val::global("Object").call<val>("entries", input_options);
+  int num_entries = entries["length"].as<int>();
+  int output_format = 2;     /* with curves */
+  std::string given_seq;
   int i;
 
-  for (i = 0; i < count; i++) {
-    std::string name = entries[i][0].as<std::string>();
-    val value = entries[i][1];
-    if (name == "sequence") {
-      if (value.isString()) {
-        sequence = value.as<std::string>();
+  for (i = 0; i < num_entries; i++) {
+    std::string option_name = entries[i][0].as<std::string>();
+    val js_val = entries[i][1];
+    if (option_name == "sequence") {
+      if (js_val.isString()) {
+        given_seq = js_val.as<std::string>();
       }
       continue;
     }
-    std::string error = set_option(table, name, value);
-    if (!error.empty()) {
-      return error_result(error);
+    std::string error_msg = set_option(options, option_name, js_val);
+    if (!error_msg.empty()) {
+      return error_res(error_msg);
     }
   }
 
-  amp_tm_parameters_type tp = (amp_tm_parameters_type) table[TP].value;
-  amp_salt_correction_type sc = (amp_salt_correction_type) table[SC].value;
-  amp_tm_method_type mf = (amp_tm_method_type) table[MF].value;
-  amplicon_result ret;
+  amp_tm_parameters_type tm_method = (amp_tm_parameters_type) options[TM_METHOD].option_val;
+  amp_salt_correction_type salt_corrections = (amp_salt_correction_type) options[SALT_CORRECTIONS].option_val;
+  amp_tm_formula_type tm_formula = (amp_tm_formula_type) options[TM_FORMULA].option_val;
+  amplicon_result amp_res;
 
   /* This formula gives a melting point, but no curves */
-  if (mf == bolton_amp) {
-    output = 1;
+  if (tm_formula == bolton_amp) {
+    output_format = 1;
   }
-  if (table[FS].value < 0.0) {
-    ret = amplicontm(sequence.c_str(), table[MV].value, table[DV].value,
-                     table[N].value, table[DMSO].value,
-                     table[DMSO_FACT].value, table[FORMAMID].value,
-                     tp, sc, mf, output);
+  if (options[WANTED_TM].option_val < 0.0) {
+    amp_res = amplicontm(given_seq.c_str(), options[SALT_CONC].option_val, options[DIVALENT_CONC].option_val,
+                     options[DNTP_CONC].option_val, options[DMSO_CONC].option_val,
+                     options[DMSO_FACT].option_val, options[FORMAMIDE_CONC].option_val,
+                     tm_method, salt_corrections, tm_formula, output_format);
   } else {
-    ret = ampliconfindsalt(sequence.c_str(), table[FS].value,
-                           table[DMSO].value, table[DMSO_FACT].value,
-                           table[FORMAMID].value, tp, sc, mf, output);
+    amp_res = ampliconfindsalt(given_seq.c_str(), options[WANTED_TM].option_val,
+                           options[DMSO_CONC].option_val, options[DMSO_FACT].option_val,
+                           options[FORMAMIDE_CONC].option_val, tm_method, salt_corrections, tm_formula, output_format);
   }
 
   /* Without a melting point (error 3) there are still the curves, which
      show the reason */
-  if (ret.error != 0
-      && !(ret.error == 3 && ret.temp != NULL && ret.melt != NULL
-           && ret.deriv != NULL)) {
-    int error = ret.error;
-    free_amplicon_result(&ret);
-    return error_result(error_text(error));
+  if (amp_res.amp_error != 0
+      && !(amp_res.amp_error == 3 && amp_res.temps != NULL && amp_res.melt != NULL
+           && amp_res.deriv != NULL)) {
+    int amp_error = amp_res.amp_error;
+    free_amplicon_result(&amp_res);
+    return error_res(error_text(amp_error));
   }
 
-  val result = val::object();
-  if (ret.error != 0) {
-    result = error_result(error_text(ret.error));
+  val output_tags = val::object();
+  if (amp_res.amp_error != 0) {
+    output_tags = error_res(error_text(amp_res.amp_error));
   }
-  result.set("AMPLICON_MONOVALENT", ret.mv);
-  result.set("AMPLICON_DIVALENT", ret.dv);
-  result.set("AMPLICON_DNTPS", ret.dntp);
-  result.set("AMPLICON_DMSO", ret.dmso);
-  result.set("AMPLICON_DMSO_CORRECTION", ret.dmso_fact);
-  result.set("AMPLICON_FORMAMID", ret.formamid);
-  result.set("AMPLICON_PRODUCT_SIZE", ret.seq_len);
-  result.set("AMPLICON_GC_PERCENT", ret.seq_gc);
-  if (ret.melt_len > 0) {
-    result.set("AMPLICON_MELTPOINTS",
-               val::array(ret.melt_points, ret.melt_points + ret.melt_len));
+  output_tags.set("AMPLICON_MONOVALENT", amp_res.salt_conc);
+  output_tags.set("AMPLICON_DIVALENT", amp_res.divalent_conc);
+  output_tags.set("AMPLICON_DNTPS", amp_res.dntp_conc);
+  output_tags.set("AMPLICON_DMSO", amp_res.dmso_conc);
+  output_tags.set("AMPLICON_DMSO_CORRECTION", amp_res.dmso_fact);
+  output_tags.set("AMPLICON_FORMAMID", amp_res.formamide_conc);
+  output_tags.set("AMPLICON_PRODUCT_SIZE", amp_res.seq_len);
+  output_tags.set("AMPLICON_GC_PERCENT", amp_res.gc_content);
+  if (amp_res.num_melt_points > 0) {
+    output_tags.set("AMPLICON_MELTPOINTS",
+               val::array(amp_res.melt_points, amp_res.melt_points + amp_res.num_melt_points));
   }
-  if (output == 2) {
-    result.set("AMPLICON_SEQUENCE", val::u8string(ret.seq));
-    result.set("AMPLICON_TEMPERATURES",
-               val::array(ret.temp, ret.temp + ret.temp_len));
-    result.set("AMPLICON_MELT_CURVE",
-               val::array(ret.melt, ret.melt + ret.temp_len));
-    result.set("AMPLICON_DERIVATIVE_CURVE",
-               val::array(ret.deriv, ret.deriv + ret.temp_len));
+  if (output_format == 2) {
+    output_tags.set("AMPLICON_SEQUENCE", val::u8string(amp_res.seq));
+    output_tags.set("AMPLICON_TEMPERATURES",
+               val::array(amp_res.temps, amp_res.temps + amp_res.num_temps));
+    output_tags.set("AMPLICON_MELT_CURVE",
+               val::array(amp_res.melt, amp_res.melt + amp_res.num_temps));
+    output_tags.set("AMPLICON_DERIVATIVE_CURVE",
+               val::array(amp_res.deriv, amp_res.deriv + amp_res.num_temps));
   }
-  free_amplicon_result(&ret);
-  return result;
+  free_amplicon_result(&amp_res);
+  return output_tags;
 }
 
 EMSCRIPTEN_BINDINGS(amplicon3)

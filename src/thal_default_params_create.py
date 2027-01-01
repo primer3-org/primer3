@@ -5,8 +5,8 @@ import re
 import sys
 
 def sortLoops(lines, fname):
-    # calc_hairpin() looks the loop bonuses up with bsearch(), so the
-    # tables must be sorted by the loop in the order of str2int()
+    # calc_hairpin_loop() looks the loop bonuses up with bsearch(), so the
+    # tables must be sorted by the loop in the order of base2int()
     # (A < C < G < T < N), like getTriloop()/getTetraloop() sort loaded
     # files. The lines may be in any order; a loop given twice is an error.
     order = "ACGTN"
@@ -110,7 +110,7 @@ triloop_dh_values = sortLoops(triloop_dh_values, "triloop.dh")
 tetraloop_ds_values = sortLoops(tetraloop_ds_values, "tetraloop.ds")
 tetraloop_dh_values = sortLoops(tetraloop_dh_values, "tetraloop.dh")
 # A loop with its closing pair has 5 (triloop) or 6 (tetraloop) bases,
-# as readTLoop() in thal_params.c checks; a shorter key would be padded
+# as readLoopBonus() in thal_params.c checks; a shorter key would be padded
 # with 0, which is A, in the C initializer
 for values, key_len, fname in ((triloop_ds_values, 5, "triloop.ds"),
                                (triloop_dh_values, 5, "triloop.dh"),
@@ -119,7 +119,7 @@ for values, key_len, fname in ((triloop_ds_values, 5, "triloop.ds"),
     for l in values:
         if len(l.split()[0]) != key_len:
             sys.exit(f"Illegal loop length in {fname}: {l}")
-# calc_hairpin() searches the .ds and the .dh table of a loop type with
+# calc_hairpin_loop() searches the .ds and the .dh table of a loop type with
 # the same count, so both must have the same loops (compared after
 # sorting, the lines may be in any order)
 for ds, dh, name in ((triloop_ds_values, triloop_dh_values, "triloop"),
@@ -140,7 +140,7 @@ dangle5_ds = np.zeros((5,5,5), dtype=float)
 dangle5_dh = np.zeros((5,5,5), dtype=float)
 
 
-# The rules for N and inf are the same as in getStack(), getStackint2(),
+# The rules for N and inf are the same as in getStack(), getStackmm(),
 # getTstack2() and getDangle() in thal_params.c: change both together, otherwise
 # built-in and loaded tables differ.
 idx = 0
@@ -231,8 +231,8 @@ def with_defaults(tables):
 matrices_5_5_5_5 = []
 matrices_5_5_5_5.append(["double stackEntropies[5][5][5][5]", stack_ds])
 matrices_5_5_5_5.append(["double stackEnthalpies[5][5][5][5]", stack_dh])
-matrices_5_5_5_5.append(["double stackint2Entropies[5][5][5][5]", stackmm_ds])
-matrices_5_5_5_5.append(["double stackint2Enthalpies[5][5][5][5]", stackmm_dh])
+matrices_5_5_5_5.append(["double stackmmEntropies[5][5][5][5]", stackmm_ds])
+matrices_5_5_5_5.append(["double stackmmEnthalpies[5][5][5][5]", stackmm_dh])
 matrices_5_5_5_5.append(["double tstack2Entropies[5][5][5][5]", tstack2_ds])
 matrices_5_5_5_5.append(["double tstack2Enthalpies[5][5][5][5]", tstack2_dh])
 
@@ -326,29 +326,29 @@ for mat in with_defaults(matrices_5_5_5):
     outstr += "};\n\n"
 
 bulge_loop_ds = np.zeros(30, dtype=float)
-interior_loop_ds = np.zeros(30, dtype=float)
+internal_loop_ds = np.zeros(30, dtype=float)
 hairpin_loop_ds = np.zeros(30, dtype=float)
 bulge_loop_dh = np.zeros(30, dtype=float)
-interior_loop_dh = np.zeros(30, dtype=float)
+internal_loop_dh = np.zeros(30, dtype=float)
 hairpin_loop_dh = np.zeros(30, dtype=float)
 
 for line in loops_dh_values:
     values = line.split("\t")
     idx = int(values[0]) -1
-    interior_loop_dh[idx] = float(values[1])
+    internal_loop_dh[idx] = float(values[1])
     bulge_loop_dh[idx] = float(values[2])
     hairpin_loop_dh[idx] = float(values[3])
 
 for line in loops_ds_values:
     values = line.split("\t")
     idx = int(values[0]) -1
-    interior_loop_ds[idx] = float(values[1])
+    internal_loop_ds[idx] = float(values[1])
     bulge_loop_ds[idx] = float(values[2])
     hairpin_loop_ds[idx] = float(values[3])
 
 loops_30 = []
-loops_30.append(["double interiorLoopEntropies[30]", interior_loop_ds])
-loops_30.append(["double interiorLoopEnthalpies[30]", interior_loop_dh])
+loops_30.append(["double internalLoopEntropies[30]", internal_loop_ds])
+loops_30.append(["double internalLoopEnthalpies[30]", internal_loop_dh])
 loops_30.append(["double bulgeLoopEntropies[30]", bulge_loop_ds])
 loops_30.append(["double bulgeLoopEnthalpies[30]", bulge_loop_dh])
 loops_30.append(["double hairpinLoopEntropies[30]", hairpin_loop_ds])
@@ -453,12 +453,12 @@ double dangleEntropies5[5][5][5];   ther params for 5' dangling ends
 double dangleEnthalpies5[5][5][5];  ther params for 5' dangling ends 
 double stackEntropies[5][5][5][5];  ther params for perfect match pairs 
 double stackEnthalpies[5][5][5][5];  ther params for perfect match pairs 
-double stackint2Entropies[5][5][5][5]; pair and single mismatch (stackmm)
-double stackint2Enthalpies[5][5][5][5];  pair and single mismatch (stackmm)
-double interiorLoopEntropies[30];  interior loop params according to length of the loop 
+double stackmmEntropies[5][5][5][5]; pair and single mismatch (stackmm)
+double stackmmEnthalpies[5][5][5][5];  pair and single mismatch (stackmm)
+double internalLoopEntropies[30];  internal loop params according to length of the loop 
 double bulgeLoopEntropies[30];  bulge loop params according to length of the loop 
 double hairpinLoopEntropies[30];  hairpin loop params according to length of the loop
-double interiorLoopEnthalpies[30];  same as interiorLoopEntropies but values of enthalpy 
+double internalLoopEnthalpies[30];  same as internalLoopEntropies but values of enthalpy 
 double bulgeLoopEnthalpies[30];  same as bulgeLoopEntropies but values of enthalpy 
 double hairpinLoopEnthalpies[30];  same as hairpinLoopEntropies but values of enthalpy 
 double tstack2Entropies[5][5][5][5];  mismatch at a helix end or loop edge

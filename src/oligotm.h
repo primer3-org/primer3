@@ -49,18 +49,18 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 /* Result of oligotm(), seqtm() and long_seq_tm() */
 typedef struct tm_ret {
-  double Tm;     /* In C, or OLIGOTM_ERROR */
+  double tm;     /* In C, or OLIGOTM_ERROR */
   double bound;  /* Percent of the primers that are bound at annealing_temp.
                     OLIGOTM_ERROR if annealing_temp is 0 or less, with the
                     owczarzy correction and from long_seq_tm(). */
 } tm_ret;
 
-/* Return the delta G of disruption of the last len bases of oligo, or of the
+/* Return the delta G of disruption of the last end_len bases of seq, or of the
    whole oligo if it is shorter, as if they were an oligo of their own. Unit,
    sign and errors as for oligodg(). */
-double end_oligodg(const char *oligo, int len, int tm_method);
+double end_oligodg(const char *seq, int end_len, int tm_method);
 
-/* Calculate the melting temperature of substr(seq, start, length) using the
+/* Calculate the melting temperature of substr(seq, first, length) using the
    formula from Bolton and McCarthy, PNAS 48:1390 (1962) as presented in
    Sambrook, Fritsch and Maniatis, Molecular Cloning, p 11.46 (1989, CSHL
    Press).
@@ -91,11 +91,11 @@ double end_oligodg(const char *oligo, int len, int tm_method);
 
    It returns OLIGOTM_ERROR for a negative divalent_conc or dntp_conc, if
    there is no salt (salt_conc together with the divalent cations 0 or
-   less), and if start and length are not within seq.
+   less), and if first and length are not within seq.
 
  */
 tm_ret long_seq_tm(const char *seq,
-                   int start, 
+                   int first, 
                    int length, 
                    double salt_conc, 
                    double divalent_conc, 
@@ -120,8 +120,8 @@ tm_ret long_seq_tm(const char *seq,
    We use the following typedefs:
 */
 typedef enum tm_method_type {
-        breslauer_auto      = 0,
-        santalucia_auto     = 1,
+        breslauer_1986      = 0,
+        santalucia_1998     = 1,
         santalucia_2004     = 2,
 } tm_method_type;
 
@@ -132,7 +132,7 @@ typedef enum salt_correction_type {
 } salt_correction_type;
 
 /*
-   If tm_method==santalucia_auto, then the table of
+   If tm_method==santalucia_1998, then the table of
    nearest-neighbor thermodynamic parameters and method for Tm
    calculation in the paper [SantaLucia JR (1998) "A unified view of
    polymer, dumbbell and oligonucleotide DNA nearest-neighbor
@@ -146,7 +146,7 @@ typedef enum salt_correction_type {
    structural motifs", Annu Rev Biophys Biomol Struct 33:415-40
    http://dx.doi.org/10.1146/annurev.biophys.32.110601.141800].
 
-   If tm_method==breslauer_auto, then method for Tm
+   If tm_method==breslauer_1986, then method for Tm
    calculations in the paper [Rychlik W, Spencer WJ and Rhoads RE
    (1990) "Optimization of the annealing temperature for DNA
    amplification in vitro", Nucleic Acids Res 18:6409-12
@@ -240,14 +240,14 @@ double oligodg(const char *seq,
 
 /* Return 1 if seq is equal to its reverse complement (such as GAATTC), 0
    otherwise. An N makes it 0. */
-int symmetry(const char *seq);
+int is_self_complementary(const char *seq);
 
 /* Return the concentration of monovalent cations that has the same effect on
    the Tm as divalent: 120 * sqrt(divalent - dntp), all in mM. dNTPs bind
    divalent cations, so with more dNTPs than cations the result is 0. Returns
    OLIGOTM_ERROR for a negative argument. */
 
-double divalent_to_monovalent(double divalent, double dntp);
+double divalent_to_monovalent(double divalent_conc, double dntp_conc);
 
 #ifdef __cplusplus
     }

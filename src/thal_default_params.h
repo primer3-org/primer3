@@ -14,12 +14,12 @@ double dangleEntropies5[5][5][5];   ther params for 5' dangling ends
 double dangleEnthalpies5[5][5][5];  ther params for 5' dangling ends 
 double stackEntropies[5][5][5][5];  ther params for perfect match pairs 
 double stackEnthalpies[5][5][5][5];  ther params for perfect match pairs 
-double stackint2Entropies[5][5][5][5]; pair and single mismatch (stackmm)
-double stackint2Enthalpies[5][5][5][5];  pair and single mismatch (stackmm)
-double interiorLoopEntropies[30];  interior loop params according to length of the loop 
+double stackmmEntropies[5][5][5][5]; pair and single mismatch (stackmm)
+double stackmmEnthalpies[5][5][5][5];  pair and single mismatch (stackmm)
+double internalLoopEntropies[30];  internal loop params according to length of the loop 
 double bulgeLoopEntropies[30];  bulge loop params according to length of the loop 
 double hairpinLoopEntropies[30];  hairpin loop params according to length of the loop
-double interiorLoopEnthalpies[30];  same as interiorLoopEntropies but values of enthalpy 
+double internalLoopEnthalpies[30];  same as internalLoopEntropies but values of enthalpy 
 double bulgeLoopEnthalpies[30];  same as bulgeLoopEntropies but values of enthalpy 
 double hairpinLoopEnthalpies[30];  same as hairpinLoopEntropies but values of enthalpy 
 double tstack2Entropies[5][5][5][5];  mismatch at a helix end or loop edge
@@ -354,7 +354,7 @@ double stackEnthalpies[5][5][5][5] = {
 	{_INFINITY, _INFINITY, _INFINITY, _INFINITY, _INFINITY},
 	{_INFINITY, _INFINITY, _INFINITY, _INFINITY, _INFINITY}}}};
 
-double stackint2Entropies[5][5][5][5] = {
+double stackmmEntropies[5][5][5][5] = {
 	{{{-1.0, -1.0, -1.0, 12.9, -1.0},
 	{-1.0, -1.0, -1.0, 20.2, -1.0},
 	{-1.0, -1.0, -1.0, 7.4, -1.0},
@@ -505,7 +505,7 @@ double stackint2Entropies[5][5][5][5] = {
 	{-1.0, -1.0, -1.0, -1.0, -1.0},
 	{-1.0, -1.0, -1.0, -1.0, -1.0}}}};
 
-double stackint2Enthalpies[5][5][5][5] = {
+double stackmmEnthalpies[5][5][5][5] = {
 	{{{_INFINITY, _INFINITY, _INFINITY, 4700.0, _INFINITY},
 	{_INFINITY, _INFINITY, _INFINITY, 7600.0, _INFINITY},
 	{_INFINITY, _INFINITY, _INFINITY, 3000.0, _INFINITY},
@@ -1260,7 +1260,7 @@ static const double defaultStackEnthalpies[5][5][5][5] = {
 	{_INFINITY, _INFINITY, _INFINITY, _INFINITY, _INFINITY},
 	{_INFINITY, _INFINITY, _INFINITY, _INFINITY, _INFINITY}}}};
 
-static const double defaultStackint2Entropies[5][5][5][5] = {
+static const double defaultStackmmEntropies[5][5][5][5] = {
 	{{{-1.0, -1.0, -1.0, 12.9, -1.0},
 	{-1.0, -1.0, -1.0, 20.2, -1.0},
 	{-1.0, -1.0, -1.0, 7.4, -1.0},
@@ -1411,7 +1411,7 @@ static const double defaultStackint2Entropies[5][5][5][5] = {
 	{-1.0, -1.0, -1.0, -1.0, -1.0},
 	{-1.0, -1.0, -1.0, -1.0, -1.0}}}};
 
-static const double defaultStackint2Enthalpies[5][5][5][5] = {
+static const double defaultStackmmEnthalpies[5][5][5][5] = {
 	{{{_INFINITY, _INFINITY, _INFINITY, 4700.0, _INFINITY},
 	{_INFINITY, _INFINITY, _INFINITY, 7600.0, _INFINITY},
 	{_INFINITY, _INFINITY, _INFINITY, 3000.0, _INFINITY},
@@ -2112,7 +2112,7 @@ static const double defaultDangleEnthalpies5[5][5][5] = {
 	{_INFINITY, _INFINITY, _INFINITY, _INFINITY, _INFINITY},
 	{_INFINITY, _INFINITY, _INFINITY, _INFINITY, _INFINITY}}};
 
-double interiorLoopEntropies[30] = {
+double internalLoopEntropies[30] = {
 	-1.0, -1.0, -10.31, -11.6, -12.89, 
 	-14.18, -14.83, -15.47, -15.79, -15.79, 
 	-16.26, -16.76, -17.15, -17.41, -17.74, 
@@ -2120,7 +2120,7 @@ double interiorLoopEntropies[30] = {
 	-19.25, -19.48, -19.7, -19.9, -20.31, 
 	-20.5, -20.68, -20.86, -21.03, -21.28};
 
-double interiorLoopEnthalpies[30] = {
+double internalLoopEnthalpies[30] = {
 	_INFINITY, _INFINITY, 0.0, 0.0, 0.0, 
 	0.0, 0.0, 0.0, 0.0, 0.0, 
 	0.0, 0.0, 0.0, 0.0, 0.0, 
@@ -2160,7 +2160,7 @@ double hairpinLoopEnthalpies[30] = {
 	0.0, 0.0, 0.0, 0.0, 0.0, 
 	0.0, 0.0, 0.0, 0.0, 0.0};
 
-static const double defaultInteriorLoopEntropies[30] = {
+static const double defaultInternalLoopEntropies[30] = {
 	-1.0, -1.0, -10.31, -11.6, -12.89, 
 	-14.18, -14.83, -15.47, -15.79, -15.79, 
 	-16.26, -16.76, -17.15, -17.41, -17.74, 
@@ -2168,7 +2168,7 @@ static const double defaultInteriorLoopEntropies[30] = {
 	-19.25, -19.48, -19.7, -19.9, -20.31, 
 	-20.5, -20.68, -20.86, -21.03, -21.28};
 
-static const double defaultInteriorLoopEnthalpies[30] = {
+static const double defaultInternalLoopEnthalpies[30] = {
 	_INFINITY, _INFINITY, 0.0, 0.0, 0.0, 
 	0.0, 0.0, 0.0, 0.0, 0.0, 
 	0.0, 0.0, 0.0, 0.0, 0.0, 

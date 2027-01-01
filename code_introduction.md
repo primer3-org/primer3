@@ -202,23 +202,35 @@ All of them are in `libprimer3.h`.
 
 | Structure | Usual variable | Content |
 |---|---|---|
-| `p3_global_settings` | `pa` | All settings (tags starting with `PRIMER_`). Contains `p_args` for primers and `o_args` for probes, both of type `args_for_one_oligo_or_primer`: limits, optima and the weights for the penalty (`weights`). Also the limits and weights for pairs and the parameters of the masker (`mp`). |
+| `p3_global_settings` | `pa` | All settings (tags starting with `PRIMER_`). Contains `primer_args` for primers and `intl_args` for probes, both of type `args_for_one_oligo_or_primer`: limits, optima and the weights for the penalty (`weights`). Also the limits and weights for pairs and the parameters of the masker (`mp`). |
 | `seq_args` | `sa` | One record (tags starting with `SEQUENCE_`): template, targets, excluded regions, primers given by the user. |
-| `primer_rec` | `h` | One candidate: position (`start`, `length`), computed values (`temp`, `gc_content`, `self_any`, `self_end`, `hairpin_th`, `template_mispriming` …), penalty (`quality`) and a bit field `problems` with the violated limits. |
-| `oligo_array` | `retval->fwd`, `rev`, `intl` | List of `primer_rec` of one kind, plus the statistics `oligo_stats`: how many candidates failed at which limit. |
-| `primer_pair` | `ppair`, `pp` | Pointers to the left primer, the right primer and the probe, plus the values of the pair: `product_size`, `product_tm`, `diff_tm`, `compl_any`, `compl_end`, `pair_quality`. |
-| `p3retval` | `retval` | The result of one record: the three lists `fwd`, `rev`, `intl`, the chosen pairs `best_pairs`, error and warning texts. |
+| `primer_rec` | `oligo`, `left`, `right`, `intl` | One candidate: position (`start`, `length`), computed values (`tm`, `gc_content`, `self_any`, `self_end`, `hairpin_th`, `template_mispriming_own` …), `penalty` and a bit field `problems` with the violated limits. |
+| `oligo_array` | `oligo_list`; in the result `left_list`, `right_list`, `intl_list` | List of `primer_rec` of one kind, plus the statistics `oligo_stats`: how many candidates failed at which limit. |
+| `primer_pair` | `pair` | Pointers to the left primer, the right primer and the probe, plus the values of the pair: `product_size`, `product_tm`, `diff_tm`, `compl_any`, `compl_end`, `penalty`. |
+| `p3retval` | `retval` | The result of one record: the three lists `left_list`, `right_list`, `intl_list`, the chosen pairs `best_pairs`, error and warning texts. |
 
 The most important difference is lifetime: `p3_global_settings` stays in effect for all following records of the input, while `seq_args` and `p3retval` are created anew for each record.
+
+The same words mean the same thing everywhere in the code:
+
+| Name | Meaning |
+|---|---|
+| `oligo` | A left primer, a right primer or a probe |
+| `left`, `right`, `intl` | The left primer, the right primer, the probe (*internal oligo*) |
+| `_revcomp` | The reverse complement of what comes before: `full_seq_revcomp` belongs to `full_seq` |
+| `oligo_seq` | The oligo from 5' to 3', without its overhang |
+| `full_seq` | The oligo from 5' to 3' with its overhang, if it has one |
+| `site_seq` | The template at the place of the oligo; for a right primer this is the reverse complement of the primer |
+| `strand_own`, `strand_other` | The strand of the template with the primer's own binding site, and the other one |
 
 ### 2.4 Coordinates and copies of the sequence
 
 Positions are the most common source of errors, so here are the rules up front:
 
 - In the input, positions count from `SEQUENCE_FIRST_BASE_INDEX` or, if the record does not set it, from `PRIMER_FIRST_BASE_INDEX` (default 0). `p3_get_first_base_index()` returns the index that applies.
-- With `SEQUENCE_INCLUDED_REGION` the user can restrict the search to a part of the template, the *included region*. `_adjust_seq_args()` copies this part to `sa->trimmed_seq`. From then on **all** internal positions are 0-based and refer to `trimmed_seq`; only the two positions of stop codons in `p3retval` refer to the whole template. `sa->incl_s` remembers where the part starts in the template.
-- The output converts back: `incl_s` + this index + position.
-- `primer_rec.start` is the 5' end of the oligo: the leftmost base for a left primer and a probe, the **rightmost** base for a right primer. For a probe that is printed as its reverse complement (`rev_comp`) it is still the leftmost base, which is then the 3' end.
+- With `SEQUENCE_INCLUDED_REGION` the user can restrict the search to a part of the template, the *included region*. `_adjust_seq_args()` copies this part to `sa->trimmed_seq`. From then on **all** internal positions are 0-based and refer to `trimmed_seq`; only the two positions of stop codons in `p3retval` refer to the whole template. `sa->incl_start` remembers where the part starts in the template.
+- The output converts back: `incl_start` + this index + position.
+- `primer_rec.start` is the 5' end of the oligo: the leftmost base for a left primer and a probe, the **rightmost** base for a right primer. For a probe that is printed as its reverse complement (`is_revcomp`) it is still the leftmost base, which is then the 3' end.
 
 `seq_args` holds several versions of the sequence, each for one purpose:
 
@@ -227,8 +239,8 @@ Positions are the most common source of errors, so here are the rules up front:
 | `sequence` | Template as entered | Output |
 | `trimmed_seq` | Included region, in upper case, unknown characters as N | Cutting out candidates |
 | `trimmed_orig_seq` | Included region in its original case | Evaluating lower-case letters as masking |
-| `upcased_seq`, `upcased_seq_r` | Whole template and its reverse complement | Mispriming in the template |
-| `trimmed_masked_seq`, `trimmed_masked_seq_r` | Included region after the masker, one per strand | Detecting masked 3' ends |
+| `upcased_seq`, `upcased_seq_revcomp` | Whole template and its reverse complement | Mispriming in the template |
+| `trimmed_masked_seq_left`, `trimmed_masked_seq_right` | Included region after the masker, one for left and one for right primers | Detecting masked 3' ends |
 
 ---
 
@@ -251,17 +263,17 @@ main()                                     primer3_boulder_main.c
      │   ├─ choose_primers()               libprimer3.cc
      │   │   ├─ _adjust_seq_args()             coordinates, copies, masking
      │   │   ├─ _pr_data_control()             validate the input
-     │   │   ├─ make_detection_primer_lists()  candidates, left and right
-     │   │   │   └─ pick_primer_range()
+     │   │   ├─ make_primer_lists()            candidates, left and right
+     │   │   │   └─ pick_oligos_in_range()
      │   │   │       ├─ calc_and_check_oligo_features()   check one candidate
-     │   │   │       └─ p_obj_fn()                        score one candidate
-     │   │   ├─ make_internal_oligo_list()     candidates for probes
-     │   │   ├─ sort_primer_array()            sort by penalty
+     │   │   │       └─ calc_oligo_penalty()              score one candidate
+     │   │   ├─ make_intl_list()               candidates for probes
+     │   │   ├─ sort_oligo_list()              sort by penalty
      │   │   ├─ choose_pair_or_triple()        search pairs
      │   │   │   ├─ check_pair_position_and_tm()  check a pair: position and Tm
-     │   │   │   ├─ choose_internal_oligo()    choose the probe for a pair
+     │   │   │   ├─ choose_intl_oligo()        choose the probe for a pair
      │   │   │   ├─ characterize_pair()        check a pair: alignments
-     │   │   │   └─ obj_fn()                   score one pair
+     │   │   │   └─ calc_pair_penalty()        score one pair
      │   │   └─ recalc_secondary_structures()  draw structures (only on request)
      │   └─ p3_print_oligo_lists()         only with P3_FILE_FLAG=1
      ├─ print_boulder() or print_format_output()
@@ -283,8 +295,8 @@ The input format is called Boulder-IO: one line per value, `TAG=VALUE`, and a si
 `p3_set_tag()` compares the tag against a long chain of macros:
 
 ```c
-COMPARE_INT("PRIMER_OPT_SIZE", pa->p_args.opt_size);
-COMPARE_FLOAT("PRIMER_OPT_TM", pa->p_args.opt_tm);
+COMPARE_INT("PRIMER_OPT_SIZE", pa->primer_args.opt_size);
+COMPARE_FLOAT("PRIMER_OPT_TM", pa->primer_args.opt_tm);
 COMPARE_AND_MALLOC("SEQUENCE_PRIMER", sa->left_input);
 ```
 
@@ -317,23 +329,23 @@ Settings files (`settings_files/*.txt`) have the same format with three fixed he
 
 ### 3.6 Generating candidates
 
-For the usual task (`generic`), `make_detection_primer_lists()` fills the lists `fwd` and `rev`. It first narrows down the region in which a primer can lie at all. A left primer that starts so far to the right that no product of the minimum size fits into the template any more is not generated in the first place.
+For the usual task (`generic`), `make_primer_lists()` fills the lists `left_list` and `right_list`. It first narrows down the region in which a primer can lie at all. A left primer that starts so far to the right that no product of the minimum size fits into the template any more is not generated in the first place.
 
 After that there are three cases for each side:
 
-- The user has given the primer (`SEQUENCE_PRIMER`): `add_one_primer()` searches for the sequence in the template and adds every place where it is found.
+- The user has given the primer (`SEQUENCE_PRIMER`): `add_given_oligo()` searches for the sequence in the template and adds every place where it is found.
 - The user has forced a position (`SEQUENCE_FORCE_LEFT_START` and similar tags): `pick_primers_by_position()` generates candidates only at that place.
-- The normal case: `pick_primer_range()` generates all candidates.
+- The normal case: `pick_oligos_in_range()` generates all candidates.
 
-`pick_primer_range()` consists of two nested loops: the outer one over every position where the 3' end can lie, the inner one over every length from the smallest to the largest. For each combination it fills a `primer_rec`, calls `calc_and_check_oligo_features()` and, if the candidate passes, `p_obj_fn()` for the penalty. Then it appends the candidate to the list.
+`pick_oligos_in_range()` consists of two nested loops: the outer one over every position where the 3' end can lie, the inner one over every length from the smallest to the largest. For each combination it fills a `primer_rec`, calls `calc_and_check_oligo_features()` and, if the candidate passes, `calc_oligo_penalty()` for the penalty. Then it appends the candidate to the list.
 
 There is a small shortcut in the inner loop. If a candidate fails at something that extending it at the 5' end cannot fix, such as a problem at its 3' end, the loop over the lengths stops. All longer candidates with the same 3' end would have the same problem.
 
-`make_internal_oligo_list()` does the same for probes, with the settings from `pa->o_args`.
+`make_intl_list()` does the same for probes, with the settings from `pa->intl_args`.
 
 ### 3.7 Checking one candidate: `calc_and_check_oligo_features()`
 
-This function computes the properties of a candidate and compares each one with its limit right away. At the first violation it sets a bit in `h->problems`, increments a counter in the statistics and returns. That is why the statistics (`PRIMER_LEFT_EXPLAIN`) show only the first limit at which a candidate fails.
+This function computes the properties of a candidate and compares each one with its limit right away. At the first violation it sets a bit in `oligo->problems`, increments a counter in the statistics and returns. That is why the statistics (`PRIMER_LEFT_EXPLAIN`) show only the first limit at which a candidate fails.
 
 The checks are ordered by cost:
 
@@ -342,14 +354,14 @@ The checks are ordered by cost:
 | Position | Overlaps a target or an excluded region, 3' end lies on a masked base | Comparing positions |
 | Composition | Number of Ns, GC content, G and C at the 3' end, long run of the same base | One pass over the characters |
 | Thermodynamics | Tm with `seqtm()`, stability of the 3' end with `end_oligodg()` | Table lookups |
-| Structures | Dimer with itself, hairpin: `oligo_compl_thermod()`, `oligo_hairpin()`, or classic `oligo_compl()` | Alignment, expensive |
+| Structures | Dimer with itself, hairpin: `thal_oligo_compl()`, `thal_oligo_hairpin()`, or classic `dpal_oligo_compl()` | Alignment, expensive |
 | Mispriming | Library: `oligo_repeat_library_mispriming()`, template: `oligo_template_mispriming()` | Alignment against long sequences, very expensive |
 
 The last two groups run at this point only if their result is needed immediately: if the value enters the penalty (its weight is not 0), if a list of all primers is written, or if the user has given the primer. Otherwise the field stays at the placeholder `ALIGN_SCORE_UNDEF`, and `characterize_pair()` performs the calculation later, as soon as the candidate is checked in a pair. With thousands of candidates and a few reported pairs, this saves most of the run time.
 
-A function and a macro query the state: `p3_ol_has_any_problem(h)` reports whether a bit is set, and `OK_OR_MUST_USE(h)` additionally lets through primers that the user has given and forced with `PRIMER_PICK_ANYWAY=1`. For such primers all checks run to the end, and the output names the violations.
+A function and a macro query the state: `p3_ol_has_any_problem(oligo)` reports whether a bit is set, and `OK_OR_MUST_USE(oligo)` additionally lets through primers that the user has given and forced with `PRIMER_PICK_ANYWAY=1`. For such primers all checks run to the end, and the output names the violations.
 
-### 3.8 Scoring one candidate: `p_obj_fn()`
+### 3.8 Scoring one candidate: `calc_oligo_penalty()`
 
 The penalty is a weighted sum of deviations:
 
@@ -359,13 +371,13 @@ penalty =   weight · |Tm − optimal Tm|
           + further terms whose weight is 0 by default
 ```
 
-There are separate weights for deviations upward and downward (`weights.temp_gt`, `weights.temp_lt` and so on; tags `PRIMER_WT_…`). With the defaults only Tm and length count, both with weight 1. If you want structures, mispriming or the GC content to influence the ranking as well, set their weights.
+There are separate weights for deviations upward and downward (`weights.tm_gt`, `weights.tm_lt` and so on; tags `PRIMER_WT_…`). With the defaults only Tm and length count, both with weight 1. If you want structures, mispriming or the GC content to influence the ranking as well, set their weights.
 
-In the code the field is called `quality`, in the output `PENALTY`. Both mean the same thing; smaller is better.
+The result is in the field `penalty`, in the output `PENALTY`; smaller is better.
 
 ### 3.9 Searching pairs: `choose_pair_or_triple()`
 
-Before the call, `fwd` and `rev` are sorted by ascending penalty. In each pass the function looks for the best pair not chosen yet. In pseudocode:
+Before the call, `left_list` and `right_list` are sorted by ascending penalty. In each pass the function looks for the best pair not chosen yet. In pseudocode:
 
 ```
 repeat until enough pairs have been found:
@@ -382,7 +394,8 @@ repeat until enough pairs have been found:
                 go on with the next l
             take pair (l, r) from the cache, or:
                 check it with check_pair_position_and_tm() and
-                characterize_pair(), score it with obj_fn(), store it
+                characterize_pair(), score it with
+                calc_pair_penalty(), store it
             if it is better than best: remember it
     if best == none:
         switch to the next size range; if there is none left: done
@@ -393,7 +406,7 @@ repeat until enough pairs have been found:
 Three things characterize the method:
 
 - **Stopping at a bound.** The penalty of a pair is never smaller than the sum of the penalties of its primers times `PRIMER_PAIR_WT_PR_PENALTY` (default 1.0; the pseudocode leaves the factor out). Because the lists are sorted, the search can stop as soon as that sum alone is worse than the best pair found so far. In the example from Section 1.5 the program looked at 279 of the 1,650 possible pairs, and 275 of them failed already at the cheap check of the product size.
-- **Cache.** Checking a pair is expensive, and every pass of the outer loop would check the same pairs again. So for each right primer there is a hash table (`std::unordered_map`) that holds, for a left primer, the scored pair or the mark "already taken". Rejected pairs are not stored, because there can be millions of them. A pair without an entry was rejected if it had its turn before: in the current size range (`max_j_seen` remembers how far the search got for each right primer) or in an earlier one.
+- **Cache.** Checking a pair is expensive, and every pass of the outer loop would check the same pairs again. So for each right primer there is a hash table (`std::unordered_map`) that holds, for a left primer, the scored pair or the mark "already taken". Rejected pairs are not stored, because there can be millions of them. A pair without an entry was rejected if it had its turn before: in the current size range (`left_max_index_seen` remembers how far the search got for each right primer) or in an earlier one.
 - **Size ranges.** `PRIMER_PRODUCT_SIZE_RANGE` may name several ranges. The search takes the first one and moves on to the next only when no more pairs can be found in the current one.
 
 So that the output contains clearly different pairs, the function blocks, after each choice, all primers whose 3' end is too close to that of a chosen one (`PRIMER_MIN_LEFT_THREE_PRIME_DISTANCE` and its counterpart for the right side; since release 3.0.0 the default is 3 bases). A side whose 3' end the user has fixed, with a given primer or a tag such as `SEQUENCE_FORCE_LEFT_END`, is left out, because all its pairs share this end. With -1 several pairs may contain the same primer.
@@ -404,13 +417,13 @@ A pair is checked again from cheap to expensive. **`check_pair_position_and_tm()
 2. Tm of the product with `long_seq_tm()`, and the difference between the Tm of the two primers.
 3. The postponed checks of the single primers: structures and mispriming (Section 3.7). A primer that fails here is out for all further pairs.
 4. Sums for the pair: mispriming of both primers together.
-5. Dimer of the two primers with each other: `align_thermod()`, or classic `align()`.
+5. Dimer of the two primers with each other: `thal_align()`, or classic `dpal_align()`.
 
-Both return `PAIR_OK` or `PAIR_FAILED`. **`obj_fn()`** then computes the penalty of the pair: the weighted sum of the penalties of the primers and of terms for the pair (difference in Tm, product size, dimer and others). By default only the sum of the primers has a weight.
+Both return `PAIR_OK` or `PAIR_FAILED`. **`calc_pair_penalty()`** then computes the penalty of the pair: the weighted sum of the penalties of the primers and of terms for the pair (difference in Tm, product size, dimer and others). By default only the sum of the primers has a weight.
 
 ### 3.10 Probes
 
-If every pair should come with a probe, `choose_internal_oligo()` searches the list `intl` for the oligo with the smallest penalty that lies completely between the two primers. If there is none, the pair is discarded. Each search goes through the whole list, so it runs after `check_pair_position_and_tm()`, which costs almost nothing, and before the alignments of `characterize_pair()`. The penalty of the probe enters that of the pair with its own weight (`PRIMER_PAIR_WT_IO_PENALTY`). Hence the name of the function: it chooses a pair or a triple.
+If every pair should come with a probe, `choose_intl_oligo()` searches the list `intl_list` for the oligo with the smallest penalty that lies completely between the two primers. If there is none, the pair is discarded. Each search goes through the whole list, so it runs after `check_pair_position_and_tm()`, which costs almost nothing, and before the alignments of `characterize_pair()`. The penalty of the probe enters that of the pair with its own weight (`PRIMER_PAIR_WT_IO_PENALTY`). Hence the name of the function: it chooses a pair or a triple.
 
 ### 3.11 Other tasks
 
@@ -418,12 +431,12 @@ If every pair should come with a probe, `choose_internal_oligo()` searches the l
 
 | `PRIMER_TASK` | What happens | Function |
 |---|---|---|
-| `generic` (default) | Pairs, single primers or probes, depending on the three switches `PRIMER_PICK_LEFT_PRIMER`, `PRIMER_PICK_RIGHT_PRIMER`, `PRIMER_PICK_INTERNAL_OLIGO` | `make_detection_primer_lists()`, `make_internal_oligo_list()` |
+| `generic` (default) | Pairs, single primers or probes, depending on the three switches `PRIMER_PICK_LEFT_PRIMER`, `PRIMER_PICK_RIGHT_PRIMER`, `PRIMER_PICK_INTERNAL_OLIGO` | `make_primer_lists()`, `make_intl_list()` |
 | `pick_cloning_primers` | The 5' end of both primers is fixed; only the length is free | `pick_primers_by_position()` |
 | `pick_discriminative_primers` | The 3' end of both primers is fixed, right next to the target | `pick_primers_by_position()` |
 | `pick_sequencing_primers` | Primers at fixed intervals along the target, the best one at each place | `pick_sequencing_primer_list()`, `pick_only_best_primer()` |
-| `pick_primer_list` | All acceptable oligos as lists, no pairs | `make_complete_primer_lists()` |
-| `check_primers` | Only check and score given primers. If the template is missing, `fake_a_sequence()` builds one from the primers | `add_primers_to_check()` |
+| `pick_primer_list` | All acceptable oligos as lists, no pairs | `make_complete_oligo_lists()` |
+| `check_primers` | Only check and score given primers. If the template is missing, `fake_a_sequence()` builds one from the primers | `add_oligos_to_check()` |
 
 Older names such as `pick_pcr_primers` or `pick_left_only` are translated into `generic` with the matching switches when the input is read.
 
@@ -513,11 +526,11 @@ Tm = −153,300 / (−425.35 − 36.16) − 273.15 = 59.02 °C
 | Function | Task |
 |---|---|
 | `seqtm()` | Entry point for any length. Up to 36 bases it calls `oligotm()`, above that `long_seq_tm()`. |
-| `oligotm()` | Tm by the nearest-neighbor model, for 2 to 36 bases. Returns a `tm_ret` with `Tm` and `bound`. |
+| `oligotm()` | Tm by the nearest-neighbor model, for 2 to 36 bases. Returns a `tm_ret` with `tm` and `bound`. |
 | `long_seq_tm()` | Rule-of-thumb formula for long sequences. Primer3 uses it for the Tm of the product. |
 | `oligodg()` | ΔG of an oligo: its stability as a single number in kcal/mol. |
 | `end_oligodg()` | ΔG of the last bases. Primer3 uses it to check the stability of the five bases at the 3' end (`PRIMER_MAX_END_STABILITY`). |
-| `symmetry()` | Is the oligo complementary to itself? Then a slightly different formula applies. |
+| `is_self_complementary()` | Is the oligo complementary to itself? Then a slightly different formula applies. |
 | `divalent_to_monovalent()` | Converts magnesium into monovalent ions. |
 
 The nearest-neighbor model holds only for short pieces. For long sequences such as the product, `long_seq_tm()` uses a formula that knows only the length and the GC content:
@@ -588,14 +601,14 @@ The tables and their files in `src/primer3_config/` are listed below. Each row n
 | Building block | Table in the code | File |
 |---|---|---|
 | Two stacked base pairs | `stackEnthalpies` | `stack` |
-| Single mismatch between two pairs | `stackint2Enthalpies` | `stackmm` |
-| Bulge, internal loop, hairpin loop: base value depending on length | `bulgeLoopEnthalpies`, `interiorLoopEnthalpies`, `hairpinLoopEnthalpies` | `loops` (three columns) |
+| Single mismatch between two pairs | `stackmmEnthalpies` | `stackmm` |
+| Bulge, internal loop, hairpin loop: base value depending on length | `bulgeLoopEnthalpies`, `internalLoopEnthalpies`, `hairpinLoopEnthalpies` | `loops` (three columns) |
 | Mismatch at the edge of a loop or at the end | `tstack2Enthalpies` | `tstack2` |
 | Dangling end | `dangleEnthalpies3`, `dangleEnthalpies5` | `dangle` |
 | Bonus for particularly stable loops of 3 or 4 bases | `triloopEnthalpies`, `tetraloopEnthalpies` | `triloop`, `tetraloop` |
 | A·T pair at the end; start of the binding of two molecules | `atpH`; `dplx_init_H_dimer` | Constants in `thal_params.c` and `thal.c` |
 
-The indices of the tables are bases as numbers: A = 0, C = 1, G = 2, T = 3, anything else = 4 (`str2int()`). So `stackEnthalpies[i][ii][j][jj]` is the value for two neighbors on one strand and their two partners on the other. Which bases pair is stored in the small table `is_complement`. An N pairs with nothing and therefore never becomes part of a base pair.
+The indices of the tables are bases as numbers: A = 0, C = 1, G = 2, T = 3, anything else = 4 (`base2int()`). So `stackEnthalpies[i][ii][j][jj]` is the value for two neighbors on one strand and their two partners on the other. Which bases pair is stored in the small table `is_complement`. An N pairs with nothing and therefore never becomes part of a base pair.
 
 ### 5.3 Dimers: dynamic programming over two sequences
 
@@ -603,9 +616,9 @@ If you know the Smith–Waterman alignment, you will recognize the pattern. The 
 
 **Preparation.** `thal()` reverses the second sequence without complementing it. It then runs from 3' to 5', and pairing bases face each other when both sequences are read in step.
 
-**The table.** `dpt[i][j]` (type `struct dpt_entry`) describes the best structure whose last base pair consists of base `i` of the first sequence and base `j` of the second. The cell holds ΔH (`h`), ΔS (`s`) and a reference to the pair before it (`tb_i`, `tb_j`). If `i` and `j` cannot pair, it is set to "infinity".
+**The table.** `dpt[i][j]` (type `struct dpt_entry`) describes the best structure whose last base pair consists of base `i` of the first sequence and base `j` of the second. The cell holds ΔH (`H`), ΔS (`S`) and a reference to the pair before it (`prev_i`, `prev_j`). If `i` and `j` cannot pair, it is set to "infinity".
 
-**Filling** (`fillMatrix_dimer()`). For each cell `(i, j)` with complementary bases there are three possibilities for what the structure to its left looks like:
+**Filling** (`fill_dpt_dimer()`). For each cell `(i, j)` with complementary bases there are three possibilities for what the structure to its left looks like:
 
 ```
         j →   sequence 2, reversed (3'→5')
@@ -618,15 +631,15 @@ If you know the Smith–Waterman alignment, you will recognize the pattern. The 
 sequence 1 (5'→3')
 ```
 
-1. **Start.** `(i, j)` is the first pair of the structure. Only the left edge counts, which `LSH()` computes: dangling ends or a mismatch at the end.
+1. **Start.** `(i, j)` is the first pair of the structure. Only the left edge counts, which `left_end_SH()` computes: dangling ends or a mismatch at the end.
 2. **Stack.** The pair `(i−1, j−1)` lies directly before it (B in the figure). The value of cell B plus the table value for the four bases involved.
 3. **Loop.** An earlier pair `(ii, jj)` lies before it (A in the figure), with up to 30 unpaired bases in between (`maxLoop`). The value of cell A plus the value of the bulge or internal loop, which `calc_bulge_internal_dimer()` takes from the tables.
 
 Which possibility is the best? Two numbers cannot be compared directly. `thal` therefore converts them into the free energy at a fixed temperature of 37 °C, `ΔG = ΔH − T · ΔS`, and takes the possibility with the smallest ΔG. The more negative ΔG is, the more stable the structure.
 
-**End of the structure.** Once the table is filled, `thal()` goes through all cells and asks for each one: how stable would the structure be if it ended with this pair? This adds the right edge (`RSH()`) and the value for the start of the binding. The cell with the smallest ΔG wins. For `thal_any` all cells are candidates. For `thal_end1` only the last row is: there the last base of the first sequence is paired, that is, its 3' end.
+**End of the structure.** Once the table is filled, `thal()` goes through all cells and asks for each one: how stable would the structure be if it ended with this pair? This adds the right edge (`right_end_SH()`) and the value for the start of the binding. The cell with the smallest ΔG wins. For `thal_any` all cells are candidates. For `thal_end1` only the last row is: there the last base of the first sequence is paired, that is, its 3' end.
 
-**Traceback** (`traceback_dimer()`). Starting from the winning cell, the function follows the references `tb_i`, `tb_j` back to the first pair. The result is two arrays that name the partner of each base. The drawing is made from them.
+**Traceback** (`traceback_dimer()`). Starting from the winning cell, the function follows the references `prev_i`, `prev_j` back to the first pair. The result is two arrays that name the partner of each base. The drawing is made from them.
 
 **Cost.** The table has length 1 times length 2 cells, and for each cell a few hundred earlier cells are examined for the loops. For two primers that is little. Against a whole template it is a lot, and that is the reason for postponing these checks (Section 3.7). Fixed limits: one of the two sequences may have at most 60 bases (`THAL_MAX_ALIGN`), the other at most 10,000 (`THAL_MAX_SEQ`).
 
@@ -634,17 +647,17 @@ Which possibility is the best? Two numbers cannot be compared directly. `thal` t
 
 A hairpin has only one sequence, and the table takes on a different meaning: `dpt[i][j]` with `i < j` describes the best structure **enclosed** by the base pair `(i, j)`, that is, everything between bases `i` and `j`.
 
-**Filling** (`fillMatrix_monomer()`). For each possible pair `(i, j)` there are again three possibilities, this time seen from the outside in:
+**Filling** (`fill_dpt_hairpin()`). For each possible pair `(i, j)` there are again three possibilities, this time seen from the outside in:
 
-1. **Closing the loop.** Nothing pairs between `i` and `j`; the bases in between form the hairpin loop. `calc_hairpin()` takes the base value for the length of the loop, adds the mismatch at its edge and, for loops of 3 or 4 bases, looks up a bonus in the tables `triloop` and `tetraloop` with `bsearch()`.
+1. **Closing the loop.** Nothing pairs between `i` and `j`; the bases in between form the hairpin loop. `calc_hairpin_loop()` takes the base value for the length of the loop, adds the mismatch at its edge and, for loops of 3 or 4 bases, looks up a bonus in the tables `triloop` and `tetraloop` with `bsearch()`.
 2. **Stack.** The pair `(i+1, j−1)` lies directly inside. Its value plus the table value for stacking.
-3. **Loop in the stem.** A pair `(ii, jj)` lies further inside, with unpaired bases in between. `calc_bulge_internal_monomer()` supplies the value of the bulge or internal loop.
+3. **Loop in the stem.** A pair `(ii, jj)` lies further inside, with unpaired bases in between. `calc_bulge_internal_hairpin()` supplies the value of the bulge or internal loop.
 
 The table is filled in an order in which each cell needs only cells that lie further inside and have already been computed. As for dimers, the possibilities are compared by their free energy at 37 °C.
 
-**Choosing the hairpin** (`calc_terminal_bp()`). A sequence can form stems in several places. A second, one-dimensional pair of tables decides between them: `hend5[i]` and `send5[i]` hold the best single hairpin within the first `i` bases, that is, the one with the highest melting temperature. For each `i` the function checks: does base `i` stay free, or does a stem end here? A stem can end with or without a dangling end or a mismatch next to it; `end5_candidate()` supplies the values of these four variants. The stem replaces the best one so far if it melts at a higher temperature. Two hairpins side by side are not added up, and the hairpin does not have to be stable at 37 °C, so nearly every oligo has a hairpin value. The last entry applies to the whole sequence.
+**Choosing the hairpin** (`choose_hairpin()`). A sequence can form stems in several places. A second, one-dimensional pair of tables decides between them: `prefix_H[i]` and `prefix_S[i]` hold the best single hairpin within the first `i` bases, that is, the one with the highest melting temperature. For each `i` the function checks: does base `i` stay free, or does a stem end here? A stem can end with or without a dangling end or a mismatch next to it; `hairpin_SH()` supplies the values of these four variants. The stem replaces the best one so far if it melts at a higher temperature. Two hairpins side by side are not added up, and the hairpin does not have to be stable at 37 °C, so nearly every oligo has a hairpin value. The last entry applies to the whole sequence.
 
-**Traceback** (`traceback_monomer()`). It follows the stem from its outer base pair to the loop, one pair after the other, and fills an array `bp` that names the partner of each base.
+**Traceback** (`traceback_hairpin()`). It follows the stem from its outer base pair to the loop, one pair after the other, and fills an array `partner` that names the partner of each base.
 
 ### 5.5 From the result to the temperature
 
@@ -671,18 +684,19 @@ Calculated thermodynamical parameters for dimer:  dS = -425.347  dH = -153300  d
 ### 5.6 Call and result
 
 ```c
-void thal(const unsigned char *oligo1, const unsigned char *oligo2,
-          const thal_args *a, const thal_mode mode, thal_results *o);
+void thal(const unsigned char *seq1, const unsigned char *seq2,
+          const thal_args *thal_args, const thal_mode thal_mode,
+          thal_results *thal_res);
 ```
 
 | Part | Content |
 |---|---|
-| `oligo1`, `oligo2` | The two sequences, both from 5' to 3'. For a hairpin the same sequence is passed twice. |
-| `thal_args` | Task type (`type`), concentrations of salt, magnesium, dNTPs and DNA (`mv`, `dv`, `dntp`, `dna_conc`), largest bulge or internal loop (`maxLoop`), temperature for the reported ΔG (`temp`). |
+| `seq1`, `seq2` | The two sequences, both from 5' to 3'. For a hairpin the same sequence is passed twice. |
+| `thal_args` | Task type (`align_type`), concentrations of salt, magnesium, dNTPs and DNA (`salt_conc`, `divalent_conc`, `dntp_conc`, `dna_conc`), largest bulge or internal loop (`maxLoop`), temperature for the reported ΔG (`temp_kelvin`). |
 | `thal_mode` | `THL_FAST`: numbers only. `THL_STRUCT`: additionally the drawing as text. `THL_GENERAL`, `THL_DEBUG`: values and drawing to standard output, for `ntthal` (`THL_DEBUG` draws only hairpins). |
-| `thal_results` | `temp` (Tm of the structure), `dg`, `dh`, `ds`, the position of the last pair of a dimer (`align_end_1`, `align_end_2`; -1 for a hairpin), the drawing (`sec_struct`), an error message (`msg`). |
+| `thal_results` | `tm` (Tm of the structure), `dg`, `dh`, `ds`, the position of the last pair of a dimer (`align_end_1`, `align_end_2`; -1 for a hairpin), the drawing (`sec_struct`), an error message (`msg`). |
 
-On an error `temp` is set to `THAL_ERROR_SCORE` and `msg` gives the reason. The caller must free the drawing in `sec_struct`.
+On an error `tm` is set to `THAL_ERROR_SCORE` and `msg` gives the reason. The caller must free the drawing in `sec_struct`.
 
 During the search Primer3 calls `thal()` only with `THL_FAST`. Only for the few oligos that are reported does it run a second time with `THL_STRUCT`, if `PRIMER_SECONDARY_STRUCTURE_ALIGNMENT=1` is set, and fill the `…_STRUCT` tags. Their text contains the character sequence `\n` and placeholders such as `U+2510`, which the calling program has to turn into line breaks and lines.
 
@@ -716,7 +730,7 @@ The first sequence is in the upper two lines, the second one, reversed, in the l
 
 The tables from Section 5.2 exist in three forms:
 
-1. **Source:** the text files in `src/primer3_config/`. Each file states in a comment which publication its values come from. The values are read by their order; the label at the start of each line is for orientation only. Exception: in `triloop` and `tetraloop` the first column is the loop with its closing pair, and `calc_hairpin()` looks the bonus up with it.
+1. **Source:** the text files in `src/primer3_config/`. Each file states in a comment which publication its values come from. The values are read by their order; the label at the start of each line is for orientation only. Exception: in `triloop` and `tetraloop` the first column is the loop with its closing pair, and `calc_hairpin_loop()` looks the bonus up with it.
 2. **Built in:** `thal_default_params.h`. The script `thal_default_params_create.py` generates this file from the text files. It is not edited by hand. It holds each table twice: the table that `thal` uses, with the built-in values as initial values, and a constant copy named `default...`.
 3. **Loaded at run time:** with `PRIMER_THERMODYNAMIC_PARAMETERS_PATH` or `ntthal -path`, `thal_load_parameters()` reads a directory of such files, and `get_thermodynamic_values()` overwrites the tables with them. They then apply for the rest of the program run, unless a later record sets `PRIMER_THERMODYNAMIC_PARAMETERS_PATH` to an empty value: then `thal_restore_default_values()` copies the built-in values back from the constant copies.
 
@@ -729,7 +743,7 @@ Every change to the values changes results of `thal` and with them the output of
 | `thal.h` | Public interface: `thal()`, `thal_args`, `thal_results` |
 | `thal.c` | The core: `thal()` and all functions of the dynamic programming |
 | `thal_params.c` | The tables and the loading of the parameter files |
-| `thal_draw.c` | Drawing the structures as text: `drawDimer()`, `drawHairpin()` |
+| `thal_draw.c` | Drawing the structures as text: `drawDimer()`, `report_hairpin()` |
 | `thal_trace.c` | Dumping the table for debugging |
 | `thal_util.c` | Memory allocation with an error jump; the memory of one `thal()` call is listed in `thal_results` and freed together |
 | `thal_internal.h` | Declarations shared by these files, not meant for others |
@@ -738,18 +752,18 @@ For debugging, `thal` can write out every intermediate state of the table. `THAL
 
 ### 5.10 How `libprimer3.cc` uses `thal`
 
-All calls that need only the value go through a small wrapper, `align_thermod()`; the drawings come from direct calls with `THL_STRUCT`. The wrapper calls `thal()` with `THL_FAST`, reports a negative Tm as 0 and, on an error, jumps out of the calculation with `longjmp`.
+All calls that need only the value go through a small wrapper, `thal_align()`; the drawings come from direct calls with `THL_STRUCT`. The wrapper calls `thal()` with `THL_FAST`, reports a negative Tm as 0 and, on an error, jumps out of the calculation with `longjmp`.
 
 | Function | Call | Meaning | Limit |
 |---|---|---|---|
-| `oligo_compl_thermod()` | Oligo against itself, `thal_any` and `thal_end1` | Dimer with itself | `PRIMER_MAX_SELF_ANY_TH`, `PRIMER_MAX_SELF_END_TH` |
-| `oligo_hairpin()` | Oligo, `thal_hairpin` | Hairpin | `PRIMER_MAX_HAIRPIN_TH` |
+| `thal_oligo_compl()` | Oligo against itself, `thal_any` and `thal_end1` | Dimer with itself | `PRIMER_MAX_SELF_ANY_TH`, `PRIMER_MAX_SELF_END_TH` |
+| `thal_oligo_hairpin()` | Oligo, `thal_hairpin` | Hairpin | `PRIMER_MAX_HAIRPIN_TH` |
 | `characterize_pair()` | Left against right primer, `thal_any`, `thal_end1`, `thal_end2` | Dimer of the two primers | `PRIMER_PAIR_MAX_COMPL_ANY_TH`, `PRIMER_PAIR_MAX_COMPL_END_TH` |
-| `primer_mispriming_to_template_thermod()` | Primer against parts of the template, `thal_end1` | Binding in another place | `PRIMER_MAX_TEMPLATE_MISPRIMING_TH` |
+| `thal_primer_mispriming_to_template()` | Primer against parts of the template, `thal_end1` | Binding in another place | `PRIMER_MAX_TEMPLATE_MISPRIMING_TH` |
 
 The concentrations for these calls are kept in prepared `thal_args`, one set for primers and one for probes.
 
-Mispriming in the template has one subtlety: at its own site the primer of course binds perfectly, and that site must not count. `thermod_template_targets()` therefore determines which strand the primer binds to and where its own site lies on it. `thal` then runs separately against the part before the site and the part after it, and once against the whole other strand.
+Mispriming in the template has one subtlety: at its own site the primer of course binds perfectly, and that site must not count. `thal_template_strands()` therefore determines which strand the primer binds to and where its own site lies on it. `thal` then runs separately against the part before the site and the part after it, and once against the whole other strand.
 
 ---
 
@@ -766,11 +780,11 @@ Mispriming in the template has one subtlety: at its own site the primer of cours
 
 In `primer3_core` the other ambiguity codes (R, Y and so on) score like N. They can occur in a library and in the template. Only with `PRIMER_LIB_AMBIGUITY_CODES_CONSENSUS=1` does a code in a library match every base it stands for.
 
-Internally `dpal` works with one hundred times these values as integers; `align()` in `libprimer3.cc` divides the result by 100 again. So `PRIMER_MAX_SELF_ANY=8` means: more than 8 matching bases, after subtracting the mismatches, is too much.
+Internally `dpal` works with one hundred times these values as integers; `dpal_align()` in `libprimer3.cc` divides the result by 100 again. So `PRIMER_MAX_SELF_ANY=8` means: more than 8 matching bases, after subtracting the mismatches, is too much.
 
-`dpal` looks for similarity, not complementarity. To check whether an oligo can bind to a sequence, the caller therefore passes the reverse complement of one of the two. For the dimer of a primer with itself, `oligo_compl()` compares the primer with its own reverse complement.
+`dpal` looks for similarity, not complementarity. To check whether an oligo can bind to a sequence, the caller therefore passes the reverse complement of one of the two. For the dimer of a primer with itself, `dpal_oligo_compl()` compares the primer with its own reverse complement.
 
-There are four kinds (`flag` in `dpal_args`):
+There are four kinds (`align_type` in `dpal_args`):
 
 | Kind | Meaning | Used for |
 |---|---|---|
@@ -821,9 +835,9 @@ failure rate = e^x / (1 + e^x)
 | 100 | 10 | 0.049 | no |
 | 1,000 | 100 | 0.118 | yes |
 
-A word that is not in the list counts as occurring once. If both words count as 1, the failure rate is set to 0 instead of the 0.013 of the formula, so such a position is never masked. `calculate_scores()` computes the failure rate; `get_oligo_frequencies()` fetches the counts.
+A word that is not in the list counts as occurring once. If both words count as 1, the failure rate is set to 0 instead of the 0.013 of the formula, so such a position is never masked. `calculate_failure_rates()` computes the failure rate; `get_kmer_counts()` fetches the counts.
 
-The command-line program `primer3_masker` can compose the model differently with `-l` and `-lf`: other lists, other coefficients, and also counts of words with one or two differing bases. These terms are stored in `formula_parameters`.
+The command-line program `primer3_masker` can compose the model differently with `-l` and `-lf`: other lists, other coefficients, and also counts of words with one or two differing bases. These terms are stored in `kmer_list`, one for each list.
 
 ### 7.3 The k-mer lists
 
@@ -831,8 +845,8 @@ The lists are binary files of the program GenomeTester4. They are named `<prefix
 
 - **Layout.** A header with a magic number, the word length, the number of words and the size of the header (0 in some lists, which means 40). Then records of 12 bytes, sorted by word: 8 bytes for the word, 4 bytes for its count.
 - **Encoding.** A word is an integer with 2 bits per base: A = 0, C = 1, G = 2, T = 3. A word of 16 bases takes 32 bits.
-- **Access.** `create_formula_parameters_from_list_file_name()` maps the file into memory with `mmap` and checks header and size. `binary_search()` looks up a word in the sorted sequence.
-- **Both strands.** The lists keep a word and its reverse complement as one entry. `get_frequency_of_canonical_oligo()` therefore looks up the word first and then its reverse complement.
+- **Access.** `create_kmer_list_from_file_name()` maps the file into memory with `mmap` and checks header and size. `get_count_in_list()` looks up a word in the sorted sequence.
+- **Both strands.** The lists keep a word and its reverse complement as one entry. `get_kmer_count()` therefore looks up the word first and then its reverse complement.
 
 The files in `kmer_lists/` are test files. Complete lists have to be downloaded; `kmer_lists/readme.txt` names the source. `primer3_core` looks for the lists in `PRIMER_MASK_KMERLIST_PATH`, then in `../kmer_lists/`, then in `/opt/kmer_lists/`.
 
@@ -840,10 +854,10 @@ The files in `kmer_lists/` are test files. Complete lists have to be downloaded;
 
 The function reads the sequence character by character and slides a window of the length of the longest word (16) over it:
 
-1. **Maintaining the window.** Each new base is taken into the word `word_fwd` with a shift and an OR. In parallel the function maintains `word_rev`, the reverse complement of the window. This way it never has to rebuild a word from the characters. A character that is not a base empties the window; spaces and line ends are skipped.
-2. **Scoring.** As soon as the window is full, it calls `mask_oligo_region()`, which computes the failure rate for both strands with `calculate_scores()`. For the shorter word (11) it takes the last bits of the window.
+1. **Maintaining the window.** Each new base is taken into the word `kmer_word_fwd` with a shift and an OR. In parallel the function maintains `kmer_word_rev`, the reverse complement of the window. This way it never has to rebuild a word from the characters. A character that is not a base empties the window; spaces and line ends are skipped.
+2. **Scoring.** As soon as the window is full, it calls `mask_kmer_reg()`, which computes the failure rate for both strands with `calculate_failure_rates()`. For the shorter word (11) it takes the last bits of the window.
 3. **Marking.** If the failure rate is above the threshold, the place where the 3' end of a primer would lie is marked. For the forward strand that is the **last** base of the window: a left primer ends there. For the reverse strand it is the **first** base: a right primer ends there. How many bases around this place are marked is set by `PRIMER_MASK_5P_DIRECTION` (default 1) and `PRIMER_MASK_3P_DIRECTION` (default 0).
-4. **Writing out.** The characters are held in a ring buffer (`masking_buffer`, 10,000 characters, about half of them for line ends). A character may be written out only when no later window can mark it any more. `empty_buffer()` writes everything that is final. This lets `primer3_masker` process sequences of any length as a stream.
+4. **Writing out.** The characters are held in a ring buffer (`masking_buffer`, 10,000 characters, about half of them for line ends). A character may be written out only when no later window can mark it any more. `write_buffer()` writes everything that is final. This lets `primer3_masker` process sequences of any length as a stream.
 
 The direction (`masking_direction`) determines which strands are scored: forward only, reverse only, both into one common output, or both into two separate outputs.
 
@@ -851,10 +865,10 @@ The direction (`masking_direction`) determines which strands are scored: forward
 
 With `PRIMER_MASK_TEMPLATE=1` the masker runs as part of the primer search:
 
-1. `p3_run_record()` loads the lists with `create_default_formula_parameters()`, for each record that sets `PRIMER_MASK_TEMPLATE=1` and whenever path or prefix change.
-2. `_adjust_seq_args()` calls `read_and_mask_sequence()` for the included region, with lower-case letters as the mark and a separate output per strand. The result is in `sa->trimmed_masked_seq` (for left primers) and `sa->trimmed_masked_seq_r` (for right primers). The masker leaves letters that are already lower case as they are. Without `PRIMER_LOWERCASE_MASKING=1` it therefore gets an upper-case copy of the region, so that lower-case letters of the input do not count as masked.
+1. `p3_run_record()` loads the lists with `create_default_kmer_lists()`, for each record that sets `PRIMER_MASK_TEMPLATE=1` and whenever path or prefix change.
+2. `_adjust_seq_args()` calls `read_and_mask_sequence()` for the included region, with lower-case letters as the mark and a separate output per strand. The result is in `sa->trimmed_masked_seq_left` and `sa->trimmed_masked_seq_right`. The masker leaves letters that are already lower case as they are. Without `PRIMER_LOWERCASE_MASKING=1` it therefore gets an upper-case copy of the region, so that lower-case letters of the input do not count as masked.
 3. `calc_and_check_oligo_features()` uses `is_lowercase_masked()` to check the base at the 3' end of each candidate in the matching version. If it is lower case, the candidate is dropped.
-4. In addition, the same function computes for each candidate the failure rate of its last 16 bases (`h->failure_rate`). With `PRIMER_WT_MASK_FAILURE_RATE` it enters the penalty.
+4. In addition, the same function computes for each candidate the failure rate of its last 16 bases (`oligo->failure_rate`). With `PRIMER_WT_MASK_FAILURE_RATE` it enters the penalty.
 
 The check in step 3 is the same as with `PRIMER_LOWERCASE_MASKING=1`. There the user supplies a template in which another program has already written regions in lower case. Both settings can be combined: the masker then gets the region in its original case, and the lower-case letters of the input count in addition to the masked ones. Probes are not masked by the masker; for them only `PRIMER_LOWERCASE_MASKING=1` has an effect.
 
@@ -945,16 +959,16 @@ The table maps the most important output values to the function in `libprimer3.c
 | `PRIMER_LEFT_0_BOUND` | `calc_and_check_oligo_features()` | `seqtm()` | `oligotm` |
 | `PRIMER_LEFT_0_END_STABILITY` | `calc_and_check_oligo_features()` | `end_oligodg()` | `oligotm` |
 | `PRIMER_LEFT_0_GC_PERCENT` | `gc_and_n_content()` | | |
-| `PRIMER_LEFT_0_SELF_ANY_TH`, `…_SELF_END_TH` | `oligo_compl_thermod()` | `thal()` | `thal` |
-| `PRIMER_LEFT_0_HAIRPIN_TH` | `oligo_hairpin()` | `thal()` | `thal` |
-| `PRIMER_LEFT_0_SELF_ANY`, `…_SELF_END` | `oligo_compl()` | `dpal()` | `dpal` |
+| `PRIMER_LEFT_0_SELF_ANY_TH`, `…_SELF_END_TH` | `thal_oligo_compl()` | `thal()` | `thal` |
+| `PRIMER_LEFT_0_HAIRPIN_TH` | `thal_oligo_hairpin()` | `thal()` | `thal` |
+| `PRIMER_LEFT_0_SELF_ANY`, `…_SELF_END` | `dpal_oligo_compl()` | `dpal()` | `dpal` |
 | `PRIMER_LEFT_0_LIBRARY_MISPRIMING` | `oligo_repeat_library_mispriming()` | `dpal()` | `dpal`, `p3_seq_lib` |
-| `PRIMER_LEFT_0_TEMPLATE_MISPRIMING` | `primer_mispriming_to_template()` | `dpal()` | `dpal` |
-| `PRIMER_LEFT_0_TEMPLATE_MISPRIMING_TH` | `primer_mispriming_to_template_thermod()` | `thal()` | `thal` |
-| `PRIMER_LEFT_0_PENALTY` | `p_obj_fn()` | | |
+| `PRIMER_LEFT_0_TEMPLATE_MISPRIMING` | `dpal_primer_mispriming_to_template()` | `dpal()` | `dpal` |
+| `PRIMER_LEFT_0_TEMPLATE_MISPRIMING_TH` | `thal_primer_mispriming_to_template()` | `thal()` | `thal` |
+| `PRIMER_LEFT_0_PENALTY` | `calc_oligo_penalty()` | | |
 | `PRIMER_PAIR_0_PRODUCT_TM` | `check_pair_position_and_tm()` | `long_seq_tm()` | `oligotm` |
 | `PRIMER_PAIR_0_COMPL_ANY_TH`, `…_COMPL_END_TH` | `characterize_pair()` | `thal()` | `thal` |
-| `PRIMER_PAIR_0_PENALTY` | `obj_fn()` | | |
+| `PRIMER_PAIR_0_PENALTY` | `calc_pair_penalty()` | | |
 | `…_STRUCT` | `recalc_secondary_structures()` | `thal()` with `THL_STRUCT` or `dpal()` with `DPM_STRUCT` | `thal`, `dpal` |
 
 If you do not understand a value in the output, this table leads you to the place where it is produced, and you can recompute it on its own with `oligotm`, `ntthal` or `ntdpal`.
@@ -967,10 +981,10 @@ If you do not understand a value in the output, this table leads you to the plac
 
 1. `primer3_boulder_main.c`: read `main()` completely, and then `p3_run_record()` in `read_boulder.c`. Together they are about 450 lines, and after that you know the overall framework.
 2. `libprimer3.h`: the structures from Section 2.3.
-3. `libprimer3.cc` in the order of the pipeline: `choose_primers()`, `pick_primer_range()`, `calc_and_check_oligo_features()`, `p_obj_fn()`, `choose_pair_or_triple()`, `characterize_pair()`, `obj_fn()`.
+3. `libprimer3.cc` in the order of the pipeline: `choose_primers()`, `pick_oligos_in_range()`, `calc_and_check_oligo_features()`, `calc_oligo_penalty()`, `choose_pair_or_triple()`, `characterize_pair()`, `calc_pair_penalty()`.
 4. `oligotm.c`: `oligotm()`. Short and self-contained.
-5. `thal.c`: `thal()`, then `fillMatrix_dimer()` and `calc_bulge_internal_dimer()`. The hairpin after that.
-6. `masker.c`: `read_and_mask_sequence()`, `mask_oligo_region()`, `calculate_scores()`.
+5. `thal.c`: `thal()`, then `fill_dpt_dimer()` and `calc_bulge_internal_dimer()`. The hairpin after that.
+6. `masker.c`: `read_and_mask_sequence()`, `mask_kmer_reg()`, `calculate_failure_rates()`.
 
 ### 10.2 Trying things out
 
@@ -995,7 +1009,7 @@ Three settings of `primer3_core` help with understanding:
 
 ### 10.3 Peculiarities worth knowing
 
-- **Postponed values.** Fields such as `self_any` or `template_mispriming` can contain `ALIGN_SCORE_UNDEF` as long as nobody has needed them (Section 3.7).
+- **Postponed values.** Fields such as `self_any` or `template_mispriming_own` can contain `ALIGN_SCORE_UNDEF` as long as nobody has needed them (Section 3.7).
 - **`start` of the right primer.** It is the rightmost base (Section 2.4).
 - **State across records.** Settings, loaded libraries, the parameters of `thal` and the k-mer lists stay in effect for all following records. Anything derived from one record does not belong in the settings.
 - **Sentinel values.** Errors of the calculation modules come as a return value, not as a status code (Section 3.13).
@@ -1010,7 +1024,7 @@ Three settings of `primer3_core` help with understanding:
 |---|---|
 | Template | The DNA sequence in which primers are searched (`SEQUENCE_TEMPLATE`, `sa->sequence`) |
 | Primer | Short piece of DNA at which the polymerase starts; there is a left and a right primer |
-| Probe | Third oligo between the primers; in the code *internal oligo*, also hybridization probe |
+| Probe | Third oligo between the primers; in the code *internal oligo* or `intl`, also hybridization probe |
 | Oligo | Generic term for primer and probe |
 | Product | The amplified section, including both primers; also called amplicon |
 | 5' end, 3' end | Start and end of a strand in reading direction. The polymerase extends at the 3' end. |
@@ -1027,7 +1041,7 @@ Three settings of `primer3_core` help with understanding:
 | Dangling end | Unpaired base next to the last base pair |
 | Mispriming | Binding in a place that is not intended; for probes the code says mishyb |
 | Repeat | Sequence that occurs very often in the genome |
-| Penalty | Weighted deviation from the optimum; smaller is better (`quality` in the code, `PENALTY` in the output) |
+| Penalty | Weighted deviation from the optimum; smaller is better (`penalty` in the code, `PENALTY` in the output) |
 | Target | Region that the product must include (`SEQUENCE_TARGET`) |
 | Excluded region | Region that no primer may overlap (`SEQUENCE_EXCLUDED_REGION`) |
 | Included region | Part of the template in which the search takes place (`SEQUENCE_INCLUDED_REGION`, `trimmed_seq`) |

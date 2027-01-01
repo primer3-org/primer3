@@ -45,18 +45,18 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 typedef struct seq_lib {
   char **names;         /* An array of sequence names. */
   char **seqs;          /* An array of sequences. */
-  char **rev_compl_seqs;/* An array of reversed-complemented sequences.
-                           x->rev_compl_seqs[i] is the reverse complement
+  char **seqs_revcomp;  /* An array of reversed-complemented sequences.
+                           x->seqs_revcomp[i] is the reverse complement
                            of x->seqs[i], which lets us keep track of pairwise
-                           mispriming.  See reverse_complement_seq_lib(). */
-  double *weight;       /* An array of weights. */
-  char   *repeat_file;  /* The path of the file, or "given as sequences" after
-                           p3_init_library(). The report prints it. */
-  pr_append_str error;  /* Global error message if any.  */
-  pr_append_str warning;/* Warning message. */
+                           mispriming.  See add_revcomp_to_seq_lib(). */
+  double *weights;      /* An array of weights. */
+  char   *library_path;  /* The path of the file, or "given as sequences" after
+                            p3_init_library(). The report prints it. */
+  pr_append_str error_text;  /* Global error message if any.  */
+  pr_append_str warnings; /* Warning message. */
 
   /* The number of names, sequences, and weights. */
-  int seq_num;
+  int num_seqs;
 
   /* The size of storage allocated for names, sequences, and weights */
   int storage_size;  
@@ -68,14 +68,14 @@ typedef struct seq_lib {
 
 /*  
  * Reads any file in fasta format and returns a newly allocated
- * seq_lib, lib.  Sets lib.error to a non-empty string on any error
+ * seq_lib.  Sets its error_text to a non-empty string on any error
  * other than ENOMEM.  Returns NULL on ENOMEM.
  */
 seq_lib *
-read_and_create_seq_lib(const char *filename, const char* errfrag);
+read_and_create_seq_lib(const char *library_path, const char* library_name);
 
 void
-destroy_seq_lib(seq_lib *lib);
+destroy_seq_lib(seq_lib *seq_lib);
 
 /*
  * A library without a file. The next three functions are for
@@ -88,28 +88,28 @@ seq_lib *
 create_empty_seq_lib(void);
 
 /*
- * Add a sequence. name can end with a weight ("ALU*2.5"); errfrag names
- * the library in a warning. Returns P3_EXIT_OK, P3_EXIT_OUT_OF_MEMORY or,
- * for a wrong entry, P3_EXIT_INPUT_ERROR; then the message is in
- * lib->error, and the entry is not added.
+ * Add a sequence. library_seq_name can end with a weight ("ALU*2.5");
+ * library_name names the library in a warning. Returns P3_EXIT_OK,
+ * P3_EXIT_OUT_OF_MEMORY or, for a wrong entry, P3_EXIT_INPUT_ERROR; then the
+ * message is in seq_lib->error_text, and the entry is not added.
  */
 int
-seq_lib_add_seq(seq_lib *lib, const char *name, const char *seq,
-                const char *errfrag);
+seq_lib_add_seq(seq_lib *seq_lib, const char *library_seq_name, const char *library_seq,
+                const char *library_name);
 
 /*
  * Add the reverse complements after the last sequence; choose_primers()
  * needs them. Returns P3_EXIT_OK or P3_EXIT_OUT_OF_MEMORY.
  */
 int
-seq_lib_add_rev_compl(seq_lib *lib);
+seq_lib_add_revcomp(seq_lib *seq_lib);
 
 /* number of sequences in a seq_lib* */
 int
-seq_lib_num_seq(const seq_lib* lib);
+seq_lib_num_seqs(const seq_lib* seq_lib);
 
 char *
-seq_lib_warning_data(const seq_lib *lib);
+seq_lib_warning_data(const seq_lib *seq_lib);
 
 
 #endif

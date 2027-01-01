@@ -71,41 +71,41 @@ struct p3_record_state {
   p3_global_settings *pa;             /* PRIMER_... tags */
   seq_args *sa;                       /* SEQUENCE_... tags */
   pr_append_str *glob_err;            /* Errors in PRIMER_... tags */
-  pr_append_str *nonfatal_err;        /* Errors in SEQUENCE_... tags */
+  pr_append_str *per_sequence_err;    /* Errors in SEQUENCE_... tags */
   pr_append_str own_glob_err;         /* Used if the caller gives none */
-  pr_append_str own_nonfatal_err;
+  pr_append_str own_per_sequence_err;
 
   int out_of_memory;                  /* 1 after memory ran out */
   int ended;                          /* 1 after the last tag */
 
   /* 1 if the tag was read */
-  int read_start_codon;               /* SEQUENCE_START_CODON_SEQUENCE */
-  int min_3_prime_distance_global;    /* PRIMER_MIN_THREE_PRIME_DISTANCE */
-  int min_3_prime_distance_specific;  /* One of the tags for a single distance */
+  int read_start_codon_seq;           /* SEQUENCE_START_CODON_SEQUENCE */
+  int read_min_three_prime_distance;  /* PRIMER_MIN_THREE_PRIME_DISTANCE */
+  int read_single_min_three_prime_distance;  /* One of the tags for a single distance */
 
   /* Values for p3_end_record(); NULL without the tag */
-  char *task;                         /* PRIMER_TASK */
-  char *repeat_file_path;             /* PRIMER_MISPRIMING_LIBRARY */
-  char *int_repeat_file_path;         /* PRIMER_INTERNAL_MISHYB_LIBRARY */
+  char *task_name;                    /* PRIMER_TASK */
+  char *library_path;                 /* PRIMER_MISPRIMING_LIBRARY */
+  char *intl_library_path;            /* PRIMER_INTERNAL_MISHYB_LIBRARY */
 };
 
 /* Static functions. */
 static int    store_tag(p3_record_state *rec, const char *tag,
-                        const char *datum);
+                        const char *tag_val);
 static int    finish_record(p3_record_state *rec);
 static seq_lib **find_library(p3_record_state *rec, const char *tag);
 static int    complete_library(p3_record_state *rec, const char *tag,
-                               char **file_path, seq_lib **lib);
+                               char **library_path, seq_lib **seq_lib);
 static int    load_kmer_lists(p3_record_state *rec);
 static int    find_kmer_lists(void);
-static p3retval *retval_with_error(const char *glob_err,
-                                   const char *per_sequence_err);
-static int    check_memory(p3_record_state *rec, int status);
+static p3retval *retval_with_error(const char *glob_err_msg,
+                                   const char *per_sequence_err_msg);
+static int    check_memory(p3_record_state *rec, int return_code);
 static size_t length_of_messages(const p3_record_state *rec);
-static int    copy_value(char **target, const char *value);
-static int    read_line_error(pr_append_str *err, const char *file_name);
-static void   add_bad_line(pr_append_str *err, const char *message,
-                           const char *line);
+static int    copy_text(char **text_copy, const char *new_text);
+static int    read_line_error(pr_append_str *error_text, const char *file_name);
+static void   add_bad_line(pr_append_str *error_text, const char *error_msg,
+                           const char *input_line);
 
 static void   parse_double(const char *, const char *, double *,
                            pr_append_str *);
@@ -120,26 +120,26 @@ static const char *parse_2_int_pair(const char*, const char*, char,
                                     char, int*, int*, int*, int*,
                                     pr_append_str*); 
 
-static void   parse_interval_list(const char *tag_name,
-                                  const char *datum,
-                                  interval_array_t2 *interval_arr,
-                                  pr_append_str *err);
+static void   parse_interval_list(const char *tag,
+                                  const char *tag_val,
+                                  interval_array_t2 *interval_list,
+                                  pr_append_str *error_text);
 
-static void   parse_2_interval_list(const char *tag_name,
-                                    const char *datum,
-                                    interval_array_t4 *interval_arr,
-                                    pr_append_str *err);   
+static void   parse_2_interval_list(const char *tag,
+                                    const char *tag_val,
+                                    interval_array_t4 *ok_regs,
+                                    pr_append_str *error_text);   
 
-static int    parse_intron_list(const char *, int *, int *, int);
+static int    parse_junction_list(const char *, int *, int *, int);
 
-static void   parse_product_size(const char *, const char *,
+static void   parse_product_size_ranges(const char *, const char *,
                                  p3_global_settings *, pr_append_str *);
 
-static void   parse_product_size_list(const char *, const char *,
+static void   parse_unquoted_product_size_ranges(const char *, const char *,
                                       p3_global_settings *, pr_append_str *);
 
 static void   pr_append(pr_append_str *, const char *);
-static void   pr_append_new_chunk(pr_append_str *x, const char *s);
+static void   pr_append_new_chunk(pr_append_str *append_str, const char *new_text);
 
 static void   tag_syntax_error(const char *, const char *,  pr_append_str *);
 static int    parse_seq_quality(const char *, seq_args *);
@@ -147,7 +147,7 @@ static int    parse_seq_quality(const char *, seq_args *);
 
 /* The macros for store_tag(). Each one compares the tag; if it is the
    right one, the macro stores the value and leaves the function. They use
-   the local variables of store_tag(), among them parse_err: it decides
+   the local variables of store_tag(), among them error_text: it decides
    whether a wrong value ends only the record (SEQUENCE_... tags, first part
    of the chain) or the program (PRIMER_... tags, second part). So a new tag
    must stand in the right part. */
@@ -158,11 +158,11 @@ static int    parse_seq_quality(const char *, seq_args *);
 #define COMPARE_AND_MALLOC(TAG,T)                  \
    if (COMPARE(TAG)) {                             \
        if (T) {                                    \
-           pr_append_new_chunk(parse_err,          \
+           pr_append_new_chunk(error_text,         \
                                "Duplicate tag: "); \
-           pr_append(parse_err, TAG);              \
+           pr_append(error_text, TAG);             \
        } else {                                    \
-           return copy_value(&(T), datum);         \
+           return copy_text(&(T), tag_val);        \
        }                                           \
        return P3_EXIT_OK;                          \
    }
@@ -175,29 +175,29 @@ static int    parse_seq_quality(const char *, seq_args *);
          free(T);                                    \
          T = NULL;                                   \
        }                                             \
-       if (datum_len > 0) {                          \
-         return copy_value(&(T), datum);             \
+       if (tag_val_len > 0) {                        \
+         return copy_text(&(T), tag_val);            \
        }                                             \
        return P3_EXIT_OK;                            \
    }
 
 #define COMPARE_FLOAT(TAG,T)                      \
    if (COMPARE(TAG)) {                            \
-       parse_double(TAG, datum, &(T), parse_err); \
+       parse_double(TAG, tag_val, &(T), error_text); \
        return P3_EXIT_OK;                         \
    }
 
 /* For a value that is stored with a function of libprimer3.h */
 #define COMPARE_FLOAT_USE_FN(TAG, set_function)        \
    if (COMPARE(TAG)) {                                 \
-     parse_double(TAG, datum, &tmp_double, parse_err); \
-     set_function(pa, tmp_double);                     \
+     parse_double(TAG, tag_val, &double_val, error_text); \
+     set_function(pa, double_val);                     \
      return P3_EXIT_OK;                                \
    }
 
 #define COMPARE_INT(TAG,T)                     \
    if (COMPARE(TAG)) {                         \
-       parse_int(TAG, datum, &(T), parse_err); \
+       parse_int(TAG, tag_val, &(T), error_text); \
        return P3_EXIT_OK;                      \
    }
 
@@ -205,7 +205,7 @@ static int    parse_seq_quality(const char *, seq_args *);
    some of them with 1, so other values must not get through. */
 #define COMPARE_INT_0_OR_1(TAG,T)                           \
    if (COMPARE(TAG)) {                                      \
-       parse_int(TAG, datum, &(T), parse_err);              \
+       parse_int(TAG, tag_val, &(T), error_text);           \
        if ((T) != 0 && (T) != 1) {                          \
            pr_append_new_chunk(glob_err,                    \
                                "Illegal value for " TAG);   \
@@ -215,13 +215,13 @@ static int    parse_seq_quality(const char *, seq_args *);
 
 #define COMPARE_INTERVAL_LIST(TAG, PLACE)                  \
    if (COMPARE(TAG)) {                                     \
-       parse_interval_list(TAG, datum, PLACE, parse_err);  \
+       parse_interval_list(TAG, tag_val, PLACE, error_text);  \
        return P3_EXIT_OK;                                  \
    }
 
 #define COMPARE_2_INTERVAL_LIST(TAG, PLACE)                \
    if (COMPARE(TAG)) {                                     \
-       parse_2_interval_list(TAG, datum, PLACE, parse_err);\
+       parse_2_interval_list(TAG, tag_val, PLACE, error_text); \
        return P3_EXIT_OK;                                  \
    }
 
@@ -231,8 +231,8 @@ static int    parse_seq_quality(const char *, seq_args *);
 p3_record_state *
 p3_begin_record(p3_global_settings *pa,
                 seq_args *sa,
-                pr_append_str *fatal_err,
-                pr_append_str *nonfatal_err)
+                pr_append_str *glob_err,
+                pr_append_str *per_sequence_err)
 {
   p3_record_state *rec = (p3_record_state *) malloc(sizeof(*rec));
 
@@ -243,63 +243,63 @@ p3_begin_record(p3_global_settings *pa,
   rec->pa = pa;
   rec->sa = sa;
   init_pr_append_str(&rec->own_glob_err);
-  init_pr_append_str(&rec->own_nonfatal_err);
-  if (NULL == fatal_err) {
+  init_pr_append_str(&rec->own_per_sequence_err);
+  if (NULL == glob_err) {
     rec->glob_err = &rec->own_glob_err;
   } else {
-    rec->glob_err = fatal_err;
+    rec->glob_err = glob_err;
   }
-  if (NULL == nonfatal_err) {
-    rec->nonfatal_err = &rec->own_nonfatal_err;
+  if (NULL == per_sequence_err) {
+    rec->per_sequence_err = &rec->own_per_sequence_err;
   } else {
-    rec->nonfatal_err = nonfatal_err;
+    rec->per_sequence_err = per_sequence_err;
   }
 
   /* Undo the picking flags that a check_primers record set */
   if (pa->saved_pick_valid) {
     pa->pick_left_primer = pa->saved_pick_left;
     pa->pick_right_primer = pa->saved_pick_right;
-    pa->pick_internal_oligo = pa->saved_pick_intl;
+    pa->pick_intl_oligo = pa->saved_pick_intl;
     pa->saved_pick_valid = 0;
   }
   return rec;
 }
 
 int
-p3_set_tag(p3_record_state *rec, const char *tag, const char *value)
+p3_set_tag(p3_record_state *rec, const char *tag, const char *tag_val)
 {
-  size_t old_length;
-  int status;
+  size_t old_messages_len;
+  int tag_status;
 
   if (NULL == rec || rec->out_of_memory) {
     return P3_EXIT_OUT_OF_MEMORY;
   }
-  if (NULL == tag || NULL == value) {
+  if (NULL == tag || NULL == tag_val) {
     pr_append_new_chunk(rec->glob_err, "Tag or value missing");
     return check_memory(rec, P3_EXIT_INPUT_ERROR);
   }
-  old_length = length_of_messages(rec);
-  status = store_tag(rec, tag, value);
-  if (length_of_messages(rec) > old_length) {
-    status = P3_EXIT_INPUT_ERROR;
+  old_messages_len = length_of_messages(rec);
+  tag_status = store_tag(rec, tag, tag_val);
+  if (length_of_messages(rec) > old_messages_len) {
+    tag_status = P3_EXIT_INPUT_ERROR;
   }
-  return check_memory(rec, status);
+  return check_memory(rec, tag_status);
 }
 
 int
 p3_delete_library(p3_record_state *rec, const char *tag)
 {
-  seq_lib **lib;
+  seq_lib **seq_lib;
 
   if (NULL == rec || rec->out_of_memory) {
     return P3_EXIT_OUT_OF_MEMORY;
   }
-  lib = find_library(rec, tag);
-  if (NULL == lib) {
+  seq_lib = find_library(rec, tag);
+  if (NULL == seq_lib) {
     return check_memory(rec, P3_EXIT_INPUT_ERROR);
   }
   /* Without a path, these two remove the library */
-  if (lib == &rec->pa->o_args.repeat_lib) {
+  if (seq_lib == &rec->pa->intl_args.seq_lib) {
     p3_set_gs_primer_internal_oligo_mishyb_library(rec->pa, NULL);
   } else {
     p3_set_gs_primer_mispriming_library(rec->pa, NULL);
@@ -310,83 +310,83 @@ p3_delete_library(p3_record_state *rec, const char *tag)
 int
 p3_init_library(p3_record_state *rec, const char *tag)
 {
-  seq_lib **lib;
-  int status = p3_delete_library(rec, tag);
+  seq_lib **seq_lib;
+  int error_code = p3_delete_library(rec, tag);
 
-  if (status != P3_EXIT_OK) {
-    return status;
+  if (error_code != P3_EXIT_OK) {
+    return error_code;
   }
-  lib = find_library(rec, tag);
-  *lib = create_empty_seq_lib();
-  if (NULL == *lib) {
+  seq_lib = find_library(rec, tag);
+  *seq_lib = create_empty_seq_lib();
+  if (NULL == *seq_lib) {
     return check_memory(rec, P3_EXIT_OUT_OF_MEMORY);
   }
   /* The report prints it after "Using mispriming library" */
-  return check_memory(rec, copy_value(&(*lib)->repeat_file,
+  return check_memory(rec, copy_text(&(*seq_lib)->library_path,
                                       "given as sequences"));
 }
 
 int
 p3_add_library_sequence(p3_record_state *rec,
                         const char *tag,
-                        const char *name,
-                        const char *sequence)
+                        const char *library_seq_name,
+                        const char *library_seq)
 {
-  seq_lib **lib;
-  const char *library = "mispriming library";
-  int status;
+  seq_lib **seq_lib;
+  const char *library_name = "mispriming library";
+  int error_code;
 
   if (NULL == rec || rec->out_of_memory) {
     return P3_EXIT_OUT_OF_MEMORY;
   }
-  lib = find_library(rec, tag);
-  if (NULL == lib) {
+  seq_lib = find_library(rec, tag);
+  if (NULL == seq_lib) {
     return check_memory(rec, P3_EXIT_INPUT_ERROR);
   }
   /* A library with reverse complements is complete: it comes from a file
      or an earlier record */
-  if (NULL == *lib || NULL != (*lib)->rev_compl_seqs) {
+  if (NULL == *seq_lib || NULL != (*seq_lib)->seqs_revcomp) {
     pr_append_new_chunk(rec->glob_err, "p3_init_library() missing for ");
     pr_append(rec->glob_err, tag);
     return check_memory(rec, P3_EXIT_INPUT_ERROR);
   }
-  if (NULL == name || NULL == sequence) {
+  if (NULL == library_seq_name || NULL == library_seq) {
     pr_append_new_chunk(rec->glob_err, "Name or sequence missing in ");
     pr_append(rec->glob_err, tag);
     return check_memory(rec, P3_EXIT_INPUT_ERROR);
   }
-  if (lib == &rec->pa->o_args.repeat_lib) {
-    library = "internal oligo mishyb library";
+  if (seq_lib == &rec->pa->intl_args.seq_lib) {
+    library_name = "internal oligo mishyb library";
   }
-  status = seq_lib_add_seq(*lib, name, sequence, library);
-  if (status == P3_EXIT_INPUT_ERROR) {
+  error_code = seq_lib_add_seq(*seq_lib, library_seq_name, library_seq, library_name);
+  if (error_code == P3_EXIT_INPUT_ERROR) {
     /* "Empty sequence" or "Illegal weight" */
-    pr_append_new_chunk(rec->glob_err, (*lib)->error.data);
+    pr_append_new_chunk(rec->glob_err, (*seq_lib)->error_text.data);
     pr_append(rec->glob_err, " in ");
     pr_append(rec->glob_err, tag);
     pr_append(rec->glob_err, ", entry ");
-    pr_append(rec->glob_err, name);
-    destroy_pr_append_str_data(&(*lib)->error);
+    pr_append(rec->glob_err, library_seq_name);
+    destroy_pr_append_str_data(&(*seq_lib)->error_text);
   }
-  return check_memory(rec, status);
+  return check_memory(rec, error_code);
 }
 
 int
 p3_end_record(p3_record_state *rec)
 {
-  int status = P3_EXIT_OK;
+  int error_code = P3_EXIT_OK;
 
   if (NULL == rec || rec->out_of_memory) {
     return P3_EXIT_OUT_OF_MEMORY;
   }
   if (!rec->ended) {
     rec->ended = 1;
-    status = finish_record(rec);
+    error_code = finish_record(rec);
   }
-  if (status == P3_EXIT_OK && length_of_messages(rec) > 0) {
-    status = P3_EXIT_INPUT_ERROR;
+  if (error_code == P3_EXIT_OK && length_of_messages(rec) > 0) {
+    error_code = P3_EXIT_INPUT_ERROR;
   }
-  return check_memory(rec, status);
+  return check_memory(rec, error_code);
 }
 
 p3retval *
@@ -408,7 +408,7 @@ p3_run_record(p3_record_state *rec)
   if (pa->file_flag
       && sa->sequence_name != NULL
       && strpbrk(sa->sequence_name, PATH_CHARACTERS) != NULL) {
-    pr_append_new_chunk(rec->nonfatal_err,
+    pr_append_new_chunk(rec->per_sequence_err,
                         "SEQUENCE_ID must not contain a path");
     if (check_memory(rec, P3_EXIT_INPUT_ERROR) == P3_EXIT_OUT_OF_MEMORY) {
       return NULL;
@@ -419,8 +419,8 @@ p3_run_record(p3_record_state *rec)
   if (!pr_is_empty(rec->glob_err)) {
     return retval_with_error(rec->glob_err->data, NULL);
   }
-  if (!pr_is_empty(rec->nonfatal_err)) {
-    return retval_with_error(NULL, rec->nonfatal_err->data);
+  if (!pr_is_empty(rec->per_sequence_err)) {
+    return retval_with_error(NULL, rec->per_sequence_err->data);
   }
   if (pa->file_flag
       && (sa->sequence_name == NULL || sa->sequence_name[0] == '\0')) {
@@ -459,54 +459,54 @@ p3_destroy_record(p3_record_state *rec)
     return;
   }
   destroy_pr_append_str_data(&rec->own_glob_err);
-  destroy_pr_append_str_data(&rec->own_nonfatal_err);
-  free(rec->task);
-  free(rec->repeat_file_path);
-  free(rec->int_repeat_file_path);
+  destroy_pr_append_str_data(&rec->own_per_sequence_err);
+  free(rec->task_name);
+  free(rec->library_path);
+  free(rec->intl_library_path);
   free(rec);
 }
 
-/* The work of p3_set_tag(): store the value (datum) of one tag. Returns
+/* The work of p3_set_tag(): store the value (tag_val) of one tag. Returns
    P3_EXIT_OK, also if the value is wrong and there is a new message,
    P3_UNKNOWN_TAG or P3_EXIT_OUT_OF_MEMORY. */
 static int
-store_tag(p3_record_state *rec, const char *tag, const char *datum)
+store_tag(p3_record_state *rec, const char *tag, const char *tag_val)
 {
   p3_global_settings *pa = rec->pa;
   seq_args *sa = rec->sa;
   pr_append_str *glob_err = rec->glob_err;
-  pr_append_str *non_fatal_err = rec->nonfatal_err;
-  int datum_len = strlen(datum);
-  const char *p;
-  pr_append_str *parse_err;
-  int tmp_int;
+  pr_append_str *per_sequence_err = rec->per_sequence_err;
+  int tag_val_len = strlen(tag_val);
+  const char *rest;
+  pr_append_str *error_text;
+  int int_val;
   int min_three_prime_distance;           /* holder for the value of this tag */
-  double tmp_double;
+  double double_val;
 
   /* Process "Sequence" (i.e. Per-Record) Arguments". */
-  parse_err = non_fatal_err;
+  error_text = per_sequence_err;
           
   if (COMPARE("SEQUENCE_TEMPLATE")) {
     if (sa->sequence) {
-      pr_append_new_chunk(parse_err, "Duplicate tag: ");
-      pr_append(parse_err, "SEQUENCE_TEMPLATE"); 
+      pr_append_new_chunk(error_text, "Duplicate tag: ");
+      pr_append(error_text, "SEQUENCE_TEMPLATE"); 
     } else {
-      if (p3_set_sa_sequence(sa, datum)) {
+      if (p3_set_sa_sequence(sa, tag_val)) {
         return P3_EXIT_OUT_OF_MEMORY;
       }
     }
     return P3_EXIT_OK;
   }
   if (COMPARE("SEQUENCE_QUALITY")) {
-    tmp_int = parse_seq_quality(datum, sa);
-    if (tmp_int == -1) {
+    int_val = parse_seq_quality(tag_val, sa);
+    if (int_val == -1) {
       return P3_EXIT_OUT_OF_MEMORY;
     }
-    sa->n_quality = tmp_int;
-    if (tmp_int == 0
-        && datum[strspn(datum, " \t")] != '\0') {
+    sa->num_quality_vals = int_val;
+    if (int_val == 0
+        && tag_val[strspn(tag_val, " \t")] != '\0') {
       /* No values, but the tag is not empty */
-      pr_append_new_chunk(parse_err,
+      pr_append_new_chunk(error_text,
                           "Error in sequence quality data");
     }
     return P3_EXIT_OK;
@@ -514,74 +514,74 @@ store_tag(p3_record_state *rec, const char *tag, const char *datum)
   COMPARE_AND_MALLOC("SEQUENCE_ID", sa->sequence_name);
   COMPARE_AND_MALLOC("SEQUENCE_PRIMER", sa->left_input);
   COMPARE_AND_MALLOC("SEQUENCE_PRIMER_REVCOMP", sa->right_input);
-  COMPARE_AND_MALLOC("SEQUENCE_INTERNAL_OLIGO", sa->internal_input);
+  COMPARE_AND_MALLOC("SEQUENCE_INTERNAL_OLIGO", sa->intl_input);
   COMPARE_AND_MALLOC("SEQUENCE_OVERHANG_LEFT", sa->overhang_left);
   COMPARE_AND_MALLOC("SEQUENCE_OVERHANG_RIGHT", sa->overhang_right);
-  COMPARE_2_INTERVAL_LIST("SEQUENCE_PRIMER_PAIR_OK_REGION_LIST", &sa->ok_regions);
-  COMPARE_INTERVAL_LIST("SEQUENCE_TARGET", &sa->tar2);
-  COMPARE_INTERVAL_LIST("SEQUENCE_EXCLUDED_REGION", &sa->excl2);
+  COMPARE_2_INTERVAL_LIST("SEQUENCE_PRIMER_PAIR_OK_REGION_LIST", &sa->ok_regs);
+  COMPARE_INTERVAL_LIST("SEQUENCE_TARGET", &sa->targets);
+  COMPARE_INTERVAL_LIST("SEQUENCE_EXCLUDED_REGION", &sa->excluded_regs);
   COMPARE_INTERVAL_LIST("SEQUENCE_INTERNAL_EXCLUDED_REGION",
-                          &sa->excl_internal2);
+                          &sa->intl_excluded_regs);
   if (COMPARE("SEQUENCE_OVERLAP_JUNCTION_LIST")) {
-    tmp_int = parse_intron_list(datum, sa->primer_overlap_junctions,
-                                &sa->primer_overlap_junctions_count,
+    int_val = parse_junction_list(tag_val, sa->primer_overlap_junctions,
+                                &sa->num_primer_overlap_junctions,
                                 PR_MAX_INTERVAL_ARRAY);
-    if (tmp_int == -1) {
-      pr_append_new_chunk(parse_err,
+    if (int_val == -1) {
+      pr_append_new_chunk(error_text,
                           "Too many elements for tag SEQUENCE_OVERLAP_JUNCTION_LIST");
-    } else if (tmp_int == 0
-               && datum[strspn(datum, " \t")] != '\0') {
+    } else if (int_val == 0
+               && tag_val[strspn(tag_val, " \t")] != '\0') {
       /* No values, but the tag is not empty */
-      pr_append_new_chunk(parse_err,
+      pr_append_new_chunk(error_text,
                           "Error in SEQUENCE_OVERLAP_JUNCTION_LIST");
     }
     return P3_EXIT_OK;
   }
   if (COMPARE("SEQUENCE_INTERNAL_OVERLAP_JUNCTION_LIST")) {
-    tmp_int = parse_intron_list(datum, sa->intl_overlap_junctions,
-                                &sa->intl_overlap_junctions_count,
+    int_val = parse_junction_list(tag_val, sa->intl_overlap_junctions,
+                                &sa->num_intl_overlap_junctions,
                                 PR_MAX_INTERVAL_ARRAY);
-    if (tmp_int == -1) {
-      pr_append_new_chunk(parse_err,
+    if (int_val == -1) {
+      pr_append_new_chunk(error_text,
                           "Too many elements for tag SEQUENCE_INTERNAL_OVERLAP_JUNCTION_LIST");
-    } else if (tmp_int == 0
-               && datum[strspn(datum, " \t")] != '\0') {
+    } else if (int_val == 0
+               && tag_val[strspn(tag_val, " \t")] != '\0') {
       /* No values, but the tag is not empty */
-      pr_append_new_chunk(parse_err,
+      pr_append_new_chunk(error_text,
                           "Error in SEQUENCE_INTERNAL_OVERLAP_JUNCTION_LIST");
     }
     return P3_EXIT_OK;
   }
   if (COMPARE("SEQUENCE_INCLUDED_REGION")) {
-    p = parse_int_pair("SEQUENCE_INCLUDED_REGION", datum, ',',
-                       &sa->incl_s, &sa->incl_l, parse_err);
-    if (NULL == p) { /* An error; the message is already
-                      * in parse_err.  */
+    rest = parse_int_pair("SEQUENCE_INCLUDED_REGION", tag_val, ',',
+                       &sa->incl_start, &sa->incl_length, error_text);
+    if (NULL == rest) { /* An error; the message is already
+                         * in error_text.  */
       return P3_EXIT_OK;
     }
     /* A length of -1 would mean "no included region" */
-    if (sa->incl_l < 0) {
-      pr_append_new_chunk(parse_err,
+    if (sa->incl_length < 0) {
+      pr_append_new_chunk(error_text,
                           "Illegal value for SEQUENCE_INCLUDED_REGION");
-      sa->incl_l = -1;
+      sa->incl_length = -1;
       return P3_EXIT_OK;
     }
-    while (' ' == *p || '\t' == *p) p++;
-    if (*p != '\n' && *p != '\0')
-        tag_syntax_error("SEQUENCE_INCLUDED_REGION", datum,
-                         parse_err);
+    while (' ' == *rest || '\t' == *rest) rest++;
+    if (*rest != '\n' && *rest != '\0')
+        tag_syntax_error("SEQUENCE_INCLUDED_REGION", tag_val,
+                         error_text);
     return P3_EXIT_OK;
   }
   COMPARE_INT("SEQUENCE_START_CODON_POSITION", sa->start_codon_pos);
   if (COMPARE("SEQUENCE_START_CODON_SEQUENCE")) {
-    if (rec->read_start_codon) {
-       pr_append_new_chunk(parse_err, "Duplicate tag: SEQUENCE_START_CODON_SEQUENCE");
+    if (rec->read_start_codon_seq) {
+       pr_append_new_chunk(error_text, "Duplicate tag: SEQUENCE_START_CODON_SEQUENCE");
     } else {
-       rec->read_start_codon = 1;
-       if (datum_len == 3) {
-         sa->start_codon_seq[0] = (char) toupper((unsigned char) datum[0]);
-         sa->start_codon_seq[1] = (char) toupper((unsigned char) datum[1]);
-         sa->start_codon_seq[2] = (char) toupper((unsigned char) datum[2]);
+       rec->read_start_codon_seq = 1;
+       if (tag_val_len == 3) {
+         sa->start_codon_seq[0] = (char) toupper((unsigned char) tag_val[0]);
+         sa->start_codon_seq[1] = (char) toupper((unsigned char) tag_val[1]);
+         sa->start_codon_seq[2] = (char) toupper((unsigned char) tag_val[2]);
        } else {
          /* No codon: _pr_data_control() reports it if the record has a start
             codon position */
@@ -595,96 +595,96 @@ store_tag(p3_record_state *rec, const char *tag, const char *datum)
   COMPARE_INT("SEQUENCE_FORCE_RIGHT_START", sa->force_right_start);
   COMPARE_INT("SEQUENCE_FORCE_RIGHT_END", sa->force_right_end);
   if (COMPARE("SEQUENCE_FIRST_BASE_INDEX")) {
-    tmp_int = 0;  /* a valid value, so a syntax error gives no second error */
-    parse_int("SEQUENCE_FIRST_BASE_INDEX", datum, &tmp_int, parse_err);
+    int_val = 0;  /* a valid value, so a syntax error gives no second error */
+    parse_int("SEQUENCE_FIRST_BASE_INDEX", tag_val, &int_val, error_text);
     /* PR_NULL_FORCE_POSITION marks an unset forced position, so it
        must not be a valid position */
-    if (tmp_int <= PR_NULL_FORCE_POSITION) {
-      pr_append_new_chunk(parse_err, "Value too small at tag SEQUENCE_FIRST_BASE_INDEX");
-    } else if (tmp_int > PR_MAX_FIRST_BASE_INDEX) {
-      pr_append_new_chunk(parse_err, "Value too large at tag SEQUENCE_FIRST_BASE_INDEX");
+    if (int_val <= PR_NULL_FORCE_POSITION) {
+      pr_append_new_chunk(error_text, "Value too small at tag SEQUENCE_FIRST_BASE_INDEX");
+    } else if (int_val > PR_MAX_FIRST_BASE_INDEX) {
+      pr_append_new_chunk(error_text, "Value too large at tag SEQUENCE_FIRST_BASE_INDEX");
     } else {
-      sa->first_base_index = tmp_int;
+      sa->first_base_index = int_val;
     }
     return P3_EXIT_OK;
   }
   /* Process "Global" Arguments (those that persist between boulder
    * records). */
-  parse_err = glob_err;  /* These errors are considered fatal. */
+  error_text = glob_err;  /* These errors are considered fatal. */
   if (COMPARE("PRIMER_PRODUCT_SIZE_RANGE")) {
-    parse_product_size("PRIMER_PRODUCT_SIZE_RANGE", datum, pa,
-                       parse_err);
+    parse_product_size_ranges("PRIMER_PRODUCT_SIZE_RANGE", tag_val, pa,
+                       error_text);
     return P3_EXIT_OK;
   }
-  COMPARE_INT("PRIMER_OPT_SIZE", pa->p_args.opt_size);
-  COMPARE_INT("PRIMER_MIN_SIZE", pa->p_args.min_size);
-  COMPARE_INT("PRIMER_MAX_SIZE", pa->p_args.max_size);
-  COMPARE_INT("PRIMER_MAX_POLY_X", pa->p_args.max_poly_x);
-  COMPARE_FLOAT("PRIMER_OPT_TM", pa->p_args.opt_tm);
-  COMPARE_FLOAT("PRIMER_OPT_GC_PERCENT", pa->p_args.opt_gc_content);
-  COMPARE_FLOAT("PRIMER_MIN_TM", pa->p_args.min_tm);
-  COMPARE_FLOAT("PRIMER_MAX_TM", pa->p_args.max_tm);
-  COMPARE_FLOAT("PRIMER_OPT_BOUND", pa->p_args.opt_bound);
-  COMPARE_FLOAT("PRIMER_MIN_BOUND", pa->p_args.min_bound);
-  COMPARE_FLOAT("PRIMER_MAX_BOUND", pa->p_args.max_bound);
-  COMPARE_FLOAT("PRIMER_PAIR_MAX_DIFF_TM", pa->max_diff_tm);
+  COMPARE_INT("PRIMER_OPT_SIZE", pa->primer_args.opt_size);
+  COMPARE_INT("PRIMER_MIN_SIZE", pa->primer_args.min_size);
+  COMPARE_INT("PRIMER_MAX_SIZE", pa->primer_args.max_size);
+  COMPARE_INT("PRIMER_MAX_POLY_X", pa->primer_args.max_poly_x);
+  COMPARE_FLOAT("PRIMER_OPT_TM", pa->primer_args.opt_tm);
+  COMPARE_FLOAT("PRIMER_OPT_GC_PERCENT", pa->primer_args.opt_gc_content);
+  COMPARE_FLOAT("PRIMER_MIN_TM", pa->primer_args.min_tm);
+  COMPARE_FLOAT("PRIMER_MAX_TM", pa->primer_args.max_tm);
+  COMPARE_FLOAT("PRIMER_OPT_BOUND", pa->primer_args.opt_bound);
+  COMPARE_FLOAT("PRIMER_MIN_BOUND", pa->primer_args.min_bound);
+  COMPARE_FLOAT("PRIMER_MAX_BOUND", pa->primer_args.max_bound);
+  COMPARE_FLOAT("PRIMER_PAIR_MAX_DIFF_TM", pa->pair_max_diff_tm);
   if (COMPARE("PRIMER_TM_FORMULA")) {
-      tmp_int = -1;  /* stays invalid if the number does not fit */
-      parse_int("PRIMER_TM_FORMULA", datum, &tmp_int, parse_err);
-      if (tmp_int < (int) breslauer_auto || tmp_int > (int) santalucia_2004) {
+      int_val = -1;  /* stays invalid if the number does not fit */
+      parse_int("PRIMER_TM_FORMULA", tag_val, &int_val, error_text);
+      if (int_val < (int) breslauer_1986 || int_val > (int) santalucia_2004) {
         pr_append_new_chunk(glob_err, "Illegal value for PRIMER_TM_FORMULA");
       } else {
-        pa->tm_santalucia = (tm_method_type) tmp_int;    /* added by T.Koressaar */
+        pa->tm_method = (tm_method_type) int_val;        /* added by T.Koressaar */
       }
       return P3_EXIT_OK;
   }
   if (COMPARE("PRIMER_SALT_CORRECTIONS")) {
-    tmp_int = -1;  /* stays invalid if the number does not fit */
-    parse_int("PRIMER_SALT_CORRECTIONS", datum, &tmp_int, parse_err);
-    if (tmp_int < (int) schildkraut || tmp_int > (int) owczarzy) {
+    int_val = -1;  /* stays invalid if the number does not fit */
+    parse_int("PRIMER_SALT_CORRECTIONS", tag_val, &int_val, error_text);
+    if (int_val < (int) schildkraut || int_val > (int) owczarzy) {
       pr_append_new_chunk(glob_err, "Illegal value for PRIMER_SALT_CORRECTIONS");
     } else {
-      pa->salt_corrections = (salt_correction_type) tmp_int; /* added by T.Koressaar */
+      pa->salt_corrections = (salt_correction_type) int_val; /* added by T.Koressaar */
     }
     return P3_EXIT_OK;
   }
   COMPARE_FLOAT("PRIMER_ANNEALING_TEMP", pa->annealing_temp);
-  COMPARE_FLOAT("PRIMER_MIN_GC", pa->p_args.min_gc);
-  COMPARE_FLOAT("PRIMER_MAX_GC", pa->p_args.max_gc);
-  COMPARE_FLOAT("PRIMER_SALT_MONOVALENT", pa->p_args.salt_conc);
-  COMPARE_FLOAT("PRIMER_SALT_DIVALENT", pa->p_args.divalent_conc);
-  COMPARE_FLOAT("PRIMER_DNTP_CONC", pa->p_args.dntp_conc);
-  COMPARE_FLOAT("PRIMER_DNA_CONC", pa->p_args.dna_conc);
-  COMPARE_FLOAT("PRIMER_DMSO_CONC", pa->p_args.dmso_conc);
-  COMPARE_FLOAT("PRIMER_DMSO_FACTOR", pa->p_args.dmso_fact);
-  COMPARE_FLOAT("PRIMER_FORMAMIDE_CONC", pa->p_args.formamide_conc);
-  COMPARE_INT("PRIMER_MAX_NS_ACCEPTED", pa->p_args.num_ns_accepted);
+  COMPARE_FLOAT("PRIMER_MIN_GC", pa->primer_args.min_gc_content);
+  COMPARE_FLOAT("PRIMER_MAX_GC", pa->primer_args.max_gc_content);
+  COMPARE_FLOAT("PRIMER_SALT_MONOVALENT", pa->primer_args.salt_conc);
+  COMPARE_FLOAT("PRIMER_SALT_DIVALENT", pa->primer_args.divalent_conc);
+  COMPARE_FLOAT("PRIMER_DNTP_CONC", pa->primer_args.dntp_conc);
+  COMPARE_FLOAT("PRIMER_DNA_CONC", pa->primer_args.dna_conc);
+  COMPARE_FLOAT("PRIMER_DMSO_CONC", pa->primer_args.dmso_conc);
+  COMPARE_FLOAT("PRIMER_DMSO_FACTOR", pa->primer_args.dmso_fact);
+  COMPARE_FLOAT("PRIMER_FORMAMIDE_CONC", pa->primer_args.formamide_conc);
+  COMPARE_INT("PRIMER_MAX_NS_ACCEPTED", pa->primer_args.max_num_ns);
   if (COMPARE("PRIMER_PRODUCT_OPT_SIZE")) {
     /* An empty value means that the tag is not set, as without it */
-    if (datum_len == 0) {
+    if (tag_val_len == 0) {
       pa->product_opt_size = PR_OPT_NOT_SET;
       return P3_EXIT_OK;
     }
     /* 0 and negative values mean that there is no optimum; the
        product size weights are then ignored. */
-    parse_int("PRIMER_PRODUCT_OPT_SIZE", datum, &pa->product_opt_size, parse_err);
+    parse_int("PRIMER_PRODUCT_OPT_SIZE", tag_val, &pa->product_opt_size, error_text);
     if (pa->product_opt_size > PR_MAX_PRODUCT_SIZE) {
       pr_append_new_chunk(glob_err, "Value too large at tag PRIMER_PRODUCT_OPT_SIZE (maximum "
-                          MACRO_VALUE_AS_STRING(PR_MAX_PRODUCT_SIZE) ")");
+                          MACRO_VAL_AS_STRING(PR_MAX_PRODUCT_SIZE) ")");
     }
     return P3_EXIT_OK;
   }
-  COMPARE_FLOAT("PRIMER_MAX_SELF_ANY", pa->p_args.max_self_any);
+  COMPARE_FLOAT("PRIMER_MAX_SELF_ANY", pa->primer_args.max_self_any);
 
   COMPARE_FLOAT_USE_FN("PRIMER_MAX_SELF_END", p3_set_gs_primer_self_end)
 
-  COMPARE_FLOAT("PRIMER_MAX_SELF_ANY_TH", pa->p_args.max_self_any_th);
-  COMPARE_FLOAT("PRIMER_MAX_SELF_END_TH", pa->p_args.max_self_end_th);
-  COMPARE_FLOAT("PRIMER_MAX_HAIRPIN_TH", pa->p_args.max_hairpin_th);   
-  COMPARE_FLOAT("PRIMER_PAIR_MAX_COMPL_ANY", pa->pair_compl_any);
-  COMPARE_FLOAT("PRIMER_PAIR_MAX_COMPL_END", pa->pair_compl_end);
-  COMPARE_FLOAT("PRIMER_PAIR_MAX_COMPL_ANY_TH", pa->pair_compl_any_th);
-  COMPARE_FLOAT("PRIMER_PAIR_MAX_COMPL_END_TH", pa->pair_compl_end_th);
+  COMPARE_FLOAT("PRIMER_MAX_SELF_ANY_TH", pa->primer_args.max_self_any_th);
+  COMPARE_FLOAT("PRIMER_MAX_SELF_END_TH", pa->primer_args.max_self_end_th);
+  COMPARE_FLOAT("PRIMER_MAX_HAIRPIN_TH", pa->primer_args.max_hairpin_th);   
+  COMPARE_FLOAT("PRIMER_PAIR_MAX_COMPL_ANY", pa->pair_max_compl_any);
+  COMPARE_FLOAT("PRIMER_PAIR_MAX_COMPL_END", pa->pair_max_compl_end);
+  COMPARE_FLOAT("PRIMER_PAIR_MAX_COMPL_ANY_TH", pa->pair_max_compl_any_th);
+  COMPARE_FLOAT("PRIMER_PAIR_MAX_COMPL_END_TH", pa->pair_max_compl_end_th);
   COMPARE_INT_0_OR_1("P3_FILE_FLAG", pa->file_flag);
   COMPARE_INT_0_OR_1("PRIMER_PICK_ANYWAY", pa->pick_anyway);
   COMPARE_INT("PRIMER_GC_CLAMP", pa->gc_clamp);
@@ -692,7 +692,7 @@ store_tag(p3_record_state *rec, const char *tag, const char *datum)
   COMPARE_INT("PRIMER_EXPLAIN_FLAG", pa->explain_flag);
   COMPARE_INT_0_OR_1("PRIMER_LIBERAL_BASE", pa->liberal_base);
   if (COMPARE("PRIMER_FIRST_BASE_INDEX")) {
-    parse_int("PRIMER_FIRST_BASE_INDEX", datum, &pa->first_base_index, parse_err);
+    parse_int("PRIMER_FIRST_BASE_INDEX", tag_val, &pa->first_base_index, error_text);
     /* PR_NULL_FORCE_POSITION marks an unset forced position, so it
        must not be a valid position */
     if (pa->first_base_index <= PR_NULL_FORCE_POSITION) {
@@ -703,54 +703,54 @@ store_tag(p3_record_state *rec, const char *tag, const char *datum)
     return P3_EXIT_OK;
   }
   COMPARE_INT("PRIMER_NUM_RETURN", pa->num_return);
-  COMPARE_INT("PRIMER_MIN_QUALITY", pa->p_args.min_quality);
-  COMPARE_INT("PRIMER_MIN_END_QUALITY", pa->p_args.min_end_quality);
+  COMPARE_INT("PRIMER_MIN_QUALITY", pa->primer_args.min_seq_quality);
+  COMPARE_INT("PRIMER_MIN_END_QUALITY", pa->primer_args.min_seq_end_quality);
   if (COMPARE("PRIMER_MIN_THREE_PRIME_DISTANCE")) {
-    parse_int("PRIMER_MIN_THREE_PRIME_DISTANCE", datum, &(min_three_prime_distance), parse_err);
+    parse_int("PRIMER_MIN_THREE_PRIME_DISTANCE", tag_val, &(min_three_prime_distance), error_text);
     /* check if specific tag also specified - error in this case */
-    if (rec->min_3_prime_distance_specific == 1) {
+    if (rec->read_single_min_three_prime_distance == 1) {
       pr_append_new_chunk(glob_err,
                           "Both PRIMER_MIN_THREE_PRIME_DISTANCE and PRIMER_MIN_LEFT_THREE_PRIME_DISTANCE, "
                           "PRIMER_INTERNAL_MIN_THREE_PRIME_DISTANCE or PRIMER_MIN_RIGHT_THREE_PRIME_DISTANCE specified");
     } else {
-      rec->min_3_prime_distance_global = 1;
+      rec->read_min_three_prime_distance = 1;
       /* This tag has no setting of its own */
       pa->min_left_three_prime_distance = min_three_prime_distance;
-      pa->min_internal_three_prime_distance = min_three_prime_distance;
+      pa->min_intl_three_prime_distance = min_three_prime_distance;
       pa->min_right_three_prime_distance = min_three_prime_distance;
     }
     return P3_EXIT_OK;
   }
   if (COMPARE("PRIMER_MIN_LEFT_THREE_PRIME_DISTANCE")) {
-    parse_int("PRIMER_MIN_LEFT_THREE_PRIME_DISTANCE", datum, &(pa->min_left_three_prime_distance), parse_err);
+    parse_int("PRIMER_MIN_LEFT_THREE_PRIME_DISTANCE", tag_val, &(pa->min_left_three_prime_distance), error_text);
     /* check if global tag also specified - error in this case */
-    if (rec->min_3_prime_distance_global == 1) {
+    if (rec->read_min_three_prime_distance == 1) {
       pr_append_new_chunk(glob_err,
                           "Both PRIMER_MIN_THREE_PRIME_DISTANCE and PRIMER_MIN_LEFT_THREE_PRIME_DISTANCE specified");
     } else {
-      rec->min_3_prime_distance_specific = 1;
+      rec->read_single_min_three_prime_distance = 1;
     }
     return P3_EXIT_OK;
   }
   if (COMPARE("PRIMER_INTERNAL_MIN_THREE_PRIME_DISTANCE")) {
-    parse_int("PRIMER_INTERNAL_MIN_THREE_PRIME_DISTANCE", datum, &(pa->min_internal_three_prime_distance), parse_err);
+    parse_int("PRIMER_INTERNAL_MIN_THREE_PRIME_DISTANCE", tag_val, &(pa->min_intl_three_prime_distance), error_text);
     /* check if global tag also specified - error in this case */
-    if (rec->min_3_prime_distance_global == 1) {
+    if (rec->read_min_three_prime_distance == 1) {
       pr_append_new_chunk(glob_err,
                           "Both PRIMER_MIN_THREE_PRIME_DISTANCE and PRIMER_INTERNAL_MIN_THREE_PRIME_DISTANCE specified");
     } else {
-      rec->min_3_prime_distance_specific = 1;
+      rec->read_single_min_three_prime_distance = 1;
     }
     return P3_EXIT_OK;
   }
   if (COMPARE("PRIMER_MIN_RIGHT_THREE_PRIME_DISTANCE")) {
-    parse_int("PRIMER_MIN_RIGHT_THREE_PRIME_DISTANCE", datum, &(pa->min_right_three_prime_distance), parse_err);
+    parse_int("PRIMER_MIN_RIGHT_THREE_PRIME_DISTANCE", tag_val, &(pa->min_right_three_prime_distance), error_text);
     /* check if global tag also specified - error in this case */
-    if (rec->min_3_prime_distance_global == 1) {
+    if (rec->read_min_three_prime_distance == 1) {
       pr_append_new_chunk(glob_err,
                           "Both PRIMER_MIN_THREE_PRIME_DISTANCE and PRIMER_MIN_RIGHT_THREE_PRIME_DISTANCE specified");
     } else {
-      rec->min_3_prime_distance_specific = 1;
+      rec->read_single_min_three_prime_distance = 1;
     }
     return P3_EXIT_OK;
   }
@@ -764,83 +764,83 @@ store_tag(p3_record_state *rec, const char *tag, const char *datum)
   COMPARE_INT("PRIMER_SEQUENCING_INTERVAL", pa->sequencing.interval);
   COMPARE_INT("PRIMER_SEQUENCING_ACCURACY", pa->sequencing.accuracy);
   if (COMPARE("PRIMER_MIN_5_PRIME_OVERLAP_OF_JUNCTION")) {
-    parse_int("PRIMER_MIN_5_PRIME_OVERLAP_OF_JUNCTION", datum,
-              &pa->p_args.min_5_prime_overlap_of_junction, parse_err);
+    parse_int("PRIMER_MIN_5_PRIME_OVERLAP_OF_JUNCTION", tag_val,
+              &pa->primer_args.min_5_prime_overlap_of_junction, error_text);
     return P3_EXIT_OK;
   }
   if (COMPARE("PRIMER_MIN_3_PRIME_OVERLAP_OF_JUNCTION")) {
-    parse_int("PRIMER_MIN_3_PRIME_OVERLAP_OF_JUNCTION", datum,
-              &pa->p_args.min_3_prime_overlap_of_junction, parse_err);
+    parse_int("PRIMER_MIN_3_PRIME_OVERLAP_OF_JUNCTION", tag_val,
+              &pa->primer_args.min_3_prime_overlap_of_junction, error_text);
     return P3_EXIT_OK;
   }
   if (COMPARE("PRIMER_INTERNAL_MIN_5_PRIME_OVERLAP_OF_JUNCTION")) {
-    parse_int("PRIMER_INTERNAL_MIN_5_PRIME_OVERLAP_OF_JUNCTION", datum,
-              &pa->o_args.min_5_prime_overlap_of_junction, parse_err);
+    parse_int("PRIMER_INTERNAL_MIN_5_PRIME_OVERLAP_OF_JUNCTION", tag_val,
+              &pa->intl_args.min_5_prime_overlap_of_junction, error_text);
     return P3_EXIT_OK;
   }
   if (COMPARE("PRIMER_INTERNAL_MIN_3_PRIME_OVERLAP_OF_JUNCTION")) {
-    parse_int("PRIMER_INTERNAL_MIN_3_PRIME_OVERLAP_OF_JUNCTION", datum,
-              &pa->o_args.min_3_prime_overlap_of_junction, parse_err);
+    parse_int("PRIMER_INTERNAL_MIN_3_PRIME_OVERLAP_OF_JUNCTION", tag_val,
+              &pa->intl_args.min_3_prime_overlap_of_junction, error_text);
     return P3_EXIT_OK;
   }
-  COMPARE_AND_MALLOC("PRIMER_TASK", rec->task);
+  COMPARE_AND_MALLOC("PRIMER_TASK", rec->task_name);
   COMPARE_INT_0_OR_1("PRIMER_PICK_RIGHT_PRIMER", pa->pick_right_primer);
-  COMPARE_INT_0_OR_1("PRIMER_PICK_INTERNAL_OLIGO", pa->pick_internal_oligo);
+  COMPARE_INT_0_OR_1("PRIMER_PICK_INTERNAL_OLIGO", pa->pick_intl_oligo);
   COMPARE_INT_0_OR_1("PRIMER_PICK_LEFT_PRIMER", pa->pick_left_primer);
 
   COMPARE_INT_0_OR_1("PRIMER_INTERNAL_REV_COMP_G_RICH",
-                     pa->rev_comp_internal_oligo_g_c);
-  COMPARE_INT_0_OR_1("PRIMER_INTERNAL_NO_5_PRIME_G", pa->no_internal_oligo_5_G);
+                     pa->revcomp_intl_g_rich);
+  COMPARE_INT_0_OR_1("PRIMER_INTERNAL_NO_5_PRIME_G", pa->no_intl_5_prime_g);
 
-  COMPARE_INT("PRIMER_INTERNAL_OPT_SIZE", pa->o_args.opt_size);
-  COMPARE_INT("PRIMER_INTERNAL_MAX_SIZE", pa->o_args.max_size);
-  COMPARE_INT("PRIMER_INTERNAL_MIN_SIZE", pa->o_args.min_size);
-  COMPARE_INT("PRIMER_INTERNAL_MAX_POLY_X", pa->o_args.max_poly_x);
-  COMPARE_FLOAT("PRIMER_INTERNAL_OPT_TM", pa->o_args.opt_tm);
+  COMPARE_INT("PRIMER_INTERNAL_OPT_SIZE", pa->intl_args.opt_size);
+  COMPARE_INT("PRIMER_INTERNAL_MAX_SIZE", pa->intl_args.max_size);
+  COMPARE_INT("PRIMER_INTERNAL_MIN_SIZE", pa->intl_args.min_size);
+  COMPARE_INT("PRIMER_INTERNAL_MAX_POLY_X", pa->intl_args.max_poly_x);
+  COMPARE_FLOAT("PRIMER_INTERNAL_OPT_TM", pa->intl_args.opt_tm);
   COMPARE_FLOAT("PRIMER_INTERNAL_OPT_GC_PERCENT",
-                pa->o_args.opt_gc_content);
-  COMPARE_FLOAT("PRIMER_INTERNAL_MAX_TM", pa->o_args.max_tm);
-  COMPARE_FLOAT("PRIMER_INTERNAL_MIN_TM", pa->o_args.min_tm);
-  COMPARE_FLOAT("PRIMER_INTERNAL_OPT_BOUND", pa->o_args.opt_bound);
-  COMPARE_FLOAT("PRIMER_INTERNAL_MAX_BOUND", pa->o_args.max_bound);
-  COMPARE_FLOAT("PRIMER_INTERNAL_MIN_BOUND", pa->o_args.min_bound);
-  COMPARE_FLOAT("PRIMER_INTERNAL_MIN_GC", pa->o_args.min_gc);
-  COMPARE_FLOAT("PRIMER_INTERNAL_MAX_GC", pa->o_args.max_gc);
+                pa->intl_args.opt_gc_content);
+  COMPARE_FLOAT("PRIMER_INTERNAL_MAX_TM", pa->intl_args.max_tm);
+  COMPARE_FLOAT("PRIMER_INTERNAL_MIN_TM", pa->intl_args.min_tm);
+  COMPARE_FLOAT("PRIMER_INTERNAL_OPT_BOUND", pa->intl_args.opt_bound);
+  COMPARE_FLOAT("PRIMER_INTERNAL_MAX_BOUND", pa->intl_args.max_bound);
+  COMPARE_FLOAT("PRIMER_INTERNAL_MIN_BOUND", pa->intl_args.min_bound);
+  COMPARE_FLOAT("PRIMER_INTERNAL_MIN_GC", pa->intl_args.min_gc_content);
+  COMPARE_FLOAT("PRIMER_INTERNAL_MAX_GC", pa->intl_args.max_gc_content);
   COMPARE_FLOAT("PRIMER_INTERNAL_SALT_MONOVALENT",
-                    pa->o_args.salt_conc);
+                    pa->intl_args.salt_conc);
   COMPARE_FLOAT("PRIMER_INTERNAL_SALT_DIVALENT",
-                pa->o_args.divalent_conc);
+                pa->intl_args.divalent_conc);
   COMPARE_FLOAT("PRIMER_INTERNAL_DNTP_CONC",
-                pa->o_args.dntp_conc);
-  COMPARE_FLOAT("PRIMER_INTERNAL_DNA_CONC", pa->o_args.dna_conc);
-  COMPARE_FLOAT("PRIMER_INTERNAL_DMSO_CONC", pa->o_args.dmso_conc);
-  COMPARE_FLOAT("PRIMER_INTERNAL_DMSO_FACTOR", pa->o_args.dmso_fact);
-  COMPARE_FLOAT("PRIMER_INTERNAL_FORMAMIDE_CONC", pa->o_args.formamide_conc);
-  COMPARE_INT("PRIMER_INTERNAL_MAX_NS_ACCEPTED", pa->o_args.num_ns_accepted);
-  COMPARE_INT("PRIMER_INTERNAL_MIN_QUALITY", pa->o_args.min_quality);
+                pa->intl_args.dntp_conc);
+  COMPARE_FLOAT("PRIMER_INTERNAL_DNA_CONC", pa->intl_args.dna_conc);
+  COMPARE_FLOAT("PRIMER_INTERNAL_DMSO_CONC", pa->intl_args.dmso_conc);
+  COMPARE_FLOAT("PRIMER_INTERNAL_DMSO_FACTOR", pa->intl_args.dmso_fact);
+  COMPARE_FLOAT("PRIMER_INTERNAL_FORMAMIDE_CONC", pa->intl_args.formamide_conc);
+  COMPARE_INT("PRIMER_INTERNAL_MAX_NS_ACCEPTED", pa->intl_args.max_num_ns);
+  COMPARE_INT("PRIMER_INTERNAL_MIN_QUALITY", pa->intl_args.min_seq_quality);
   COMPARE_FLOAT("PRIMER_INTERNAL_MAX_SELF_ANY",
-                pa->o_args.max_self_any);
+                pa->intl_args.max_self_any);
 
   COMPARE_FLOAT_USE_FN("PRIMER_INTERNAL_MAX_SELF_END",
                        p3_set_gs_primer_internal_oligo_self_end);
 
   COMPARE_FLOAT("PRIMER_INTERNAL_MAX_SELF_ANY_TH",
-                       pa->o_args.max_self_any_th);
+                       pa->intl_args.max_self_any_th);
   COMPARE_FLOAT("PRIMER_INTERNAL_MAX_SELF_END_TH",
-                             pa->o_args.max_self_end_th);
+                             pa->intl_args.max_self_end_th);
   COMPARE_FLOAT("PRIMER_INTERNAL_MAX_HAIRPIN_TH",
-                           pa->o_args.max_hairpin_th);
+                           pa->intl_args.max_hairpin_th);
   COMPARE_FLOAT("PRIMER_MAX_LIBRARY_MISPRIMING",
-                pa->p_args.max_repeat_compl);
+                pa->primer_args.max_repeat_sim);
   COMPARE_FLOAT("PRIMER_INTERNAL_MAX_LIBRARY_MISHYB",
-                pa->o_args.max_repeat_compl);
+                pa->intl_args.max_repeat_sim);
   COMPARE_FLOAT("PRIMER_PAIR_MAX_LIBRARY_MISPRIMING",
-                pa->pair_repeat_compl);
+                pa->pair_max_repeat_sim);
   /* Mispriming / mishybing in the template. */
   COMPARE_FLOAT("PRIMER_MAX_TEMPLATE_MISPRIMING",
-                pa->p_args.max_template_mispriming);
+                pa->primer_args.max_template_mispriming);
   COMPARE_FLOAT("PRIMER_MAX_TEMPLATE_MISPRIMING_TH",
-                      pa->p_args.max_template_mispriming_th);
+                      pa->primer_args.max_template_mispriming_th);
   COMPARE_FLOAT("PRIMER_PAIR_MAX_TEMPLATE_MISPRIMING",
                 pa->pair_max_template_mispriming);
   COMPARE_FLOAT("PRIMER_PAIR_MAX_TEMPLATE_MISPRIMING_TH",
@@ -852,24 +852,24 @@ store_tag(p3_record_state *rec, const char *tag, const char *datum)
   COMPARE_FLOAT("PRIMER_INSIDE_PENALTY", pa->inside_penalty);
   COMPARE_FLOAT("PRIMER_OUTSIDE_PENALTY", pa->outside_penalty);
   if (COMPARE("PRIMER_MISPRIMING_LIBRARY")) {
-    if (rec->repeat_file_path != NULL) {
+    if (rec->library_path != NULL) {
       pr_append_new_chunk(glob_err,
                           "Duplicate PRIMER_MISPRIMING_LIBRARY tag");
-      free(rec->repeat_file_path);
-      rec->repeat_file_path = NULL;
+      free(rec->library_path);
+      rec->library_path = NULL;
     } else {
-      return copy_value(&rec->repeat_file_path, datum);
+      return copy_text(&rec->library_path, tag_val);
     }
     return P3_EXIT_OK;
   }
   if (COMPARE("PRIMER_INTERNAL_MISHYB_LIBRARY")) {
-    if (rec->int_repeat_file_path != NULL) {
+    if (rec->intl_library_path != NULL) {
       pr_append_new_chunk(glob_err,
                           "Duplicate PRIMER_INTERNAL_MISHYB_LIBRARY tag");
-      free(rec->int_repeat_file_path);
-      rec->int_repeat_file_path = NULL;
+      free(rec->intl_library_path);
+      rec->intl_library_path = NULL;
     } else {
-      return copy_value(&rec->int_repeat_file_path, datum);
+      return copy_text(&rec->intl_library_path, tag_val);
     }
     return P3_EXIT_OK;
   }
@@ -881,7 +881,7 @@ store_tag(p3_record_state *rec, const char *tag, const char *datum)
 
   /* added by T. Koressaar */
   if (COMPARE("PRIMER_THERMODYNAMIC_OLIGO_ALIGNMENT")) {
-    parse_int("PRIMER_THERMODYNAMIC_OLIGO_ALIGNMENT", datum, &pa->thermodynamic_oligo_alignment, parse_err);
+    parse_int("PRIMER_THERMODYNAMIC_OLIGO_ALIGNMENT", tag_val, &pa->thermodynamic_oligo_alignment, error_text);
     if (pa->thermodynamic_oligo_alignment != 0 && pa->thermodynamic_oligo_alignment != 1)
       pr_append_new_chunk(glob_err, "Illegal value for PRIMER_THERMODYNAMIC_OLIGO_ALIGNMENT");
     return P3_EXIT_OK;
@@ -890,98 +890,98 @@ store_tag(p3_record_state *rec, const char *tag, const char *datum)
   if (COMPARE("PRIMER_THERMODYNAMIC_PARAMETERS_PATH")) {
     /* An empty value means the built-in tables: they replace the
        tables loaded by an earlier record or the settings file */
-    if (datum_len == 0) {
-      thal_free_parameters(&pa->thermodynamic_parameters);
+    if (tag_val_len == 0) {
+      thal_free_parameters(&pa->thal_parameters);
       thal_restore_default_values();
       return P3_EXIT_OK;
     }
-    thal_results o;
+    thal_results thal_res;
     errno = 0;
-    if (thal_load_parameters(datum, &pa->thermodynamic_parameters, &o) == -1
-        || get_thermodynamic_values(&pa->thermodynamic_parameters, &o)) {
+    if (thal_load_parameters(tag_val, &pa->thal_parameters, &thal_res) == -1
+        || get_thermodynamic_values(&pa->thal_parameters, &thal_res)) {
       if (errno == ENOMEM) {
         return P3_EXIT_OUT_OF_MEMORY;
       }
-      pr_append_new_chunk(glob_err, o.msg);
+      pr_append_new_chunk(glob_err, thal_res.msg);
     }
     return P3_EXIT_OK;
   }
   if (COMPARE("PRIMER_MASK_KMERLIST_PATH")) {
     /* An empty value means the default directories: before the next
        masking they are searched again and the lists loaded again */
-    if (datum_len == 0) {
+    if (tag_val_len == 0) {
       if (kmer_lists_path != NULL) {
         free(kmer_lists_path);
         kmer_lists_path = NULL;
-        pa->masking_parameters_changed = 1;
+        pa->reload_kmer_lists = 1;
       }
       return P3_EXIT_OK;
     }
     /* A changed path replaces the old one (or the default directory)
        and the lists are loaded again */
-    if (kmer_lists_path == NULL || strcmp(kmer_lists_path, datum)) {
+    if (kmer_lists_path == NULL || strcmp(kmer_lists_path, tag_val)) {
       free(kmer_lists_path);
-      pa->masking_parameters_changed = 1;
-      return copy_value(&kmer_lists_path, datum);
+      pa->reload_kmer_lists = 1;
+      return copy_text(&kmer_lists_path, tag_val);
     }
     return P3_EXIT_OK;
   }
   /* added by A. Untergasser */
   COMPARE_INT_0_OR_1("PRIMER_SECONDARY_STRUCTURE_ALIGNMENT",
                      pa->show_secondary_structure_alignment);
-  OVERWRITE_COMPARE_AND_MALLOC("PRIMER_MUST_MATCH_FIVE_PRIME", pa->p_args.must_match_five_prime);
-  OVERWRITE_COMPARE_AND_MALLOC("PRIMER_MUST_MATCH_THREE_PRIME", pa->p_args.must_match_three_prime);
-  OVERWRITE_COMPARE_AND_MALLOC("PRIMER_INTERNAL_MUST_MATCH_FIVE_PRIME", pa->o_args.must_match_five_prime);
-  OVERWRITE_COMPARE_AND_MALLOC("PRIMER_INTERNAL_MUST_MATCH_THREE_PRIME", pa->o_args.must_match_three_prime);
+  OVERWRITE_COMPARE_AND_MALLOC("PRIMER_MUST_MATCH_FIVE_PRIME", pa->primer_args.must_match_five_prime);
+  OVERWRITE_COMPARE_AND_MALLOC("PRIMER_MUST_MATCH_THREE_PRIME", pa->primer_args.must_match_three_prime);
+  OVERWRITE_COMPARE_AND_MALLOC("PRIMER_INTERNAL_MUST_MATCH_FIVE_PRIME", pa->intl_args.must_match_five_prime);
+  OVERWRITE_COMPARE_AND_MALLOC("PRIMER_INTERNAL_MUST_MATCH_THREE_PRIME", pa->intl_args.must_match_three_prime);
   /* weights for objective functions  */
-  COMPARE_FLOAT("PRIMER_WT_TM_GT", pa->p_args.weights.temp_gt);
-  COMPARE_FLOAT("PRIMER_WT_TM_LT", pa->p_args.weights.temp_lt);
-  COMPARE_FLOAT("PRIMER_WT_BOUND_GT", pa->p_args.weights.bound_gt);
-  COMPARE_FLOAT("PRIMER_WT_BOUND_LT", pa->p_args.weights.bound_lt);
-  COMPARE_FLOAT("PRIMER_WT_GC_PERCENT_GT", pa->p_args.weights.gc_content_gt);
-  COMPARE_FLOAT("PRIMER_WT_GC_PERCENT_LT", pa->p_args.weights.gc_content_lt);
-  COMPARE_FLOAT("PRIMER_WT_SIZE_LT", pa->p_args.weights.length_lt);
-  COMPARE_FLOAT("PRIMER_WT_SIZE_GT", pa->p_args.weights.length_gt);
-  COMPARE_FLOAT("PRIMER_WT_SELF_ANY", pa->p_args.weights.compl_any);
-  COMPARE_FLOAT("PRIMER_WT_SELF_END", pa->p_args.weights.compl_end);
-  COMPARE_FLOAT("PRIMER_WT_SELF_ANY_TH", pa->p_args.weights.compl_any_th);
-  COMPARE_FLOAT("PRIMER_WT_SELF_END_TH", pa->p_args.weights.compl_end_th);
-  COMPARE_FLOAT("PRIMER_WT_HAIRPIN_TH", pa->p_args.weights.hairpin_th);
-  COMPARE_FLOAT("PRIMER_WT_NUM_NS", pa->p_args.weights.num_ns);
-  COMPARE_FLOAT("PRIMER_WT_LIBRARY_MISPRIMING", pa->p_args.weights.repeat_sim);
-  COMPARE_FLOAT("PRIMER_WT_SEQ_QUAL", pa->p_args.weights.seq_quality);
-  COMPARE_FLOAT("PRIMER_WT_END_QUAL", pa->p_args.weights.end_quality);
-  COMPARE_FLOAT("PRIMER_WT_POS_PENALTY", pa->p_args.weights.pos_penalty);
+  COMPARE_FLOAT("PRIMER_WT_TM_GT", pa->primer_args.weights.tm_gt);
+  COMPARE_FLOAT("PRIMER_WT_TM_LT", pa->primer_args.weights.tm_lt);
+  COMPARE_FLOAT("PRIMER_WT_BOUND_GT", pa->primer_args.weights.bound_gt);
+  COMPARE_FLOAT("PRIMER_WT_BOUND_LT", pa->primer_args.weights.bound_lt);
+  COMPARE_FLOAT("PRIMER_WT_GC_PERCENT_GT", pa->primer_args.weights.gc_content_gt);
+  COMPARE_FLOAT("PRIMER_WT_GC_PERCENT_LT", pa->primer_args.weights.gc_content_lt);
+  COMPARE_FLOAT("PRIMER_WT_SIZE_LT", pa->primer_args.weights.length_lt);
+  COMPARE_FLOAT("PRIMER_WT_SIZE_GT", pa->primer_args.weights.length_gt);
+  COMPARE_FLOAT("PRIMER_WT_SELF_ANY", pa->primer_args.weights.self_any);
+  COMPARE_FLOAT("PRIMER_WT_SELF_END", pa->primer_args.weights.self_end);
+  COMPARE_FLOAT("PRIMER_WT_SELF_ANY_TH", pa->primer_args.weights.self_any_th);
+  COMPARE_FLOAT("PRIMER_WT_SELF_END_TH", pa->primer_args.weights.self_end_th);
+  COMPARE_FLOAT("PRIMER_WT_HAIRPIN_TH", pa->primer_args.weights.hairpin_th);
+  COMPARE_FLOAT("PRIMER_WT_NUM_NS", pa->primer_args.weights.num_ns);
+  COMPARE_FLOAT("PRIMER_WT_LIBRARY_MISPRIMING", pa->primer_args.weights.repeat_sim);
+  COMPARE_FLOAT("PRIMER_WT_SEQ_QUAL", pa->primer_args.weights.seq_quality);
+  COMPARE_FLOAT("PRIMER_WT_END_QUAL", pa->primer_args.weights.seq_end_quality);
+  COMPARE_FLOAT("PRIMER_WT_POS_PENALTY", pa->primer_args.weights.position_penalty);
   COMPARE_FLOAT("PRIMER_WT_END_STABILITY",
-                pa->p_args.weights.end_stability);
+                pa->primer_args.weights.end_stability);
   COMPARE_FLOAT("PRIMER_WT_TEMPLATE_MISPRIMING",
-                pa->p_args.weights.template_mispriming);
+                pa->primer_args.weights.template_mispriming);
   COMPARE_FLOAT("PRIMER_WT_TEMPLATE_MISPRIMING_TH",
-                                    pa->p_args.weights.template_mispriming_th);
+                                    pa->primer_args.weights.template_mispriming_th);
   COMPARE_FLOAT("PRIMER_WT_MASK_FAILURE_RATE",
-                                          pa->p_args.weights.failure_rate);                        
-  COMPARE_FLOAT("PRIMER_INTERNAL_WT_TM_GT", pa->o_args.weights.temp_gt);
-  COMPARE_FLOAT("PRIMER_INTERNAL_WT_TM_LT", pa->o_args.weights.temp_lt);
-  COMPARE_FLOAT("PRIMER_INTERNAL_WT_BOUND_GT", pa->o_args.weights.bound_gt);
-  COMPARE_FLOAT("PRIMER_INTERNAL_WT_BOUND_LT", pa->o_args.weights.bound_lt);
-  COMPARE_FLOAT("PRIMER_INTERNAL_WT_GC_PERCENT_GT", pa->o_args.weights.gc_content_gt);
-  COMPARE_FLOAT("PRIMER_INTERNAL_WT_GC_PERCENT_LT", pa->o_args.weights.gc_content_lt);
-  COMPARE_FLOAT("PRIMER_INTERNAL_WT_SIZE_LT", pa->o_args.weights.length_lt);
-  COMPARE_FLOAT("PRIMER_INTERNAL_WT_SIZE_GT", pa->o_args.weights.length_gt);
-  COMPARE_FLOAT("PRIMER_INTERNAL_WT_SELF_ANY", pa->o_args.weights.compl_any);
-  COMPARE_FLOAT("PRIMER_INTERNAL_WT_SELF_END", pa->o_args.weights.compl_end);
-  COMPARE_FLOAT("PRIMER_INTERNAL_WT_SELF_ANY_TH", pa->o_args.weights.compl_any_th);
-  COMPARE_FLOAT("PRIMER_INTERNAL_WT_SELF_END_TH", pa->o_args.weights.compl_end_th);
-  COMPARE_FLOAT("PRIMER_INTERNAL_WT_HAIRPIN_TH", pa->o_args.weights.hairpin_th);
-  COMPARE_FLOAT("PRIMER_INTERNAL_WT_NUM_NS", pa->o_args.weights.num_ns);
-  COMPARE_FLOAT("PRIMER_INTERNAL_WT_LIBRARY_MISHYB", pa->o_args.weights.repeat_sim);
-  COMPARE_FLOAT("PRIMER_INTERNAL_WT_SEQ_QUAL", pa->o_args.weights.seq_quality);
-  COMPARE_FLOAT("PRIMER_INTERNAL_WT_END_QUAL", pa->o_args.weights.end_quality);
+                                          pa->primer_args.weights.failure_rate);                        
+  COMPARE_FLOAT("PRIMER_INTERNAL_WT_TM_GT", pa->intl_args.weights.tm_gt);
+  COMPARE_FLOAT("PRIMER_INTERNAL_WT_TM_LT", pa->intl_args.weights.tm_lt);
+  COMPARE_FLOAT("PRIMER_INTERNAL_WT_BOUND_GT", pa->intl_args.weights.bound_gt);
+  COMPARE_FLOAT("PRIMER_INTERNAL_WT_BOUND_LT", pa->intl_args.weights.bound_lt);
+  COMPARE_FLOAT("PRIMER_INTERNAL_WT_GC_PERCENT_GT", pa->intl_args.weights.gc_content_gt);
+  COMPARE_FLOAT("PRIMER_INTERNAL_WT_GC_PERCENT_LT", pa->intl_args.weights.gc_content_lt);
+  COMPARE_FLOAT("PRIMER_INTERNAL_WT_SIZE_LT", pa->intl_args.weights.length_lt);
+  COMPARE_FLOAT("PRIMER_INTERNAL_WT_SIZE_GT", pa->intl_args.weights.length_gt);
+  COMPARE_FLOAT("PRIMER_INTERNAL_WT_SELF_ANY", pa->intl_args.weights.self_any);
+  COMPARE_FLOAT("PRIMER_INTERNAL_WT_SELF_END", pa->intl_args.weights.self_end);
+  COMPARE_FLOAT("PRIMER_INTERNAL_WT_SELF_ANY_TH", pa->intl_args.weights.self_any_th);
+  COMPARE_FLOAT("PRIMER_INTERNAL_WT_SELF_END_TH", pa->intl_args.weights.self_end_th);
+  COMPARE_FLOAT("PRIMER_INTERNAL_WT_HAIRPIN_TH", pa->intl_args.weights.hairpin_th);
+  COMPARE_FLOAT("PRIMER_INTERNAL_WT_NUM_NS", pa->intl_args.weights.num_ns);
+  COMPARE_FLOAT("PRIMER_INTERNAL_WT_LIBRARY_MISHYB", pa->intl_args.weights.repeat_sim);
+  COMPARE_FLOAT("PRIMER_INTERNAL_WT_SEQ_QUAL", pa->intl_args.weights.seq_quality);
+  COMPARE_FLOAT("PRIMER_INTERNAL_WT_END_QUAL", pa->intl_args.weights.seq_end_quality);
 
   COMPARE_FLOAT("PRIMER_PAIR_WT_PR_PENALTY", 
-                pa->pr_pair_weights.primer_quality);
+                pa->pr_pair_weights.primer_penalty);
   COMPARE_FLOAT("PRIMER_PAIR_WT_IO_PENALTY",
-                pa->pr_pair_weights.io_quality);
+                pa->pr_pair_weights.intl_penalty);
   COMPARE_FLOAT("PRIMER_PAIR_WT_DIFF_TM",
                 pa->pr_pair_weights.diff_tm);
   COMPARE_FLOAT("PRIMER_PAIR_WT_COMPL_ANY",
@@ -1007,46 +1007,46 @@ store_tag(p3_record_state *rec, const char *tag, const char *datum)
   COMPARE_FLOAT("PRIMER_PAIR_WT_TEMPLATE_MISPRIMING_TH",
                 pa->pr_pair_weights.template_mispriming_th);
   if (COMPARE("PRIMER_MASK_TEMPLATE")) {
-                parse_int("PRIMER_MASK_TEMPLATE", datum, &pa->mask_template, parse_err);
+                parse_int("PRIMER_MASK_TEMPLATE", tag_val, &pa->mask_template, error_text);
                 if (pa->mask_template != 0 && pa->mask_template != 1)
                   pr_append_new_chunk(glob_err, "Illegal value for PRIMER_MASK_TEMPLATE");
                 /* Load the lists for each record with this tag, also if path
                    and prefix are unchanged */
-                pa->masking_parameters_changed = pa->mask_template;
+                pa->reload_kmer_lists = pa->mask_template;
                 return P3_EXIT_OK;
   }
   if (COMPARE("PRIMER_MASK_FAILURE_RATE")) {
-    parse_double("PRIMER_MASK_FAILURE_RATE", datum, &pa->mp.failure_rate, parse_err);
+    parse_double("PRIMER_MASK_FAILURE_RATE", tag_val, &pa->mp.failure_rate_cutoff, error_text);
     /* 0 would switch off the masking: the masker uses it to mark the
        absolute cutoff of primer3_masker -a. The negated test also
        rejects NaN. */
-    if (!(pa->mp.failure_rate > 0.0 && pa->mp.failure_rate <= 1.0)) {
+    if (!(pa->mp.failure_rate_cutoff > 0.0 && pa->mp.failure_rate_cutoff <= 1.0)) {
       pr_append_new_chunk(glob_err, "PRIMER_MASK_FAILURE_RATE must be > 0 and <= 1");
     }
     return P3_EXIT_OK;
   }
   if (COMPARE("PRIMER_MASK_5P_DIRECTION")) {
-    parse_int("PRIMER_MASK_5P_DIRECTION", datum, &pa->mp.nucl_masked_in_5p_direction, parse_err);
-    if (pa->mp.nucl_masked_in_5p_direction < 0
-        || pa->mp.nucl_masked_in_5p_direction > MAX_NUCL_MASKED_5P) {
+    parse_int("PRIMER_MASK_5P_DIRECTION", tag_val, &pa->mp.num_masked_5p, error_text);
+    if (pa->mp.num_masked_5p < 0
+        || pa->mp.num_masked_5p > MAX_NUM_MASKED_5P) {
       pr_append_new_chunk(glob_err, "PRIMER_MASK_5P_DIRECTION must be between 0 and 32");
     }
     return P3_EXIT_OK;
   }
   if (COMPARE("PRIMER_MASK_3P_DIRECTION")) {
-    parse_int("PRIMER_MASK_3P_DIRECTION", datum, &pa->mp.nucl_masked_in_3p_direction, parse_err);
-    if (pa->mp.nucl_masked_in_3p_direction < 0
-        || pa->mp.nucl_masked_in_3p_direction > MAX_NUCL_MASKED) {
+    parse_int("PRIMER_MASK_3P_DIRECTION", tag_val, &pa->mp.num_masked_3p, error_text);
+    if (pa->mp.num_masked_3p < 0
+        || pa->mp.num_masked_3p > MAX_NUM_MASKED_3P) {
       pr_append_new_chunk(glob_err, "PRIMER_MASK_3P_DIRECTION must be between 0 and 5000");
     }
     return P3_EXIT_OK;
   }
   if (COMPARE("PRIMER_MASK_KMERLIST_PREFIX")) {
     if (pa->mp.list_prefix == NULL
-        || strcmp(pa->mp.list_prefix, datum)) {
+        || strcmp(pa->mp.list_prefix, tag_val)) {
       free(pa->mp.list_prefix);
-      pa->masking_parameters_changed = 1;
-      return copy_value(&pa->mp.list_prefix, datum);
+      pa->reload_kmer_lists = 1;
+      return copy_text(&pa->mp.list_prefix, tag_val);
     }
     return P3_EXIT_OK;
   }
@@ -1072,8 +1072,8 @@ finish_record(p3_record_state *rec)
   /* PRIMER_TASK is applied only after the last tag, so that the order of the
      tags does not matter. Names such as pick_left_only also set the picking
      flags and win over the PRIMER_PICK_... tags of the same record. */
-  if (rec->task != NULL) {
-    if (p3_set_gs_primer_task(pa, rec->task) != 0) {
+  if (rec->task_name != NULL) {
+    if (p3_set_gs_primer_task(pa, rec->task_name) != 0) {
       pr_append_new_chunk(glob_err, "Unrecognized PRIMER_TASK");
     }
   }
@@ -1085,20 +1085,20 @@ finish_record(p3_record_state *rec)
   if (pa->primer_task == check_primers) {
     pa->saved_pick_left = pa->pick_left_primer;
     pa->saved_pick_right = pa->pick_right_primer;
-    pa->saved_pick_intl = pa->pick_internal_oligo;
+    pa->saved_pick_intl = pa->pick_intl_oligo;
     pa->saved_pick_valid = 1;
     pa->pick_left_primer = (sa->left_input != NULL);
     pa->pick_right_primer = (sa->right_input != NULL);
-    pa->pick_internal_oligo = (sa->internal_input != NULL);
+    pa->pick_intl_oligo = (sa->intl_input != NULL);
   }
 
   /* Libraries given as sequences */
   if (complete_library(rec, "PRIMER_MISPRIMING_LIBRARY",
-                       &rec->repeat_file_path,
-                       &pa->p_args.repeat_lib) != P3_EXIT_OK
+                       &rec->library_path,
+                       &pa->primer_args.seq_lib) != P3_EXIT_OK
       || complete_library(rec, "PRIMER_INTERNAL_MISHYB_LIBRARY",
-                          &rec->int_repeat_file_path,
-                          &pa->o_args.repeat_lib) != P3_EXIT_OK) {
+                          &rec->intl_library_path,
+                          &pa->intl_args.seq_lib) != P3_EXIT_OK) {
     return P3_EXIT_OUT_OF_MEMORY;
   }
 
@@ -1107,27 +1107,27 @@ finish_record(p3_record_state *rec)
      the line on which read_lines() is working. */
 
   /* Read in the repeat libraries; an empty path means no library */
-  if (NULL != rec->repeat_file_path) {
-    p3_set_gs_primer_mispriming_library(pa, rec->repeat_file_path);
-    if (pa->p_args.repeat_lib_out_of_memory) {
+  if (NULL != rec->library_path) {
+    p3_set_gs_primer_mispriming_library(pa, rec->library_path);
+    if (pa->primer_args.seq_lib_out_of_memory) {
       return P3_EXIT_OUT_OF_MEMORY;
     }
-    if (NULL != pa->p_args.repeat_lib
-        && pa->p_args.repeat_lib->error.data != NULL) {
-      pr_append_new_chunk(glob_err, pa->p_args.repeat_lib->error.data);
+    if (NULL != pa->primer_args.seq_lib
+        && pa->primer_args.seq_lib->error_text.data != NULL) {
+      pr_append_new_chunk(glob_err, pa->primer_args.seq_lib->error_text.data);
     }
   }
 
   /* Read in the repeat libraries for internal oligo */
-  if (NULL != rec->int_repeat_file_path) {
+  if (NULL != rec->intl_library_path) {
     p3_set_gs_primer_internal_oligo_mishyb_library(pa,
-                                                   rec->int_repeat_file_path);
-    if (pa->o_args.repeat_lib_out_of_memory) {
+                                                   rec->intl_library_path);
+    if (pa->intl_args.seq_lib_out_of_memory) {
       return P3_EXIT_OUT_OF_MEMORY;
     }
-    if (NULL != pa->o_args.repeat_lib
-        && pa->o_args.repeat_lib->error.data != NULL) {
-      pr_append_new_chunk(glob_err, pa->o_args.repeat_lib->error.data);
+    if (NULL != pa->intl_args.seq_lib
+        && pa->intl_args.seq_lib->error_text.data != NULL) {
+      pr_append_new_chunk(glob_err, pa->intl_args.seq_lib->error_text.data);
     }
   }
 
@@ -1144,10 +1144,10 @@ static seq_lib **
 find_library(p3_record_state *rec, const char *tag)
 {
   if (NULL != tag && !strcmp(tag, "PRIMER_MISPRIMING_LIBRARY")) {
-    return &rec->pa->p_args.repeat_lib;
+    return &rec->pa->primer_args.seq_lib;
   }
   if (NULL != tag && !strcmp(tag, "PRIMER_INTERNAL_MISHYB_LIBRARY")) {
-    return &rec->pa->o_args.repeat_lib;
+    return &rec->pa->intl_args.seq_lib;
   }
   pr_append_new_chunk(rec->glob_err, "Unknown library \"");
   if (NULL != tag) {
@@ -1158,29 +1158,29 @@ find_library(p3_record_state *rec, const char *tag)
 }
 
 /* Add the reverse complements to a library from p3_init_library(). An
-   empty library means no library. file_path is the value of the tag, NULL
+   empty library means no library. library_path is the value of the tag, NULL
    without it. Returns P3_EXIT_OK or P3_EXIT_OUT_OF_MEMORY. */
 static int
 complete_library(p3_record_state *rec, const char *tag,
-                 char **file_path, seq_lib **lib)
+                 char **library_path, seq_lib **seq_lib)
 {
-  if (NULL == *lib || NULL != (*lib)->rev_compl_seqs) {
+  if (NULL == *seq_lib || NULL != (*seq_lib)->seqs_revcomp) {
     return P3_EXIT_OK;  /* No library, or one that is complete */
   }
-  if (NULL != *file_path && '\0' != **file_path) {
+  if (NULL != *library_path && '\0' != **library_path) {
     pr_append_new_chunk(rec->glob_err, tag);
     pr_append(rec->glob_err, " is given both as a file and as sequences");
     return P3_EXIT_OK;
   }
   /* An empty tag would delete the new library */
-  free(*file_path);
-  *file_path = NULL;
-  if (seq_lib_num_seq(*lib) == 0) {
-    destroy_seq_lib(*lib);
-    *lib = NULL;
+  free(*library_path);
+  *library_path = NULL;
+  if (seq_lib_num_seqs(*seq_lib) == 0) {
+    destroy_seq_lib(*seq_lib);
+    *seq_lib = NULL;
     return P3_EXIT_OK;
   }
-  return seq_lib_add_rev_compl(*lib);
+  return seq_lib_add_revcomp(*seq_lib);
 }
 
 /* Load the k-mer lists if the template is masked and they are not loaded
@@ -1196,9 +1196,9 @@ load_kmer_lists(p3_record_state *rec)
   }
   /* The 16 bases at the 3' end of a primer give its failure rate. The masking
      direction is set for each record in _adjust_seq_args(). */
-  pa->mp.window_size = DEFAULT_WORD_LEN_2;
-  if (pa->mp.fp != NULL
-      && (!pa->kmer_lists_loaded || !pa->masking_parameters_changed)) {
+  pa->mp.window_size = DEFAULT_KMER_LENGTH_2;
+  if (pa->mp.kmer_lists != NULL
+      && (!pa->kmer_lists_loaded || !pa->reload_kmer_lists)) {
     return P3_EXIT_OK;
   }
 
@@ -1211,12 +1211,12 @@ load_kmer_lists(p3_record_state *rec)
     return check_memory(rec, P3_EXIT_OK);
   }
 
-  delete_formula_parameters(pa->mp.fp, pa->mp.nlists);
-  pa->mp.fp = create_default_formula_parameters(pa->mp.list_prefix,
+  delete_kmer_lists(pa->mp.kmer_lists, pa->mp.num_lists);
+  pa->mp.kmer_lists = create_default_kmer_lists(pa->mp.list_prefix,
                                                 kmer_lists_path,
                                                 rec->glob_err);
   pa->kmer_lists_loaded = 1;
-  pa->masking_parameters_changed = 0;
+  pa->reload_kmer_lists = 0;
   /* masker.c reports a lack of memory only in the message: all these messages
      contain this text */
   if (rec->glob_err->data != NULL
@@ -1233,16 +1233,16 @@ load_kmer_lists(p3_record_state *rec)
 static int
 find_kmer_lists(void)
 {
-  struct stat st;
+  struct stat file_status;
 
   if (kmer_lists_path != NULL) {
     return P3_EXIT_OK;
   }
-  if ((stat("../kmer_lists", &st) == 0) && S_ISDIR(st.st_mode)) {
-    return copy_value(&kmer_lists_path, "../kmer_lists/");
+  if ((stat("../kmer_lists", &file_status) == 0) && S_ISDIR(file_status.st_mode)) {
+    return copy_text(&kmer_lists_path, "../kmer_lists/");
   }
-  if ((stat("/opt/kmer_lists", &st) == 0) && S_ISDIR(st.st_mode)) {
-    return copy_value(&kmer_lists_path, "/opt/kmer_lists/");
+  if ((stat("/opt/kmer_lists", &file_status) == 0) && S_ISDIR(file_status.st_mode)) {
+    return copy_text(&kmer_lists_path, "/opt/kmer_lists/");
   }
   /* no default directory found */
   return P3_EXIT_OK;
@@ -1251,7 +1251,7 @@ find_kmer_lists(void)
 /* The result of a record with an error in its tags. Returns NULL if
    memory runs out. */
 static p3retval *
-retval_with_error(const char *glob_err, const char *per_sequence_err)
+retval_with_error(const char *glob_err_msg, const char *per_sequence_err_msg)
 {
   p3retval *retval = create_p3retval();
 
@@ -1259,9 +1259,9 @@ retval_with_error(const char *glob_err, const char *per_sequence_err)
     return NULL;
   }
   retval->tag_error = 1;
-  if (pr_append_new_chunk_external(&retval->glob_err, glob_err)
+  if (pr_append_new_chunk_external(&retval->glob_err, glob_err_msg)
       || pr_append_new_chunk_external(&retval->per_sequence_err,
-                                      per_sequence_err)) {
+                                      per_sequence_err_msg)) {
     destroy_p3retval(retval);
     return NULL;
   }
@@ -1276,14 +1276,14 @@ retval_with_error(const char *glob_err, const char *per_sequence_err)
 #define MAX_LISTED_LENGTH 200
 
 /* The work of read_boulder_record() and p3_read_record(): read the lines
-   of one record and store the tags in rec. res can be NULL. */
+   of one record and store the tags in rec. record_flags can be NULL. */
 static int
-read_lines(FILE *file_input,
+read_lines(FILE *boulder_file,
            p3_record_state *rec,
            int strict_tags,
-           int echo_output, /* should be echo_input */
-           const p3_file_type file_type,
-           read_boulder_record_results *res)
+           int echo_input,  /* should be echo_input */
+           const p3_file_type expected_file_type,
+           read_boulder_record_results *record_flags)
 {
   p3_global_settings *pa = rec->pa;
   pr_append_str *glob_err = rec->glob_err;
@@ -1291,43 +1291,43 @@ read_lines(FILE *file_input,
   int read_status;
   int data_found = 0;
   int num_bad_lines = 0;  /* Lines without '=' or with an unknown tag */
-  char summary[100];
-  char *s, *datum;
+  char error_msg[100];
+  char *input_line, *tag_val;
 
-  while (((s = p3_read_line(file_input)) != NULL) && (strcmp(s,"="))) {
+  while (((input_line = p3_read_line(boulder_file)) != NULL) && (strcmp(input_line,"="))) {
     /* If we are reading from a settings file, then skip every 
        line except those beginning "PRIMER_" or "P3_FILE_ID".
        Hint: strncmp returns 0 if both strings are equal */
-     if (file_type == settings 
-         && strncmp(s, "PRIMER_", 7) /* "s does not begin with 'PRIMER_'" */
-         && strncmp(s, "P3_FILE_ID", 10) /* "s does not begin with
-                                            'P3_FILE_ID'" */
+     if (expected_file_type == settings 
+         && strncmp(input_line, "PRIMER_", 7) /* "input_line does not begin with 'PRIMER_'" */
+         && strncmp(input_line, "P3_FILE_ID", 10) /* "input_line does not begin with
+                                                     'P3_FILE_ID'" */
          ) {
       continue;
     }
 
     data_found = 1;
     /* Print out the input */
-    if (echo_output) printf("%s\n", s);
-    if ((datum = strchr(s,'=')) == NULL) {
+    if (echo_input) printf("%s\n", input_line);
+    if ((tag_val = strchr(input_line,'=')) == NULL) {
       /* The input line is illegal because it has no
        * "=" in it, but we still will read to the end
        * of the record. */
       num_bad_lines++;
       if (num_bad_lines <= MAX_LISTED_LINES) {
-        add_bad_line(glob_err, "Input line with no '=': ", s);
+        add_bad_line(glob_err, "Input line with no '=': ", input_line);
       }
       continue;
     } 
-    /* Cut the line at the "=": s is now the tag, datum the value */
-    *datum = '\0';
-    datum++;
+    /* Cut the line at the "=": input_line is now the tag, tag_val the value */
+    *tag_val = '\0';
+    tag_val++;
 
-    if (file_type == settings && !strcmp(s, "P3_FILE_ID")) {
+    if (expected_file_type == settings && !strcmp(input_line, "P3_FILE_ID")) {
       continue;
     }
 
-    tag_status = p3_set_tag(rec, s, datum);
+    tag_status = p3_set_tag(rec, input_line, tag_val);
     if (tag_status == P3_EXIT_OUT_OF_MEMORY) {
       return P3_EXIT_OUT_OF_MEMORY;
     }
@@ -1335,24 +1335,24 @@ read_lines(FILE *file_input,
     if (tag_status == P3_UNKNOWN_TAG && strict_tags == 1) {
       num_bad_lines++;
       if (num_bad_lines <= MAX_LISTED_LINES) {
-        *(datum - 1) = '=';  /* s is the whole line again */
-        add_bad_line(glob_err, "Unrecognized tag: ", s);
+        *(tag_val - 1) = '=';  /* input_line is the whole line again */
+        add_bad_line(glob_err, "Unrecognized tag: ", input_line);
       }
     }
-    /* These two are also returned in res */
-    if (NULL != res && !strcmp(s, "P3_FILE_FLAG")) {
-      res->file_flag = pa->file_flag;
-    } else if (NULL != res && !strcmp(s, "PRIMER_EXPLAIN_FLAG")) {
-      res->explain_flag = pa->explain_flag;
+    /* These two are also returned in record_flags */
+    if (NULL != record_flags && !strcmp(input_line, "P3_FILE_FLAG")) {
+      record_flags->file_flag = pa->file_flag;
+    } else if (NULL != record_flags && !strcmp(input_line, "PRIMER_EXPLAIN_FLAG")) {
+      record_flags->explain_flag = pa->explain_flag;
     }
   }  /* End of the loop over the lines */
 
   /* Check if the record was terminated by "=" */
-  if (NULL == s) { /* End of file or read error. */
+  if (NULL == input_line) { /* End of file or read error. */
     rec->ended = 1;  /* The tags of an incomplete record are not applied */
     read_status = read_line_error(glob_err, NULL);
     if (!read_status && data_found) {
-      if (file_type == settings) {
+      if (expected_file_type == settings) {
         pr_append_new_chunk(glob_err,
                             "Settings file not terminated by '='");
       } else {
@@ -1368,10 +1368,10 @@ read_lines(FILE *file_input,
     }
   }
   if (num_bad_lines > MAX_LISTED_LINES) {
-    snprintf(summary, sizeof(summary),
+    snprintf(error_msg, sizeof(error_msg),
              "only the first %d of %d bad lines are listed",
              MAX_LISTED_LINES, num_bad_lines);
-    pr_append_new_chunk(glob_err, summary);
+    pr_append_new_chunk(glob_err, error_msg);
   }
   return check_memory(rec, read_status);
 }
@@ -1380,25 +1380,25 @@ read_lines(FILE *file_input,
  * See read_boulder.h for description.
  */
 int
-read_boulder_record(FILE *file_input,
+read_boulder_record(FILE *boulder_file,
                     const int *strict_tags,
-                    int   echo_output, /* should be echo_input */
-                    const p3_file_type file_type,
+                    int   echo_input,  /* should be echo_input */
+                    const p3_file_type expected_file_type,
                     p3_global_settings *pa,
                     seq_args *sa,
-                    pr_append_str *glob_err,  /* Really should be called fatal_parse_err */
-                    pr_append_str *nonfatal_parse_err,
-                    pr_append_str *warnings,
-                    read_boulder_record_results *res)
+                    pr_append_str *glob_err,
+                    pr_append_str *per_sequence_err,
+                    pr_append_str *settings_warnings,
+                    read_boulder_record_results *record_flags)
 {
-  p3_record_state *rec = p3_begin_record(pa, sa, glob_err, nonfatal_parse_err);
+  p3_record_state *rec = p3_begin_record(pa, sa, glob_err, per_sequence_err);
   int read_status;
 
   if (NULL == rec) {
     return P3_EXIT_OUT_OF_MEMORY;
   }
-  read_status = read_lines(file_input, rec, *strict_tags, echo_output,
-                           file_type, res);
+  read_status = read_lines(boulder_file, rec, *strict_tags, echo_input,
+                           expected_file_type, record_flags);
   p3_destroy_record(rec);
   return read_status;
 }
@@ -1407,7 +1407,7 @@ read_boulder_record(FILE *file_input,
  * See read_boulder.h for description.
  */
 int
-p3_read_record(FILE *file_input,
+p3_read_record(FILE *boulder_file,
                p3_record_state *rec,
                int strict_tags,
                int echo_input)
@@ -1415,161 +1415,161 @@ p3_read_record(FILE *file_input,
   if (NULL == rec || rec->out_of_memory) {
     return P3_EXIT_OUT_OF_MEMORY;
   }
-  return read_lines(file_input, rec, strict_tags, echo_input,
+  return read_lines(boulder_file, rec, strict_tags, echo_input,
                     all_parameters, NULL);
 }
 
-/* Add a message with the start of the line to err */
+/* Add a message with the start of the line to error_text */
 static void
-add_bad_line(pr_append_str *err, const char *message, const char *line)
+add_bad_line(pr_append_str *error_text, const char *error_msg, const char *input_line)
 {
-  char start[MAX_LISTED_LENGTH + 1];
-  size_t length = strlen(line);
+  char line_start[MAX_LISTED_LENGTH + 1];
+  size_t line_len = strlen(input_line);
 
-  pr_append_new_chunk(err, message);
-  if (length <= MAX_LISTED_LENGTH) {
-    pr_append(err, line);
+  pr_append_new_chunk(error_text, error_msg);
+  if (line_len <= MAX_LISTED_LENGTH) {
+    pr_append(error_text, input_line);
     return;
   }
-  length = MAX_LISTED_LENGTH;
+  line_len = MAX_LISTED_LENGTH;
   /* Do not cut inside a UTF-8 character */
-  while (length > 0 && ((unsigned char) line[length] & 0xC0) == 0x80) {
-    length--;
+  while (line_len > 0 && ((unsigned char) input_line[line_len] & 0xC0) == 0x80) {
+    line_len--;
   }
-  memcpy(start, line, length);
-  start[length] = '\0';
-  pr_append(err, start);
-  pr_append(err, "...");
+  memcpy(line_start, input_line, line_len);
+  line_start[line_len] = '\0';
+  pr_append(error_text, line_start);
+  pr_append(error_text, "...");
 }
 
 static void
-pr_append2(pr_append_str *err,
-           const char* s1, 
-           const char* s2) {
-    pr_append_new_chunk(err, s1);
-    pr_append(err, s2);
+pr_append_new_chunk2(pr_append_str *append_str,
+           const char* new_text1, 
+           const char* new_text2) {
+    pr_append_new_chunk(append_str, new_text1);
+    pr_append(append_str, new_text2);
 }  
 
 /* The work of read_p3_file(), after the file was opened */
 static int 
-read_open_p3_file(FILE *file,
+read_open_p3_file(FILE *settings_file,
                   const char *file_name,
                   const p3_file_type expected_file_type,
-                  int echo_output,
+                  int echo_input,
                   int strict_tags,
                   p3_global_settings *pa, 
                   seq_args *sa,
-                  pr_append_str *fatal_err,
-                  pr_append_str *nonfatal_err,
-                  pr_append_str *warnings,
-                  read_boulder_record_results *read_boulder_record_res) 
+                  pr_append_str *glob_err,
+                  pr_append_str *per_sequence_err,
+                  pr_append_str *settings_warnings,
+                  read_boulder_record_results *record_flags) 
 {
-  int ret_par = 0;
-  char *line1;
-  char *line2;
-  char *line3;
+  int read_status = 0;
+  char *input_line1;
+  char *input_line2;
+  char *input_line3;
   p3_file_type file_type = all_parameters;
     
   /* Parse and interpret the first 3 lines */
 
   /* Line 1 */
-  line1 = p3_read_line(file);
-  if (!line1 && read_line_error(fatal_err, file_name)) {
-    return ret_par;
+  input_line1 = p3_read_line(settings_file);
+  if (!input_line1 && read_line_error(glob_err, file_name)) {
+    return read_status;
   }
-  if (!line1) {
-    pr_append2(fatal_err, 
+  if (!input_line1) {
+    pr_append_new_chunk2(glob_err, 
                "Settings file is empty: ", 
                file_name);
-    return ret_par;
+    return read_status;
   }
-  if ((strcmp(line1,"Primer3 File - http://primer3.org") != 0) &&
-      (strcmp(line1,"Primer3 File - http://primer3.sourceforge.net") != 0)) {
-      pr_append2(fatal_err,
+  if ((strcmp(input_line1,"Primer3 File - http://primer3.org") != 0) &&
+      (strcmp(input_line1,"Primer3 File - http://primer3.sourceforge.net") != 0)) {
+      pr_append_new_chunk2(glob_err,
                  "First line must be \"Primer3 File - http://primer3.org\" in ",
                  file_name);
-      return ret_par;
+      return read_status;
   }
 
   /* Line 2 */
-  line2 = p3_read_line(file);
-  if (!line2 && read_line_error(fatal_err, file_name)) {
-    return ret_par;
+  input_line2 = p3_read_line(settings_file);
+  if (!input_line2 && read_line_error(glob_err, file_name)) {
+    return read_status;
   }
-  if (!line2) {
-    pr_append2(fatal_err, 
+  if (!input_line2) {
+    pr_append_new_chunk2(glob_err, 
                "Incorrect file format (too few lines) in ", 
                file_name);
-    return ret_par;
+    return read_status;
   }
-  if (!strcmp(line2,"P3_FILE_TYPE=all_parameters")) {
+  if (!strcmp(input_line2,"P3_FILE_TYPE=all_parameters")) {
     file_type = all_parameters;
-  } else if (!strcmp(line2,"P3_FILE_TYPE=sequence")) {
+  } else if (!strcmp(input_line2,"P3_FILE_TYPE=sequence")) {
     file_type = sequence;
-  } else if (!strcmp(line2,"P3_FILE_TYPE=settings")) {
+  } else if (!strcmp(input_line2,"P3_FILE_TYPE=settings")) {
     file_type = settings;
   } else {
-    pr_append2(fatal_err, 
-               "Unknown file type at line 2 (line2='", line2);
-    pr_append(fatal_err, "') in ");
-    pr_append(fatal_err, file_name);
-    return ret_par;
+    pr_append_new_chunk2(glob_err, 
+               "Unknown file type at line 2 (line2='", input_line2);
+    pr_append(glob_err, "') in ");
+    pr_append(glob_err, file_name);
+    return read_status;
   }
-  if (echo_output) {
+  if (echo_input) {
     printf("P3_SETTINGS_FILE_USED=%s\n", file_name);
-    printf("%s\n", line2);
+    printf("%s\n", input_line2);
   }
 
   /* Line 3 */
-  line3 = p3_read_line(file);
-  if (!line3 && read_line_error(fatal_err, file_name)) {
-    return ret_par;
+  input_line3 = p3_read_line(settings_file);
+  if (!input_line3 && read_line_error(glob_err, file_name)) {
+    return read_status;
   }
-  if (!line3) {
-    pr_append2(fatal_err, 
+  if (!input_line3) {
+    pr_append_new_chunk2(glob_err, 
                "Incorrect file format (too few lines) in ", 
                file_name);
-      return ret_par;
+      return read_status;
   }
-  if (strcmp(line3, "")) {
-    pr_append2(fatal_err, "Line 3 must be empty in ",
+  if (strcmp(input_line3, "")) {
+    pr_append_new_chunk2(glob_err, "Line 3 must be empty in ",
                file_name);
-    return ret_par;
+    return read_status;
   }
 
   /* Another type than the expected one gives only a warning. main() prints it
      with the first record, so that no extra output record is written. The
      lines are read as the expected type. */
   if (file_type != expected_file_type){
-    pr_append2(warnings, "Unexpected P3_FILE_TYPE in ", file_name);
+    pr_append_new_chunk2(settings_warnings, "Unexpected P3_FILE_TYPE in ", file_name);
   }
 
   /* read the file */
-  ret_par = read_boulder_record(file, &strict_tags,
-                                echo_output, expected_file_type,
-                                pa, sa, fatal_err, 
-                                nonfatal_err, warnings, 
-                                read_boulder_record_res);
-  if (echo_output) printf("P3_SETTINGS_FILE_END=\n");
+  read_status = read_boulder_record(settings_file, &strict_tags,
+                                echo_input, expected_file_type,
+                                pa, sa, glob_err, 
+                                per_sequence_err, settings_warnings, 
+                                record_flags);
+  if (echo_input) printf("P3_SETTINGS_FILE_END=\n");
   /* The end of the file came before any setting and without "=" */
-  if (ret_par == 0 && pr_is_empty(fatal_err)) {
-    pr_append_new_chunk(fatal_err, "Settings file not terminated by '='");
+  if (read_status == 0 && pr_is_empty(glob_err)) {
+    pr_append_new_chunk(glob_err, "Settings file not terminated by '='");
   }
   /* A second record would be ignored */
-  if (ret_par == 1 && expected_file_type == settings
-      && pr_is_empty(fatal_err)) {
-    const char *rest = p3_read_line(file);
-    while (rest != NULL && strspn(rest, " \t") == strlen(rest)) {
-      rest = p3_read_line(file);
+  if (read_status == 1 && expected_file_type == settings
+      && pr_is_empty(glob_err)) {
+    const char *input_line = p3_read_line(settings_file);
+    while (input_line != NULL && strspn(input_line, " \t") == strlen(input_line)) {
+      input_line = p3_read_line(settings_file);
     }
-    if (rest != NULL) {
-      pr_append_new_chunk(fatal_err, "Settings file has data after '='");
+    if (input_line != NULL) {
+      pr_append_new_chunk(glob_err, "Settings file has data after '='");
     } else {
-      read_line_error(fatal_err, file_name);
+      read_line_error(glob_err, file_name);
     }
   }
   
-  return ret_par;
+  return read_status;
 }
 
 /*
@@ -1578,590 +1578,590 @@ read_open_p3_file(FILE *file,
 int 
 read_p3_file(const char *file_name,
              const p3_file_type expected_file_type,
-             int echo_output,
+             int echo_input,
              int strict_tags,
              p3_global_settings *pa, 
              seq_args *sa,
-             pr_append_str *fatal_err,
-             pr_append_str *nonfatal_err,
-             pr_append_str *warnings,
-             read_boulder_record_results *read_boulder_record_res) 
+             pr_append_str *glob_err,
+             pr_append_str *per_sequence_err,
+             pr_append_str *settings_warnings,
+             read_boulder_record_results *record_flags) 
 {
-  FILE *file;
-  int ret_par = 0;
+  FILE *settings_file;
+  int read_status = 0;
 
   /* Open the file */
   if (NULL == file_name) {
-    pr_append_new_chunk(fatal_err, "No file name given");
-  } else if (!(file = fopen(file_name,"r"))) {
+    pr_append_new_chunk(glob_err, "No file name given");
+  } else if (!(settings_file = fopen(file_name,"r"))) {
     if (errno == ENOMEM) {
       return P3_EXIT_OUT_OF_MEMORY;
     }
-    pr_append2(fatal_err, "Cannot open ", file_name);
+    pr_append_new_chunk2(glob_err, "Cannot open ", file_name);
   } else {
-    ret_par = read_open_p3_file(file, file_name, expected_file_type,
-                                echo_output, strict_tags, pa, sa,
-                                fatal_err, nonfatal_err, warnings,
-                                read_boulder_record_res);
-    fclose(file);
+    read_status = read_open_p3_file(settings_file, file_name, expected_file_type,
+                                echo_input, strict_tags, pa, sa,
+                                glob_err, per_sequence_err, settings_warnings,
+                                record_flags);
+    fclose(settings_file);
   }
-  if (fatal_err->out_of_memory || nonfatal_err->out_of_memory
-      || warnings->out_of_memory) {
+  if (glob_err->out_of_memory || per_sequence_err->out_of_memory
+      || settings_warnings->out_of_memory) {
     return P3_EXIT_OUT_OF_MEMORY;
   }
-  return ret_par;
+  return read_status;
 }
 
 static void
-tag_syntax_error(const char *tag_name, const char *datum,
-                 pr_append_str *err)
+tag_syntax_error(const char *tag, const char *tag_val,
+                 pr_append_str *error_text)
 {
-    pr_append_new_chunk(err, "Illegal ");
-    pr_append(err, tag_name);
-    pr_append(err, " value: ");
-    pr_append(err, datum);
+    pr_append_new_chunk(error_text, "Illegal ");
+    pr_append(error_text, tag);
+    pr_append(error_text, " value: ");
+    pr_append(error_text, tag_val);
 }
 
-/* Read the number in datum into *out; only spaces and tabs may follow it. An
-   error is a message in err; *out is 0 then, or the number if something else
-   follows it. */
+/* Read the number in tag_val into *double_val; only spaces and tabs may follow
+   it. An error is a message in error_text; *double_val is 0 then, or the number
+   if something else follows it. */
 static void
-parse_double(const char *tag_name, const char *datum,
-             double *out, pr_append_str *err)
+parse_double(const char *tag, const char *tag_val,
+             double *double_val, pr_append_str *error_text)
 {
-    char *nptr;
-    *out = strtod(datum, &nptr);
-    if (nptr == datum || !isfinite(*out)) {
+    char *rest;
+    *double_val = strtod(tag_val, &rest);
+    if (rest == tag_val || !isfinite(*double_val)) {
         /* Empty string, complete junk, nan or inf. */
-        tag_syntax_error(tag_name, datum, err);
-        *out = 0.0;
+        tag_syntax_error(tag, tag_val, error_text);
+        *double_val = 0.0;
         return;
     }
     /* Look for trailing junk. */
-    while (*nptr != '\n' && *nptr != '\0') {
-        if (*nptr != ' ' && *nptr != '\t') {
-            tag_syntax_error(tag_name, datum, err);
+    while (*rest != '\n' && *rest != '\0') {
+        if (*rest != ' ' && *rest != '\t') {
+            tag_syntax_error(tag, tag_val, error_text);
             break;
         }
-        nptr++;
+        rest++;
     }
 }
 
-/* The same for an int. A number that does not fit leaves *out unchanged. */
+/* The same for an int. A number that does not fit leaves *int_val unchanged. */
 static void
-parse_int(const char *tag_name, const char *datum,
-          int *out, pr_append_str *err)
+parse_int(const char *tag, const char *tag_val,
+          int *int_val, pr_append_str *error_text)
 {
-    char *nptr;
-    long tlong;
+    char *rest;
+    long long_val;
     errno = 0;
-    tlong = strtol(datum, &nptr, 10);
-    if (errno == ERANGE || tlong > INT_MAX || tlong < INT_MIN) {
-        tag_syntax_error(tag_name, datum, err);
-        pr_append(err, " (value too large or too small)");
+    long_val = strtol(tag_val, &rest, 10);
+    if (errno == ERANGE || long_val > INT_MAX || long_val < INT_MIN) {
+        tag_syntax_error(tag, tag_val, error_text);
+        pr_append(error_text, " (value too large or too small)");
         return;
     }
-    *out = tlong;
-    if (nptr == datum) {
+    *int_val = long_val;
+    if (rest == tag_val) {
         /* Empty string or complete junk. */
-        tag_syntax_error(tag_name, datum, err);
+        tag_syntax_error(tag, tag_val, error_text);
         return;
     }
     /* Look for trailing junk. */
-    while (*nptr != '\n' && *nptr != '\0') {
-        if (*nptr != ' ' && *nptr != '\t') {
-            tag_syntax_error(tag_name, datum, err);
+    while (*rest != '\n' && *rest != '\0') {
+        if (*rest != ' ' && *rest != '\t') {
+            tag_syntax_error(tag, tag_val, error_text);
             break;
         }
-        nptr++;
+        rest++;
     }
 }
 
 /* 
  * For correct input, return a pointer to the first non-tab, non-space
- * character after the second integer, and place the integers in out1 and
- * out2.  On incorrect input, return NULL;
+ * character after the second integer, and place the integers in int_val1 and
+ * int_val2.  On incorrect input, return NULL;
  */
 static const char *
-parse_int_pair(const char    *tag_name, const char *datum,
-               char          sep,              /* The separator, e.g. ',' or '-'. */
-               int           *out1, int *out2, /* The 2 integers. */
-               pr_append_str *err)             /* Error messages. */
+parse_int_pair(const char    *tag, const char *tag_val,
+               char          separator,        /* The separator, e.g. ',' or '-'. */
+               int           *int_val1, int *int_val2, /* The 2 integers. */
+               pr_append_str *error_text)      /* Error messages. */
 {
-    char *nptr, *tmp;
-    long tlong;
+    char *rest, *number_text;
+    long long_val;
     errno = 0;
-    tlong = strtol(datum, &nptr, 10);
-    if (errno == ERANGE || tlong > INT_MAX || tlong < INT_MIN) {
-        tag_syntax_error(tag_name, datum, err);
-        pr_append(err, " (value too large or too small)");
+    long_val = strtol(tag_val, &rest, 10);
+    if (errno == ERANGE || long_val > INT_MAX || long_val < INT_MIN) {
+        tag_syntax_error(tag, tag_val, error_text);
+        pr_append(error_text, " (value too large or too small)");
         return NULL;
     }
-    *out1 = tlong;
-    if (nptr == datum) {
-        tag_syntax_error(tag_name, datum, err);
+    *int_val1 = long_val;
+    if (rest == tag_val) {
+        tag_syntax_error(tag, tag_val, error_text);
         return NULL;
     }
-    while (' ' == *nptr || '\t' == *nptr) nptr++;
-    if (sep != *nptr) {
-        tag_syntax_error(tag_name, datum, err);
+    while (' ' == *rest || '\t' == *rest) rest++;
+    if (separator != *rest) {
+        tag_syntax_error(tag, tag_val, error_text);
         return NULL;
     }
-    nptr++; /* Advance past separator. */
-    while (' ' == *nptr || '\t' == *nptr) nptr++;
-    tmp = nptr;
+    rest++; /* Advance past separator. */
+    while (' ' == *rest || '\t' == *rest) rest++;
+    number_text = rest;
     errno = 0;
-    tlong = strtol(tmp, &nptr, 10);
-    if (errno == ERANGE || tlong > INT_MAX || tlong < INT_MIN) {
-        tag_syntax_error(tag_name, datum, err);
-        pr_append(err, " (value too large or too small)");
+    long_val = strtol(number_text, &rest, 10);
+    if (errno == ERANGE || long_val > INT_MAX || long_val < INT_MIN) {
+        tag_syntax_error(tag, tag_val, error_text);
+        pr_append(error_text, " (value too large or too small)");
         return NULL;
     }
-    *out2 = tlong;
-    if (nptr == tmp) {
-        tag_syntax_error(tag_name, datum, err);
+    *int_val2 = long_val;
+    if (rest == number_text) {
+        tag_syntax_error(tag, tag_val, error_text);
         return NULL;
     }
-    while (' ' == *nptr || '\t' == *nptr) nptr++;
+    while (' ' == *rest || '\t' == *rest) rest++;
 
-    return nptr;
+    return rest;
 }
 
 /* Add the intervals of a tag, "start,length" separated by spaces, to
-   interval_arr; those of an earlier tag of the same name are kept. The
-   positions stay as given. Errors are messages in err. */
+   interval_list; those of an earlier tag of the same name are kept. The
+   positions stay as given. Errors are messages in error_text. */
 static void
-parse_interval_list(const char *tag_name,
-                    const char *datum,
-                    interval_array_t2 *interval_arr,
-                    pr_append_str *err)
+parse_interval_list(const char *tag,
+                    const char *tag_val,
+                    interval_array_t2 *interval_list,
+                    pr_append_str *error_text)
 {
-  const char *p = datum;
-  int i1, i2;
-  int ret = 0;
-  while (' ' == *p || '\t' == *p) p++;
-  while (*p != '\0' && *p != '\n') {
-    p = parse_int_pair(tag_name, p, ',', &i1, &i2, err);
-    if (NULL == p) return;
-    ret = p3_add_to_interval_array(interval_arr, i1, i2);
-    if (ret) {
-      pr_append_new_chunk(err, "Too many elements for tag ");
-      pr_append(err, tag_name); return;
+  const char *rest = tag_val;
+  int interval_start, interval_length;
+  int add_status = 0;
+  while (' ' == *rest || '\t' == *rest) rest++;
+  while (*rest != '\0' && *rest != '\n') {
+    rest = parse_int_pair(tag, rest, ',', &interval_start, &interval_length, error_text);
+    if (NULL == rest) return;
+    add_status = p3_add_to_interval_array(interval_list, interval_start, interval_length);
+    if (add_status) {
+      pr_append_new_chunk(error_text, "Too many elements for tag ");
+      pr_append(error_text, tag); return;
     }
   }
 }
 
 /*
  * For correct input, return a pointer to the first non-tab, non-space
- * character after the fourth integer and after the separator sep2, and
- * place the integers in out1, out2, out3 and out4. On incorrect input,
- * return NULL; If any of the 4 integers is not specified, the
+ * character after the fourth integer and after the separator pair_separator,
+ * and place the integers in int_val1, int_val2, int_val3 and int_val4. On
+ * incorrect input, return NULL; If any of the 4 integers is not specified, the
  * corresponding output value will be -1. A pair (start and length)
  * is given completely or left empty completely; with a negative
  * PRIMER_FIRST_BASE_INDEX, -1 is a valid start.
  */
 static const char *
-parse_2_int_pair(const char    *tag_name, const char *datum,
-                 char          sep,              /* The separator between 2 numbers, e.g. ',' or '-'. */
-                 char          sep2,             /* Separator between 2 intervals */
-                 int           *out1, int *out2, 
-                 int           *out3, int *out4, /* The 4 integers. */
-                 pr_append_str *err)             /* Error messages. */
+parse_2_int_pair(const char    *tag, const char *tag_val,
+                 char          separator,        /* The separator between 2 numbers, e.g. ',' or '-'. */
+                 char          pair_separator,   /* Separator between 2 intervals */
+                 int           *int_val1, int *int_val2, 
+                 int           *int_val3, int *int_val4, /* The 4 integers. */
+                 pr_append_str *error_text)      /* Error messages. */
 {
-    char *nptr, *tmp;
-    long tlong;
+    char *rest, *number_text;
+    long long_val;
     int empty1 = 0, empty2 = 0, empty3 = 0, empty4 = 0;
 
-    nptr = (char *) datum;  /* strtol() needs a char *; it changes nothing */
+    rest = (char *) tag_val;  /* strtol() needs a char *; it changes nothing */
 
-    if (*nptr == sep) {
-      *out1 = -1;
+    if (*rest == separator) {
+      *int_val1 = -1;
       empty1 = 1;
     } else {
       errno = 0;
-      tlong = strtol(datum, &nptr, 10);
-      if (errno == ERANGE || tlong > INT_MAX || tlong < INT_MIN) {
-        tag_syntax_error(tag_name, datum, err);
-        pr_append(err, " (value too large or too small)");
+      long_val = strtol(tag_val, &rest, 10);
+      if (errno == ERANGE || long_val > INT_MAX || long_val < INT_MIN) {
+        tag_syntax_error(tag, tag_val, error_text);
+        pr_append(error_text, " (value too large or too small)");
         return NULL;
       }
-      *out1 = tlong;
-      if (nptr == datum) {
-        tag_syntax_error(tag_name, datum, err);
+      *int_val1 = long_val;
+      if (rest == tag_val) {
+        tag_syntax_error(tag, tag_val, error_text);
         return NULL;
       }
     }
-    while (' ' == *nptr || '\t' == *nptr) nptr++;
-    if (sep != *nptr) {
-        tag_syntax_error(tag_name, datum, err);
+    while (' ' == *rest || '\t' == *rest) rest++;
+    if (separator != *rest) {
+        tag_syntax_error(tag, tag_val, error_text);
         return NULL;
     }
-    nptr++; /* Advance past separator. */
-    while (' ' == *nptr || '\t' == *nptr) nptr++;
-    tmp = nptr;
-    if (*nptr == sep) {
-      *out2 = -1;
+    rest++; /* Advance past separator. */
+    while (' ' == *rest || '\t' == *rest) rest++;
+    number_text = rest;
+    if (*rest == separator) {
+      *int_val2 = -1;
       empty2 = 1;
     } else {
       errno = 0;
-      tlong = strtol(tmp, &nptr, 10);
-      if (errno == ERANGE || tlong > INT_MAX || tlong < INT_MIN) {
-        tag_syntax_error(tag_name, datum, err);
-        pr_append(err, " (value too large or too small)");
+      long_val = strtol(number_text, &rest, 10);
+      if (errno == ERANGE || long_val > INT_MAX || long_val < INT_MIN) {
+        tag_syntax_error(tag, tag_val, error_text);
+        pr_append(error_text, " (value too large or too small)");
         return NULL;
       }
-      *out2 = tlong;
-      if (nptr == tmp) {
-        tag_syntax_error(tag_name, datum, err);
+      *int_val2 = long_val;
+      if (rest == number_text) {
+        tag_syntax_error(tag, tag_val, error_text);
         return NULL;
       }
     }
     /* Only one value of the pair is empty */
     if (empty1 != empty2) {
-      tag_syntax_error(tag_name, datum, err);
+      tag_syntax_error(tag, tag_val, error_text);
       return NULL;
     }
-    while (' ' == *nptr || '\t' == *nptr) nptr++;
-    if (sep != *nptr) {
-        tag_syntax_error(tag_name, datum, err);
+    while (' ' == *rest || '\t' == *rest) rest++;
+    if (separator != *rest) {
+        tag_syntax_error(tag, tag_val, error_text);
         return NULL;
     }
-    nptr++; /* Advance past separator. */
-    while (' ' == *nptr || '\t' == *nptr) nptr++;
-    tmp = nptr;
-    if (*nptr == sep) {
-      *out3 = -1;
+    rest++; /* Advance past separator. */
+    while (' ' == *rest || '\t' == *rest) rest++;
+    number_text = rest;
+    if (*rest == separator) {
+      *int_val3 = -1;
       empty3 = 1;
     } else {
       errno = 0;
-      tlong = strtol(tmp, &nptr, 10);
-      if (errno == ERANGE || tlong > INT_MAX || tlong < INT_MIN) {
-        tag_syntax_error(tag_name, datum, err);
-        pr_append(err, " (value too large or too small)");
+      long_val = strtol(number_text, &rest, 10);
+      if (errno == ERANGE || long_val > INT_MAX || long_val < INT_MIN) {
+        tag_syntax_error(tag, tag_val, error_text);
+        pr_append(error_text, " (value too large or too small)");
         return NULL;
       }
-      *out3 = tlong;
-      if (nptr == tmp) {
-        tag_syntax_error(tag_name, datum, err);
+      *int_val3 = long_val;
+      if (rest == number_text) {
+        tag_syntax_error(tag, tag_val, error_text);
         return NULL;
       }
     }
-    while (' ' == *nptr || '\t' == *nptr) nptr++;
-    if (sep != *nptr) {
-        tag_syntax_error(tag_name, datum, err);
+    while (' ' == *rest || '\t' == *rest) rest++;
+    if (separator != *rest) {
+        tag_syntax_error(tag, tag_val, error_text);
         return NULL;
     }
-    nptr++; /* Advance past separator. */
-    while (' ' == *nptr || '\t' == *nptr) nptr++;
-    tmp = nptr;
-    if ((*nptr == '\n') || (*nptr == '\0') || (*nptr == sep2)) {
-      *out4 = -1;
+    rest++; /* Advance past separator. */
+    while (' ' == *rest || '\t' == *rest) rest++;
+    number_text = rest;
+    if ((*rest == '\n') || (*rest == '\0') || (*rest == pair_separator)) {
+      *int_val4 = -1;
       empty4 = 1;
     } else {
       errno = 0;
-      tlong = strtol(tmp, &nptr, 10);
-      if (errno == ERANGE || tlong > INT_MAX || tlong < INT_MIN) {
-        tag_syntax_error(tag_name, datum, err);
-        pr_append(err, " (value too large or too small)");
+      long_val = strtol(number_text, &rest, 10);
+      if (errno == ERANGE || long_val > INT_MAX || long_val < INT_MIN) {
+        tag_syntax_error(tag, tag_val, error_text);
+        pr_append(error_text, " (value too large or too small)");
         return NULL;
       }
-      *out4 = tlong;
-      if (nptr == tmp) {
-        tag_syntax_error(tag_name, datum, err);
+      *int_val4 = long_val;
+      if (rest == number_text) {
+        tag_syntax_error(tag, tag_val, error_text);
         return NULL;
       }
     }
     /* Only one value of the pair is empty */
     if (empty3 != empty4) {
-      tag_syntax_error(tag_name, datum, err);
+      tag_syntax_error(tag, tag_val, error_text);
       return NULL;
     }
-    while (' ' == *nptr || '\t' == *nptr) nptr++;
+    while (' ' == *rest || '\t' == *rest) rest++;
     /* Should have reached an interval separator or end of line/string */
-    if ((*nptr != sep2) && (*nptr != '\0') && (*nptr != '\n')) {
-      tag_syntax_error(tag_name, datum, err);
+    if ((*rest != pair_separator) && (*rest != '\0') && (*rest != '\n')) {
+      tag_syntax_error(tag, tag_val, error_text);
       return NULL;
     }
-    if (*nptr == sep2) {
+    if (*rest == pair_separator) {
       /* Advance past the interval separator */
-      nptr++;
+      rest++;
     }
-    while (' ' == *nptr || '\t' == *nptr) nptr++;
+    while (' ' == *rest || '\t' == *rest) rest++;
 
-    return nptr;
+    return rest;
 }
 
 /* Read "left_start,left_length,right_start,right_length;..." into
-   interval_arr. Unlike in parse_interval_list() the new list replaces an
+   ok_regs. Unlike in parse_interval_list() the new list replaces an
    earlier one. An empty pair, as in ",,300,50", is stored as -1, -1. Errors
-   are messages in err. */
+   are messages in error_text. */
 static void
-parse_2_interval_list(const char *tag_name,
-                      const char *datum,
-                      interval_array_t4 *interval_arr,
-                      pr_append_str *err)
+parse_2_interval_list(const char *tag,
+                      const char *tag_val,
+                      interval_array_t4 *ok_regs,
+                      pr_append_str *error_text)
 {
-  const char *p = datum;
-  int i1, i2, i3, i4;
-  int ret = 0;
+  const char *rest = tag_val;
+  int left_reg_start, left_reg_length, right_reg_start, right_reg_length;
+  int add_status = 0;
 
-  interval_arr->count = 0;
-  interval_arr->any_pair = 0;
-  interval_arr->any_left = interval_arr->any_right = 0;
+  ok_regs->num_intervals = 0;
+  ok_regs->any_pair = 0;
+  ok_regs->any_left = ok_regs->any_right = 0;
 
-  while (' ' == *p || '\t' == *p) p++;
-  while (*p != '\0' && *p != '\n') {
-    p = parse_2_int_pair(tag_name, p, ',', ';', &i1, &i2, &i3, &i4, err);
-    if (NULL == p) return;
-    ret = p3_add_to_2_interval_array(interval_arr, i1, i2, i3, i4);
-    if (ret == 1) {
-      pr_append_new_chunk(err, "Too many elements for tag ");
-      pr_append(err, tag_name); return;
-    } else if (ret == 2) {
-      pr_append_new_chunk(err, "Invalid range at tag ");
-      pr_append(err, tag_name); return;
+  while (' ' == *rest || '\t' == *rest) rest++;
+  while (*rest != '\0' && *rest != '\n') {
+    rest = parse_2_int_pair(tag, rest, ',', ';', &left_reg_start, &left_reg_length, &right_reg_start, &right_reg_length, error_text);
+    if (NULL == rest) return;
+    add_status = p3_add_to_2_interval_array(ok_regs, left_reg_start, left_reg_length, right_reg_start, right_reg_length);
+    if (add_status == 1) {
+      pr_append_new_chunk(error_text, "Too many elements for tag ");
+      pr_append(error_text, tag); return;
+    } else if (add_status == 2) {
+      pr_append_new_chunk(error_text, "Invalid range at tag ");
+      pr_append(error_text, tag); return;
     }
   }
 }
 
 /* Returns the number of values read, 0 on a syntax error and for an
-   empty list, and -1 if the list has more than max_count values. */
+   empty list, and -1 if the list has more than max_junctions values. */
 static int
-parse_intron_list(const char *s,
-                  int *list,
-                  int *count,
-                  int max_count)
+parse_junction_list(const char *tag_val,
+                  int *junctions,
+                  int *num_junctions,
+                  int max_junctions)
 {
-  long t;
-  char *p, *q;
+  long long_val;
+  char *number_text, *rest;
 
-  *count = 0;
+  *num_junctions = 0;
 
-  p = q = (char *) s;  /* strtol() needs a char *; it changes nothing */
+  number_text = rest = (char *) tag_val;  /* strtol() needs a char *; it changes nothing */
 
-  while (*q != '\0' && *q != '\n') {
+  while (*rest != '\0' && *rest != '\n') {
     errno = 0;
-    t = strtol(p, &q, 10);
-    if (q == p) {
-      while (*q != '\0') {
-        if (!isspace((unsigned char) *q)) {
-          *count = 0;
+    long_val = strtol(number_text, &rest, 10);
+    if (rest == number_text) {
+      while (*rest != '\0') {
+        if (!isspace((unsigned char) *rest)) {
+          *num_junctions = 0;
           return 0; 
         }
-        q++;
+        rest++;
       }
-      return *count;
+      return *num_junctions;
     }
-    if (errno == ERANGE || t > INT_MAX || t < INT_MIN) {
+    if (errno == ERANGE || long_val > INT_MAX || long_val < INT_MIN) {
       return 0;
     }
-    if (*count >= max_count) {
+    if (*num_junctions >= max_junctions) {
       return -1;
     }
-    list[*count] = t;
-    (*count)++;
+    junctions[*num_junctions] = long_val;
+    (*num_junctions)++;
 
-    p = q;
+    number_text = rest;
   }
-  return *count;
+  return *num_junctions;
 }
 
 /* Store the value of PRIMER_PRODUCT_SIZE_RANGE, which may stand in double
    quotes */
 static void
-parse_product_size(const char *tag_name, const char *in,
+parse_product_size_ranges(const char *tag, const char *tag_val,
                    p3_global_settings *pa,
-                   pr_append_str *err)
+                   pr_append_str *error_text)
 {
-    const char *q;
-    char *copy;
+    const char *closing_quote;
+    char *tag_val_copy;
     /* 
      * Handle possible double quotes around the value.
      * (This handling is needed for backward compatibility with v2.)
      */
-    if ('"' != *in)  {
-      parse_product_size_list(tag_name, in, pa, err);
+    if ('"' != *tag_val)  {
+      parse_unquoted_product_size_ranges(tag, tag_val, pa, error_text);
       return;
     }
-    in++;
-    q = strchr(in, '"');
-    if (NULL == q) {
-      pr_append_new_chunk(err, tag_name);
-      pr_append(err, " begins but does not end with a quote");
+    tag_val++;
+    closing_quote = strchr(tag_val, '"');
+    if (NULL == closing_quote) {
+      pr_append_new_chunk(error_text, tag);
+      pr_append(error_text, " begins but does not end with a quote");
       return;
     }
     /* Ignore the " and everything after it. */
-    if (copy_value(&copy, in) != P3_EXIT_OK) {
-      err->out_of_memory = 1;
+    if (copy_text(&tag_val_copy, tag_val) != P3_EXIT_OK) {
+      error_text->out_of_memory = 1;
       return;
     }
-    copy[q - in] = '\0';
-    parse_product_size_list(tag_name, copy, pa, err);
-    free(copy);
+    tag_val_copy[closing_quote - tag_val] = '\0';
+    parse_unquoted_product_size_ranges(tag, tag_val_copy, pa, error_text);
+    free(tag_val_copy);
 }
 
-/* The work of parse_product_size(), without the quotes */
+/* The work of parse_product_size_ranges(), without the quotes */
 static void
-parse_product_size_list(const char *tag_name, const char *in,
+parse_unquoted_product_size_ranges(const char *tag, const char *tag_val,
                         p3_global_settings *pa,
-                        pr_append_str *err)
+                        pr_append_str *error_text)
 {
-    const char *p;
+    const char *rest;
     int i;
 
-    p = in;
-    while (' ' == *p || '\t' == *p) p++;
+    rest = tag_val;
+    while (' ' == *rest || '\t' == *rest) rest++;
     i = 0;
-    while (*p != '\0' && *p != '\n') {
+    while (*rest != '\0' && *rest != '\n') {
         if (i >= PR_MAX_INTERVAL_ARRAY) {
-            pr_append_new_chunk(err, "Too many values for ");
-            pr_append(err, tag_name);
+            pr_append_new_chunk(error_text, "Too many values for ");
+            pr_append(error_text, tag);
             return;
         }
-        p = parse_int_pair(tag_name, p, '-',
-                           &pa->pr_min[i], &pa->pr_max[i], err);
-        if (NULL == p) return;
-        if (pa->pr_min[i] > PR_MAX_PRODUCT_SIZE
-            || pa->pr_max[i] > PR_MAX_PRODUCT_SIZE) {
-            pr_append_new_chunk(err, "Value too large at tag ");
-            pr_append(err, tag_name);
-            pr_append(err, " (maximum " MACRO_VALUE_AS_STRING(PR_MAX_PRODUCT_SIZE) ")");
+        rest = parse_int_pair(tag, rest, '-',
+                           &pa->product_min_sizes[i], &pa->product_max_sizes[i], error_text);
+        if (NULL == rest) return;
+        if (pa->product_min_sizes[i] > PR_MAX_PRODUCT_SIZE
+            || pa->product_max_sizes[i] > PR_MAX_PRODUCT_SIZE) {
+            pr_append_new_chunk(error_text, "Value too large at tag ");
+            pr_append(error_text, tag);
+            pr_append(error_text, " (maximum " MACRO_VAL_AS_STRING(PR_MAX_PRODUCT_SIZE) ")");
             return;
         }
         i++;
     }
-    pa->num_intervals = i;
+    pa->num_product_size_ranges = i;
 }
 
-/* Read the quality values in s, separated by spaces, into sargs->quality;
+/* Read the quality values in tag_val, separated by spaces, into sa->quality;
    they replace earlier ones. Returns their number, -1 if memory runs out, and
    0 for an empty value and for a syntax error; the caller tells these two
    apart and writes the message. */
 static int
-parse_seq_quality(const char *s,
-                  seq_args *sargs) 
+parse_seq_quality(const char *tag_val,
+                  seq_args *sa) 
 {
-  long t;
-  char *p, *q;
+  long long_val;
+  char *number_text, *rest;
 
-  p3_set_sa_empty_quality(sargs);
+  p3_set_sa_empty_quality(sa);
 
-  p = q = (char *) s;  /* strtol() needs a char *; it changes nothing */
+  number_text = rest = (char *) tag_val;  /* strtol() needs a char *; it changes nothing */
 
-  while (*q != '\0' && *q != '\n') {
+  while (*rest != '\0' && *rest != '\n') {
     errno = 0;
-    t = strtol(p, &q, 10);
-    if (q == p) {
-      while (*q != '\0') {
-        if (!isspace((unsigned char) *q)) {
-          p3_set_sa_empty_quality(sargs);
+    long_val = strtol(number_text, &rest, 10);
+    if (rest == number_text) {
+      while (*rest != '\0') {
+        if (!isspace((unsigned char) *rest)) {
+          p3_set_sa_empty_quality(sa);
           return 0; 
         }
-        q++;
+        rest++;
       }
-      return sargs->n_quality;
+      return sa->num_quality_vals;
     }
-    if (errno == ERANGE || t > INT_MAX || t < INT_MIN) {
-      p3_set_sa_empty_quality(sargs);
+    if (errno == ERANGE || long_val > INT_MAX || long_val < INT_MIN) {
+      p3_set_sa_empty_quality(sa);
       return 0;
     }
-    if (p3_sa_add_to_quality_array(sargs, t)) {
+    if (p3_sa_add_to_quality_array(sa, long_val)) {
       return -1;
     }
 
-    p = q;
+    number_text = rest;
   }
-  return sargs->n_quality;
+  return sa->num_quality_vals;
 }
 
 /* =========================================================== */
 /* Functions that can run out of memory                        */
 /* =========================================================== */
 
-/* Store a copy of value in *target (NULL if memory runs out). Returns
+/* Store a copy of new_text in *text_copy (NULL if memory runs out). Returns
    P3_EXIT_OK or P3_EXIT_OUT_OF_MEMORY. */
 static int
-copy_value(char **target, const char *value)
+copy_text(char **text_copy, const char *new_text)
 {
-  *target = (char *) malloc(strlen(value) + 1);
-  if (NULL == *target) {
+  *text_copy = (char *) malloc(strlen(new_text) + 1);
+  if (NULL == *text_copy) {
     return P3_EXIT_OUT_OF_MEMORY;
   }
-  strcpy(*target, value);
+  strcpy(*text_copy, new_text);
   return P3_EXIT_OK;
 }
 
-/* The next two functions return nothing if memory runs out: x remembers
-   it, and check_memory() finds it when the tag is done. */
+/* The next two functions return nothing if memory runs out: append_str
+   remembers it, and check_memory() finds it when the tag is done. */
 static void
-pr_append(pr_append_str *x,
-          const char *s)
+pr_append(pr_append_str *append_str,
+          const char *new_text)
 {
-  pr_append_external(x, s);
+  pr_append_external(append_str, new_text);
 }
 
 static void
-pr_append_new_chunk(pr_append_str *x,
-                    const char *s)
+pr_append_new_chunk(pr_append_str *append_str,
+                    const char *new_text)
 {
-  pr_append_new_chunk_external(x, s);
+  pr_append_new_chunk_external(append_str, new_text);
 }
 
-/* Return status, or P3_EXIT_OUT_OF_MEMORY if memory also ran out while a
+/* Return return_code, or P3_EXIT_OUT_OF_MEMORY if memory also ran out while a
    message was appended. After that the record cannot be used any more. */
 static int
-check_memory(p3_record_state *rec, int status)
+check_memory(p3_record_state *rec, int return_code)
 {
-  if (rec->glob_err->out_of_memory || rec->nonfatal_err->out_of_memory) {
-    status = P3_EXIT_OUT_OF_MEMORY;
+  if (rec->glob_err->out_of_memory || rec->per_sequence_err->out_of_memory) {
+    return_code = P3_EXIT_OUT_OF_MEMORY;
   }
-  if (status == P3_EXIT_OUT_OF_MEMORY) {
+  if (return_code == P3_EXIT_OUT_OF_MEMORY) {
     rec->out_of_memory = 1;
   }
-  return status;
+  return return_code;
 }
 
 /* The number of characters in all messages: it grows with each error */
 static size_t
 length_of_messages(const p3_record_state *rec)
 {
-  size_t length = 0;
+  size_t messages_len = 0;
 
   if (!pr_is_empty(rec->glob_err)) {
-    length += strlen(rec->glob_err->data);
+    messages_len += strlen(rec->glob_err->data);
   }
-  if (!pr_is_empty(rec->nonfatal_err)) {
-    length += strlen(rec->nonfatal_err->data);
+  if (!pr_is_empty(rec->per_sequence_err)) {
+    messages_len += strlen(rec->per_sequence_err->data);
   }
-  return length;
+  return messages_len;
 }
 
 /* Call after p3_read_line() returned NULL. Return 0 at the end of the
-   file. On a read error, add a message to err (naming file_name if it
-   is not NULL) and return 1. If memory ran out, mark it in err. */
+   file. On a read error, add a message to error_text (naming file_name if it
+   is not NULL) and return 1. If memory ran out, mark it in error_text. */
 static int
-read_line_error(pr_append_str *err, const char *file_name)
+read_line_error(pr_append_str *error_text, const char *file_name)
 {
-  int e = errno;
+  int saved_errno = errno;
 
-  if (0 == e) {
+  if (0 == saved_errno) {
     return 0;
   }
-  if (ENOMEM == e) {
-    err->out_of_memory = 1;
+  if (ENOMEM == saved_errno) {
+    error_text->out_of_memory = 1;
     return 1;
   }
-  if (EOVERFLOW == e) {
-    pr_append_new_chunk(err, "Input line too long");
-  } else if (EILSEQ == e) {
-    pr_append_new_chunk(err, "Input line contains a NUL byte");
+  if (EOVERFLOW == saved_errno) {
+    pr_append_new_chunk(error_text, "Input line too long");
+  } else if (EILSEQ == saved_errno) {
+    pr_append_new_chunk(error_text, "Input line contains a NUL byte");
   } else {
-    pr_append_new_chunk(err, "Error reading input: ");
-    pr_append(err, strerror(e));
+    pr_append_new_chunk(error_text, "Error reading input: ");
+    pr_append(error_text, strerror(saved_errno));
   }
   if (NULL != file_name) {
-    pr_append(err, " in ");
-    pr_append(err, file_name);
+    pr_append(error_text, " in ");
+    pr_append(error_text, file_name);
   }
   return 1;
 }

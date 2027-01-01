@@ -52,14 +52,15 @@
 #include "p3_exit_codes.h"
 #include "p3_version.h"
 
-/* Reads the whole string s as a finite number into *out. Returns 1 on
-   success, 0 for an empty string, trailing characters, nan or inf. */
+/* Reads the whole string number_text as a finite number into *double_val.
+   Returns 1 on success, 0 for an empty string, trailing characters, nan or
+   inf. */
 static int
-parse_finite(const char *s, double *out)
+parse_finite(const char *number_text, double *double_val)
 {
-  char *end;
-  *out = strtod(s, &end);
-  if (end == s || *end != '\0' || !isfinite(*out)) {
+  char *rest;
+  *double_val = strtod(number_text, &rest);
+  if (rest == number_text || *rest != '\0' || !isfinite(*double_val)) {
     return 0;
   }
   return 1;
@@ -67,8 +68,8 @@ parse_finite(const char *s, double *out)
 
 char *endptr; /* reading input */
 int i; /* index */
-const unsigned char *oligo1, *oligo2; /* inserted oligo sequences */
-char *path = NULL; /* path to the parameter files */
+const unsigned char *seq1, *seq2;     /* inserted oligo sequences */
+char *params_dir = NULL; /* path to the parameter files */
 int interactive = 0;
 
 /* Return 0 for a non-empty sequence of A, C, G, T and N (any case),
@@ -76,15 +77,15 @@ int interactive = 0;
 static int
 check_sequence(const unsigned char *seq)
 {
-   const unsigned char *p;
+   const unsigned char *base_ptr;
    if (seq == NULL) return 0;
    if (*seq == '\0') {
       fprintf(stderr, "Error: empty sequence\n");
       return 1;
    }
-   for (p = seq; *p != '\0'; p++) {
-      if (!strchr("ACGTNacgtn", *p)) {
-         fprintf(stderr, "Error: illegal character in sequence: '%c'\n", *p);
+   for (base_ptr = seq; *base_ptr != '\0'; base_ptr++) {
+      if (!strchr("ACGTNacgtn", *base_ptr)) {
+         fprintf(stderr, "Error: illegal character in sequence: '%c'\n", *base_ptr);
          return 1;
       }
    }
@@ -94,11 +95,11 @@ check_sequence(const unsigned char *seq)
 /* Print the error of a failed thal() call and exit. thal() sets errno
    to ENOMEM if it ran out of memory. */
 static void
-exit_on_thal_error(const thal_results *o)
+exit_on_thal_error(const thal_results *thal_res)
 {
-   int thal_errno = errno; /* fprintf may change errno */
-   fprintf(stderr, "Error: %s\n", o->msg);
-   if (thal_errno == ENOMEM) {
+   int saved_errno = errno; /* fprintf may change errno */
+   fprintf(stderr, "Error: %s\n", thal_res->msg);
+   if (saved_errno == ENOMEM) {
       exit(P3_EXIT_OUT_OF_MEMORY);
    }
    exit(P3_EXIT_INPUT_ERROR);
@@ -106,9 +107,9 @@ exit_on_thal_error(const thal_results *o)
 
 /* thal() prints a message if there is no hairpin, but not for a dimer */
 static void
-report_missing_dimer(const thal_args *a, const thal_results *o)
+report_missing_dimer(const thal_args *thal_args, const thal_results *thal_res)
 {
-   if (a->dimer != 0 && o->align_end_1 == -1) {
+   if (thal_args->dimer != 0 && thal_res->align_end_1 == -1) {
       fputs("No secondary structure could be calculated\n", stderr);
    }
 }
@@ -127,14 +128,14 @@ exit_ok_after_output(void)
 int main(int argc, char** argv) 
 {   
    const char* usage;
-   thal_args a;
-   thal_results o;
-   o.sec_struct=NULL;
-   set_thal_default_args(&a);
-   thal_mode mode = THL_GENERAL; /* by default thal() prints the values and
-                                    the structure; with -r only the melting
-                                    temperature is printed */
-   int thal_only = 0;
+   thal_args thal_args;
+   thal_results thal_res;
+   thal_res.sec_struct=NULL;
+   set_thal_default_args(&thal_args);
+   thal_mode thal_mode = THL_GENERAL; /* by default thal() prints the values and
+                                         the structure; with -r only the melting
+                                         temperature is printed */
+   int tm_only = 0;
 
    usage = "USAGE: %s OPTIONS\n"
      "-mv monovalent_conc  - concentration of monovalent cations in mM, by default 50 mM\n"
@@ -194,7 +195,7 @@ int main(int argc, char** argv)
             fprintf(stderr, usage, argv[0]);
             exit(P3_EXIT_USAGE);
          }
-         if (!parse_finite(argv[i+1], &a.mv) || a.mv < 0.0) {
+         if (!parse_finite(argv[i+1], &thal_args.salt_conc) || thal_args.salt_conc < 0.0) {
             fprintf(stderr, usage, argv[0]);
             exit(P3_EXIT_USAGE);
          }
@@ -204,7 +205,7 @@ int main(int argc, char** argv)
             fprintf(stderr, usage, argv[0]);
             exit(P3_EXIT_USAGE);
          }
-         if (!parse_finite(argv[i+1], &a.dv) || a.dv < 0.0) {
+         if (!parse_finite(argv[i+1], &thal_args.divalent_conc) || thal_args.divalent_conc < 0.0) {
             fprintf(stderr, usage, argv[0]);
             exit(P3_EXIT_USAGE);
          }
@@ -214,21 +215,21 @@ int main(int argc, char** argv)
             fprintf(stderr, usage, argv[0]);
             exit(P3_EXIT_USAGE);
          }
-         path = (char*)argv[i+1];
+         params_dir = (char*)argv[i+1];
          i++;
       } else if (!strcmp("-s1", argv[i])) { /* first sequence in 5'->3' direction */
          if(argv[i+1]==NULL) {
             fprintf(stderr, usage, argv[0]);
             exit(P3_EXIT_USAGE);
          }
-         oligo1 = (const unsigned char*)argv[i+1];
+         seq1 = (const unsigned char*)argv[i+1];
          i++;         
       } else if (!strcmp("-s2", argv[i])) { /* second sequence in 5'->3' direction */
          if(argv[i+1]==NULL) {
             fprintf(stderr, usage, argv[0]);
             exit(P3_EXIT_USAGE);
          }
-         oligo2 = (const unsigned char*)argv[i+1];
+         seq2 = (const unsigned char*)argv[i+1];
          i++;
       } else if (!strcmp("-a", argv[i])) {          /* annealing type END1, END2, ANY, considered only when duplexes;
                                                   by default ANY  */
@@ -237,17 +238,17 @@ int main(int argc, char** argv)
             exit(P3_EXIT_USAGE);
          }
          if(strcmp(argv[i+1],"END1")==0) {
-            a.type = thal_end1;
-            a.dimer = 1;
+            thal_args.align_type = thal_end1;
+            thal_args.dimer = 1;
          } else if(strcmp(argv[i+1],"END2")==0) {
-            a.type = thal_end2;
-            a.dimer = 1;
+            thal_args.align_type = thal_end2;
+            thal_args.dimer = 1;
          } else if(strcmp(argv[i+1],"HAIRPIN")==0) {
-            a.type = thal_hairpin;
-            a.dimer = 0;
+            thal_args.align_type = thal_hairpin;
+            thal_args.dimer = 0;
          } else if (strcmp(argv[i+1], "ANY")==0) {
-            a.type = thal_any; /* ANY */
-            a.dimer = 1;
+            thal_args.align_type = thal_any; /* ANY */
+            thal_args.dimer = 1;
          } else {
             fprintf(stderr, usage, argv[0]);
             exit(P3_EXIT_USAGE);
@@ -258,7 +259,7 @@ int main(int argc, char** argv)
             fprintf(stderr, usage, argv[0]);
             exit(P3_EXIT_USAGE);
          }
-         if (!parse_finite(argv[i+1], &a.dna_conc) || a.dna_conc <= 0.0) {
+         if (!parse_finite(argv[i+1], &thal_args.dna_conc) || thal_args.dna_conc <= 0.0) {
             fprintf(stderr, usage, argv[0]);
             exit(P3_EXIT_USAGE);
          }
@@ -269,8 +270,8 @@ int main(int argc, char** argv)
             exit(P3_EXIT_USAGE);
          }
          /* Limits as in oligotm */
-         if (!parse_finite(argv[i+1], &a.dmso_conc)
-             || a.dmso_conc < 0.0 || a.dmso_conc > 100.0) {
+         if (!parse_finite(argv[i+1], &thal_args.dmso_conc)
+             || thal_args.dmso_conc < 0.0 || thal_args.dmso_conc > 100.0) {
             fprintf(stderr, usage, argv[0]);
             exit(P3_EXIT_USAGE);
          }
@@ -281,8 +282,8 @@ int main(int argc, char** argv)
             exit(P3_EXIT_USAGE);
          }
          /* Limits as in oligotm */
-         if (!parse_finite(argv[i+1], &a.dmso_fact)
-             || a.dmso_fact < 0.0 || a.dmso_fact > 10.0) {
+         if (!parse_finite(argv[i+1], &thal_args.dmso_fact)
+             || thal_args.dmso_fact < 0.0 || thal_args.dmso_fact > 10.0) {
             fprintf(stderr, usage, argv[0]);
             exit(P3_EXIT_USAGE);
          }
@@ -293,14 +294,14 @@ int main(int argc, char** argv)
             exit(P3_EXIT_USAGE);
          }
          /* Pure formamide is about 25.1 mol/l, as in oligotm */
-         if (!parse_finite(argv[i+1], &a.formamide_conc)
-             || a.formamide_conc < 0.0 || a.formamide_conc > 25.1) {
+         if (!parse_finite(argv[i+1], &thal_args.formamide_conc)
+             || thal_args.formamide_conc < 0.0 || thal_args.formamide_conc > 25.1) {
             fprintf(stderr, usage, argv[0]);
             exit(P3_EXIT_USAGE);
          }
          i++;
       } else if (!strcmp("-r", argv[i])) { /* only temp is calculated */
-         thal_only = 1;
+         tm_only = 1;
       } else if (!strcmp("-t", argv[i])) { /* temperature for the reported dG */
          if(argv[i+1]==NULL) {
             fprintf(stderr, usage, argv[0]);
@@ -308,18 +309,18 @@ int main(int argc, char** argv)
          }
          double temp_c;
          /* The temperature must be above absolute zero */
-         if (!parse_finite(argv[i+1], &temp_c) || temp_c <= -ABSOLUTE_ZERO) {
+         if (!parse_finite(argv[i+1], &temp_c) || temp_c <= -KELVIN_OFFSET) {
             fprintf(stderr, usage, argv[0]);
             exit(P3_EXIT_USAGE);
          }
-         a.temp = temp_c + ABSOLUTE_ZERO;
+         thal_args.temp_kelvin = temp_c + KELVIN_OFFSET;
          i++;
       } else if (!strcmp("-n", argv[i])) { /* concentration of dNTPs */
          if(argv[i+1]==NULL) {
             fprintf(stderr, usage, argv[0]);
             exit(P3_EXIT_USAGE);
          }
-         if (!parse_finite(argv[i+1], &a.dntp) || a.dntp < 0.0) {
+         if (!parse_finite(argv[i+1], &thal_args.dntp_conc) || thal_args.dntp_conc < 0.0) {
             fprintf(stderr, usage, argv[0]);
             exit(P3_EXIT_USAGE);
          }
@@ -330,21 +331,21 @@ int main(int argc, char** argv)
             fprintf(stderr, usage, argv[0]);
             exit(P3_EXIT_USAGE);
          }
-         double max_loop;
+         double double_val;
          /* Check the value before the conversion to int, which is
             undefined for values that do not fit into an int */
-         if (!parse_finite(argv[i+1], &max_loop)) {
+         if (!parse_finite(argv[i+1], &double_val)) {
             fprintf(stderr, usage, argv[0]);
             exit(P3_EXIT_USAGE);
          }
-         if (max_loop > MAX_LOOP) {
-            a.maxLoop = MAX_LOOP;
+         if (double_val > MAX_LOOP) {
+            thal_args.maxLoop = MAX_LOOP;
             fputs("Warning: the maximum size of secondary structures loop is set to default (30)\n", stderr);
-         } else if (max_loop < MIN_LOOP) {
-            a.maxLoop = MIN_LOOP;
+         } else if (double_val < MIN_LOOP) {
+            thal_args.maxLoop = MIN_LOOP;
             fputs("Warning: the maximum size of secondary structures loop was set to minimum size of allowed loop length (0)\n", stderr);
          } else {
-            a.maxLoop = (int) max_loop;
+            thal_args.maxLoop = (int) double_val;
          }
          i++;
       } else if (!strcmp("-i", argv[i])) { /* interactive mode */
@@ -365,49 +366,49 @@ int main(int argc, char** argv)
    /* END reading INPUT */
    /* check the input correctness */
    if(interactive) {
-     if(oligo1!=NULL || oligo2!=NULL) {
+     if(seq1!=NULL || seq2!=NULL) {
         fprintf(stderr, usage, argv[0]);
         exit(P3_EXIT_USAGE);
      }
    } else {
-      if(a.dimer!=0 && (oligo2==NULL || oligo1==NULL)) { /* if user wants to calculate structure 
-                                             of dimer then two sequences must be defined*/
+      if(thal_args.dimer!=0 && (seq2==NULL || seq1==NULL)) { /* if user wants to calculate structure 
+                                                 of dimer then two sequences must be defined*/
         fprintf(stderr, usage, argv[0]);
         exit(P3_EXIT_USAGE);
       }
-      if(a.dimer==0 && (oligo2==NULL && oligo1==NULL)) { /* if user wants to calculate structure
-                                             of monomer then only one sequence must be defined */
+      if(thal_args.dimer==0 && (seq2==NULL && seq1==NULL)) { /* if user wants to calculate structure
+                                                 of monomer then only one sequence must be defined */
         fprintf(stderr, usage, argv[0]);
         exit(P3_EXIT_USAGE);
       }
    }
-   if (a.temp <= 0.0) {
+   if (thal_args.temp_kelvin <= 0.0) {
       fprintf(stderr, "Error: the temperature must be above -273.15 C\n");
       exit(P3_EXIT_USAGE);
    }
    /* Without monovalent cations and without divalent cations that are
       not bound by dNTPs the salt correction takes the log of 0; thal()
       checks the same, but this is an error in the options */
-   if (a.mv <= 0.0 && a.dv <= a.dntp) {
+   if (thal_args.salt_conc <= 0.0 && thal_args.divalent_conc <= thal_args.dntp_conc) {
       fprintf(stderr, "Error: Salt concentration too low for the salt correction\n");
       exit(P3_EXIT_USAGE);
    }
-   if (check_sequence(oligo1) || check_sequence(oligo2)) {
+   if (check_sequence(seq1) || check_sequence(seq2)) {
       exit(P3_EXIT_INPUT_ERROR);
    }
    /* Load the files of -path; without it thal() uses the built-in values */
-   thal_parameters thermodynamic_parameters;
-   thal_set_null_parameters(&thermodynamic_parameters);
+   thal_parameters thal_parameters;
+   thal_set_null_parameters(&thal_parameters);
 
    /* Stop with the reason if the parameter files cannot be loaded. */
-   if (path != NULL) {
+   if (params_dir != NULL) {
       errno = 0;
-      if (thal_load_parameters(path, &thermodynamic_parameters, &o) == -1
-          || get_thermodynamic_values(&thermodynamic_parameters, &o) != 0) {
-         int load_errno = errno; /* fprintf may change errno */
-         fprintf(stderr, "Error: %s\n", o.msg);
-         thal_free_parameters(&thermodynamic_parameters);
-         if (load_errno == ENOMEM) {
+      if (thal_load_parameters(params_dir, &thal_parameters, &thal_res) == -1
+          || get_thermodynamic_values(&thal_parameters, &thal_res) != 0) {
+         int saved_errno = errno; /* fprintf may change errno */
+         fprintf(stderr, "Error: %s\n", thal_res.msg);
+         thal_free_parameters(&thal_parameters);
+         if (saved_errno == ENOMEM) {
             exit(P3_EXIT_OUT_OF_MEMORY);
          }
          exit(P3_EXIT_INPUT_ERROR);
@@ -415,51 +416,51 @@ int main(int argc, char** argv)
    }
 
    /* Set the correct mode */
-   if (thal_only) {
-      mode = THL_FAST;
+   if (tm_only) {
+      thal_mode = THL_FAST;
    } else {
-      mode = THL_GENERAL;
+      thal_mode = THL_GENERAL;
    }
 
    if(interactive) {
-     size_t buffer_size = 16384;
-     char *oligo_str = (char*)malloc(sizeof(char)*buffer_size);
-     if (oligo_str == NULL) {
+     size_t storage_size = 16384;
+     char *input_line = (char*)malloc(sizeof(char)*storage_size);
+     if (input_line == NULL) {
        fprintf(stderr, "Error: out of memory\n");
        exit(P3_EXIT_OUT_OF_MEMORY);
      }
 
-     while(NULL != fgets(oligo_str, buffer_size, stdin)) {
+     while(NULL != fgets(input_line, storage_size, stdin)) {
        /* Skip the UTF-8 byte order mark that some Windows editors write */
-       if (!strncmp(oligo_str, "\xEF\xBB\xBF", 3)) {
-         memmove(oligo_str, oligo_str + 3, strlen(oligo_str + 3) + 1);
+       if (!strncmp(input_line, "\xEF\xBB\xBF", 3)) {
+         memmove(input_line, input_line + 3, strlen(input_line + 3) + 1);
        }
        /* remove "\n" or "\r\n"; the last line may have neither. Text
           behind a "\r" are further lines that fgets() did not split. */
-       size_t line_end = strcspn(oligo_str, "\r\n");
-       size_t rest = line_end + strspn(oligo_str + line_end, "\r\n");
-       if (oligo_str[rest] != '\0') {
+       size_t line_len = strcspn(input_line, "\r\n");
+       size_t next_line_pos = line_len + strspn(input_line + line_len, "\r\n");
+       if (input_line[next_line_pos] != '\0') {
          fprintf(stderr, "Error: line ends with a carriage return only; "
                  "use LF or CRLF line ends\n");
          exit(P3_EXIT_INPUT_ERROR);
        }
-       oligo_str[line_end] = '\0';
-       oligo1 = (const unsigned char*)oligo_str;
-       if(a.dimer==0) {
-         if (check_sequence(oligo1)) {
+       input_line[line_len] = '\0';
+       seq1 = (const unsigned char*)input_line;
+       if(thal_args.dimer==0) {
+         if (check_sequence(seq1)) {
            exit(P3_EXIT_INPUT_ERROR);
          }
-         thal(oligo1,oligo1,&a,mode,&o);
+         thal(seq1,seq1,&thal_args,thal_mode,&thal_res);
        } else {
-         char *sep = strchr(oligo_str, ',');
-         if (sep != NULL) {
-           oligo2 = (const unsigned char*)sep;
-           oligo2++;
-           *sep = '\0';
-           if (check_sequence(oligo1) || check_sequence(oligo2)) {
+         char *comma = strchr(input_line, ',');
+         if (comma != NULL) {
+           seq2 = (const unsigned char*)comma;
+           seq2++;
+           *comma = '\0';
+           if (check_sequence(seq1) || check_sequence(seq2)) {
              exit(P3_EXIT_INPUT_ERROR);
            }
-           thal(oligo1,oligo2,&a,mode,&o);
+           thal(seq1,seq2,&thal_args,thal_mode,&thal_res);
          } else {
            /* A dimer needs two sequences, as on the command line */
            fprintf(stderr, usage, argv[0]);
@@ -467,16 +468,16 @@ int main(int argc, char** argv)
          }
        }
        /* encountered error during thermodynamical calc */
-       if (o.temp == THAL_ERROR_SCORE) {
-         exit_on_thal_error(&o);
+       if (thal_res.tm == THAL_ERROR_SCORE) {
+         exit_on_thal_error(&thal_res);
        }
-       if (mode == THL_FAST) {
-         printf("%f\n",o.temp);
+       if (thal_mode == THL_FAST) {
+         printf("%f\n",thal_res.tm);
        } else {
-         report_missing_dimer(&a, &o);
+         report_missing_dimer(&thal_args, &thal_res);
        }
-       free(o.sec_struct);
-       o.sec_struct=NULL;
+       free(thal_res.sec_struct);
+       thal_res.sec_struct=NULL;
        if (fflush(stdout) == EOF || ferror(stdout)) {
          perror("writing stdout failed");
          exit(P3_EXIT_OUTPUT_ERROR);
@@ -487,30 +488,30 @@ int main(int argc, char** argv)
        fprintf(stderr, "Error: cannot read the input\n");
        exit(P3_EXIT_INPUT_ERROR);
      }
-     free((void*)oligo_str);
+     free((void*)input_line);
    } else {
      /* execute thermodynamical alignment */
-     if(a.dimer==0 && oligo1!=NULL){
-       thal(oligo1,oligo1,&a,mode,&o);
-     } else if(a.dimer==0 && oligo1==NULL && oligo2!=NULL) {
-       thal(oligo2,oligo2,&a,mode,&o);
+     if(thal_args.dimer==0 && seq1!=NULL){
+       thal(seq1,seq1,&thal_args,thal_mode,&thal_res);
+     } else if(thal_args.dimer==0 && seq1==NULL && seq2!=NULL) {
+       thal(seq2,seq2,&thal_args,thal_mode,&thal_res);
      } else {
-       thal(oligo1,oligo2,&a,mode,&o);
+       thal(seq1,seq2,&thal_args,thal_mode,&thal_res);
      }
      /* encountered error during thermodynamical calc */
-     if (o.temp == THAL_ERROR_SCORE) {
-       exit_on_thal_error(&o);
+     if (thal_res.tm == THAL_ERROR_SCORE) {
+       exit_on_thal_error(&thal_res);
      }
-     if (mode == THL_FAST) {
-       printf("%f\n",o.temp);
+     if (thal_mode == THL_FAST) {
+       printf("%f\n",thal_res.tm);
      } else {
-       report_missing_dimer(&a, &o);
+       report_missing_dimer(&thal_args, &thal_res);
      }
-     free(o.sec_struct);
+     free(thal_res.sec_struct);
    }
    /* cleanup */
    destroy_thal_structures();
-   thal_free_parameters(&thermodynamic_parameters);
+   thal_free_parameters(&thal_parameters);
    if (fflush(stdout) == EOF || ferror(stdout)) {
      perror("writing stdout failed");
      exit(P3_EXIT_OUTPUT_ERROR);

@@ -40,6 +40,15 @@ In new or changed C/C++ code:
 - Don't use the ternary operator `?:` to choose a value; write `if (...) { ... } else { ... }`.
 - A comment before a function says briefly what the function does, and what the code doesn't show: units, return values, who frees the memory. Don't comment what the name already says, and don't refer to `code_introduction.md`.
 
+Names of variables, parameters and fields:
+- One name stands for one content in one type, and the same content has the same name everywhere. Look for an existing name first.
+- A name says what it holds without the function around it: no single letters except `i`, `j`, `k` and formula symbols (`S`, `H`, `G`), and no words that could belong to the language, such as `type`, `mode`, `file`, `value`, `str` or `result`.
+- Primers are `left` and `right`, the internal oligo is `intl`, and `oligo` means any of them. The reverse complement of `full_seq` is `full_seq_revcomp`. `fwd` and `rev` are only the strands in the masker.
+- In names, result, region and value are always shortened to `res`, `reg` and `val`: `thal_res`, `left_reg_first`, `tag_val`. Type names keep the full word (`thal_results`), so that `thal_results *thal_res` shows which is which.
+- Names of a group begin with the same word: `trace_step`, `trace_next_step`, `trace_table`. `thal` and `dpal` come first (`thal_args`, `dpal_align()`) or right after a verb such as create, set or handle (`create_thal_arg_holder()`). A number of things begins with `num_`. A single variant may have its word in front: `old_memory_block`.
+- The only variable of a type in a function may have the name of the type (`seq_lib *seq_lib`). From there on the name means the variable, so write `struct seq_lib` for the type and `sizeof(*seq_lib)` for its size.
+- Setters and getters such as `p3_set_gs_...()` keep their short parameter names (`val`).
+
 Don't reformat untouched code. But when new code belongs under an existing braceless `if`, put it in that `if`: add the braces there rather than repeating the condition in a second block.
 
 ## Tests
@@ -117,10 +126,10 @@ In `thal_test.pl`, the interactive runs (`-i`) use the same input and golden fil
 1. `primer3_boulder_main.c` parses the CLI, creates `p3_global_settings` with the defaults from `pr_set_default_global_args`, applies an optional settings file and loops over the Boulder-IO records on stdin (`TAG=VALUE` lines; a line holding only `=` ends a record).
 2. `p3_read_record()` in `read_boulder.c` only reads the lines. `p3_set_tag()` stores one tag with its value, in a chain of `COMPARE_INT`, `COMPARE_FLOAT`, `COMPARE_AND_MALLOC` and similar macros; `p3_begin_record()` and `p3_end_record()` start and finish a record. Programs without a file, such as Python bindings, call these functions themselves (`read_boulder.h`). `--strict_tags` makes unknown tags an error.
 3. `p3_run_record()` in `read_boulder.c` does everything between reading and printing a record: it loads the k-mer lists, calls `choose_primers()`, writes the `P3_FILE_FLAG` files and puts the errors of the tags into the result. New steps and checks belong there and not into `main()`, so that other programs get them, too.
-4. `choose_primers(pa, sa)` in `libprimer3.cc` does the calculation and returns a `p3retval`. It runs `_adjust_seq_args`, then `_pr_data_control` (validation), builds the candidate lists (`make_detection_primer_lists` and `make_internal_oligo_list`, or the task-specific paths for `pick_primer_list`, `pick_sequencing_primers` and `check_primers`) and ends with `choose_pair_or_triple`. Out-of-memory errors and thal sequence-length errors exit through `setjmp`/`longjmp`; see the warning comment in `choose_primers`.
+4. `choose_primers(pa, sa)` in `libprimer3.cc` does the calculation and returns a `p3retval`. It runs `_adjust_seq_args`, then `_pr_data_control` (validation), builds the candidate lists (`make_primer_lists` and `make_intl_list`, or the task-specific paths for `pick_primer_list`, `pick_sequencing_primers` and `check_primers`) and ends with `choose_pair_or_triple`. Out-of-memory errors and thal sequence-length errors exit through `setjmp`/`longjmp`; see the warning comment in `choose_primers`.
 5. `print_boulder.c` writes Boulder-IO output, `format_output.c` the human-readable `--format_output` report. A new output field usually needs changes in both. Programs without a file get the same tags with `p3_output_tags()` or `p3_get_boulder_text()` (`print_boulder.h`).
 
-Primer settings are in `pa->p_args` and internal-oligo (probe) settings are in `pa->o_args`; both are `args_for_one_oligo_or_primer`. There is one set of defaults, in `pr_set_default_global_args()`.
+Primer settings are in `pa->primer_args` and internal-oligo (probe) settings are in `pa->intl_args`; both are `args_for_one_oligo_or_primer`. There is one set of defaults, in `pr_set_default_global_args()`.
 
 ### State, coordinates and errors
 
@@ -128,14 +137,14 @@ Primer settings are in `pa->p_args` and internal-oligo (probe) settings are in `
 - **Per-record and global state.** `seq_args` is created fresh for every record. `p3_global_settings` persists into all later records, and so does the global `kmer_lists_path` in `read_boulder.c`. Don't store values derived from one record's input in the global settings; derive them where they are used. When you change code that reads or writes global settings, test it with a multi-record input.
 - **Validation order.** `choose_primers()` calls `_adjust_seq_args()` before `_pr_data_control()`, so code in `_adjust_seq_args()` sees input that hasn't been validated yet. Settings that must be valid before masking, such as `PRIMER_MASK_TEMPLATE`, are therefore also checked in `read_boulder.c`.
 - **Unvalidated input.** Values that pass parsing but are out of range often end in a program error deep in the code (exit status 6). For new numeric input, check the range, and 0 where the value is a divisor or a step. `parse_double()` rejects NaN and infinity (it reports a syntax error and stores 0); values read with plain `strtod()`, as in the standalone CLIs, still need that check.
-- **Coordinates.** Input positions count from `SEQUENCE_FIRST_BASE_INDEX` or, if the record does not set it, from `PRIMER_FIRST_BASE_INDEX` (default 0); `p3_get_first_base_index()` returns the index that applies. `_adjust_seq_args()` makes them 0-based and relative to the included region. After that, intervals, junction lists, force positions, `start_codon_pos` and oligo positions index `trimmed_seq`, and `incl_s` is the 0-based start of the region in the full `sequence`. Output adds `incl_s` + this index back.
+- **Coordinates.** Input positions count from `SEQUENCE_FIRST_BASE_INDEX` or, if the record does not set it, from `PRIMER_FIRST_BASE_INDEX` (default 0); `p3_get_first_base_index()` returns the index that applies. `_adjust_seq_args()` makes them 0-based and relative to the included region. After that, intervals, junction lists, force positions, `start_codon_pos` and oligo positions index `trimmed_seq`, and `incl_start` is the 0-based start of the region in the full `sequence`. Output adds `incl_start` + this index back.
 - **Sequence copies in `seq_args`:**
   - `sequence`: the template as given.
   - `trimmed_seq`: the included region; `_pr_data_control()` upper-cases it and turns unknown bases into N.
   - `trimmed_orig_seq`: the included region in its original case, used for lowercase masking.
-  - `upcased_seq` and `upcased_seq_r`: the whole template and its reverse complement, used for template mispriming.
-  - `trimmed_masked_seq` and `trimmed_masked_seq_r`: the k-mer-masked region for each strand.
-- **Oligo records (`primer_rec`).** `start` is the 5′ base: the leftmost base of a left primer or internal oligo, and the rightmost base of a right primer. `rev_comp` marks the printed orientation. For an internal oligo it is set when `PRIMER_INTERNAL_REV_COMP_G_RICH` prints the reverse complement, so checks that depend on orientation must use the printed sequence.
+  - `upcased_seq` and `upcased_seq_revcomp`: the whole template and its reverse complement, used for template mispriming.
+  - `trimmed_masked_seq_left` and `trimmed_masked_seq_right`: the k-mer-masked region for left and for right primers; neither is the reverse complement.
+- **Oligo records (`primer_rec`).** `start` is the 5′ base: the leftmost base of a left primer or internal oligo, and the rightmost base of a right primer. `is_revcomp` marks the printed orientation. For an internal oligo it is set when `PRIMER_INTERNAL_REV_COMP_G_RICH` prints the reverse complement, so checks that depend on orientation must use the printed sequence.
 - **Errors.**
   - In `read_boulder.c`, a bad `SEQUENCE_*` tag is a per-record error: that record prints `PRIMER_ERROR` and the next record runs. A bad global tag is fatal: primer3_core prints the error and exits with 4.
   - In `p3retval`, `glob_err` is fatal, `per_sequence_err` ends only the current record, and `warnings` are printed as `PRIMER_WARNING`.
@@ -160,7 +169,7 @@ Follow the pattern of commit 010c4e8:
 3. Parse it in `p3_set_tag()` in `read_boulder.c`.
 4. Validate it in `_pr_data_control()`, including the allowed range of enum-like integers.
 5. Implement the logic in `libprimer3.cc`.
-6. If the tag affects output, update `print_boulder.c` and `format_output.c`. In `print_boulder.c`, pass a new tag to the `output_...()` function of its type and never print it directly, because the Python bindings and the JavaScript module get the tags through these functions; guard every per-oligo line with `go_fwd`, `go_rev` or `go_int`, because list output can leave the oligo arrays empty.
+6. If the tag affects output, update `print_boulder.c` and `format_output.c`. In `print_boulder.c`, pass a new tag to the `output_...()` function of its type and never print it directly, because the Python bindings and the JavaScript module get the tags through these functions; guard every per-oligo line with `print_left`, `print_right` or `print_intl`, because list output can leave the oligo arrays empty.
 7. Add the tag to `interface_changes.md`, and update `code_introduction.md` if it describes the changed part. Propose a test (input and output), an entry in the release notes and the text for the manual (see Overview). Add the test and the entry only after the maintainer confirms them.
 
 When you add a value to an existing enum, update every place that checks it. For Tm methods (`tm_method_type`) that means `oligotm()`, `oligodg()`, `end_oligodg()` and `seqtm()`, the input validation, and the `-tp` check in `oligotm_main.c`. Salt corrections (`salt_correction_type`) work the same way with `-sc`.
@@ -177,11 +186,11 @@ Each library also has a standalone CLI in a `*_main.c` file.
 - `thal*.c` (`ntthal`): thermodynamic alignment, split into `thal.c` (DP core), `thal_params.c` (parameter tables and loading), `thal_trace.c` (traceback, debug dumps), `thal_draw.c` (ASCII structures) and `thal_util.c` (allocators). `thal_internal.h` is private to these files.
   - `thal()` sets `thal_results.sec_struct`: NULL unless it drew a structure (`THL_STRUCT`), also after an error. The caller frees it.
   - For two sequences, `align_end_2` counts from the 3′ end of the second sequence, which thal reads in reverse: the terminal base pair is at index `strlen(seq2) - align_end_2`. With `thal_end2` the two sequences are swapped (see `thal.h`).
-  - `align_thermod()` in libprimer3.cc reports a negative Tm as 0. Structures are drawn only for values above 0.
-- Template mispriming (thermodynamic): `thermod_template_targets()` gives the oligo, `target` (the strand the primer binds at its own site; its own site is left out, so the 5′ and 3′ parts are aligned separately) and `target_r` (the other strand, aligned whole). The score and the `TEMPLATE_MISPRIMING_STRUCT` structures both use it, so keep them together.
+  - `thal_align()` in libprimer3.cc reports a negative Tm as 0. Structures are drawn only for values above 0.
+- Template mispriming (thermodynamic): `thal_template_strands()` gives the oligo, `strand_own` (the strand the primer binds at its own site; its own site is left out, so the 5′ and 3′ parts are aligned separately) and `strand_other` (the other strand, aligned whole). The score and the `TEMPLATE_MISPRIMING_STRUCT` structures both use it, so keep them together.
 - `p3_seq_lib.c`: mispriming and repeat libraries (FASTA).
 - `masker.c` (`primer3_masker`): k-mer based template masking.
-  - On Windows (`_WIN32`), `mmap_by_filename()` maps the lists with `CreateFileMapping()` and `MapViewOfFile()`, and the file size comes from `GetFileSizeEx()`, because `stat()` has only a 32-bit `st_size` there. Both versions return the same results, so code outside the function needs no Windows case.
+  - On Windows (`_WIN32`), `map_list_file()` maps the lists with `CreateFileMapping()` and `MapViewOfFile()`, and the file size comes from `GetFileSizeEx()`, because `stat()` has only a 32-bit `st_size` there. Both versions return the same results, so code outside the function needs no Windows case.
   - `masker.c` opens the sequence and lists files in binary mode, and `primer3_masker` switches stdin and stdout to binary mode, so the output keeps the line ends of the input on every platform. Lists files are read with `read_line()`, not `getline()`, which Windows lacks.
   - The runtime of some MinGW toolchains expands wildcards in the arguments, quoted ones too. `primer3_masker` turns this off (`_dowildcard = 0`), so that `-c "*"` works as on Linux.
   - The k-mer lists are binary GenomeTester4 files named `<prefix>_<k>.list`, with k = 11 and 16 and the default prefix `homo_sapiens`. They are memory-mapped: a header, then 12-byte records (an 8-byte k-mer and a 4-byte count). `kmer_lists/readme.txt` explains that the checked-in lists are test files and where to get full ones.
@@ -194,8 +203,8 @@ A new thal source file needs an object rule, an entry in `LIBTHAL`, one in the `
 
 Don't "fix" these:
 - `SEQUENCE_ID` is used unchanged as the base name of the `P3_FILE_FLAG` list files (`<SEQUENCE_ID>.for`, `.rev`, `.int`). With `P3_FILE_FLAG=1` an ID with `/` or `\` is an error of that record, so that the files stay in the working directory. Without the flag such IDs are allowed, and a leading `.` always is.
-- Internal oligos are not checked for template mispriming. There is no `PRIMER_INTERNAL_MAX_TEMPLATE_MISHYB` tag: primer3_core skips it like any unknown tag, or rejects it with `--strict_tags`. `_pr_data_control()` rejects `o_args.max_template_mispriming` and `_th` as unsupported when a program sets them through the library.
-- The pair template-mispriming value is the sum of two separate bindings, one of each primer on opposite strands, in the orientation that could amplify a product: the larger of `left->template_mispriming + right->template_mispriming` (both on the strand they bind at their own site) and `left->template_mispriming_r + right->template_mispriming_r` (both on the other strand). The positions of the two bindings are not compared. It is used for the penalty, but there is no pair structure; only `PRIMER_LEFT/RIGHT_n_TEMPLATE_MISPRIMING_STRUCT` exist.
+- Internal oligos are not checked for template mispriming. There is no `PRIMER_INTERNAL_MAX_TEMPLATE_MISHYB` tag: primer3_core skips it like any unknown tag, or rejects it with `--strict_tags`. `_pr_data_control()` rejects `intl_args.max_template_mispriming` and `_th` as unsupported when a program sets them through the library.
+- The pair template-mispriming value is the sum of two separate bindings, one of each primer on opposite strands, in the orientation that could amplify a product: the larger of `left->template_mispriming_own + right->template_mispriming_own` (both on the strand they bind at their own site) and `left->template_mispriming_other + right->template_mispriming_other` (both on the other strand). The positions of the two bindings are not compared. It is used for the penalty, but there is no pair structure; only `PRIMER_LEFT/RIGHT_n_TEMPLATE_MISPRIMING_STRUCT` exist.
 - dpal's global modes (`g`, `G` in `ntdpal`) are semi-global, not Needleman-Wunsch: unaligned ends cost nothing.
 - In `test/masker_lists.txt` the first path starts with `../test/` twelve times on purpose: it tests a bug with long paths in lists files.
 - The gas constant R has three values on purpose: 1.987 in `oligotm()` (Schildkraut and SantaLucia salt corrections, and the fraction bound) and in thal, 1.9872 in the Owczarzy branch of `oligotm()` (`PRIMER_SALT_CORRECTIONS=2`), and 1.9871 in `amplicontm.c`, the value of DECIPHER, against which Amplicon3 is compared (`test/a3_diff_decipher.pl`). Aligning them would shift Tm values in the third decimal and change golden files.
@@ -208,8 +217,8 @@ Don't "fix" these:
 - Unset force positions and start codons keep their sentinel values (`PR_NULL_FORCE_POSITION`, `PR_NULL_START_CODON_POS`), so a start codon more than 1,000,000 bases before the template counts as not set. Don't add `_set` flags.
 - Templates are at most about 10 kb in practice. Don't rebuild code only to make longer ones faster.
 - Checked less strictly on purpose: parameter files of the user (`thal_params.c` accepts some damaged files that the generator rejects) and masking that a program switches on with `mask_template = 1` before it calls `choose_primers()` itself; `p3_run_record()` loads the lists and checks the values.
-- thal rates a single N opposite a base lower than every mismatch, because `getStackint2()` has no values for N.
-- The part of `drawHairpin()` in `thal_draw.c` that returns the sequence with brackets instead of a drawing is never reached, because `traceback_monomer()` follows only one stem. Don't remove it.
+- thal rates a single N opposite a base lower than every mismatch, because `getStackmm()` has no values for N.
+- The part of `report_hairpin()` in `thal_draw.c` that returns the sequence with brackets instead of a drawing is never reached, because `traceback_hairpin()` follows only one stem. Don't remove it.
 - The numbers in the `*_EXPLAIN` strings are approximate for given primers and forced positions: a pair that is returned whatever its size counts once for every size range that does not fit, a primer of a wrong length can count for two reasons, and a forced primer counts once for every similar library sequence.
 - Not reported on purpose: some entries of `SEQUENCE_PRIMER_PAIR_OK_REGION_LIST` that allow no product size, a NUL byte in some input files, and a second `-l` term of `primer3_masker` with the same list and mismatches, which replaces the first.
 
@@ -227,7 +236,7 @@ Every file lists every `PRIMER_` tag in the order of the manual, so `diff` shows
 
 `src/primer3_config/*.ds` and `*.dh` hold the nearest-neighbor tables: entropy in `.ds`, enthalpy in `.dh`.
 - Values are read by position. The leading base-pair labels and `#` comments are only there to orient the reader, so reordering lines changes meaning.
-- Exception: in `triloop.*` and `tetraloop.*` each line holds a key and a value, the loop with its closing base pair (5 or 6 bases) and its bonus. `calc_hairpin()` looks the bonus up with `bsearch()`, so the tables must be sorted by key. `getTriloop()`/`getTetraloop()` (loaded files) and the generator (built-in tables) sort them, so the lines may be in any order. A key that appears twice is an error.
+- Exception: in `triloop.*` and `tetraloop.*` each line holds a key and a value, the loop with its closing base pair (5 or 6 bases) and its bonus. `calc_hairpin_loop()` looks the bonus up with `bsearch()`, so the tables must be sorted by key. `getTriloop()`/`getTetraloop()` (loaded files) and the generator (built-in tables) sort them, so the lines may be in any order. A key that appears twice is an error.
 - The tables are compiled in through `src/thal_default_params.h`, which is **generated**. Don't edit it by hand. Edit the config files instead, then run `python3 thal_default_params_create.py` from `src/` (needs numpy).
 - Changing values alters thal and primer3 output, so update the affected golden files in the same commit (see d2844b5).
 - `PRIMER_THERMODYNAMIC_PARAMETERS_PATH` (and `ntthal -path`) load a directory of these files at run time through `thal_load_parameters()` and `get_thermodynamic_values()`. The loaded values replace the process-wide tables until the end of the run or until an empty path calls `thal_restore_default_values()`, which copies back the `default*` constants that the generator writes into `thal_default_params.h`.

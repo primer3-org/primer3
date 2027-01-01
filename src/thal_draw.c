@@ -1,7 +1,7 @@
 /* thal_draw.c — secondary-structure text-art renderers for thal().
-   Split out of thal.c.  thal() calls drawDimer() only when mode != THL_FAST,
-   but drawHairpin() in every mode: it also sets the values of the hairpin
-   in thal_results (temp, dg, ds and dh). */
+   Split out of thal.c.  thal() calls drawDimer() only when thal_mode !=
+   THL_FAST, but report_hairpin() in every mode: it also sets the values of the
+   hairpin in thal_results (tm, dg, ds and dh). */
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -9,358 +9,358 @@
 
 #include "thal_internal.h"
 
-/* String-builder helpers — only used by the drawDimer/drawHairpin output
+/* String-builder helpers — only used by the drawDimer/report_hairpin output
    formatting below. */
 static void
-strcatc(char *str, char c)
+append_char(char *text_so_far, char new_char)
 {
-   str[strlen(str) + 1] = 0;
-   str[strlen(str)] = c;
+   text_so_far[strlen(text_so_far) + 1] = 0;
+   text_so_far[strlen(text_so_far)] = new_char;
 }
 
-/* Append str to *ret, which the first call allocates and later ones enlarge
-   when it is full; *space is its size */
+/* Append new_text to *drawing, which the first call allocates and later ones
+   enlarge when it is full; *storage_size is its size */
 static void
-save_append_string(char **ret, int *space, thal_results *o,
-                   const char *str, jmp_buf _jmp_buf)
+append_to_drawing(char **drawing, int *storage_size, thal_results *thal_res,
+                   const char *new_text, jmp_buf _jmp_buf)
 {
-   int xlen, slen;
-   if (str == NULL) {
+   int drawing_len, new_text_len;
+   if (new_text == NULL) {
       return;
    }
-   if (*ret == NULL) {
-      *ret = (char *) thal_malloc(sizeof(char) * 500, _jmp_buf, o);
-      *ret[0] = '\0';
-      *space = 500;
+   if (*drawing == NULL) {
+      *drawing = (char *) thal_malloc(sizeof(char) * 500, _jmp_buf, thal_res);
+      *drawing[0] = '\0';
+      *storage_size = 500;
    }
-   xlen = strlen(*ret);
-   slen = strlen(str);
-   if (xlen + slen + 1 > *space) {
-      *space += 4 * (slen + 1);
-      *ret = (char *) thal_realloc(*ret, *space, _jmp_buf, o);
+   drawing_len = strlen(*drawing);
+   new_text_len = strlen(new_text);
+   if (drawing_len + new_text_len + 1 > *storage_size) {
+      *storage_size += 4 * (new_text_len + 1);
+      *drawing = (char *) thal_realloc(*drawing, *storage_size, _jmp_buf, thal_res);
    }
-   strcpy(*ret + xlen, str);
+   strcpy(*drawing + drawing_len, new_text);
 }
 
 static void
-save_append_char(char **ret, int *space, thal_results *o,
-                 const char str, jmp_buf _jmp_buf)
+append_char_to_drawing(char **drawing, int *storage_size, thal_results *thal_res,
+                 const char new_char, jmp_buf _jmp_buf)
 {
-   char fix[3];
-   fix[0] = str;
-   fix[1] = '\0';
-   save_append_string(ret, space, o, fix, _jmp_buf);
+   char new_text[3];
+   new_text[0] = new_char;
+   new_text[1] = '\0';
+   append_to_drawing(drawing, storage_size, thal_res, new_text, _jmp_buf);
 }
 
-/* Prints or draws a dimer, depending on mode; its values must already be in
-   o. ps1, ps2: partner of each base of oligo1 and oligo2, counted from 1, 0 =
-   unpaired; at least one pair is required. oligo2 is the reversed copy (3' to
-   5'). Returns the drawing (THL_STRUCT), which the caller of thal() frees, or
-   NULL. */
+/* Prints or draws a dimer, depending on thal_mode; its values must already be
+   in thal_res. partner1, partner2: partner of each base of strand1 and strand2,
+   counted from 1, 0 = unpaired; at least one pair is required. strand2 is the
+   reversed copy (3' to 5'). Returns the drawing (THL_STRUCT), which the caller
+   of thal() frees, or NULL. */
 char *
-drawDimer(int *ps1, int *ps2, const thal_mode mode, double t37,
-          const unsigned char *oligo1, const unsigned char *oligo2,
-          int oligo1_len, int oligo2_len, jmp_buf _jmp_buf, thal_results *o)
+drawDimer(int *partner1, int *partner2, const thal_mode thal_mode, double temp_kelvin,
+          const unsigned char *strand1, const unsigned char *strand2,
+          int strand1_len, int strand2_len, jmp_buf _jmp_buf, thal_results *thal_res)
 {
-   (void) t37; /* not used, dG is already in o */
-   int  ret_space = 0;
-   char *ret_ptr = NULL;
-   int ret_nr, ret_pr_once;
-   char ret_para[400];
-   char* ret_str[4];
-   int i, j, k, numSS1, numSS2;
+   (void) temp_kelvin; /* not used, dG is already in thal_res */
+   int  storage_size = 0;
+   char *sec_struct = NULL;
+   int column, label_missing;
+   char vals_line[400];
+   char* drawing_lines[4];
+   int i, j, k, num_unpaired1, num_unpaired2;
    /* The four lines of the drawing, all of the same length: the unpaired and
-      the paired bases of oligo1, the paired and the unpaired ones of
-      oligo2 */
-   char* duplex[4];
+      the paired bases of strand1, the paired and the unpaired ones of
+      strand2 */
+   char* duplex_lines[4];
 
-   if (mode != THL_STRUCT) {
+   if (thal_mode != THL_STRUCT) {
       printf("Calculated thermodynamical parameters for dimer:\tdS = %g\tdH = %g\tdG = %g\tt = %g\n",
-            (double) o->ds, (double) o->dh, (double) o->dg, (double) o->temp);
+            (double) thal_res->ds, (double) thal_res->dh, (double) thal_res->dg, (double) thal_res->tm);
    } else {
-      snprintf(ret_para, 400, "Tm: %.1f&deg;C  dG: %.0f cal/mol  dH: %.0f cal/mol  dS: %.0f cal/mol*K\\n",
-               (double) o->temp, (double) o->dg, (double) o->dh, (double) o->ds);
+      snprintf(vals_line, 400, "Tm: %.1f&deg;C  dG: %.0f cal/mol  dH: %.0f cal/mol  dS: %.0f cal/mol*K\\n",
+               (double) thal_res->tm, (double) thal_res->dg, (double) thal_res->dh, (double) thal_res->ds);
    }
 
-   duplex[0] = (char*) thal_malloc(oligo1_len + oligo2_len + 1, _jmp_buf, o);
-   duplex[1] = (char*) thal_malloc(oligo1_len + oligo2_len + 1, _jmp_buf, o);
-   duplex[2] = (char*) thal_malloc(oligo1_len + oligo2_len + 1, _jmp_buf, o);
-   duplex[3] = (char*) thal_malloc(oligo1_len + oligo2_len + 1, _jmp_buf, o);
-   duplex[0][0] = duplex[1][0] = duplex[2][0] = duplex[3][0] = 0;
+   duplex_lines[0] = (char*) thal_malloc(strand1_len + strand2_len + 1, _jmp_buf, thal_res);
+   duplex_lines[1] = (char*) thal_malloc(strand1_len + strand2_len + 1, _jmp_buf, thal_res);
+   duplex_lines[2] = (char*) thal_malloc(strand1_len + strand2_len + 1, _jmp_buf, thal_res);
+   duplex_lines[3] = (char*) thal_malloc(strand1_len + strand2_len + 1, _jmp_buf, thal_res);
+   duplex_lines[0][0] = duplex_lines[1][0] = duplex_lines[2][0] = duplex_lines[3][0] = 0;
 
    i = 0;
-   numSS1 = 0;
-   while (ps1[i++] == 0) ++numSS1;
+   num_unpaired1 = 0;
+   while (partner1[i++] == 0) ++num_unpaired1;
    j = 0;
-   numSS2 = 0;
-   while (ps2[j++] == 0) ++numSS2;
+   num_unpaired2 = 0;
+   while (partner2[j++] == 0) ++num_unpaired2;
 
-   if (numSS1 >= numSS2){
-      for (i = 0; i < numSS1; ++i) {
-         strcatc(duplex[0], oligo1[i]);
-         strcatc(duplex[1], ' ');
-         strcatc(duplex[2], ' ');
+   if (num_unpaired1 >= num_unpaired2){
+      for (i = 0; i < num_unpaired1; ++i) {
+         append_char(duplex_lines[0], strand1[i]);
+         append_char(duplex_lines[1], ' ');
+         append_char(duplex_lines[2], ' ');
       }
-      for (j = 0; j < numSS1 - numSS2; ++j) strcatc(duplex[3], ' ');
-      for (j = 0; j < numSS2; ++j) strcatc(duplex[3], oligo2[j]);
+      for (j = 0; j < num_unpaired1 - num_unpaired2; ++j) append_char(duplex_lines[3], ' ');
+      for (j = 0; j < num_unpaired2; ++j) append_char(duplex_lines[3], strand2[j]);
    } else {
-      for (j = 0; j < numSS2; ++j) {
-         strcatc(duplex[3], oligo2[j]);
-         strcatc(duplex[1], ' ');
-         strcatc(duplex[2], ' ');
+      for (j = 0; j < num_unpaired2; ++j) {
+         append_char(duplex_lines[3], strand2[j]);
+         append_char(duplex_lines[1], ' ');
+         append_char(duplex_lines[2], ' ');
       }
-      for (i = 0; i < numSS2 - numSS1; ++i)
-        strcatc(duplex[0], ' ');
-      for (i = 0; i < numSS1; ++i)
-        strcatc(duplex[0], oligo1[i]);
+      for (i = 0; i < num_unpaired2 - num_unpaired1; ++i)
+        append_char(duplex_lines[0], ' ');
+      for (i = 0; i < num_unpaired1; ++i)
+        append_char(duplex_lines[0], strand1[i]);
    }
-   i = numSS1 + 1;
-   j = numSS2 + 1;
+   i = num_unpaired1 + 1;
+   j = num_unpaired2 + 1;
 
-   while (i <= oligo1_len) {
-      while (i <= oligo1_len && ps1[i - 1] != 0 && j <= oligo2_len && ps2[j - 1] != 0) {
-         strcatc(duplex[0], ' ');
-         strcatc(duplex[1], oligo1[i - 1]);
-         strcatc(duplex[2], oligo2[j - 1]);
-         strcatc(duplex[3], ' ');
+   while (i <= strand1_len) {
+      while (i <= strand1_len && partner1[i - 1] != 0 && j <= strand2_len && partner2[j - 1] != 0) {
+         append_char(duplex_lines[0], ' ');
+         append_char(duplex_lines[1], strand1[i - 1]);
+         append_char(duplex_lines[2], strand2[j - 1]);
+         append_char(duplex_lines[3], ' ');
          ++i;
          ++j;
       }
-      numSS1 = 0;
-      while (i <= oligo1_len && ps1[i - 1] == 0) {
-         strcatc(duplex[0], oligo1[i - 1]);
-         strcatc(duplex[1], ' ');
-         ++numSS1;
+      num_unpaired1 = 0;
+      while (i <= strand1_len && partner1[i - 1] == 0) {
+         append_char(duplex_lines[0], strand1[i - 1]);
+         append_char(duplex_lines[1], ' ');
+         ++num_unpaired1;
          ++i;
       }
-      numSS2 = 0;
-      while (j <= oligo2_len && ps2[j - 1] == 0) {
-         strcatc(duplex[2], ' ');
-         strcatc(duplex[3], oligo2[j - 1]);
-         ++numSS2;
+      num_unpaired2 = 0;
+      while (j <= strand2_len && partner2[j - 1] == 0) {
+         append_char(duplex_lines[2], ' ');
+         append_char(duplex_lines[3], strand2[j - 1]);
+         ++num_unpaired2;
          ++j;
       }
-      if (numSS1 < numSS2)
-        for (k = 0; k < numSS2 - numSS1; ++k) {
-           strcatc(duplex[0], '-');
-           strcatc(duplex[1], ' ');
+      if (num_unpaired1 < num_unpaired2)
+        for (k = 0; k < num_unpaired2 - num_unpaired1; ++k) {
+           append_char(duplex_lines[0], '-');
+           append_char(duplex_lines[1], ' ');
         }
-      else if (numSS1 > numSS2)
-        for (k = 0; k < numSS1 - numSS2; ++k) {
-           strcatc(duplex[2], ' ');
-           strcatc(duplex[3], '-');
+      else if (num_unpaired1 > num_unpaired2)
+        for (k = 0; k < num_unpaired1 - num_unpaired2; ++k) {
+           append_char(duplex_lines[2], ' ');
+           append_char(duplex_lines[3], '-');
         }
    }
-   if (mode == THL_GENERAL) {
+   if (thal_mode == THL_GENERAL) {
      printf("SEQ\t");
-     printf("%s\n", duplex[0]);
+     printf("%s\n", duplex_lines[0]);
      printf("SEQ\t");
-     printf("%s\n", duplex[1]);
+     printf("%s\n", duplex_lines[1]);
      printf("STR\t");
-     printf("%s\n", duplex[2]);
+     printf("%s\n", duplex_lines[2]);
      printf("STR\t");
-     printf("%s\n", duplex[3]);
+     printf("%s\n", duplex_lines[3]);
    }
-   if (mode == THL_STRUCT) {
-     ret_str[3] = NULL;
-     ret_str[0] = (char*) thal_malloc(oligo1_len + oligo2_len + 10, _jmp_buf, o);
-     ret_str[1] = (char*) thal_malloc(oligo1_len + oligo2_len + 10, _jmp_buf, o);
-     ret_str[2] = (char*) thal_malloc(oligo1_len + oligo2_len + 10, _jmp_buf, o);
-     ret_str[0][0] = ret_str[1][0] = ret_str[2][0] = '\0';
+   if (thal_mode == THL_STRUCT) {
+     drawing_lines[3] = NULL;
+     drawing_lines[0] = (char*) thal_malloc(strand1_len + strand2_len + 10, _jmp_buf, thal_res);
+     drawing_lines[1] = (char*) thal_malloc(strand1_len + strand2_len + 10, _jmp_buf, thal_res);
+     drawing_lines[2] = (char*) thal_malloc(strand1_len + strand2_len + 10, _jmp_buf, thal_res);
+     drawing_lines[0][0] = drawing_lines[1][0] = drawing_lines[2][0] = '\0';
 
      /* Join top primer */
-     strcpy(ret_str[0], "   ");
-     strcat(ret_str[0], duplex[0]);
-     ret_nr = 0;
-     while (duplex[1][ret_nr] != '\0') {
-       if (duplex[1][ret_nr] != ' ') {
-         ret_str[0][ret_nr + 3] = duplex[1][ret_nr];
+     strcpy(drawing_lines[0], "   ");
+     strcat(drawing_lines[0], duplex_lines[0]);
+     column = 0;
+     while (duplex_lines[1][column] != '\0') {
+       if (duplex_lines[1][column] != ' ') {
+         drawing_lines[0][column + 3] = duplex_lines[1][column];
        }
-       ret_nr++;
+       column++;
      }
-     if (strlen(duplex[1]) > strlen(duplex[0])) {
-       ret_str[0][strlen(duplex[1]) + 3] = '\0';
+     if (strlen(duplex_lines[1]) > strlen(duplex_lines[0])) {
+       drawing_lines[0][strlen(duplex_lines[1]) + 3] = '\0';
      }
      /* Clean Ends */
-     ret_nr = strlen(ret_str[0]) - 1;
-     while (ret_nr > 0 && (ret_str[0][ret_nr] == ' ' || ret_str[0][ret_nr] == '-')) {
-       ret_str[0][ret_nr--] = '\0';
+     column = strlen(drawing_lines[0]) - 1;
+     while (column > 0 && (drawing_lines[0][column] == ' ' || drawing_lines[0][column] == '-')) {
+       drawing_lines[0][column--] = '\0';
      }
      /* Write the 5' */
-     ret_nr = 3;
-     ret_pr_once = 1;
-     while (ret_str[0][ret_nr] != '\0' && ret_pr_once == 1) {
-       if (ret_str[0][ret_nr] != ' ') {
-         ret_str[0][ret_nr - 3] = '5';
-         ret_str[0][ret_nr - 2] = '\'';
-         ret_pr_once = 0;
+     column = 3;
+     label_missing = 1;
+     while (drawing_lines[0][column] != '\0' && label_missing == 1) {
+       if (drawing_lines[0][column] != ' ') {
+         drawing_lines[0][column - 3] = '5';
+         drawing_lines[0][column - 2] = '\'';
+         label_missing = 0;
        }
-       ret_nr++;
+       column++;
      }
 
      /* Create the align tics */
-     strcpy(ret_str[1], "     ");
-     for (i = 0 ; i < strlen(duplex[1]) ; i++) {
-       if (duplex[1][i] != ' ' && duplex[1][i] != '-') {
-         ret_str[1][i + 3] = '|';
+     strcpy(drawing_lines[1], "     ");
+     for (i = 0 ; i < strlen(duplex_lines[1]) ; i++) {
+       if (duplex_lines[1][i] != ' ' && duplex_lines[1][i] != '-') {
+         drawing_lines[1][i + 3] = '|';
        } else {
-         ret_str[1][i + 3] = ' ';
+         drawing_lines[1][i + 3] = ' ';
        }
-       ret_str[1][i + 4] = '\0';
+       drawing_lines[1][i + 4] = '\0';
      }
      /* Clean Ends */
-     ret_nr = strlen(ret_str[1]) - 1;
-     while (ret_nr > 0 && ret_str[1][ret_nr] == ' ') {
-       ret_str[1][ret_nr--] = '\0';
+     column = strlen(drawing_lines[1]) - 1;
+     while (column > 0 && drawing_lines[1][column] == ' ') {
+       drawing_lines[1][column--] = '\0';
      }
      /* Join bottom primer */
-     strcpy(ret_str[2], "   ");
-     strcat(ret_str[2], duplex[2]);
-     ret_nr = 0;
-     while (duplex[3][ret_nr] != '\0') {
-       if (duplex[3][ret_nr] != ' ') {
-         ret_str[2][ret_nr + 3] = duplex[3][ret_nr];
+     strcpy(drawing_lines[2], "   ");
+     strcat(drawing_lines[2], duplex_lines[2]);
+     column = 0;
+     while (duplex_lines[3][column] != '\0') {
+       if (duplex_lines[3][column] != ' ') {
+         drawing_lines[2][column + 3] = duplex_lines[3][column];
        }
-       ret_nr++;
+       column++;
      }
-     if (strlen(duplex[3]) > strlen(duplex[2])) {
-       ret_str[2][strlen(duplex[3]) + 3] = '\0';
+     if (strlen(duplex_lines[3]) > strlen(duplex_lines[2])) {
+       drawing_lines[2][strlen(duplex_lines[3]) + 3] = '\0';
      }
      /* Clean Ends */
-     ret_nr = strlen(ret_str[2]) - 1;
-     while (ret_nr > 0 && (ret_str[2][ret_nr] == ' ' || ret_str[2][ret_nr] == '-')) {
-       ret_str[2][ret_nr--] = '\0';
+     column = strlen(drawing_lines[2]) - 1;
+     while (column > 0 && (drawing_lines[2][column] == ' ' || drawing_lines[2][column] == '-')) {
+       drawing_lines[2][column--] = '\0';
      }
      /* Write the 3' */
-     ret_nr = 3;
-     ret_pr_once = 1;
-     while (ret_str[2][ret_nr] != '\0' && ret_pr_once == 1) {
-       if (ret_str[2][ret_nr] != ' ') {
-         ret_str[2][ret_nr - 3] = '3';
-         ret_str[2][ret_nr - 2] = '\'';
-         ret_pr_once = 0;
+     column = 3;
+     label_missing = 1;
+     while (drawing_lines[2][column] != '\0' && label_missing == 1) {
+       if (drawing_lines[2][column] != ' ') {
+         drawing_lines[2][column - 3] = '3';
+         drawing_lines[2][column - 2] = '\'';
+         label_missing = 0;
        }
-       ret_nr++;
+       column++;
      }
 
-     save_append_string(&ret_str[3], &ret_space, o, ret_para, _jmp_buf);
-     save_append_string(&ret_str[3], &ret_space, o, ret_str[0], _jmp_buf);
-     save_append_string(&ret_str[3], &ret_space, o, " 3\'\\n", _jmp_buf);
-     save_append_string(&ret_str[3], &ret_space, o, ret_str[1], _jmp_buf);
-     save_append_string(&ret_str[3], &ret_space, o, "\\n", _jmp_buf);
-     save_append_string(&ret_str[3], &ret_space, o, ret_str[2], _jmp_buf);
-     save_append_string(&ret_str[3], &ret_space, o, " 5\'\\n", _jmp_buf);
+     append_to_drawing(&drawing_lines[3], &storage_size, thal_res, vals_line, _jmp_buf);
+     append_to_drawing(&drawing_lines[3], &storage_size, thal_res, drawing_lines[0], _jmp_buf);
+     append_to_drawing(&drawing_lines[3], &storage_size, thal_res, " 3\'\\n", _jmp_buf);
+     append_to_drawing(&drawing_lines[3], &storage_size, thal_res, drawing_lines[1], _jmp_buf);
+     append_to_drawing(&drawing_lines[3], &storage_size, thal_res, "\\n", _jmp_buf);
+     append_to_drawing(&drawing_lines[3], &storage_size, thal_res, drawing_lines[2], _jmp_buf);
+     append_to_drawing(&drawing_lines[3], &storage_size, thal_res, " 5\'\\n", _jmp_buf);
 
      /* The drawing outlives thal(), which frees its own memory at the end, so
         it gets a block of its own. This must be the last call that can jump,
         otherwise the block would be lost. */
-     ret_ptr = (char *) safe_malloc(strlen(ret_str[3]) + 1, _jmp_buf, o);
-     strcpy(ret_ptr, ret_str[3]);
+     sec_struct = (char *) safe_malloc(strlen(drawing_lines[3]) + 1, _jmp_buf, thal_res);
+     strcpy(sec_struct, drawing_lines[3]);
    }
-   return ret_ptr;
+   return sec_struct;
 }
 
-/* Calculates the melting temperature and dG of a hairpin from its H (mh) and
-   S (ms) and stores all four values in o, in every mode. Then prints or draws
-   the hairpin, depending on mode. bp: partner of each base, counted from 1, 0
-   = unpaired. temp: temperature of dG in Kelvin. tm_corr is added to the
-   melting temperature. Returns the drawing (THL_STRUCT), which the caller of
-   thal() frees, or NULL. */
+/* Calculates the melting temperature and dG of a hairpin from its H (dh) and
+   S (ds) and stores all four values in thal_res, in every mode. Then prints or
+   draws the hairpin, depending on thal_mode. partner: partner of each base,
+   counted from 1, 0 = unpaired. temp_kelvin: temperature of dG in Kelvin.
+   tm_corr is added to the melting temperature. Returns the drawing
+   (THL_STRUCT), which the caller of thal() frees, or NULL. */
 char *
-drawHairpin(int *bp, double mh, double ms, const thal_mode mode, double temp,
+report_hairpin(int *partner, double dh, double ds, const thal_mode thal_mode, double temp_kelvin,
             double tm_corr,
-            const unsigned char *oligo1, const unsigned char *oligo2,
-            int oligo1_len, int oligo2_len,
-            jmp_buf _jmp_buf, thal_results *o)
+            const unsigned char *strand1, const unsigned char *strand2,
+            int strand1_len, int strand2_len,
+            jmp_buf _jmp_buf, thal_results *thal_res)
 {
-   (void) oligo2;
-   (void) oligo2_len;
-   int  ret_space = 0;
-   char *ret_ptr;
-   int ret_last_l, ret_first_r, ret_center, ret_left_end, ret_right_start, ret_left_len, ret_right_len;
-   int ret_li, ret_rj, ret_ni, ret_nj, ret_gap_l, ret_gap_r, ret_gap, ret_in_stem;
-   char *ret_arm_t, *ret_arm_m, *ret_arm_b;
-   int ret_add_sp_l, ret_add_sp_r;
-   char ret_center_char;
-   char ret_para[400];
-   char* ret_str;
+   (void) strand2;
+   (void) strand2_len;
+   int  storage_size = 0;
+   char *sec_struct;
+   int last_open, first_close, loop_span, top_loop_end, bottom_loop_start, top_len, bottom_len;
+   int pair_left, pair_right, pair_next_left, pair_next_right, num_unpaired_left, num_unpaired_right, num_unpaired_max, in_stem;
+   char *top_arm, *pair_line, *bottom_arm;
+   int top_indent, bottom_indent;
+   char turn_char;
+   char vals_line[400];
+   char* drawing;
    /* Plain text */
    int i;
-   ret_ptr = NULL;
-   double mg, t;
-   if (!isFinite(ms) || !isFinite(mh)) {
-      if((mode != THL_FAST) && (mode != THL_DEBUG_F)) {
-        if (mode != THL_STRUCT) {
-          printf("0\tdS = %g\tdH = %g\tinf\tinf\n", (double) ms,(double) mh);
+   sec_struct = NULL;
+   double dg, tm;
+   if (!isFinite(ds) || !isFinite(dh)) {
+      if((thal_mode != THL_FAST) && (thal_mode != THL_DEBUG_F)) {
+        if (thal_mode != THL_STRUCT) {
+          printf("0\tdS = %g\tdH = %g\tinf\tinf\n", (double) ds,(double) dh);
 #ifdef DEBUG
           fputs("No temperature could be calculated\n",stderr);
 #endif
         }
       } else {
-         o->temp = 0.0; /* lets use generalization here */
-         strcpy(o->msg, "No predicted sec struc for given seq\n");
+         thal_res->tm = 0.0; /* lets use generalization here */
+         strcpy(thal_res->msg, "No predicted sec struc for given seq\n");
       }
    } else {
-      /* ms already holds the salt correction, see thal() */
-      if (mh >= 0.0) {
-         t = 0.0; /* never forms, see thal() */
+      /* ds already holds the salt correction, see thal() */
+      if (dh >= 0.0) {
+         tm = 0.0; /* never forms, see thal() */
       } else {
-         t = (mh / ms) - ABSOLUTE_ZERO;
+         tm = (dh / ds) - KELVIN_OFFSET;
          if (tm_corr != 0.0) {
-            t += tm_corr; /* DMSO and formamide, see tm_correction() in thal.c */
+            tm += tm_corr; /* DMSO and formamide, see tm_correction() in thal.c */
          }
       }
-      mg = mh - (temp * ms);
-      o->dg = mg;
-      o->ds = ms;
-      o->dh = mh;
-      o->temp = (double) t;
-      if((mode != THL_FAST) && (mode != THL_DEBUG_F)) {
-         if (mode != THL_STRUCT) {
+      dg = dh - (temp_kelvin * ds);
+      thal_res->dg = dg;
+      thal_res->ds = ds;
+      thal_res->dh = dh;
+      thal_res->tm = (double) tm;
+      if((thal_mode != THL_FAST) && (thal_mode != THL_DEBUG_F)) {
+         if (thal_mode != THL_STRUCT) {
            printf("Calculated thermodynamical parameters for hairpin:\tdS = %g\tdH = %g\tdG = %g\tt = %g\n",
-                  (double) ms, (double) mh, (double) mg, (double) t);
+                  (double) ds, (double) dh, (double) dg, (double) tm);
          } else {
-           snprintf(ret_para, 400, "Tm: %.1f&deg;C  dG: %.0f cal/mol  dH: %.0f cal/mol  dS: %.0f cal/mol*K\\n",
-                   (double) t, (double) mg, (double) mh, (double) ms);
+           snprintf(vals_line, 400, "Tm: %.1f&deg;C  dG: %.0f cal/mol  dH: %.0f cal/mol  dS: %.0f cal/mol*K\\n",
+                   (double) tm, (double) dg, (double) dh, (double) ds);
          }
       } else {
          return NULL;
       }
    }
    /* plain-text output */
-   char* asciiRow;
-   asciiRow = (char*) thal_malloc(oligo1_len, _jmp_buf, o);
-   for(i = 0; i < oligo1_len; ++i) asciiRow[i] = '0';
-   for(i = 1; i < oligo1_len+1; ++i) {
-      if(bp[i-1] == 0) {
-         asciiRow[(i-1)] = '-';
+   char* pairing_marks;
+   pairing_marks = (char*) thal_malloc(strand1_len, _jmp_buf, thal_res);
+   for(i = 0; i < strand1_len; ++i) pairing_marks[i] = '0';
+   for(i = 1; i < strand1_len+1; ++i) {
+      if(partner[i-1] == 0) {
+         pairing_marks[(i-1)] = '-';
       } else {
-         if(bp[i-1] > (i-1)) {
-            asciiRow[(bp[i-1]-1)]='\\';
+         if(partner[i-1] > (i-1)) {
+            pairing_marks[(partner[i-1]-1)]='\\';
          } else  {
-            asciiRow[(bp[i-1]-1)]='/';
+            pairing_marks[(partner[i-1]-1)]='/';
          }
       }
    }
-   if ((mode == THL_GENERAL) || (mode == THL_DEBUG)) {
+   if ((thal_mode == THL_GENERAL) || (thal_mode == THL_DEBUG)) {
      printf("SEQ\t");
-     for(i = 0; i < oligo1_len; ++i) printf("%c",asciiRow[i]);
-     printf("\nSTR\t%s\n", oligo1);
+     for(i = 0; i < strand1_len; ++i) printf("%c",pairing_marks[i]);
+     printf("\nSTR\t%s\n", strand1);
    }
-   if (mode == THL_STRUCT) {
-     ret_str = NULL;
+   if (thal_mode == THL_STRUCT) {
+     drawing = NULL;
 
-     save_append_string(&ret_str, &ret_space, o, ret_para, _jmp_buf);
+     append_to_drawing(&drawing, &storage_size, thal_res, vals_line, _jmp_buf);
 
-     ret_last_l = -1;
-     ret_first_r = -1;
-     ret_center_char = '|';
-     for(i = 0; i < oligo1_len; ++i) {
-       if (asciiRow[i] == '/') {
-         ret_last_l = i;
+     last_open = -1;
+     first_close = -1;
+     turn_char = '|';
+     for(i = 0; i < strand1_len; ++i) {
+       if (pairing_marks[i] == '/') {
+         last_open = i;
        }
-       if ((ret_first_r == -1) && (asciiRow[i] == '\\')) {
-         ret_first_r = i;
+       if ((first_close == -1) && (pairing_marks[i] == '\\')) {
+         first_close = i;
        }
      }
      /* The folding below assumes one stem. With several stems (the
@@ -368,158 +368,158 @@ drawHairpin(int *bp, double mh, double ms, const thal_mode mode, double temp,
         structure in dot-bracket notation instead of a wrong picture.
         Brackets instead of the '/' and '\' of ntthal, because a
         backslash could be taken for part of the "\n" escape. */
-     if (ret_first_r != -1 && ret_first_r < ret_last_l) {
-       save_append_string(&ret_str, &ret_space, o, "5' ", _jmp_buf);
-       for (i = 0 ; i < oligo1_len ; i++) {
-         save_append_char(&ret_str, &ret_space, o, (char) oligo1[i], _jmp_buf);
+     if (first_close != -1 && first_close < last_open) {
+       append_to_drawing(&drawing, &storage_size, thal_res, "5' ", _jmp_buf);
+       for (i = 0 ; i < strand1_len ; i++) {
+         append_char_to_drawing(&drawing, &storage_size, thal_res, (char) strand1[i], _jmp_buf);
        }
-       save_append_string(&ret_str, &ret_space, o, " 3'\\n   ", _jmp_buf);
-       for (i = 0 ; i < oligo1_len ; i++) {
-         if (asciiRow[i] == '/') {
-           save_append_char(&ret_str, &ret_space, o, '(', _jmp_buf);
-         } else if (asciiRow[i] == '\\') {
-           save_append_char(&ret_str, &ret_space, o, ')', _jmp_buf);
+       append_to_drawing(&drawing, &storage_size, thal_res, " 3'\\n   ", _jmp_buf);
+       for (i = 0 ; i < strand1_len ; i++) {
+         if (pairing_marks[i] == '/') {
+           append_char_to_drawing(&drawing, &storage_size, thal_res, '(', _jmp_buf);
+         } else if (pairing_marks[i] == '\\') {
+           append_char_to_drawing(&drawing, &storage_size, thal_res, ')', _jmp_buf);
          } else {
-           save_append_char(&ret_str, &ret_space, o, '.', _jmp_buf);
+           append_char_to_drawing(&drawing, &storage_size, thal_res, '.', _jmp_buf);
          }
        }
-       save_append_string(&ret_str, &ret_space, o, "\\n", _jmp_buf);
-       ret_ptr = (char *) safe_malloc(strlen(ret_str) + 1, _jmp_buf, o);
-       strcpy(ret_ptr, ret_str);
-       return ret_ptr;
+       append_to_drawing(&drawing, &storage_size, thal_res, "\\n", _jmp_buf);
+       sec_struct = (char *) safe_malloc(strlen(drawing) + 1, _jmp_buf, thal_res);
+       strcpy(sec_struct, drawing);
+       return sec_struct;
      }
      /* Build the two arms column by column, from the outermost base pair
         to the loop, so that paired bases stand one above the other. In a
         bulge or an asymmetric internal loop the side with fewer unpaired
         bases is filled with '-', as in the drawing of dimers.
-        ret_arm_t is the 5' arm, ret_arm_m the line with the tics and
-        ret_arm_b the 3' arm, written backwards. */
-     ret_arm_t = (char*) thal_malloc(2 * oligo1_len + 2, _jmp_buf, o);
-     ret_arm_m = (char*) thal_malloc(2 * oligo1_len + 2, _jmp_buf, o);
-     ret_arm_b = (char*) thal_malloc(2 * oligo1_len + 2, _jmp_buf, o);
-     ret_left_len = 0;
-     ret_right_len = 0;
-     ret_li = -1;
-     ret_rj = -1;
-     for (i = 0 ; i < oligo1_len ; i++) {
-       if (bp[i] > 0) {
-         ret_li = i;
-         ret_rj = bp[i] - 1;
+        top_arm is the 5' arm, pair_line the line with the tics and
+        bottom_arm the 3' arm, written backwards. */
+     top_arm = (char*) thal_malloc(2 * strand1_len + 2, _jmp_buf, thal_res);
+     pair_line = (char*) thal_malloc(2 * strand1_len + 2, _jmp_buf, thal_res);
+     bottom_arm = (char*) thal_malloc(2 * strand1_len + 2, _jmp_buf, thal_res);
+     top_len = 0;
+     bottom_len = 0;
+     pair_left = -1;
+     pair_right = -1;
+     for (i = 0 ; i < strand1_len ; i++) {
+       if (partner[i] > 0) {
+         pair_left = i;
+         pair_right = partner[i] - 1;
          break;
        }
      }
-     if (ret_li >= 0) {
+     if (pair_left >= 0) {
        /* Unpaired bases outside of the stem */
-       for (i = 0 ; i < ret_li ; i++) {
-         ret_arm_t[ret_left_len] = (char) oligo1[i];
-         ret_arm_m[ret_left_len] = ' ';
-         ret_left_len++;
+       for (i = 0 ; i < pair_left ; i++) {
+         top_arm[top_len] = (char) strand1[i];
+         pair_line[top_len] = ' ';
+         top_len++;
        }
-       for (i = oligo1_len - 1 ; i > ret_rj ; i--) {
-         ret_arm_b[ret_right_len++] = (char) oligo1[i];
+       for (i = strand1_len - 1 ; i > pair_right ; i--) {
+         bottom_arm[bottom_len++] = (char) strand1[i];
        }
-       /* The stem: one column for each base pair (ret_li, ret_rj) */
-       ret_in_stem = 1;
-       while (ret_in_stem) {
-         ret_arm_t[ret_left_len] = (char) oligo1[ret_li];
-         ret_arm_m[ret_left_len] = '|';
-         ret_left_len++;
-         ret_arm_b[ret_right_len++] = (char) oligo1[ret_rj];
+       /* The stem: one column for each base pair (pair_left, pair_right) */
+       in_stem = 1;
+       while (in_stem) {
+         top_arm[top_len] = (char) strand1[pair_left];
+         pair_line[top_len] = '|';
+         top_len++;
+         bottom_arm[bottom_len++] = (char) strand1[pair_right];
          /* The next base pair towards the loop */
-         ret_ni = ret_li + 1;
-         while (ret_ni < ret_rj && bp[ret_ni] == 0) {
-           ret_ni++;
+         pair_next_left = pair_left + 1;
+         while (pair_next_left < pair_right && partner[pair_next_left] == 0) {
+           pair_next_left++;
          }
-         if (ret_ni >= ret_rj || bp[ret_ni] - 1 < ret_ni) {
-           ret_in_stem = 0;
+         if (pair_next_left >= pair_right || partner[pair_next_left] - 1 < pair_next_left) {
+           in_stem = 0;
          } else {
-           ret_nj = bp[ret_ni] - 1;
+           pair_next_right = partner[pair_next_left] - 1;
            /* Unpaired bases between the two base pairs on each side */
-           ret_gap_l = ret_ni - ret_li - 1;
-           ret_gap_r = ret_rj - ret_nj - 1;
-           ret_gap = ret_gap_l;
-           if (ret_gap_r > ret_gap) {
-             ret_gap = ret_gap_r;
+           num_unpaired_left = pair_next_left - pair_left - 1;
+           num_unpaired_right = pair_right - pair_next_right - 1;
+           num_unpaired_max = num_unpaired_left;
+           if (num_unpaired_right > num_unpaired_max) {
+             num_unpaired_max = num_unpaired_right;
            }
-           for (i = 0 ; i < ret_gap ; i++) {
-             if (i < ret_gap_l) {
-               ret_arm_t[ret_left_len] = (char) oligo1[ret_li + 1 + i];
+           for (i = 0 ; i < num_unpaired_max ; i++) {
+             if (i < num_unpaired_left) {
+               top_arm[top_len] = (char) strand1[pair_left + 1 + i];
              } else {
-               ret_arm_t[ret_left_len] = '-';
+               top_arm[top_len] = '-';
              }
-             ret_arm_m[ret_left_len] = ' ';
-             ret_left_len++;
-             if (i < ret_gap_r) {
-               ret_arm_b[ret_right_len++] = (char) oligo1[ret_rj - 1 - i];
+             pair_line[top_len] = ' ';
+             top_len++;
+             if (i < num_unpaired_right) {
+               bottom_arm[bottom_len++] = (char) strand1[pair_right - 1 - i];
              } else {
-               ret_arm_b[ret_right_len++] = '-';
+               bottom_arm[bottom_len++] = '-';
              }
            }
-           ret_li = ret_ni;
-           ret_rj = ret_nj;
+           pair_left = pair_next_left;
+           pair_right = pair_next_right;
          }
        }
        /* The loop between the innermost base pair: one half on each arm.
           With an odd number of bases the middle one is drawn in the turn. */
-       ret_center = ret_rj - ret_li;
-       if (ret_center % 2 == 0) {
-         ret_left_end = ret_li + ret_center / 2 - 1;
-         ret_center_char = (char) oligo1[ret_left_end + 1];
-         ret_right_start = ret_left_end + 2;
+       loop_span = pair_right - pair_left;
+       if (loop_span % 2 == 0) {
+         top_loop_end = pair_left + loop_span / 2 - 1;
+         turn_char = (char) strand1[top_loop_end + 1];
+         bottom_loop_start = top_loop_end + 2;
        } else {
-         ret_left_end = ret_li + (ret_center - 1) / 2;
-         ret_right_start = ret_left_end + 1;
+         top_loop_end = pair_left + (loop_span - 1) / 2;
+         bottom_loop_start = top_loop_end + 1;
        }
-       for (i = ret_li + 1 ; i <= ret_left_end ; i++) {
-         ret_arm_t[ret_left_len] = (char) oligo1[i];
-         ret_arm_m[ret_left_len] = ' ';
-         ret_left_len++;
+       for (i = pair_left + 1 ; i <= top_loop_end ; i++) {
+         top_arm[top_len] = (char) strand1[i];
+         pair_line[top_len] = ' ';
+         top_len++;
        }
-       for (i = ret_rj - 1 ; i >= ret_right_start ; i--) {
-         ret_arm_b[ret_right_len++] = (char) oligo1[i];
+       for (i = pair_right - 1 ; i >= bottom_loop_start ; i--) {
+         bottom_arm[bottom_len++] = (char) strand1[i];
        }
      }
      /* The shorter arm is shifted to the right, both arms end at the turn */
-     ret_add_sp_l = 0;
-     ret_add_sp_r = 0;
-     if (ret_left_len > ret_right_len) {
-       ret_add_sp_r = ret_left_len - ret_right_len + 1;
+     top_indent = 0;
+     bottom_indent = 0;
+     if (top_len > bottom_len) {
+       bottom_indent = top_len - bottom_len + 1;
      }
-     if (ret_right_len > ret_left_len) {
-       ret_add_sp_l = ret_right_len - ret_left_len;
+     if (bottom_len > top_len) {
+       top_indent = bottom_len - top_len;
      }
-     for (i = 0 ; i < ret_add_sp_l ; i++) {
-       save_append_char(&ret_str, &ret_space, o, ' ', _jmp_buf);
+     for (i = 0 ; i < top_indent ; i++) {
+       append_char_to_drawing(&drawing, &storage_size, thal_res, ' ', _jmp_buf);
      }
-     save_append_string(&ret_str, &ret_space, o, "5' ", _jmp_buf);
-     for (i = 0 ; i < ret_left_len ; i++) {
-       save_append_char(&ret_str, &ret_space, o, ret_arm_t[i], _jmp_buf);
+     append_to_drawing(&drawing, &storage_size, thal_res, "5' ", _jmp_buf);
+     for (i = 0 ; i < top_len ; i++) {
+       append_char_to_drawing(&drawing, &storage_size, thal_res, top_arm[i], _jmp_buf);
      }
-     save_append_string(&ret_str, &ret_space, o, "U+2510\\n   ", _jmp_buf);
-     for (i = 0 ; i < ret_add_sp_l ; i++) {
-       save_append_char(&ret_str, &ret_space, o, ' ', _jmp_buf);
+     append_to_drawing(&drawing, &storage_size, thal_res, "U+2510\\n   ", _jmp_buf);
+     for (i = 0 ; i < top_indent ; i++) {
+       append_char_to_drawing(&drawing, &storage_size, thal_res, ' ', _jmp_buf);
      }
-     for (i = 0 ; i < ret_left_len ; i++) {
-       save_append_char(&ret_str, &ret_space, o, ret_arm_m[i], _jmp_buf);
+     for (i = 0 ; i < top_len ; i++) {
+       append_char_to_drawing(&drawing, &storage_size, thal_res, pair_line[i], _jmp_buf);
      }
-     if (ret_center_char == '|' ) {
-       save_append_string(&ret_str, &ret_space, o, "U+2502", _jmp_buf);
+     if (turn_char == '|' ) {
+       append_to_drawing(&drawing, &storage_size, thal_res, "U+2502", _jmp_buf);
      } else {
-       save_append_char(&ret_str, &ret_space, o, ret_center_char, _jmp_buf);
+       append_char_to_drawing(&drawing, &storage_size, thal_res, turn_char, _jmp_buf);
      }
-     save_append_string(&ret_str, &ret_space, o, "\\n", _jmp_buf);
-     for (i = 0 ; i < ret_add_sp_r - 1 ; i++) {
-       save_append_char(&ret_str, &ret_space, o, ' ', _jmp_buf);
+     append_to_drawing(&drawing, &storage_size, thal_res, "\\n", _jmp_buf);
+     for (i = 0 ; i < bottom_indent - 1 ; i++) {
+       append_char_to_drawing(&drawing, &storage_size, thal_res, ' ', _jmp_buf);
      }
-     save_append_string(&ret_str, &ret_space, o, "3' ", _jmp_buf);
-     for (i = 0 ; i < ret_right_len ; i++) {
-       save_append_char(&ret_str, &ret_space, o, ret_arm_b[i], _jmp_buf);
+     append_to_drawing(&drawing, &storage_size, thal_res, "3' ", _jmp_buf);
+     for (i = 0 ; i < bottom_len ; i++) {
+       append_char_to_drawing(&drawing, &storage_size, thal_res, bottom_arm[i], _jmp_buf);
      }
-     save_append_string(&ret_str, &ret_space, o, "U+2518\\n", _jmp_buf);
+     append_to_drawing(&drawing, &storage_size, thal_res, "U+2518\\n", _jmp_buf);
 
      /* The last call that can jump, see drawDimer() */
-     ret_ptr = (char *) safe_malloc(strlen(ret_str) + 1, _jmp_buf, o);
-     strcpy(ret_ptr, ret_str);
+     sec_struct = (char *) safe_malloc(strlen(drawing) + 1, _jmp_buf, thal_res);
+     strcpy(sec_struct, drawing);
    }
-   return ret_ptr;
+   return sec_struct;
 }

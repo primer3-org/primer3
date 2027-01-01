@@ -50,9 +50,9 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  * NULL. DPM_STRUCT returns it as a string that the caller frees, or NULL with
  * msg set if memory runs out.
  */
-static char *print_align(const unsigned char *, const unsigned char *,
+static char *draw_align(const unsigned char *, const unsigned char *,
                          int[DPAL_MAX_ALIGN][DPAL_MAX_ALIGN][3], int, int,
-                         const dpal_args*, const dpal_mode mode, dpal_results *);
+                         const dpal_args*, const dpal_mode dpal_mode, dpal_results *);
 
 /* 
  * Return 1 if there is an illegal character in the first argument, and place
@@ -64,22 +64,24 @@ static const unsigned char *xlate_ambiguity_code(char);
 
 /*
  * The versions of the alignment. Each one fills a table in which the cell (i,
- * j) holds the best score of an alignment that ends with the pair X[i], Y[j]:
- * the score of this pair plus the best of
- *   cell (i-1, j-1)                           no gap
- *   cell (i-1-n, j-1) + gap + (n-1) * gapl    n bases of X are skipped
- *   cell (i-1, j-1-n) + gap + (n-1) * gapl    n bases of Y are skipped
+ * j) holds the best score of an alignment that ends with the pair seq1[i],
+ * seq2[j]: the score of this pair plus the best of
+ *   cell (i-1, j-1)                                     no gap
+ *   cell (i-1-n, j-1) + gap_open + (n-1) * gap_extend   n bases of seq1 are
+ *                                                       skipped
+ *   cell (i-1, j-1-n) + gap_open + (n-1) * gap_extend   n bases of seq2 are
+ *                                                       skipped
  * with n <= max_gap. The local kinds raise a negative score to 0, so that an
  * alignment can start at any pair; the global kinds start at the first base
- * of X or Y. In the names, long means sequences of any length, nopath that no
- * path is returned and maxgap1 that max_gap must be 1.
+ * of seq1 or seq2. In the names, long means sequences of any length, nopath
+ * that no path is returned and maxgap1 that max_gap must be 1.
  */
 static void _dpal_generic(const unsigned char *,
                           const unsigned char *,
                           const int,
                           const int,
                           const dpal_args *,
-                          const dpal_mode mode,
+                          const dpal_mode dpal_mode,
                           dpal_results *);
 
 static void _dpal_long_nopath_maxgap1_local_end(const unsigned char *,
@@ -112,44 +114,44 @@ static void _dpal_long_nopath_maxgap1_global_end(const unsigned char *,
 
 /* Set dpal args to appropriate values for primer picking. */
 void
-set_dpal_args(dpal_args *a) {
+set_dpal_primer_args(dpal_args *dpal_args) {
   unsigned int i, j;
 
-  memset(a, 0, sizeof(*a));
+  memset(dpal_args, 0, sizeof(*dpal_args));
   for (i = 0; i <= UCHAR_MAX; i++)
     for (j = 0; j <= UCHAR_MAX; j++)
       if (('A' == i || 'C' == i || 'G' == i || 'T' == i || 'N' == i)
           && ('A' == j || 'C' == j || 'G' == j || 'T' == j 
               || 'N' == j)) {
         if (i == 'N' || j == 'N') 
-          a->ssm[i][j] = -25;
+          dpal_args->score_matrix[i][j] = -25;
         else if (i == j)
-          a->ssm[i][j] = 100;
+          dpal_args->score_matrix[i][j] = 100;
         else 
-          a->ssm[i][j] = -100;
+          dpal_args->score_matrix[i][j] = -100;
       } else
-        a->ssm[i][j] = INT_MIN;
+        dpal_args->score_matrix[i][j] = INT_MIN;
 
-  a->gap                = -200;
-  a->gapl               = -200;
-  a->flag               = DPAL_LOCAL;
-  a->max_gap            = 1;
-  a->check_chars        = 0;
-  a->force_generic      = 0;
-  a->force_long_generic = 0;
+  dpal_args->gap_open                = -200;
+  dpal_args->gap_extend               = -200;
+  dpal_args->align_type               = DPAL_LOCAL;
+  dpal_args->max_gap            = 1;
+  dpal_args->check_chars        = 0;
+  dpal_args->force_generic      = 0;
+  dpal_args->force_long_generic = 0;
 }
 
 void
-dpal_set_default_nt_args(dpal_args *a) {
-  set_dpal_args(a);
-  a->check_chars        = 1;
-  a->gap                = -100;
-  a->gapl               = -100;
-  a->max_gap            = 3;
+dpal_set_ntdpal_args(dpal_args *dpal_args) {
+  set_dpal_primer_args(dpal_args);
+  dpal_args->check_chars        = 1;
+  dpal_args->gap_open                = -100;
+  dpal_args->gap_extend               = -100;
+  dpal_args->max_gap            = 3;
 }
 
 void
-dpal_set_h_nt_matrix(dpal_args *a) {
+dpal_set_gc_matrix(dpal_args *dpal_args) {
   unsigned int i, j;
 
   for (i = 0; i <= UCHAR_MAX; i++)
@@ -158,108 +160,108 @@ dpal_set_h_nt_matrix(dpal_args *a) {
           && ('A' == j || 'C' == j || 'G' == j || 'T' == j 
               || 'N' == j)) {
         if (i == 'N' || j == 'N') 
-          a->ssm[i][j] = -50;
+          dpal_args->score_matrix[i][j] = -50;
         else if (i == j) {
           if ('C' == i || 'G' == i)
-            a->ssm[i][j] = 300;
+            dpal_args->score_matrix[i][j] = 300;
           else
-            a->ssm[i][j] = 200;
+            dpal_args->score_matrix[i][j] = 200;
         }
         else 
-          a->ssm[i][j] = -50;
+          dpal_args->score_matrix[i][j] = -50;
       } else
-        a->ssm[i][j] = INT_MIN;
+        dpal_args->score_matrix[i][j] = INT_MIN;
 }
 
-/* The argument a must be a DNA scoring matrix.
-   Modify a so that for a match between
+/* The argument dpal_args must be a DNA scoring matrix.
+   Modify dpal_args so that for a match between
    any two ambiguity codes (or between ambiguity code and base),
    e.g. B and S, the score will be the maximum of
    score between any base in B and any base in S,
    in the example between any pair in {C, G, T} X {C, G}.
 */
 int
-dpal_set_ambiguity_code_matrix(dpal_args *a)
+dpal_set_ambiguity_code_matrix(dpal_args *dpal_args)
 {
-  const unsigned char *c1, *c2;
-  const unsigned char *amb_codes = (unsigned char *) "BDHVRYKMSWN";
+  const unsigned char *code1_ptr, *code2_ptr;
+  const unsigned char *iupac_codes = (unsigned char *) "BDHVRYKMSWN";
   const unsigned char *all_bases = (unsigned char *) "ACGT";
-  const unsigned char *bases1, *bases2, *b1, *b2;
-  int extreme;
-  for (c1 = amb_codes; *c1; c1++) {
-    bases1 = xlate_ambiguity_code(*c1);
+  const unsigned char *bases1, *bases2, *base1_ptr, *base2_ptr;
+  int score_max_pair;
+  for (code1_ptr = iupac_codes; *code1_ptr; code1_ptr++) {
+    bases1 = xlate_ambiguity_code(*code1_ptr);
     if (!bases1) return 0;
 
-    /* Do matches between c1 and all other
+    /* Do matches between *code1_ptr and all other
        ambiguity codes. */
-    for (c2 = amb_codes; *c2; c2++) {
-      bases2 = xlate_ambiguity_code(*c2);
+    for (code2_ptr = iupac_codes; *code2_ptr; code2_ptr++) {
+      bases2 = xlate_ambiguity_code(*code2_ptr);
       if (!bases2) return 0;
-      extreme = INT_MIN;
-      for (b1 = bases1; *b1; b1++) {
-        for (b2 = bases2; *b2; b2++) {
-          if (a->ssm[*b1][*b2] > extreme) {
-            extreme = a->ssm[*b1][*b2];
+      score_max_pair = INT_MIN;
+      for (base1_ptr = bases1; *base1_ptr; base1_ptr++) {
+        for (base2_ptr = bases2; *base2_ptr; base2_ptr++) {
+          if (dpal_args->score_matrix[*base1_ptr][*base2_ptr] > score_max_pair) {
+            score_max_pair = dpal_args->score_matrix[*base1_ptr][*base2_ptr];
           }
         }
       }
-      /* extreme is now the maximum score
+      /* score_max_pair is now the maximum score
          for a match between any 2 bases
-         represented by *c1, *c2. */
-      a->ssm[*c1][*c2] = extreme;
+         represented by *code1_ptr, *code2_ptr. */
+      dpal_args->score_matrix[*code1_ptr][*code2_ptr] = score_max_pair;
     }
 
-    /* Do matches between c1 and all bases. */
-    for (b2 = all_bases; *b2; b2++) {
-      extreme = INT_MIN;
-      for (b1 = bases1; *b1; b1++) {
-        if (a->ssm[*b1][*b2] > extreme) {
-          extreme = a->ssm[*b1][*b2];
+    /* Do matches between *code1_ptr and all bases. */
+    for (base2_ptr = all_bases; *base2_ptr; base2_ptr++) {
+      score_max_pair = INT_MIN;
+      for (base1_ptr = bases1; *base1_ptr; base1_ptr++) {
+        if (dpal_args->score_matrix[*base1_ptr][*base2_ptr] > score_max_pair) {
+          score_max_pair = dpal_args->score_matrix[*base1_ptr][*base2_ptr];
         }
       }
-      a->ssm[*c1][*b2] = extreme;
-      a->ssm[*b2][*c1] = extreme;
+      dpal_args->score_matrix[*code1_ptr][*base2_ptr] = score_max_pair;
+      dpal_args->score_matrix[*base2_ptr][*code1_ptr] = score_max_pair;
     }
   }
   return 1;
 }
 
-/* The argument a must be a DNA scoring matrix.
-   Modify a so that each ambiguity code other than N
+/* The argument dpal_args must be a DNA scoring matrix.
+   Modify dpal_args so that each ambiguity code other than N
    (B, D, H, V, R, Y, K, M, S, W) is scored like N, that is
    as an unknown base and not as a consensus (compare
    dpal_set_ambiguity_code_matrix()). */
 void
-dpal_set_ambiguity_codes_like_n(dpal_args *a)
+dpal_set_ambiguity_codes_like_n(dpal_args *dpal_args)
 {
-  const unsigned char *amb_codes = (const unsigned char *) "BDHVRYKMSW";
+  const unsigned char *iupac_codes_without_n = (const unsigned char *) "BDHVRYKMSW";
   const unsigned char *bases_and_n = (const unsigned char *) "ACGTN";
-  const unsigned char *c1, *c2, *b;
-  for (c1 = amb_codes; *c1; c1++) {
-    for (c2 = amb_codes; *c2; c2++) {
-      a->ssm[*c1][*c2] = a->ssm['N']['N'];
+  const unsigned char *code1_ptr, *code2_ptr, *base_ptr;
+  for (code1_ptr = iupac_codes_without_n; *code1_ptr; code1_ptr++) {
+    for (code2_ptr = iupac_codes_without_n; *code2_ptr; code2_ptr++) {
+      dpal_args->score_matrix[*code1_ptr][*code2_ptr] = dpal_args->score_matrix['N']['N'];
     }
-    for (b = bases_and_n; *b; b++) {
-      a->ssm[*c1][*b] = a->ssm['N'][*b];
-      a->ssm[*b][*c1] = a->ssm[*b]['N'];
+    for (base_ptr = bases_and_n; *base_ptr; base_ptr++) {
+      dpal_args->score_matrix[*code1_ptr][*base_ptr] = dpal_args->score_matrix['N'][*base_ptr];
+      dpal_args->score_matrix[*base_ptr][*code1_ptr] = dpal_args->score_matrix[*base_ptr]['N'];
     }
   }
 }
 
 static const unsigned char *
-xlate_ambiguity_code(char c)
+xlate_ambiguity_code(char iupac_code)
 {
-  if ('N' == c)      return (unsigned char *) "ACGT";
-  else if ('B' == c) return (unsigned char *) "CGT";
-  else if ('D' == c) return (unsigned char *) "AGT";
-  else if ('H' == c) return (unsigned char*) "ACT";
-  else if ('V' == c) return (unsigned char*) "ACG";
-  else if ('R' == c) return (unsigned char*) "AG";
-  else if ('Y' == c) return (unsigned char*) "CT";
-  else if ('K' == c) return (unsigned char*) "GT";
-  else if ('M' == c) return (unsigned char*) "AC";
-  else if ('S' == c) return (unsigned char*) "CG";
-  else if ('W' == c) return (unsigned char*) "AT";
+  if ('N' == iupac_code)      return (unsigned char *) "ACGT";
+  else if ('B' == iupac_code) return (unsigned char *) "CGT";
+  else if ('D' == iupac_code) return (unsigned char *) "AGT";
+  else if ('H' == iupac_code) return (unsigned char*) "ACT";
+  else if ('V' == iupac_code) return (unsigned char*) "ACG";
+  else if ('R' == iupac_code) return (unsigned char*) "AG";
+  else if ('Y' == iupac_code) return (unsigned char*) "CT";
+  else if ('K' == iupac_code) return (unsigned char*) "GT";
+  else if ('M' == iupac_code) return (unsigned char*) "AC";
+  else if ('S' == iupac_code) return (unsigned char*) "CG";
+  else if ('W' == iupac_code) return (unsigned char*) "AT";
   else return NULL; /* Error condition */
 }
 
@@ -268,820 +270,827 @@ xlate_ambiguity_code(char c)
    called 'out'.
  */
 
-#define CHECK_ERROR(COND,MSG) if (COND) { out->msg = MSG; goto FAIL; }
+#define FAIL_IF(COND,MSG) if (COND) { dpal_res->msg = MSG; goto FAIL; }
 
-/* The code at FAIL: returns with out->score set to DPAL_ERROR_SCORE
-   and out->msg set; dpal never exits the program. */
-#define DPAL_OOM_ERROR {out->msg = "Out of memory", errno=ENOMEM; goto FAIL; }
+/* The code at FAIL: returns with dpal_res->score set to
+   DPAL_ERROR_SCORE and dpal_res->msg set; dpal never exits the program. */
+#define DPAL_OOM_ERROR {dpal_res->msg = "Out of memory", errno=ENOMEM; goto FAIL; }
 
 static void
-fail_action(dpal_results *out) {
-  out->score=DPAL_ERROR_SCORE; 
+set_error_score(dpal_results *dpal_res) {
+  dpal_res->score=DPAL_ERROR_SCORE; 
 }
 
 void
-dpal(const unsigned char *X,
-     const unsigned char *Y,
-     const dpal_args *in,
-     const dpal_mode mode,
-     dpal_results *out)
+dpal(const unsigned char *seq1,
+     const unsigned char *seq2,
+     const dpal_args *dpal_args,
+     const dpal_mode dpal_mode,
+     dpal_results *dpal_res)
 {
-  int xlen, ylen;
-  /* out->msg points here. msg[28] below is the '?', the place for the illegal
-     character: change the index together with the text. */
-  static P3_THREAD_LOCAL char msg[] = "Illegal character in input: ?";
+  int seq1_len, seq2_len;
+  /* dpal_res->msg points here. msg[28] below is the '?', the place for the
+     illegal character: change the index together with the text. */
+  static P3_THREAD_LOCAL char error_msg[] = "Illegal character in input: ?";
 
-  if (NULL == out) return; /* Leave it to the caller to
-                              crash */
+  if (NULL == dpal_res) return; /* Leave it to the caller to
+                                   crash */
 
-  out->score = DPAL_ERROR_SCORE;
-  out->path_length = 0;
-  out->msg = NULL;
-  out->sec_struct = NULL;
+  dpal_res->score = DPAL_ERROR_SCORE;
+  dpal_res->path_length = 0;
+  dpal_res->msg = NULL;
+  dpal_res->sec_struct = NULL;
 
-  CHECK_ERROR(NULL == X,   "NULL first sequence");
-  CHECK_ERROR(NULL == Y,   "NULL second sequence");
-  CHECK_ERROR(NULL == in,  "NULL 'in' pointer");
+  FAIL_IF(NULL == seq1,   "NULL first sequence");
+  FAIL_IF(NULL == seq2,   "NULL second sequence");
+  FAIL_IF(NULL == dpal_args,  "NULL 'in' pointer");
 
-  CHECK_ERROR(in->flag != DPAL_GLOBAL
-              && in->flag != DPAL_GLOBAL_END
-              && in->flag != DPAL_LOCAL_END
-              && in->flag != DPAL_LOCAL,
+  FAIL_IF(dpal_args->align_type != DPAL_GLOBAL
+              && dpal_args->align_type != DPAL_GLOBAL_END
+              && dpal_args->align_type != DPAL_LOCAL_END
+              && dpal_args->align_type != DPAL_LOCAL,
               "Illegal flag");
-  CHECK_ERROR(in->max_gap < 0, "max_gap must not be negative");
-  if (in->check_chars) {
-    CHECK_ERROR(illegal_char(X, in->ssm, &msg[28]), msg);
-    CHECK_ERROR(illegal_char(Y, in->ssm, &msg[28]), msg);
+  FAIL_IF(dpal_args->max_gap < 0, "max_gap must not be negative");
+  if (dpal_args->check_chars) {
+    FAIL_IF(illegal_char(seq1, dpal_args->score_matrix, &error_msg[28]), error_msg);
+    FAIL_IF(illegal_char(seq2, dpal_args->score_matrix, &error_msg[28]), error_msg);
   }
 
-  xlen = strlen((char *) X);
-  ylen = strlen((char *) Y);
+  seq1_len = strlen((char *) seq1);
+  seq2_len = strlen((char *) seq2);
 
-  out->align_end_1 = -1;
-  out->align_end_2 = -1;
+  dpal_res->align_end_1 = -1;
+  dpal_res->align_end_2 = -1;
 
-  if ('\0' == *X) {
-    out->msg = "Empty first sequence";
-    out->score = 0;
+  if ('\0' == *seq1) {
+    dpal_res->msg = "Empty first sequence";
+    dpal_res->score = 0;
     return;
   }
-  if ('\0' == *Y) {
-    out->msg = "Empty second sequence";
-    out->score = 0;
+  if ('\0' == *seq2) {
+    dpal_res->msg = "Empty second sequence";
+    dpal_res->score = 0;
     return;
   }
-  if (1 == in->force_generic || mode != 0 ) {
+  if (1 == dpal_args->force_generic || dpal_mode != 0 ) {
     /* A mode other than DPM_FAST needs _dpal_generic(), the only
        implementation that keeps the path of the alignment. */
-    CHECK_ERROR(xlen > DPAL_MAX_ALIGN,
+    FAIL_IF(seq1_len > DPAL_MAX_ALIGN,
                 "Sequence 1 longer than DPAL_MAX_ALIGN and alignment is requested");
-    CHECK_ERROR(ylen > DPAL_MAX_ALIGN,
+    FAIL_IF(seq2_len > DPAL_MAX_ALIGN,
                 "Sequence 2 longer than DPAL_MAX_ALIGN and alignment is requested");
-    _dpal_generic(X, Y, xlen, ylen, in, mode, out);
-  } else if (1 == in->force_long_generic) {
-    _dpal_long_nopath_generic(X, Y, xlen, ylen, in, out);
-  } else if (1 == in->max_gap && xlen >= 4 && ylen >= 3) {
+    _dpal_generic(seq1, seq2, seq1_len, seq2_len, dpal_args, dpal_mode, dpal_res);
+  } else if (1 == dpal_args->force_long_generic) {
+    _dpal_long_nopath_generic(seq1, seq2, seq1_len, seq2_len, dpal_args, dpal_res);
+  } else if (1 == dpal_args->max_gap && seq1_len >= 4 && seq2_len >= 3) {
     /* The maxgap1 functions handle only these lengths; shorter
        sequences are aligned by the generic functions below. */
-    if (DPAL_LOCAL == in->flag)
-      _dpal_long_nopath_maxgap1_local(X, Y, xlen, ylen, in, out);
-    else if (DPAL_GLOBAL_END == in->flag)
-      _dpal_long_nopath_maxgap1_global_end(X, Y, xlen, ylen, in, out);
-    else if (DPAL_LOCAL_END == in->flag)
-      _dpal_long_nopath_maxgap1_local_end(X, Y, xlen, ylen, in, out);
-    else if (xlen <= DPAL_MAX_ALIGN && ylen <= DPAL_MAX_ALIGN)
-      _dpal_generic(X, Y, xlen, ylen, in, mode, out);
-    else _dpal_long_nopath_generic(X, Y, xlen, ylen, in, out);
+    if (DPAL_LOCAL == dpal_args->align_type)
+      _dpal_long_nopath_maxgap1_local(seq1, seq2, seq1_len, seq2_len, dpal_args, dpal_res);
+    else if (DPAL_GLOBAL_END == dpal_args->align_type)
+      _dpal_long_nopath_maxgap1_global_end(seq1, seq2, seq1_len, seq2_len, dpal_args, dpal_res);
+    else if (DPAL_LOCAL_END == dpal_args->align_type)
+      _dpal_long_nopath_maxgap1_local_end(seq1, seq2, seq1_len, seq2_len, dpal_args, dpal_res);
+    else if (seq1_len <= DPAL_MAX_ALIGN && seq2_len <= DPAL_MAX_ALIGN)
+      _dpal_generic(seq1, seq2, seq1_len, seq2_len, dpal_args, dpal_mode, dpal_res);
+    else _dpal_long_nopath_generic(seq1, seq2, seq1_len, seq2_len, dpal_args, dpal_res);
   }
-  else if (xlen < DPAL_MAX_ALIGN && ylen < DPAL_MAX_ALIGN)
-    _dpal_generic(X, Y, xlen, ylen, in, mode, out);
+  else if (seq1_len < DPAL_MAX_ALIGN && seq2_len < DPAL_MAX_ALIGN)
+    _dpal_generic(seq1, seq2, seq1_len, seq2_len, dpal_args, dpal_mode, dpal_res);
   else
-    _dpal_long_nopath_generic(X, Y, xlen, ylen, in, out);
+    _dpal_long_nopath_generic(seq1, seq2, seq1_len, seq2_len, dpal_args, dpal_res);
 
   return;
  FAIL:
-  fail_action(out);
+  set_error_score(dpal_res);
 }
 
-/* Align X and Y for every kind of alignment and every max_gap and return
+/* Align seq1 and seq2 for every kind of alignment and every max_gap and return
    score, end and path, but at most DPAL_MAX_ALIGN bases each. The only
    version that keeps the whole table; DPM_DEBUG and DPM_STRUCT also draw the
    alignment. */
 static void
-_dpal_generic(const unsigned char *X,
-              const unsigned char *Y,
-              const int xlen, 
-              const int ylen,
-              const dpal_args *in,
-              const dpal_mode mode,
-              dpal_results *out)
+_dpal_generic(const unsigned char *seq1,
+              const unsigned char *seq2,
+              const int seq1_len, 
+              const int seq2_len,
+              const dpal_args *dpal_args,
+              const dpal_mode dpal_mode,
+              dpal_results *dpal_res)
 {
 
     /* The "score matrix" (matrix of best scores) and the matrix of
-       "trace" pointers, with one row for each base of X: P[i][j][1] and
-       P[i][j][2] are the indexes in X and Y of the pair before the pair i, j
-       ([0] is not used). Allocated for each call: static tables of the full
-       size would take 41 MB, and all threads would share them. */
-    int (*S)[DPAL_MAX_ALIGN] = NULL;
-    int (*P)[DPAL_MAX_ALIGN][3] = NULL;
+       "trace" pointers, with one row for each base of seq1: path_table[i][j][1]
+       and path_table[i][j][2] are the indexes in seq1 and seq2 of the pair
+       before the pair i, j ([0] is not used). Allocated for each call: static
+       tables of the full size would take 41 MB, and all threads would share
+       them. */
+    int (*score_table)[DPAL_MAX_ALIGN] = NULL;
+    int (*path_table)[DPAL_MAX_ALIGN][3] = NULL;
 
-    register int i, j, k, mg, c;
-    register int gap = in->gap, gapl = in->gapl, max_gap = in->max_gap;
+    register int i, j, k, max_step, score_gap2;
+    register int gap_open = dpal_args->gap_open, gap_extend = dpal_args->gap_extend, max_gap = dpal_args->max_gap;
 
-    int i0 = -99, j0 = -99;
-    int saved_k;
+    int prev_i = -99, prev_j = -99;
+    int path_last;
 
-    int I = -99, J = -99; /* Coordinates of the maximum score. */
-    int smax;             /* The optimum score. */
+    int align_end_1 = -99, align_end_2 = -99; /* Coordinates of the maximum score. */
+    int score_best;       /* The optimum score. */
     int score = -99;      /* Current score. */
 
-    int a,b,max;
+    int score_no_gap,score_gap1,score_best_gap;
 
 #ifdef DPAL_PRINT_COVERAGE
     fprintf(stderr, "_dpal_generic called\n");
 #endif
 
-    CHECK_ERROR(xlen > DPAL_MAX_ALIGN,
+    FAIL_IF(seq1_len > DPAL_MAX_ALIGN,
                 "First sequence too long for _dpal_generic");
-    CHECK_ERROR(ylen > DPAL_MAX_ALIGN,
+    FAIL_IF(seq2_len > DPAL_MAX_ALIGN,
                 "Second sequence too long for _dpal_generic");
 
-    S = (int (*)[DPAL_MAX_ALIGN]) malloc(xlen * sizeof(*S));
-    P = (int (*)[DPAL_MAX_ALIGN][3]) malloc(xlen * sizeof(*P));
-    if (NULL == S || NULL == P) {
+    score_table = (int (*)[DPAL_MAX_ALIGN]) malloc(seq1_len * sizeof(*score_table));
+    path_table = (int (*)[DPAL_MAX_ALIGN][3]) malloc(seq1_len * sizeof(*path_table));
+    if (NULL == score_table || NULL == path_table) {
       DPAL_OOM_ERROR;
     }
 
     /* Initialize the 0th column of the score matrix. */
-    smax = INT_MIN;
-    for(i=0; i < xlen; i++) {
-        score = in->ssm[X[i]][Y[0]]; 
-        if (DPAL_LOCAL == in->flag) {
+    score_best = INT_MIN;
+    for(i=0; i < seq1_len; i++) {
+        score = dpal_args->score_matrix[seq1[i]][seq2[0]]; 
+        if (DPAL_LOCAL == dpal_args->align_type) {
             if (score < 0) score = 0;
-            if(score > smax) {
-                smax = score;
-                I=i; J=0;
+            if(score > score_best) {
+                score_best = score;
+                align_end_1=i; align_end_2=0;
             }
         }
-        else if (DPAL_LOCAL_END == in->flag) {if (score < 0) score = 0;}
-        S[i][0] = score;
+        else if (DPAL_LOCAL_END == dpal_args->align_type) {if (score < 0) score = 0;}
+        score_table[i][0] = score;
     }   
     /* Move code for find global-alignment and end-anchored
        alignment below? */
-    if (DPAL_LOCAL != in->flag) {
+    if (DPAL_LOCAL != dpal_args->align_type) {
         /* 
-         * Every kind but DPAL_LOCAL ends at the last base of X, DPAL_GLOBAL
-         * also at that of Y. Start with the pair X[xlen-1], Y[0].
+         * Every kind but DPAL_LOCAL ends at the last base of seq1, DPAL_GLOBAL
+         * also at that of seq2. Start with the pair seq1[seq1_len-1], seq2[0].
          */
-        smax = S[xlen-1][0]; I=xlen-1; J=0;
+        score_best = score_table[seq1_len-1][0]; align_end_1=seq1_len-1; align_end_2=0;
     }
            
     /* Initialize the 0th row of the score matrix. */
-    for(j=0; j<ylen; j++) { 
-        score = in->ssm[X[0]][Y[j]]; 
+    for(j=0; j<seq2_len; j++) { 
+        score = dpal_args->score_matrix[seq1[0]][seq2[j]]; 
 
-        if(DPAL_LOCAL == in->flag){
+        if(DPAL_LOCAL == dpal_args->align_type){
             if (score < 0) score = 0;
-            if(score > smax){
-                smax = score;
-                I=0; J=j;
+            if(score > score_best){
+                score_best = score;
+                align_end_1=0; align_end_2=j;
             }
         }
-        else if (DPAL_LOCAL_END == in->flag) {if (score < 0) score = 0;}
-        S[0][j] = score;
+        else if (DPAL_LOCAL_END == dpal_args->align_type) {if (score < 0) score = 0;}
+        score_table[0][j] = score;
     }   
-    if(DPAL_GLOBAL == in->flag&&S[0][ylen-1]>smax){
-                smax = S[0][ylen-1];
-                I=0; J=ylen-1;
+    if(DPAL_GLOBAL == dpal_args->align_type&&score_table[0][seq2_len-1]>score_best){
+                score_best = score_table[0][seq2_len-1];
+                align_end_1=0; align_end_2=seq2_len-1;
     }
-    /* The main loop starts at i = 1 and j = 1. With one base in X, row 0
+    /* The main loop starts at i = 1 and j = 1. With one base in seq1, row 0
        is the last row and every cell of it is an end point of a
-       non-local alignment; with one base in Y, column 0 is the last
+       non-local alignment; with one base in seq2, column 0 is the last
        column, an end point for DPAL_GLOBAL. */
-    if (DPAL_LOCAL != in->flag && xlen == 1) {
-        for (j = 1; j < ylen; j++) {
-            if (S[0][j] > smax) {
-                smax = S[0][j]; I = 0; J = j;
+    if (DPAL_LOCAL != dpal_args->align_type && seq1_len == 1) {
+        for (j = 1; j < seq2_len; j++) {
+            if (score_table[0][j] > score_best) {
+                score_best = score_table[0][j]; align_end_1 = 0; align_end_2 = j;
             }
         }
     }
-    if (DPAL_GLOBAL == in->flag && ylen == 1) {
-        for (i = 0; i < xlen; i++) {
-            if (S[i][0] > smax) {
-                smax = S[i][0]; I = i; J = 0;
+    if (DPAL_GLOBAL == dpal_args->align_type && seq2_len == 1) {
+        for (i = 0; i < seq1_len; i++) {
+            if (score_table[i][0] > score_best) {
+                score_best = score_table[i][0]; align_end_1 = i; align_end_2 = 0;
             }
         }
     }
 
     /* Further is the solution for dynamic programming problem. */
-    for(i=1; i<xlen; i++) {
-        for(j=1; j<ylen; j++) {
+    for(i=1; i<seq1_len; i++) {
+        for(j=1; j<seq2_len; j++) {
 
-            a=S[i-1][j-1];
+            score_no_gap=score_table[i-1][j-1];
 
-            b = c = INT_MIN;
+            score_gap1 = score_gap2 = INT_MIN;
             if (1 == max_gap) {
                 if (i > 1) {
-                    b = S[i-2][j-1] + gap;
-                    i0 = i - 2;
+                    score_gap1 = score_table[i-2][j-1] + gap_open;
+                    prev_i = i - 2;
                 }
                 if (j > 1) {
-                    c = S[i-1][j-2] + gap;
-                    j0 = j - 2;
+                    score_gap2 = score_table[i-1][j-2] + gap_open;
+                    prev_j = j - 2;
                 }
             } else if (max_gap > 1) {
-                max=INT_MIN;
-                mg=(max_gap+1>i||max_gap<0)?i:max_gap+1;
-                for(k=2; k<=mg; k++) {
-                    c = S[i-k][j-1] + gap + gapl*(k-2);
-                    if(c>max){
-                        max=c;
-                        i0 = i-k;
+                score_best_gap=INT_MIN;
+                max_step=(max_gap+1>i||max_gap<0)?i:max_gap+1;
+                for(k=2; k<=max_step; k++) {
+                    score_gap2 = score_table[i-k][j-1] + gap_open + gap_extend*(k-2);
+                    if(score_gap2>score_best_gap){
+                        score_best_gap=score_gap2;
+                        prev_i = i-k;
                     }
                 }
-                b=max;
+                score_gap1=score_best_gap;
 
-                max=INT_MIN;
-                mg=(max_gap+1>j||max_gap<0)?j:max_gap+1;
-                for(k=2;k<=mg;k++) {
-                    c = S[i-1][j-k] + gap + gapl*(k-2);
-                    if(c>max){
-                        max=c;
-                        j0 = j-k;
+                score_best_gap=INT_MIN;
+                max_step=(max_gap+1>j||max_gap<0)?j:max_gap+1;
+                for(k=2;k<=max_step;k++) {
+                    score_gap2 = score_table[i-1][j-k] + gap_open + gap_extend*(k-2);
+                    if(score_gap2>score_best_gap){
+                        score_best_gap=score_gap2;
+                        prev_j = j-k;
                     }
                 }
-                c=max;
+                score_gap2=score_best_gap;
             }
 
-            if(a>=b && a>=c) {
-                score = a + in->ssm[X[i]][Y[j]];
-                P[i][j][1] = i-1;
-                P[i][j][2] = j-1;
-            } else if (b > a && b >= c) {
-                score = b + in->ssm[X[i]][Y[j]];
-                P[i][j][1] = i0;
-                P[i][j][2] = j-1;
-            } else if (c > a && c > b) {
-                score = c + in->ssm[X[i]][Y[j]];
-                P[i][j][1] = i-1;
-                P[i][j][2] = j0;
+            if(score_no_gap>=score_gap1 && score_no_gap>=score_gap2) {
+                score = score_no_gap + dpal_args->score_matrix[seq1[i]][seq2[j]];
+                path_table[i][j][1] = i-1;
+                path_table[i][j][2] = j-1;
+            } else if (score_gap1 > score_no_gap && score_gap1 >= score_gap2) {
+                score = score_gap1 + dpal_args->score_matrix[seq1[i]][seq2[j]];
+                path_table[i][j][1] = prev_i;
+                path_table[i][j][2] = j-1;
+            } else if (score_gap2 > score_no_gap && score_gap2 > score_gap1) {
+                score = score_gap2 + dpal_args->score_matrix[seq1[i]][seq2[j]];
+                path_table[i][j][1] = i-1;
+                path_table[i][j][2] = prev_j;
             }
 
-            if (score >= smax)
+            if (score >= score_best)
                 /* 
                  * Because of comparison '>=' immediately above, dpal reports
                  * the last of several optimum alignments. Among those with
                  * the same end it prefers ungapped (i.e. diagonal) steps.
                  */
                 /* Move code to get 'g' and 'e' maxima to a separate loop ? */
-                if (DPAL_LOCAL == in->flag 
-                    || (DPAL_GLOBAL_END == in->flag && i == xlen-1)
-                    || (DPAL_LOCAL_END   == in->flag && i == xlen-1)
-                    || (DPAL_GLOBAL == in->flag&& (i==xlen-1||j==ylen-1))) {
+                if (DPAL_LOCAL == dpal_args->align_type 
+                    || (DPAL_GLOBAL_END == dpal_args->align_type && i == seq1_len-1)
+                    || (DPAL_LOCAL_END   == dpal_args->align_type && i == seq1_len-1)
+                    || (DPAL_GLOBAL == dpal_args->align_type&& (i==seq1_len-1||j==seq2_len-1))) {
                     /*
                      * Where an alignment may end: with DPAL_LOCAL at any
                      * pair, with DPAL_GLOBAL_END and DPAL_LOCAL_END at the
-                     * last base of X, with DPAL_GLOBAL at the last base of X
-                     * or Y.
+                     * last base of seq1, with DPAL_GLOBAL at the last base of
+                     * seq1 or seq2.
                      */
-                    smax = score;
-                    I = i;
-                    J = j;
+                    score_best = score;
+                    align_end_1 = i;
+                    align_end_2 = j;
             } /*  put else here ? */
-            if (score < 0 && (DPAL_LOCAL == in->flag 
-                              || DPAL_LOCAL_END == in->flag))
+            if (score < 0 && (DPAL_LOCAL == dpal_args->align_type 
+                              || DPAL_LOCAL_END == dpal_args->align_type))
                 /* 
                  * For a local alignment, 0 is the lowest score that we record
-                 * in S.
+                 * in score_table.
                  */
                 score = 0;
 
-            S[i][j]=score;
+            score_table[i][j]=score;
         }
     }
-    /* I and J now specify the last pair of an optimum alignment. */
+    /* align_end_1 and align_end_2 now specify the last pair of an optimum
+       alignment. */
 
-    k = (I > J) ? I+1 : J+1;
-    saved_k=k;
+    k = (align_end_1 > align_end_2) ? align_end_1+1 : align_end_2+1;
+    path_last=k;
 
-    out->path[k][0]=I; out->path[k][1]=J;
-    while(out->path[k][0]!=0&&out->path[k][1]!=0) {
-        if ((in->flag== DPAL_LOCAL || in->flag == DPAL_LOCAL_END)
-                 &&S[out->path[k][0]][out->path[k][1]]==0) {
+    dpal_res->path[k][0]=align_end_1; dpal_res->path[k][1]=align_end_2;
+    while(dpal_res->path[k][0]!=0&&dpal_res->path[k][1]!=0) {
+        if ((dpal_args->align_type== DPAL_LOCAL || dpal_args->align_type == DPAL_LOCAL_END)
+                 &&score_table[dpal_res->path[k][0]][dpal_res->path[k][1]]==0) {
           k++; break;
         }
-        out->path[k-1][0] = P[out->path[k][0]][out->path[k][1]][1];
-        out->path[k-1][1] = P[out->path[k][0]][out->path[k][1]][2];
+        dpal_res->path[k-1][0] = path_table[dpal_res->path[k][0]][dpal_res->path[k][1]][1];
+        dpal_res->path[k-1][1] = path_table[dpal_res->path[k][0]][dpal_res->path[k][1]][2];
         k--;
     }
     /* A cell in row 0 or column 0 with score 0 is not part of a local
        alignment either */
-    if ((in->flag == DPAL_LOCAL || in->flag == DPAL_LOCAL_END)
-        && k < saved_k
-        && S[out->path[k][0]][out->path[k][1]] == 0) {
+    if ((dpal_args->align_type == DPAL_LOCAL || dpal_args->align_type == DPAL_LOCAL_END)
+        && k < path_last
+        && score_table[dpal_res->path[k][0]][dpal_res->path[k][1]] == 0) {
         k++;
     }
     if (k>0) {
-        for (i=0;i<=saved_k-k;i++) {
-            out->path[i][0] = out->path[i+k][0];
-            out->path[i][1] = out->path[i+k][1];
+        for (i=0;i<=path_last-k;i++) {
+            dpal_res->path[i][0] = dpal_res->path[i+k][0];
+            dpal_res->path[i][1] = dpal_res->path[i+k][1];
         }
     }
 
-    if ((DPAL_LOCAL == in->flag 
-         || DPAL_LOCAL_END == in->flag)&& S[I][J] <= 0) {
+    if ((DPAL_LOCAL == dpal_args->align_type 
+         || DPAL_LOCAL_END == dpal_args->align_type)&& score_table[align_end_1][align_end_2] <= 0) {
         /* There is no alignment at all. */
-        out->score = 0;
-        out->path_length = 0;
+        dpal_res->score = 0;
+        dpal_res->path_length = 0;
     } else {
-        out->score = smax;
-        out->align_end_1 = I;
-        out->align_end_2 = J;
-        out->path_length = saved_k - k + 1;
+        dpal_res->score = score_best;
+        dpal_res->align_end_1 = align_end_1;
+        dpal_res->align_end_2 = align_end_2;
+        dpal_res->path_length = path_last - k + 1;
     }
-    if (mode > 1) { 
-      out->sec_struct = print_align(X,Y,P,I,J,in,mode,out);
-      if (out->sec_struct == NULL && out->msg != NULL) {
-        out->score = DPAL_ERROR_SCORE;
+    if (dpal_mode > 1) { 
+      dpal_res->sec_struct = draw_align(seq1,seq2,path_table,align_end_1,align_end_2,dpal_args,dpal_mode,dpal_res);
+      if (dpal_res->sec_struct == NULL && dpal_res->msg != NULL) {
+        dpal_res->score = DPAL_ERROR_SCORE;
       }
     }
-    free(S);
-    free(P);
+    free(score_table);
+    free(path_table);
     return;
  FAIL:
-    free(S);
-    free(P);
-    fail_action(out);
+    free(score_table);
+    free(path_table);
+    set_error_score(dpal_res);
 } /* _dpal_generic */
 
 /* Return score and end of the alignment, but no path, for every kind and
    every max_gap and for sequences of any length. Keeps only the last max_gap
-   + 2 rows. The table is turned: a row of S belongs to a base of Y, S[mgy] to
-   Y[j] and S[mgy - k] to Y[j - k]; the index in a row is the base of X. The
-   comments below still call the bases of X rows, as in _dpal_generic(). */
+   + 2 rows. The table is turned: a row of score_rows belongs to a base of seq2,
+   score_rows[row_current_index] to seq2[j] and
+   score_rows[row_current_index - k] to seq2[j - k]; the index in a row is the
+   base of seq1. The comments below still call the bases of seq1 rows, as in
+   _dpal_generic(). */
 static void
-_dpal_long_nopath_generic(const unsigned char *X,
-                          const unsigned char *Y,
-                          const int xlen, 
-                          const int ylen,
-                          const dpal_args *in,
-                          dpal_results *out)
+_dpal_long_nopath_generic(const unsigned char *seq1,
+                          const unsigned char *seq2,
+                          const int seq1_len, 
+                          const int seq2_len,
+                          const dpal_args *dpal_args,
+                          dpal_results *dpal_res)
 {
-    /* The "score matrix" (matrix of best scores): S are its rows, which
-       change places, and P is the block that holds them. */
-    int **S, *SI, *P;
+    /* The "score matrix" (matrix of best scores): score_rows are its rows,
+       which change places, and row_block is the block that holds them. */
+    int **score_rows, *row_oldest, *row_block;
 
-    register int i, j, k, mg, mgy, c;
-    register int gap = in->gap, gapl = in->gapl, max_gap = in->max_gap;
+    register int i, j, k, max_step, row_current_index, score_candidate;
+    register int gap_open = dpal_args->gap_open, gap_extend = dpal_args->gap_extend, max_gap = dpal_args->max_gap;
 
 
-    int I = -99, J = -99; /* Coordinates of the maximum score. */
-    int smax;             /* The optimum score. */
+    int align_end_1 = -99, align_end_2 = -99; /* Coordinates of the maximum score. */
+    int score_best;       /* The optimum score. */
     int score;            /* Current score. */
 
 #ifdef DPAL_PRINT_COVERAGE
     fprintf(stderr, "_dpal_long_nopath_generic called\n");
 #endif
 
-    out->score = DPAL_ERROR_SCORE;
-    out->path_length = 0;
-    out->msg = NULL;
+    dpal_res->score = DPAL_ERROR_SCORE;
+    dpal_res->path_length = 0;
+    dpal_res->msg = NULL;
 
-    S = (int **) malloc(sizeof(*S)*(max_gap+2));
-    if (!S) { DPAL_OOM_ERROR; }
+    score_rows = (int **) malloc(sizeof(*score_rows)*(max_gap+2));
+    if (!score_rows) { DPAL_OOM_ERROR; }
     /* calloc() also checks that the product is not too large */
-    P = (int *) calloc(max_gap+2, sizeof(*P)*xlen);
-    if (!P) {
-      free(S);
+    row_block = (int *) calloc(max_gap+2, sizeof(*row_block)*seq1_len);
+    if (!row_block) {
+      free(score_rows);
       DPAL_OOM_ERROR;
     }
-    for(i=0; i<max_gap+2; i++) S[i] = P + (size_t) i * xlen;
+    for(i=0; i<max_gap+2; i++) score_rows[i] = row_block + (size_t) i * seq1_len;
 
     /* Initialize the 0th column of the score matrix. */
-    smax = INT_MIN;
-    for(i=0; i < xlen; i++) {
-        score = in->ssm[X[i]][Y[0]]; 
-        if (DPAL_LOCAL == in->flag) {
+    score_best = INT_MIN;
+    for(i=0; i < seq1_len; i++) {
+        score = dpal_args->score_matrix[seq1[i]][seq2[0]]; 
+        if (DPAL_LOCAL == dpal_args->align_type) {
             if (score < 0) score = 0;
-            if(score > smax) {
-                smax = score;
-                I=i; J=0;
+            if(score > score_best) {
+                score_best = score;
+                align_end_1=i; align_end_2=0;
             }
         }
-        else if (DPAL_LOCAL_END == in->flag) {if (score < 0) score = 0;}
-        S[0][i] = score;
+        else if (DPAL_LOCAL_END == dpal_args->align_type) {if (score < 0) score = 0;}
+        score_rows[0][i] = score;
     }   
     /* Move code for find global-alignment and end-anchored
        alignment below? */
-    if (DPAL_LOCAL != in->flag) {
+    if (DPAL_LOCAL != dpal_args->align_type) {
         /* 
-         * Every kind but DPAL_LOCAL ends at the last base of X, DPAL_GLOBAL
-         * also at that of Y. Start with the pair X[xlen-1], Y[0].
+         * Every kind but DPAL_LOCAL ends at the last base of seq1, DPAL_GLOBAL
+         * also at that of seq2. Start with the pair seq1[seq1_len-1], seq2[0].
          */
-        smax = S[0][xlen-1]; I=xlen-1; J=0;
+        score_best = score_rows[0][seq1_len-1]; align_end_1=seq1_len-1; align_end_2=0;
     }
-    /* With one base in Y, column 0 is the last column: every cell of it
+    /* With one base in seq2, column 0 is the last column: every cell of it
        is an end point for DPAL_GLOBAL */
-    if (DPAL_GLOBAL == in->flag && ylen == 1) {
-        for (i = 0; i < xlen; i++) {
-            if (S[0][i] > smax) {
-                smax = S[0][i]; I = i; J = 0;
+    if (DPAL_GLOBAL == dpal_args->align_type && seq2_len == 1) {
+        for (i = 0; i < seq1_len; i++) {
+            if (score_rows[0][i] > score_best) {
+                score_best = score_rows[0][i]; align_end_1 = i; align_end_2 = 0;
             }
         }
     }
            
     /* Further is the solution for dynamic programming problem. */
-    for(j=1; j<ylen; j++) {
-        mgy=(max_gap+1>j||max_gap<0)?j:max_gap+1;
-        score = in->ssm[X[0]][Y[j]];
-         if (DPAL_LOCAL == in->flag) {
+    for(j=1; j<seq2_len; j++) {
+        row_current_index=(max_gap+1>j||max_gap<0)?j:max_gap+1;
+        score = dpal_args->score_matrix[seq1[0]][seq2[j]];
+         if (DPAL_LOCAL == dpal_args->align_type) {
              if (score < 0) score = 0;
-             if (score > smax) {
-                 smax = score; I = 0; J = j;
+             if (score > score_best) {
+                 score_best = score; align_end_1 = 0; align_end_2 = j;
              }
          }    
-         else if (DPAL_LOCAL_END == in->flag) { if (score < 0) score = 0;}
-         else if (DPAL_GLOBAL == in->flag && j == ylen-1 && score > smax) {
-             smax = score; I = 0; J = j;
+         else if (DPAL_LOCAL_END == dpal_args->align_type) { if (score < 0) score = 0;}
+         else if (DPAL_GLOBAL == dpal_args->align_type && j == seq2_len-1 && score > score_best) {
+             score_best = score; align_end_1 = 0; align_end_2 = j;
          }
-         /* With one base in X, row 0 is the last row: every cell of it is
+         /* With one base in seq1, row 0 is the last row: every cell of it is
             an end point of a non-local alignment */
-         if (DPAL_LOCAL != in->flag && xlen == 1 && score > smax) {
-             smax = score; I = 0; J = j;
+         if (DPAL_LOCAL != dpal_args->align_type && seq1_len == 1 && score > score_best) {
+             score_best = score; align_end_1 = 0; align_end_2 = j;
          }
-        S[mgy][0] = score;
-        for(i=1; i<xlen; i++) {
+        score_rows[row_current_index][0] = score;
+        for(i=1; i<seq1_len; i++) {
 
-            score=S[mgy-1][i-1];
+            score=score_rows[row_current_index-1][i-1];
 
-                mg=(max_gap+1>i||max_gap<0)?i:max_gap+1;
-                for(k=2; k<=mg; k++) 
-                    if((c = S[mgy-1][i-k] + gap + gapl*(k-2)) > score)score = c;
+                max_step=(max_gap+1>i||max_gap<0)?i:max_gap+1;
+                for(k=2; k<=max_step; k++) 
+                    if((score_candidate = score_rows[row_current_index-1][i-k] + gap_open + gap_extend*(k-2)) > score)score = score_candidate;
 
-                for(k=2;k<=mgy;k++) 
-                    if((c = S[mgy-k][i-1] + gap + gapl*(k-2)) > score)score=c;
+                for(k=2;k<=row_current_index;k++) 
+                    if((score_candidate = score_rows[row_current_index-k][i-1] + gap_open + gap_extend*(k-2)) > score)score=score_candidate;
 
-                score += in->ssm[X[i]][Y[j]];
+                score += dpal_args->score_matrix[seq1[i]][seq2[j]];
 
-            if (score >= smax)
+            if (score >= score_best)
                 /* 
                  * Because of comparison '>=' immediately above, dpal reports
                  * the last of several optimum alignments. Among those with
                  * the same end it prefers ungapped (i.e. diagonal) steps.
                  */
                 /* Move code to get 'g' and 'e' maxima to a separate loop ? */
-                if (DPAL_LOCAL == in->flag 
-                    || ((DPAL_GLOBAL_END == in->flag
-                         || DPAL_LOCAL_END == in->flag) 
-                        && i == xlen-1)
-                    || (DPAL_GLOBAL == in->flag&& (i==xlen-1||j==ylen-1))) {
+                if (DPAL_LOCAL == dpal_args->align_type 
+                    || ((DPAL_GLOBAL_END == dpal_args->align_type
+                         || DPAL_LOCAL_END == dpal_args->align_type) 
+                        && i == seq1_len-1)
+                    || (DPAL_GLOBAL == dpal_args->align_type&& (i==seq1_len-1||j==seq2_len-1))) {
                     /*
                      * Where an alignment may end: with DPAL_LOCAL at any
                      * pair, with DPAL_GLOBAL_END and DPAL_LOCAL_END at the
-                     * last base of X, with DPAL_GLOBAL at the last base of X
-                     * or Y.
+                     * last base of seq1, with DPAL_GLOBAL at the last base of
+                     * seq1 or seq2.
                      */
-                    smax = score;
-                    I = i;
-                    J = j;
+                    score_best = score;
+                    align_end_1 = i;
+                    align_end_2 = j;
             } /*  put else here ? */
-            if (score < 0 && (DPAL_LOCAL == in->flag
-                              || DPAL_LOCAL_END == in->flag))
+            if (score < 0 && (DPAL_LOCAL == dpal_args->align_type
+                              || DPAL_LOCAL_END == dpal_args->align_type))
                 /* 
                  * For a local alignment, 0 is the lowest score that we record
-                 * in S.
+                 * in score_rows.
                  */
                 score = 0;
 
-            S[mgy][i]=score;
+            score_rows[row_current_index][i]=score;
         }
-        if(mgy == max_gap + 1){
-            SI = S[0];
-            for(i=0; i<mgy; i++)S[i] = S[i+1];
-            S[mgy] = SI;
+        if(row_current_index == max_gap + 1){
+            row_oldest = score_rows[0];
+            for(i=0; i<row_current_index; i++)score_rows[i] = score_rows[i+1];
+            score_rows[row_current_index] = row_oldest;
         }
     }
-    /* I and J now specify the last pair of an optimum alignment. */
+    /* align_end_1 and align_end_2 now specify the last pair of an optimum
+       alignment. */
 
-    if ((DPAL_LOCAL == in->flag || DPAL_LOCAL_END == in->flag) && smax <= 0) {
+    if ((DPAL_LOCAL == dpal_args->align_type || DPAL_LOCAL_END == dpal_args->align_type) && score_best <= 0) {
         /* There is no alignment at all (as in _dpal_generic()) */
-        out->score = 0;
-        out->path_length = 0;
+        dpal_res->score = 0;
+        dpal_res->path_length = 0;
     } else {
-        out->score = smax;
-        out->align_end_1 = I;
-        out->align_end_2 = J;
+        dpal_res->score = score_best;
+        dpal_res->align_end_1 = align_end_1;
+        dpal_res->align_end_2 = align_end_2;
     }
-    free(S);
-    free(P);
+    free(score_rows);
+    free(row_block);
     return;
  FAIL:
-    fail_action(out);
+    set_error_score(dpal_res);
 } /* _dpal_long_nopath_generic */
 
 /* Return only the score of the best DPAL_LOCAL alignment, for max_gap == 1.
-   With gaps of one base two earlier rows are enough: S2 is the row of X[i],
-   S1 that of X[i-1] and S0 that of X[i-2]; the index in a row is the base of
-   Y. */
+   With gaps of one base two earlier rows are enough: row_current is the row of
+   seq1[i], row_minus_1 that of seq1[i-1] and row_minus_2 that of seq1[i-2]; the
+   index in a row is the base of seq2. */
 static void
-_dpal_long_nopath_maxgap1_local(const unsigned char *X,
-                                const unsigned char *Y,
-                                const int xlen, 
-                                const int ylen,
-                                const dpal_args *in,
-                                dpal_results *out)
+_dpal_long_nopath_maxgap1_local(const unsigned char *seq1,
+                                const unsigned char *seq2,
+                                const int seq1_len, 
+                                const int seq2_len,
+                                const dpal_args *dpal_args,
+                                dpal_results *dpal_res)
 {
     /* The "score matrix" (matrix of best scores). */
-    int *S0, *S1, *S2; 
-    int *P; /* The block that holds the three rows */
-    int *S;
+    int *row_minus_2, *row_minus_1, *row_current; 
+    int *row_block; /* The block that holds the three rows */
+    int *row_oldest;
 
     register int i, j;
-    register int gap = in->gap;
-    register int smax;           /* The optimum score. */
+    register int gap_open = dpal_args->gap_open;
+    register int score_best;     /* The optimum score. */
     register int score;          /* Current score. */
-    register int a;
+    register int score_candidate;
 
 #ifdef DPAL_PRINT_COVERAGE
     fprintf(stderr, "_dpal_long_nopath_maxgap1_local called\n");
 #endif
 
-    CHECK_ERROR(ylen < 3,
+    FAIL_IF(seq2_len < 3,
                 "_dpal_long_nopath_maxgap1_local requires ylen >= 3\n");
     /* The cells 0 and 1 of each row are calculated without a loop and need
-       Y[1]; dpal() gives shorter sequences to the generic versions. */
+       seq2[1]; dpal() gives shorter sequences to the generic versions. */
 
-    P = (int *) malloc(3*sizeof(*P)*ylen);
-    if (!P) { DPAL_OOM_ERROR; }
+    row_block = (int *) malloc(3*sizeof(*row_block)*seq2_len);
+    if (!row_block) { DPAL_OOM_ERROR; }
 
-    S0 = P; S1 = S0 + ylen; S2 = S1 + ylen;
+    row_minus_2 = row_block; row_minus_1 = row_minus_2 + seq2_len; row_current = row_minus_1 + seq2_len;
 
-    smax = 0; /* For local alignment score can never be less than 0. */
+    score_best = 0; /* For local alignment score can never be less than 0. */
 
     /* Initialize the 0th row of the score matrix. */
-    for(j=0; j < ylen; j++) { 
-        score = in->ssm[X[0]][Y[j]]; 
+    for(j=0; j < seq2_len; j++) { 
+        score = dpal_args->score_matrix[seq1[0]][seq2[j]]; 
         if (score < 0) score = 0;
-        else if (score > smax) smax = score;
-        S0[j] = score;
+        else if (score > score_best) score_best = score;
+        row_minus_2[j] = score;
     }   
 
     /* Set the 1st row of the score matrix. */
-    score = in->ssm[X[1]][Y[0]];
+    score = dpal_args->score_matrix[seq1[1]][seq2[0]];
     if(score < 0) score = 0;
-    else if (score > smax) smax = score;
-    S1[0] = score;
-    for(j=1; j < ylen; j++) {
-        score = S0[j-1];
-        if(j>1 && (a=S0[j-2] + gap) > score)score = a;
-        score += in->ssm[X[1]][Y[j]];
+    else if (score > score_best) score_best = score;
+    row_minus_1[0] = score;
+    for(j=1; j < seq2_len; j++) {
+        score = row_minus_2[j-1];
+        if(j>1 && (score_candidate=row_minus_2[j-2] + gap_open) > score)score = score_candidate;
+        score += dpal_args->score_matrix[seq1[1]][seq2[j]];
         if (score < 0) score = 0;
-        else if(score > smax) smax = score;
-        S1[j] = score;
+        else if(score > score_best) score_best = score;
+        row_minus_1[j] = score;
     }
 
-    for(i=2; i < xlen; i++) {
-        score = in->ssm[X[i]][Y[0]];
+    for(i=2; i < seq1_len; i++) {
+        score = dpal_args->score_matrix[seq1[i]][seq2[0]];
         if (score < 0) score = 0;
-        else if (score > smax) smax = score;
-        S2[0] = score;
-        score = S1[0];
-        if((a=S0[0] + gap) > score) score = a;
-        score += in->ssm[X[i]][Y[1]];
+        else if (score > score_best) score_best = score;
+        row_current[0] = score;
+        score = row_minus_1[0];
+        if((score_candidate=row_minus_2[0] + gap_open) > score) score = score_candidate;
+        score += dpal_args->score_matrix[seq1[i]][seq2[1]];
         if(score < 0) score = 0;
-        else if (score > smax) smax = score;
-        S2[1] = score;
-        for(j=2; j < ylen; j++) {
-            score = S0[j-1];
-            if((a=S1[j-2])>score) score = a;
-            score +=gap;
-            if((a=S1[j-1]) >score) score = a;
+        else if (score > score_best) score_best = score;
+        row_current[1] = score;
+        for(j=2; j < seq2_len; j++) {
+            score = row_minus_2[j-1];
+            if((score_candidate=row_minus_1[j-2])>score) score = score_candidate;
+            score +=gap_open;
+            if((score_candidate=row_minus_1[j-1]) >score) score = score_candidate;
 
-            score += in->ssm[X[i]][Y[j]];       
+            score += dpal_args->score_matrix[seq1[i]][seq2[j]];       
             if (score < 0 ) score = 0;
-            else if (score > smax) smax = score;
-            S2[j]=score;
+            else if (score > score_best) score_best = score;
+            row_current[j]=score;
         }
-        S = S0; S0 = S1; S1 = S2; S2 = S;
+        row_oldest = row_minus_2; row_minus_2 = row_minus_1; row_minus_1 = row_current; row_current = row_oldest;
     }
-    out->score = smax;
-    out->path_length=0;
-    free(P);
+    dpal_res->score = score_best;
+    dpal_res->path_length=0;
+    free(row_block);
     return;
  FAIL:
-    fail_action(out);
+    set_error_score(dpal_res);
 } /* _dpal_long_nopath_maxgap1_local */
 
 /* Return only the score of the best DPAL_GLOBAL_END alignment, for max_gap ==
-   1 and xlen >= 4. The table is turned: S2 is the row of Y[j], S1 that of
-   Y[j-1] and S0 that of Y[j-2]; the index in a row is the base of X. An
-   alignment ends at the last base of X, that is in the last column. */
+   1 and seq1_len >= 4. The table is turned: row_current is the row of seq2[j],
+   row_minus_1 that of seq2[j-1] and row_minus_2 that of seq2[j-2]; the index in
+   a row is the base of seq1. An alignment ends at the last base of seq1, that
+   is in the last column. */
 static void
-_dpal_long_nopath_maxgap1_global_end(const unsigned char *X,
-                                     const unsigned char *Y,
-                                     const int xlen, 
-                                     const int ylen,
-                                     const dpal_args *in,
-                                     dpal_results *out)
+_dpal_long_nopath_maxgap1_global_end(const unsigned char *seq1,
+                                     const unsigned char *seq2,
+                                     const int seq1_len, 
+                                     const int seq2_len,
+                                     const dpal_args *dpal_args,
+                                     dpal_results *dpal_res)
 {
   /* The "score matrix" (matrix of best scores). */
-  int *S0, *S1, *S2, *S; 
-  int *P; /* The block that holds the three rows */
+  int *row_minus_2, *row_minus_1, *row_current, *row_oldest; 
+  int *row_block; /* The block that holds the three rows */
 
-  register int i, j, k;
-  register int gap = in->gap;
-  register int smax;           /* The optimum score. */
+  register int i, j, row_last_full;
+  register int gap_open = dpal_args->gap_open;
+  register int score_best;     /* The optimum score. */
   register int score;          /* Current score. */
-  register int a, t;
+  register int score_candidate, first_column;
 
 #ifdef DPAL_PRINT_COVERAGE
   fprintf(stderr, "_dpal_long_nopath_maxgap1_global_end called\n");
 #endif
 
-  P = (int *) malloc(3*sizeof(*P)*xlen);
-  if (!P) { DPAL_OOM_ERROR; }
+  row_block = (int *) malloc(3*sizeof(*row_block)*seq1_len);
+  if (!row_block) { DPAL_OOM_ERROR; }
 
-  S0 = P; S1 = S0 + xlen; S2 = S1 + xlen;
+  row_minus_2 = row_block; row_minus_1 = row_minus_2 + seq1_len; row_current = row_minus_1 + seq1_len;
 
-  smax = in->ssm[X[xlen-1]][Y[0]];
+  score_best = dpal_args->score_matrix[seq1[seq1_len-1]][seq2[0]];
            
   /* Set the 0th row of the score matrix. */
-  for(j=0; j<xlen; j++) S0[j] = in->ssm[X[j]][Y[0]]; 
+  for(j=0; j<seq1_len; j++) row_minus_2[j] = dpal_args->score_matrix[seq1[j]][seq2[0]]; 
 
   /* Set the 1st row of the score matrix. */
-  S1[0] = in->ssm[X[0]][Y[1]];
-  for(j=1; j < xlen; j++){
-    score = S0[j-1];
-    if(j>1 && (a=S0[j-2] + gap)> score)score = a;
-    score += in->ssm[X[j]][Y[1]];
-    if(score > smax && j == xlen-1) smax = score;
-    S1[j] = score;
+  row_minus_1[0] = dpal_args->score_matrix[seq1[0]][seq2[1]];
+  for(j=1; j < seq1_len; j++){
+    score = row_minus_2[j-1];
+    if(j>1 && (score_candidate=row_minus_2[j-2] + gap_open)> score)score = score_candidate;
+    score += dpal_args->score_matrix[seq1[j]][seq2[1]];
+    if(score > score_best && j == seq1_len-1) score_best = score;
+    row_minus_1[j] = score;
   }
 
   /* With each row an alignment gets at most two columns further: one pair and
-     one skipped base of X. Near the end of Y the cells on the left can
-     therefore no longer reach the last column and are left out. k is the last
-     row with all columns; each row after it starts two columns later (t). */
-  k = ylen - (int)(xlen / 2) + 1;
-  if (k<1) k = 1;
+     one skipped base of seq1. Near the end of seq2 the cells on the left can
+     therefore no longer reach the last column and are left out. row_last_full
+     is the last row with all columns; each row after it starts two columns
+     later (first_column). */
+  row_last_full = seq2_len - (int)(seq1_len / 2) + 1;
+  if (row_last_full<1) row_last_full = 1;
 
   /* The rows with all columns */
-  for(j=2; j<k+1; j++) {
-    S2[0] = in->ssm[X[0]][Y[j]];
-    score = S1[0];
-    if((a=S0[0]+gap) > score) score = a;
-    score += in->ssm[X[1]][Y[j]];
-    S2[1] = score;
-    for(i=2; i<xlen-1; i++) {
-      score = S1[i-2];
-      if((a=S0[i-1]) > score)score = a;
-      score += gap;
-      if((a=S1[i-1]) > score)score = a;
-      score += in->ssm[X[i]][Y[j]];
-      S2[i] = score;
+  for(j=2; j<row_last_full+1; j++) {
+    row_current[0] = dpal_args->score_matrix[seq1[0]][seq2[j]];
+    score = row_minus_1[0];
+    if((score_candidate=row_minus_2[0]+gap_open) > score) score = score_candidate;
+    score += dpal_args->score_matrix[seq1[1]][seq2[j]];
+    row_current[1] = score;
+    for(i=2; i<seq1_len-1; i++) {
+      score = row_minus_1[i-2];
+      if((score_candidate=row_minus_2[i-1]) > score)score = score_candidate;
+      score += gap_open;
+      if((score_candidate=row_minus_1[i-1]) > score)score = score_candidate;
+      score += dpal_args->score_matrix[seq1[i]][seq2[j]];
+      row_current[i] = score;
     }
-    score = S1[xlen-3];
-    if((a=S0[xlen-2]) > score)score = a;
-    score += gap;
-    if((a=S1[xlen-2]) > score)score = a;
-    score += in->ssm[X[xlen-1]][Y[j]];
-    S2[xlen-1] = score;
-    if(score > smax) smax = score;
-    S = S0; S0 = S1; S1 = S2; S2 = S;
+    score = row_minus_1[seq1_len-3];
+    if((score_candidate=row_minus_2[seq1_len-2]) > score)score = score_candidate;
+    score += gap_open;
+    if((score_candidate=row_minus_1[seq1_len-2]) > score)score = score_candidate;
+    score += dpal_args->score_matrix[seq1[seq1_len-1]][seq2[j]];
+    row_current[seq1_len-1] = score;
+    if(score > score_best) score_best = score;
+    row_oldest = row_minus_2; row_minus_2 = row_minus_1; row_minus_1 = row_current; row_current = row_oldest;
   }
 
   /* The rows that start later */
-  t = 2;
-  for(j=k+1; j<ylen; j++) {
-    for(i=t; i<xlen-1; i++) {
-      score = S1[i-2];
-      if((a=S0[i-1]) > score) score = a;
-      score += gap;
-      if((a=S1[i-1]) > score) score = a;
-      score += in->ssm[X[i]][Y[j]];
-      S2[i] = score;
+  first_column = 2;
+  for(j=row_last_full+1; j<seq2_len; j++) {
+    for(i=first_column; i<seq1_len-1; i++) {
+      score = row_minus_1[i-2];
+      if((score_candidate=row_minus_2[i-1]) > score) score = score_candidate;
+      score += gap_open;
+      if((score_candidate=row_minus_1[i-1]) > score) score = score_candidate;
+      score += dpal_args->score_matrix[seq1[i]][seq2[j]];
+      row_current[i] = score;
     }
-    t += 2;
-    score = S1[xlen-3];
-    if((a=S0[xlen-2]) > score)score = a;
-    score += gap;
-    if((a=S1[xlen-2]) > score)score = a;
-    score += in->ssm[X[xlen-1]][Y[j]];
-    S2[xlen-1] = score;
-    if(score > smax) smax = score;
-    S = S0; S0 = S1; S1 = S2; S2 = S;
+    first_column += 2;
+    score = row_minus_1[seq1_len-3];
+    if((score_candidate=row_minus_2[seq1_len-2]) > score)score = score_candidate;
+    score += gap_open;
+    if((score_candidate=row_minus_1[seq1_len-2]) > score)score = score_candidate;
+    score += dpal_args->score_matrix[seq1[seq1_len-1]][seq2[j]];
+    row_current[seq1_len-1] = score;
+    if(score > score_best) score_best = score;
+    row_oldest = row_minus_2; row_minus_2 = row_minus_1; row_minus_1 = row_current; row_current = row_oldest;
   }
 
-  free(P);
-  out->score = smax;
-  out->path_length=0;
+  free(row_block);
+  dpal_res->score = score_best;
+  dpal_res->path_length=0;
   return;
  FAIL:
-  fail_action(out);
+  set_error_score(dpal_res);
 } /* _dpal_long_nopath_maxgap1_global_end */
 
 
-/* Write the alignment that ends at X[I] and Y[J] as three lines: X, a '|' for
-   each pair with a positive score, and Y, with '-' for gaps. P is the path
-   matrix of the calculation. DPM_DEBUG prints them to stderr in pieces of 70
-   characters and returns NULL. DPM_STRUCT returns a drawing, which the caller
-   frees, or NULL if memory runs out. */
+/* Write the alignment that ends at seq1[align_end_1] and seq2[align_end_2] as
+   three lines: seq1, a '|' for each pair with a positive score, and seq2, with
+   '-' for gaps. path_table is the path matrix of the calculation. DPM_DEBUG
+   prints them to stderr in pieces of 70 characters and returns NULL. DPM_STRUCT
+   returns a drawing, which the caller frees, or NULL if memory runs out. */
 char *
-print_align(const unsigned char *X,
-            const unsigned char *Y,
-            int P[DPAL_MAX_ALIGN][DPAL_MAX_ALIGN][3],
-            int I,
-            int J,
-            const dpal_args *dargs,
-            const dpal_mode mode,
-            dpal_results *out)
+draw_align(const unsigned char *seq1,
+            const unsigned char *seq2,
+            int path_table[DPAL_MAX_ALIGN][DPAL_MAX_ALIGN][3],
+            int align_end_1,
+            int align_end_2,
+            const dpal_args *dpal_args,
+            const dpal_mode dpal_mode,
+            dpal_results *dpal_res)
 {
-  /* k below can be max(I, J) + 1 = DPAL_MAX_ALIGN */
-  int JX[DPAL_MAX_ALIGN + 1],JY[DPAL_MAX_ALIGN + 1];
-  int k,i,j,n,m,ret_nr,ret_pr_once;
-  char sx[3*DPAL_MAX_ALIGN],sy[3*DPAL_MAX_ALIGN],sxy[3*DPAL_MAX_ALIGN];
-  char ret_str[9*(DPAL_MAX_ALIGN + 10)];
-  char *ret_ptr = NULL;
+  /* k below can be max(align_end_1, align_end_2) + 1 = DPAL_MAX_ALIGN */
+  int path1[DPAL_MAX_ALIGN + 1],path2[DPAL_MAX_ALIGN + 1];
+  int k,i,j,path_last,column,drawing_len,label_written;
+  char seq1_line[3*DPAL_MAX_ALIGN],seq2_line[3*DPAL_MAX_ALIGN],pair_line[3*DPAL_MAX_ALIGN];
+  char drawing[9*(DPAL_MAX_ALIGN + 10)];
+  char *sec_struct = NULL;
 
   for (i=0; i < 3*DPAL_MAX_ALIGN; i++) {
-    sx[i] = ' '; sy[i] = ' '; sxy[i] = ' ';
+    seq1_line[i] = ' '; seq2_line[i] = ' '; pair_line[i] = ' ';
   }
-  if(I>J)k=I+1;
-  else k=J+1;
+  if(align_end_1>align_end_2)k=align_end_1+1;
+  else k=align_end_2+1;
 
-  n=k;
-  JX[k] = I;
-  JY[k] = J;
+  path_last=k;
+  path1[k] = align_end_1;
+  path2[k] = align_end_2;
   /* A local alignment can start before row 0 or column 0 is reached;
      path_length counts only its own base pairs */
-  while(JX[k]!=0&&JY[k]!=0 && n - k + 1 < out->path_length){
-    JX[k-1] = P[JX[k]][JY[k]][1];
-    JY[k-1] = P[JX[k]][JY[k]][2];
+  while(path1[k]!=0&&path2[k]!=0 && path_last - k + 1 < dpal_res->path_length){
+    path1[k-1] = path_table[path1[k]][path2[k]][1];
+    path2[k-1] = path_table[path1[k]][path2[k]][2];
     k--;
   }
-  if(JX[k]>JY[k]){
-    for(i=0;i<JX[k];i++)sx[i] = X[i];
-    for(i=0;i<JX[k]-JY[k];i++)sy[i] = ' ';
-    j = JX[k]-JY[k];
-    for(i=JX[k]-JY[k];i<JX[k];i++)sy[i] = Y[i-j];
-    m = JX[k];
+  if(path1[k]>path2[k]){
+    for(i=0;i<path1[k];i++)seq1_line[i] = seq1[i];
+    for(i=0;i<path1[k]-path2[k];i++)seq2_line[i] = ' ';
+    j = path1[k]-path2[k];
+    for(i=path1[k]-path2[k];i<path1[k];i++)seq2_line[i] = seq2[i-j];
+    column = path1[k];
   }
   else{
-    for(i=0;i<JY[k];i++)sy[i] = Y[i];
-    for(i=0;i<JY[k]-JX[k];i++)sx[i] = ' ';
-    j= JY[k]-JX[k];
-    for(i=j;i<JY[k];i++)sx[i] = X[i-j];
-    m = JY[k];
+    for(i=0;i<path2[k];i++)seq2_line[i] = seq2[i];
+    for(i=0;i<path2[k]-path1[k];i++)seq1_line[i] = ' ';
+    j= path2[k]-path1[k];
+    for(i=j;i<path2[k];i++)seq1_line[i] = seq1[i-j];
+    column = path2[k];
   }
-  for(i=0;i<m;i++)sxy[i] = ' ';
-  for(i=k;i<n;i++){
-    sx[m] = X[JX[i]];
-    sy[m] = Y[JY[i]];
-    if (dargs->ssm[(unsigned char)sx[m]][(unsigned char)sy[m]] > 0)
-      sxy[m] = '|';
-    else sxy[m]=' ';
-    if(JX[i+1]-JX[i]>JY[i+1]-JY[i]){
-      for(j=1;j<JX[i+1]-JX[i];j++){
-        sy[m+j] = '-';
-        sx[m+j] = X[JX[i]+j];
-        sxy[m+j] = ' ';
+  for(i=0;i<column;i++)pair_line[i] = ' ';
+  for(i=k;i<path_last;i++){
+    seq1_line[column] = seq1[path1[i]];
+    seq2_line[column] = seq2[path2[i]];
+    if (dpal_args->score_matrix[(unsigned char)seq1_line[column]][(unsigned char)seq2_line[column]] > 0)
+      pair_line[column] = '|';
+    else pair_line[column]=' ';
+    if(path1[i+1]-path1[i]>path2[i+1]-path2[i]){
+      for(j=1;j<path1[i+1]-path1[i];j++){
+        seq2_line[column+j] = '-';
+        seq1_line[column+j] = seq1[path1[i]+j];
+        pair_line[column+j] = ' ';
       }
-      m += JX[i+1]-JX[i]-1;
+      column += path1[i+1]-path1[i]-1;
     }
-    if(JY[i+1]-JY[i]>JX[i+1]-JX[i]){
-      for(j=1;j<JY[i+1]-JY[i];j++){
-        sx[m+j] = '-';
-        sy[m+j] = Y[JY[i]+j];
-        sxy[m+j] = ' ';
+    if(path2[i+1]-path2[i]>path1[i+1]-path1[i]){
+      for(j=1;j<path2[i+1]-path2[i];j++){
+        seq1_line[column+j] = '-';
+        seq2_line[column+j] = seq2[path2[i]+j];
+        pair_line[column+j] = ' ';
       }
-      m += JY[i+1]-JY[i]-1;
+      column += path2[i+1]-path2[i]-1;
     }
-    m++;
+    column++;
   }
-  sx[m] = X[I];
-  sy[m] = Y[J];
-  for (i=m+1; i < (signed) (m + strlen((char *) X) - I); i++) 
-    sx[i]=X[i-m+I];
-  for (i=m+1; i < (signed) (m + strlen((char *) Y) - J); i++) 
-    sy[i]=Y[i-m+J];
+  seq1_line[column] = seq1[align_end_1];
+  seq2_line[column] = seq2[align_end_2];
+  for (i=column+1; i < (signed) (column + strlen((char *) seq1) - align_end_1); i++) 
+    seq1_line[i]=seq1[i-column+align_end_1];
+  for (i=column+1; i < (signed) (column + strlen((char *) seq2) - align_end_2); i++) 
+    seq2_line[i]=seq2[i-column+align_end_2];
 
-  if (dargs->ssm[(unsigned char)sx[m]][(unsigned char)sy[m]] > 0)
-    sxy[m] = '|';
-  else sxy[m]=' ';
-  m++;
-  if (strlen((char *) X) - I > strlen((char *) Y)-J) {
-    k = m + strlen((char *) X) - I - 1;
+  if (dpal_args->score_matrix[(unsigned char)seq1_line[column]][(unsigned char)seq2_line[column]] > 0)
+    pair_line[column] = '|';
+  else pair_line[column]=' ';
+  column++;
+  if (strlen((char *) seq1) - align_end_1 > strlen((char *) seq2)-align_end_2) {
+    k = column + strlen((char *) seq1) - align_end_1 - 1;
   } else {
-    k = m + strlen((char *) Y) - J - 1;
+    k = column + strlen((char *) seq2) - align_end_2 - 1;
   }
-  if (mode == DPM_DEBUG) {
+  if (dpal_mode == DPM_DEBUG) {
     j=0;
     while(j<k){
-      for(i=j;i<j+70;i++) fprintf(stderr, "%c",sx[i]);
+      for(i=j;i<j+70;i++) fprintf(stderr, "%c",seq1_line[i]);
       fprintf(stderr, "\n");
-      for(i=j;i<j+70;i++) fprintf(stderr, "%c",sxy[i]);
+      for(i=j;i<j+70;i++) fprintf(stderr, "%c",pair_line[i]);
       fprintf(stderr, "\n");
-      for(i=j;i<j+70;i++) fprintf(stderr, "%c",sy[i]);
+      for(i=j;i<j+70;i++) fprintf(stderr, "%c",seq2_line[i]);
       fprintf(stderr,"\n");
       for(i=0;i<70;i++)   fprintf(stderr, "_");
       fprintf(stderr, "\n");
@@ -1089,197 +1098,197 @@ print_align(const unsigned char *X,
     }
     return NULL;
   }
-  if (mode == DPM_STRUCT) {
+  if (dpal_mode == DPM_STRUCT) {
     /* One block without line breaks, as thal() draws it */
     j=0;
-    ret_nr = 0;
+    drawing_len = 0;
     while(j<k){
-      strcpy(ret_str + ret_nr, "   ");
-      ret_nr += 3;
-      ret_pr_once = -1;
+      strcpy(drawing + drawing_len, "   ");
+      drawing_len += 3;
+      label_written = -1;
       for(i=j;i<k;i++) {
-        if (ret_pr_once < 0 && sx[i] != ' ') {
-          ret_str[ret_nr - 3] = '5';
-          ret_str[ret_nr - 2] = '\'';
-          ret_pr_once = 1;
+        if (label_written < 0 && seq1_line[i] != ' ') {
+          drawing[drawing_len - 3] = '5';
+          drawing[drawing_len - 2] = '\'';
+          label_written = 1;
         }
-        ret_str[ret_nr++] = sx[i];
+        drawing[drawing_len++] = seq1_line[i];
       }
-      while (ret_nr > 0 && ret_str[ret_nr - 1] == ' ') {
-        ret_nr--;
+      while (drawing_len > 0 && drawing[drawing_len - 1] == ' ') {
+        drawing_len--;
       }
-      strcpy(ret_str + ret_nr, " 3\'\\n   ");
-      ret_nr += 8;
+      strcpy(drawing + drawing_len, " 3\'\\n   ");
+      drawing_len += 8;
       for(i=j;i<k;i++) {
-        ret_str[ret_nr++] = sxy[i];
+        drawing[drawing_len++] = pair_line[i];
       }
-      while (ret_nr > 0 && ret_str[ret_nr - 1] == ' ') {
-        ret_nr--;
+      while (drawing_len > 0 && drawing[drawing_len - 1] == ' ') {
+        drawing_len--;
       }
-      strcpy(ret_str + ret_nr, "\\n   ");
-      ret_nr += 5;
-      ret_pr_once = -1;
-      /* The callers pass the reverse complement of the second oligo as Y. The
-         complement of Y is this oligo itself, written from its 3' to its 5'
-         end: the drawing shows the two oligos as they bind. */
+      strcpy(drawing + drawing_len, "\\n   ");
+      drawing_len += 5;
+      label_written = -1;
+      /* The callers pass the reverse complement of the second oligo as seq2.
+         The complement of seq2 is this oligo itself, written from its 3' to its
+         5' end: the drawing shows the two oligos as they bind. */
       for(i=j;i<k;i++) {
-        if (ret_pr_once < 0 && sy[i] != ' ') {
-          ret_str[ret_nr - 3] = '3';
-          ret_str[ret_nr - 2] = '\'';
-          ret_pr_once = 1;
+        if (label_written < 0 && seq2_line[i] != ' ') {
+          drawing[drawing_len - 3] = '3';
+          drawing[drawing_len - 2] = '\'';
+          label_written = 1;
         }
-        if (sy[i] == 'A') {
-          ret_str[ret_nr++] = 'T';
-        } else if (sy[i] == 'T') {
-          ret_str[ret_nr++] = 'A';
-        } else if (sy[i] == 'C') {
-          ret_str[ret_nr++] = 'G';
-        } else if (sy[i] == 'G') {
-          ret_str[ret_nr++] = 'C';
+        if (seq2_line[i] == 'A') {
+          drawing[drawing_len++] = 'T';
+        } else if (seq2_line[i] == 'T') {
+          drawing[drawing_len++] = 'A';
+        } else if (seq2_line[i] == 'C') {
+          drawing[drawing_len++] = 'G';
+        } else if (seq2_line[i] == 'G') {
+          drawing[drawing_len++] = 'C';
         } else {
-          ret_str[ret_nr++] = sy[i];
+          drawing[drawing_len++] = seq2_line[i];
         }
       }
-      while (ret_nr > 0 && ret_str[ret_nr - 1] == ' ') {
-        ret_nr--;
+      while (drawing_len > 0 && drawing[drawing_len - 1] == ' ') {
+        drawing_len--;
       }
-      strcpy(ret_str + ret_nr, " 5\'\\n");
-      ret_nr += 5;
+      strcpy(drawing + drawing_len, " 5\'\\n");
+      drawing_len += 5;
       j = k;
     }
-    ret_str[ret_nr++] = '\0';
-    ret_ptr = (char *) malloc(strlen(ret_str) + 1);
-    if (!ret_ptr) { 
-      out->msg = "Out of memory";
+    drawing[drawing_len++] = '\0';
+    sec_struct = (char *) malloc(strlen(drawing) + 1);
+    if (!sec_struct) { 
+      dpal_res->msg = "Out of memory";
       errno=ENOMEM;
       return NULL;
     }
-    strcpy(ret_ptr, ret_str);
-    return ret_ptr;
+    strcpy(sec_struct, drawing);
+    return sec_struct;
   }
   return NULL;
-}  /* print_align(X,Y,P,I,J, dargs) */
+}  /* draw_align() */
 
-/* Return 1 and the character in *out if X has one without a score in ssm,
-   otherwise 0 */
+/* Return 1 and the character in *unrecognized_base if seq has one without a
+   score in score_matrix, otherwise 0 */
 static int
-illegal_char(const unsigned char *X,
-             const dpal_ssm ssm,
-             char *out)
+illegal_char(const unsigned char *seq,
+             const dpal_ssm score_matrix,
+             char *unrecognized_base)
 {
-  register const unsigned char *p;
-  for (p = X; *p != '\0' && ssm[*p][*p] != INT_MIN; p++);
-  if (*p == '\0')
+  register const unsigned char *base_ptr;
+  for (base_ptr = seq; *base_ptr != '\0' && score_matrix[*base_ptr][*base_ptr] != INT_MIN; base_ptr++);
+  if (*base_ptr == '\0')
     return 0;
   else {
-    *out = *p;
+    *unrecognized_base = *base_ptr;
     return 1;
   }
 }
 
 /* As _dpal_long_nopath_maxgap1_local(), but for DPAL_LOCAL_END: an alignment
-   ends at the last base of X, so only the last row counts for smax. */
+   ends at the last base of seq1, so only the last row counts for score_best. */
 static void
-_dpal_long_nopath_maxgap1_local_end(const unsigned char *X,
-                                    const unsigned char *Y,
-                                    const int xlen, 
-                                    const int ylen,
-                                    const dpal_args *in,
-                                    dpal_results *out)
+_dpal_long_nopath_maxgap1_local_end(const unsigned char *seq1,
+                                    const unsigned char *seq2,
+                                    const int seq1_len, 
+                                    const int seq2_len,
+                                    const dpal_args *dpal_args,
+                                    dpal_results *dpal_res)
 {
   /* The "score matrix" (matrix of best scores). */
-  int *S0, *S1, *S2; 
-  int *P; /* The block that holds the three rows */
-  int *S;
+  int *row_minus_2, *row_minus_1, *row_current; 
+  int *row_block; /* The block that holds the three rows */
+  int *row_oldest;
 
   register int i, j;
-  register int gap = in->gap;
-  register int smax;           /* The optimum score. */
+  register int gap_open = dpal_args->gap_open;
+  register int score_best;     /* The optimum score. */
   register int score;          /* Current score. */
-  register int a;
+  register int score_candidate;
 
 #ifdef DPAL_PRINT_COVERAGE
   fprintf(stderr, "_dpal_long_nopath_maxgap1_local_end called\n");
 #endif
 
-  CHECK_ERROR(ylen < 3,
+  FAIL_IF(seq2_len < 3,
               "_dpal_long_nopath_maxgap1_local_end requires ylen >= 3\n");
   /* The cells 0 and 1 of each row are calculated without a loop and need
-     Y[1]; dpal() gives shorter sequences to the generic versions. */
+     seq2[1]; dpal() gives shorter sequences to the generic versions. */
 
-  P = (int *) malloc(3*sizeof(*P)*ylen);
-  if (!P) { DPAL_OOM_ERROR; }
+  row_block = (int *) malloc(3*sizeof(*row_block)*seq2_len);
+  if (!row_block) { DPAL_OOM_ERROR; }
 
-  S0 = P; S1 = S0 + ylen; S2 = S1 + ylen;
+  row_minus_2 = row_block; row_minus_1 = row_minus_2 + seq2_len; row_current = row_minus_1 + seq2_len;
 
-  smax = 0; /* For local alignment score can never be less than 0. */
+  score_best = 0; /* For local alignment score can never be less than 0. */
 
   /* Initialize the 0th row of the score matrix. */
-  for(j=0; j < ylen; j++) { 
-    score = in->ssm[X[0]][Y[j]]; 
+  for(j=0; j < seq2_len; j++) { 
+    score = dpal_args->score_matrix[seq1[0]][seq2[j]]; 
     if (score < 0) score = 0;
-    S0[j] = score;
+    row_minus_2[j] = score;
   }   
 
   /* Set the 1st row of the score matrix. */
-  score = in->ssm[X[1]][Y[0]];
+  score = dpal_args->score_matrix[seq1[1]][seq2[0]];
   if(score < 0) score = 0;
-  S1[0] = score;
-  for(j=1; j < ylen; j++) {
-    score = S0[j-1];
-    if(j>1 && (a=S0[j-2] + gap) > score)score = a;
-    score += in->ssm[X[1]][Y[j]];
+  row_minus_1[0] = score;
+  for(j=1; j < seq2_len; j++) {
+    score = row_minus_2[j-1];
+    if(j>1 && (score_candidate=row_minus_2[j-2] + gap_open) > score)score = score_candidate;
+    score += dpal_args->score_matrix[seq1[1]][seq2[j]];
     if (score < 0) score = 0;
-    S1[j] = score;
+    row_minus_1[j] = score;
   }
 
-  for(i=2; i < xlen - 1; i++) {
-    score = in->ssm[X[i]][Y[0]];
+  for(i=2; i < seq1_len - 1; i++) {
+    score = dpal_args->score_matrix[seq1[i]][seq2[0]];
     if (score < 0) score = 0;
-    S2[0] = score;
-    score = S1[0];
-    if((a=S0[0] + gap) > score) score = a;
-    score += in->ssm[X[i]][Y[1]];
+    row_current[0] = score;
+    score = row_minus_1[0];
+    if((score_candidate=row_minus_2[0] + gap_open) > score) score = score_candidate;
+    score += dpal_args->score_matrix[seq1[i]][seq2[1]];
     if(score < 0) score = 0;
-    S2[1] = score;
-    for(j=2; j < ylen; j++) {
-      score = S0[j-1];
-      if((a=S1[j-2])>score) score = a;
-      score +=gap;
-      if((a=S1[j-1]) >score) score = a;
+    row_current[1] = score;
+    for(j=2; j < seq2_len; j++) {
+      score = row_minus_2[j-1];
+      if((score_candidate=row_minus_1[j-2])>score) score = score_candidate;
+      score +=gap_open;
+      if((score_candidate=row_minus_1[j-1]) >score) score = score_candidate;
 
-      score += in->ssm[X[i]][Y[j]];       
+      score += dpal_args->score_matrix[seq1[i]][seq2[j]];       
       if (score < 0 ) score = 0;
-      S2[j]=score;
+      row_current[j]=score;
     }
-    S = S0; S0 = S1; S1 = S2; S2 = S;
+    row_oldest = row_minus_2; row_minus_2 = row_minus_1; row_minus_1 = row_current; row_current = row_oldest;
   }
-  /* Calculate scores for last row (i = xlen-1) and find smax */
-  i = xlen - 1;
-  score = in->ssm[X[i]][Y[0]];
+  /* Calculate scores for last row (i = seq1_len-1) and find score_best */
+  i = seq1_len - 1;
+  score = dpal_args->score_matrix[seq1[i]][seq2[0]];
   if (score < 0) score = 0;
-  else if (score > smax) smax = score;
-  S2[0] = score;
-  score = S1[0];
-  if((a=S0[0] + gap) > score) score = a;
-  score += in->ssm[X[i]][Y[1]];
+  else if (score > score_best) score_best = score;
+  row_current[0] = score;
+  score = row_minus_1[0];
+  if((score_candidate=row_minus_2[0] + gap_open) > score) score = score_candidate;
+  score += dpal_args->score_matrix[seq1[i]][seq2[1]];
   if(score < 0) score = 0;
-  else if (score > smax) smax = score;
-  S2[1] = score;
-  for(j=2; j < ylen; j++) {
-    score = S0[j-1];
-    if((a=S1[j-2])>score) score = a;
-    score +=gap;
-    if((a=S1[j-1]) >score) score = a;
-    score += in->ssm[X[i]][Y[j]];
+  else if (score > score_best) score_best = score;
+  row_current[1] = score;
+  for(j=2; j < seq2_len; j++) {
+    score = row_minus_2[j-1];
+    if((score_candidate=row_minus_1[j-2])>score) score = score_candidate;
+    score +=gap_open;
+    if((score_candidate=row_minus_1[j-1]) >score) score = score_candidate;
+    score += dpal_args->score_matrix[seq1[i]][seq2[j]];
     if (score < 0 ) score = 0;
-    else if (score > smax) smax = score;
-    S2[j]=score;
+    else if (score > score_best) score_best = score;
+    row_current[j]=score;
   }
-  out->score = smax;
-  out->path_length=0;
-  free(P);
+  dpal_res->score = score_best;
+  dpal_res->path_length=0;
+  free(row_block);
   return;
  FAIL:
-  fail_action(out);
+  set_error_score(dpal_res);
 } /* _dpal_long_nopath_maxgap1_local_end */

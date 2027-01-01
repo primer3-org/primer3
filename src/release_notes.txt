@@ -223,6 +223,14 @@ model), mismatches in the 5' part of the k-mer are counted.
 primer3_masker reports a missing option value as an error, and a fifth
 value after -l as an unknown parameter.
 
+The C code is easier to read: comments describe the functions and the
+critical places, and variables, struct fields and functions were renamed
+so that a name says what it holds and the same thing has the same name
+everywhere. Tags, command lines and results do not change. Programs that
+use the C library have to be adapted: for example, pa->p_args is now
+pa->primer_args, retval->fwd is retval->left_list, and quality in
+primer_rec is penalty. interface_changes.md lists all old and new names.
+
 Minor fixes:
 1. SEQUENCE_PRIMER_PAIR_OK_REGION_LIST is calculated correctly for a
    region that starts at 0 with PRIMER_FIRST_BASE_INDEX=1. A warning is
@@ -333,8 +341,9 @@ Minor fixes:
 
 11. Library: libprimer3.h matches the library.
     p3_get_global_settings_p_args/o_args() are now named
-    p3_get_gs_p_args/o_args() and p3_set_gs_primer_io_wt_wt_coml_any()
-    and its _th variant ..._compl_any(), the prototype of
+    p3_get_gs_primer_args/intl_args() and
+    p3_set_gs_primer_io_wt_wt_coml_any() and its _th variant
+    p3_set_gs_primer_io_wt_compl_any(), the prototype of
     p3_set_gs_primer_annealing_temp() takes a double, missing prototypes
     were added, and 16 declarations of functions that never existed and
     the duplicate p3_set_gs_max_diff_tm() (use

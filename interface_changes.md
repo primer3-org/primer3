@@ -11,7 +11,7 @@ If you are an AI and were asked to adapt a program to the new interface of Prime
 1. Find out for which release the program was written. Work through every release section below that is newer.
 2. Go through the checklist in Section 1 row by row and search the program for what the left column names. A row without a hit needs no change.
 3. Decide about the defaults (Section 2). They change which primers are picked, so ask the owner of the program whether the old or the new defaults are wanted. If you cannot ask, set the old values explicitly and say so in your report.
-4. Read the sections about the interfaces that the program uses: 3 to 8 for `primer3_core`, 9 for the other programs, 10 for the C library (10.8 for JavaScript), 11 for building and packaging.
+4. Read the sections about the interfaces that the program uses: 3 to 8 for `primer3_core`, 9 for the other programs, 10 for the C library (10.8 for JavaScript, 10.9 for its new names), 11 for building and packaging.
 5. Check the result with Section 13 and regenerate stored expected results. Section 8 tells which values change.
 
 Terms used below:
@@ -66,6 +66,7 @@ Terms used below:
 
 | Search for | What changed | What to do |
 |---|---|---|
+| Every name from the tables in Section 10.9, such as `p_args`, `retval->fwd` or `quality` | Many struct fields, functions and constants have new names. The compiler reports each old one | Replace them first, with the tables in 10.9. The rest of this file uses the new names |
 | `get_thermodynamic_values(` | Required after `p3_create_global_settings()` in 2.6.1. Now the tables are built in, and the call returns -1 (`Thermodynamic parameter file has too few values`) if no files were loaded | Delete the call, unless `thal_load_parameters()` comes before it (10.1) |
 | `set_default_thal_parameters`, `thal_parameters.h`, `libthalpara` | Removed | Delete the call, the include and the library |
 | `p3_create_global_settings(` | Same call, new defaults as in Section 2 | Set the fields explicitly (10.7) |
@@ -76,9 +77,9 @@ Terms used below:
 | `seqtm(`, `oligotm(` with more than 36 bases | `oligotm()` returns `OLIGOTM_ERROR` above 36 bases; so does `seqtm()` between 37 and `nn_max_len` bases | Pass 36 as `nn_max_len`; the nearest-neighbor model does not hold for longer sequences. For them `seqtm()` then uses the simpler formula of `long_seq_tm()`, which differs by up to 3 C |
 | `choose_primers(` called again with the same `seq_args` | Second call returns an error in `per_sequence_err` | Create a new `seq_args` for each call |
 | `add_seq_and_rev_comp_to_seq_lib`, `create_empty_seq_lib` | Removed or only for the library | Call `p3_init_library()` and `p3_add_library_sequence()` (10.1) |
-| `pr_oligo_sequence(` for internal oligos | With `PRIMER_INTERNAL_REV_COMP_G_RICH` an oligo can be reversed | If `rev_comp` is set, call `pr_internal_rev_c_sequence()` |
+| `pr_oligo_sequence(` for internal oligos | With `PRIMER_INTERNAL_REV_COMP_G_RICH` an oligo can be reversed | If `is_revcomp` is set, call `pr_revcomp_intl_sequence()` |
 | `first_base_index` in your own output code | A record can have its own index | Call `p3_get_first_base_index(pa, sa)`, or replace your code by `p3_output_tags()` (10.1) |
-| `p3_print_oligo_lists(` | Uses its `file_name` argument and needs `file_flag` | Section 10.7 |
+| `p3_print_oligo_lists(` | Uses its argument for the file names and needs `file_flag` | Section 10.7 |
 | `read_boulder_record(`, `print_boulder(`, `print_format_output(` | The `io_version` argument is gone. They return an error instead of ending the program | Remove the argument and check the return value (10.4) |
 | `fail_stop`, `force_long_maxgap1`, `score_max`, `DPAL_EXIT_ON_ERROR` | Removed; `dpal()` never ends the program | Delete them and check `score` for `DPAL_ERROR_SCORE` |
 | `DBL_MIN` or `INT_MIN` as "no optimum" | "Not set" is now `PR_OPT_NOT_SET` (-1) | Replace, above all for `product_opt_tm` (10.6) |
@@ -571,8 +572,8 @@ Only for your own parameter files:
 
 ```c
 thal_results o;
-if (thal_load_parameters(path, &pa->thermodynamic_parameters, &o) != 0
-    || get_thermodynamic_values(&pa->thermodynamic_parameters, &o) != 0) {
+if (thal_load_parameters(path, &pa->thal_parameters, &o) != 0
+    || get_thermodynamic_values(&pa->thal_parameters, &o) != 0) {
   /* o.msg holds the reason; go back to the built-in tables: */
   thal_restore_default_values();
 }
@@ -625,48 +626,48 @@ The results as values, without printing or parsing text (new in 3.0.0). `p3_outp
 ```c
 #include "print_boulder.h"
 
-/* PRIMER_LEFT_0_TM comes as group "PRIMER_LEFT", number 0 and field "TM" */
-static int store_number(void *context, const char *group, int number,
-                        const char *field, double value)
+/* PRIMER_LEFT_0_TM comes as tag_group "PRIMER_LEFT", tag_number 0 and tag_field "TM" */
+static int store_number(void *callback_data, const char *tag_group, int tag_number,
+                        const char *tag_field, double double_val)
 {
-  /* store value in *context */
+  /* store double_val in *callback_data */
   return 0;   /* any other value stops the output */
 }
 
-p3_output_functions functions = {
+p3_output_functions output_functions = {
   store_text, store_integer, store_number, store_position, store_library_hit
 };
-int status = p3_output_tags(pa, sa, retval, &functions, context);
+int error_code = p3_output_tags(pa, sa, retval, &output_functions, callback_data);
 /* 0: all tags, 1: stopped by your function, 2: out of memory, 4: an argument is NULL, 6: program error */
 ```
 
-Only the first function is needed. If another one is `NULL`, `store_text` gets its values as `primer3_core` prints them. An error of the record comes as the tag `PRIMER_ERROR`, with status 0.
+Only the first function is needed. If another one is `NULL`, `store_text` gets its values as `primer3_core` prints them. An error of the record comes as the tag `PRIMER_ERROR`, with the return value 0.
 
-In Cython, for a dictionary with the names of the manual as keys. Two kinds of tags need care: those without a number (`PRIMER_WARNING`) and the position (`PRIMER_LEFT_0`), whose `field` is empty:
+In Cython, for a dictionary with the names of the manual as keys. Two kinds of tags need care: those without a number (`PRIMER_WARNING`) and the position (`PRIMER_LEFT_0`), whose `tag_field` is empty:
 
 ```cython
-cdef int store(void *context, const char *group, int number, const char *field, value) noexcept:
+cdef int store(void *callback_data, const char *tag_group, int tag_number, const char *tag_field, tag_val) noexcept:
     try:
-        name = group.decode("utf-8")
-        if number != P3_NO_NUMBER:       # PRIMER_LEFT_0
-            name += "_%d" % number
-        if field[0] != 0:                # PRIMER_LEFT_0_TM
-            name += "_" + field.decode("utf-8")
-        (<dict> context)[name] = value
+        tag = tag_group.decode("utf-8")
+        if tag_number != P3_NO_NUMBER:   # PRIMER_LEFT_0
+            tag += "_%d" % tag_number
+        if tag_field[0] != 0:            # PRIMER_LEFT_0_TM
+            tag += "_" + tag_field.decode("utf-8")
+        (<dict> callback_data)[tag] = tag_val
     except Exception:
         return 1                         # stops the output
     return 0
 
-cdef int store_text(void *context, const char *group, int number, const char *field, const char *text) noexcept:
-    return store(context, group, number, field, text.decode("utf-8", errors="replace"))
+cdef int store_text(void *callback_data, const char *tag_group, int tag_number, const char *tag_field, const char *tag_val) noexcept:
+    return store(callback_data, tag_group, tag_number, tag_field, tag_val.decode("utf-8", errors="replace"))
 
-cdef int store_number(void *context, const char *group, int number, const char *field, double value) noexcept:
-    return store(context, group, number, field, value)
+cdef int store_number(void *callback_data, const char *tag_group, int tag_number, const char *tag_field, double double_val) noexcept:
+    return store(callback_data, tag_group, tag_number, tag_field, double_val)
 
-# store_integer in the same way; store_position with (start, length) and store_library_hit with (score, name) as value
+# store_integer in the same way; store_position with (start, length) and store_library_hit with (score, name) as tag_val
 
-result = {}
-status = p3_output_tags(pa, sa, retval, &functions, <void *> result)
+output_tags = {}
+error_code = p3_output_tags(pa, sa, retval, &output_functions, <void *> output_tags)
 ```
 
 `p3_get_boulder_text(pa, sa, retval)` returns the same output as one string, for example for a program in the browser. Free it with `free()`.
@@ -677,14 +678,14 @@ A hairpin with all values:
 thal_args a;
 thal_results r;
 set_thal_default_args(&a);  /* also sets the new fields */
-a.type = thal_hairpin;
+a.align_type = thal_hairpin;
 a.dimer = 0;
-a.mv = 50.0;                /* mM, as before */
-a.dv = 1.5;
-a.dntp = 0.6;
+a.salt_conc = 50.0;         /* mM, as before */
+a.divalent_conc = 1.5;
+a.dntp_conc = 0.6;
 thal((const unsigned char *) seq, (const unsigned char *) seq, &a, THL_FAST, &r);
-if (r.temp == THAL_ERROR_SCORE) { /* r.msg holds the reason */ }
-/* r.temp in C, r.dh and r.dg in cal/mol, r.ds in cal/(mol K) */
+if (r.tm == THAL_ERROR_SCORE) { /* r.msg holds the reason */ }
+/* r.tm in C, r.dh and r.dg in cal/mol, r.ds in cal/(mol K) */
 ```
 
 ### 10.2 Headers and libraries
@@ -694,9 +695,11 @@ if (r.temp == THAL_ERROR_SCORE) { /* r.msg holds the reason */ }
 - `read_boulder.o` is now part of `libprimer3.a`, so you need not link it separately. `read_boulder.h` can be included from C++.
 - `thal.h` and `masker.h` can be included directly from C++. With 2.6.1 you had to put `extern "C"` around the `#include`; that still works. `amplicontm.h` no longer needs a standard header before it.
 - Link order: `libprimer3.a libdpal.a libthal.a liboligotm.a libmasker.a -lm`, with the C++ compiler or with `-lstdc++`. On Windows `libmasker.a` is needed now, too.
-- `libthal.a` exports helper functions and tables with short names, among them `safe_malloc`, `safe_calloc`, `safe_realloc`, `str2int`, `getStack`, `getLoop`, `getDangle` and `stackEntropies`. Rename your own global functions with these names. `thal.h` now declares `struct triloop` and `struct tetraloop`.
+- `libthal.a` exports helper functions and tables with short names, among them `safe_malloc`, `safe_calloc`, `safe_realloc`, `base2int`, `getStack`, `getLoop`, `getDangle` and `stackEntropies`. Rename your own global functions with these names. `thal.h` now declares `struct triloop` and `struct tetraloop`.
 
 ### 10.3 Removed and renamed functions
+
+Functions that only got a new name are in 10.9.
 
 | 2.6.1 | 3.0.0 |
 |---|---|
@@ -718,58 +721,60 @@ The helper functions for argument holders and structures in `libprimer3.cc` that
 | `int add_must_use_warnings(pr_append_str *, const char *, const oligo_stats *)` | Returned `void`. Now 0, or 1 if memory runs out |
 | `void p3_set_gs_max_end_stability(p3_global_settings *, double)` | Took an `int` and cut the decimals |
 | `void p3_set_gs_primer_annealing_temp(p3_global_settings *, double)` | The prototype had the wrong type, so the call did not link |
-| `read_boulder_record(file, strict_tags, echo_output, ...)` | The third argument `io_version` was removed. Returns 2 (`P3_EXIT_OUT_OF_MEMORY`) if memory runs out; 2.6.1 ended the program. Check for it: the record is incomplete then, so destroy `pa` and `sa` and do not read on. `P3_FILE_FLAG` and `PRIMER_EXPLAIN_FLAG` are now stored in `pa`, too |
+| `read_boulder_record(boulder_file, strict_tags, echo_input, ...)` | The third argument `io_version` was removed. Returns 2 (`P3_EXIT_OUT_OF_MEMORY`) if memory runs out; 2.6.1 ended the program. Check for it: the record is incomplete then, so destroy `pa` and `sa` and do not read on. `P3_FILE_FLAG` and `PRIMER_EXPLAIN_FLAG` are now stored in `pa`, too |
 | `read_p3_file(...)` | Same arguments. Returns 2 if memory runs out, as `read_boulder_record()` |
 | `int print_boulder(pa, sa, retval, explain_flag)` | The first argument `io_version` was removed. Returned `void`. Now 0, 2 (`P3_EXIT_OUT_OF_MEMORY`) or 5 (`P3_EXIT_OUTPUT_ERROR`: stdout cannot be written, `errno` tells the reason); 2.6.1 ended the program. Check for it, there is no message |
 | `int print_boulder_error(const char *)`, `int print_boulder_warning(const char *)` | Returned `void`. Now 0 or 5, as `print_boulder()` |
-| `int print_format_output(f, pa, sa, retval, pr_release, explain_flag)` | The second argument `io_version` was removed. Returned `void`. Now 0, 2 or 5, as `print_boulder()` |
+| `int print_format_output(report_file, pa, sa, retval, pr_release, explain_flag)` | The second argument `io_version` was removed. Returned `void`. Now 0, 2 or 5, as `print_boulder()` |
 | `int format_error(FILE *, const char *, const char *)` | Returned `void`. Now 0 or 5, as `print_boulder()` |
-| `write_header_to_output(output_seq, header_name, header_len, mp, parse_err)` | New argument `size_t header_len` |
+| `write_header_to_output(output_seq, fasta_header, fasta_header_len, mp, error_text)` | New argument `size_t fasta_header_len` |
 
 ### 10.5 New functions
 
 | Function | Purpose |
 |---|---|
 | `p3_begin_record()`, `p3_set_tag()`, `p3_run_record()`, `p3_destroy_record()` | One record as pairs of tag and value: set the tags and calculate the result, see the example in 10.1 and `read_boulder.h` |
-| `p3_init_library(rec, tag)`, `p3_add_library_sequence(rec, tag, name, sequence)`, `p3_delete_library(rec, tag)` | A mispriming library from sequences instead of a file, see 10.1 |
-| `p3_read_record(file, rec, strict_tags, echo_input)` | Sets the tags of the next record of a Boulder-IO file. Returns 0 if there is none any more, 1 otherwise, 2 if memory runs out |
+| `p3_init_library(rec, tag)`, `p3_add_library_sequence(rec, tag, library_seq_name, library_seq)`, `p3_delete_library(rec, tag)` | A mispriming library from sequences instead of a file, see 10.1 |
+| `p3_read_record(boulder_file, rec, strict_tags, echo_input)` | Sets the tags of the next record of a Boulder-IO file. Returns 0 if there is none any more, 1 otherwise, 2 if memory runs out |
 | `p3_end_record(rec)` | Only needed to check the tags before `p3_run_record()`, which otherwise calls it itself. Returns 0, 2 if memory runs out or 4 after an error in a tag |
 | `create_p3retval()` | An empty result, to report an error of your own without `choose_primers()` |
-| `p3_output_tags(pa, sa, retval, functions, context)` | Gives each output tag with its value to functions of your program, see the example in 10.1 and `print_boulder.h` |
+| `p3_output_tags(pa, sa, retval, output_functions, callback_data)` | Gives each output tag with its value to functions of your program, see the example in 10.1 and `print_boulder.h` |
 | `p3_get_boulder_text(pa, sa, retval)` | The output as one string, as `print_boulder()` prints it |
 | `p3_get_rv_error_code(retval)` | How `choose_primers()` ended: 0, 2 (`retval` is `NULL`: out of memory), 4 (error in the input) or 6 (program error, a bug in Primer3) |
 | `p3_set_sa_first_base_index(sa, i)` | `SEQUENCE_FIRST_BASE_INDEX` |
-| `p3_get_first_base_index(pa, sa)` | The index that applies to a record. Position in your output = `start` + `sa->incl_s` + this value |
-| `pr_internal_rev_c_sequence(sa, oligo)` | Sequence of an internal oligo with `rev_comp` set |
+| `p3_get_first_base_index(pa, sa)` | The index that applies to a record. Position in your output = `start` + `sa->incl_start` + this value |
+| `pr_revcomp_intl_sequence(sa, oligo)` | Sequence of an internal oligo with `is_revcomp` set |
 | `thal_restore_default_values()` | Puts the built-in thermodynamic tables back |
 | `dpal_set_ambiguity_codes_like_n(args)` | Scores ambiguity codes like N |
-| `free_split_string(chunks, n)` | Frees the result of `split_string()` |
+| `free_split_string(chunks, num_chunks)` | Frees the result of `split_string()` |
 
-These functions could not be linked from C with 2.6.1, because they were declared wrongly, not declared or missing. They work now: `p3_get_gs_p_args()`, `p3_get_gs_o_args()`, `p3_get_sa_n_quality()`, `p3_get_sa_intl_overlap_junctions()`, `p3_sa_add_to_intl_overlap_junctions_array()`, `p3_set_gs_primer_explain_flag()`, `p3_set_gs_primer_internal_oligo_opt_gc_percent()`, `p3_set_gs_primer_internal_oligo_hairpin_th()`, `p3_set_gs_primer_io_wt_wt_compl_any()` and `p3_set_gs_primer_io_wt_wt_compl_any_th()`.
+These functions could not be linked from C with 2.6.1, because they were declared wrongly, not declared or missing. They work now: `p3_get_sa_intl_overlap_junctions()`, `p3_sa_add_to_intl_overlap_junctions_array()`, `p3_set_gs_primer_explain_flag()`, `p3_set_gs_primer_internal_oligo_opt_gc_percent()`, `p3_set_gs_primer_internal_oligo_hairpin_th()` and, with a new name, `p3_get_gs_primer_args()` (in the header of 2.6.1 `p3_get_global_settings_p_args()`, in the library `p3_get_gs_p_args()`), `p3_get_gs_intl_args()` (the same with `o_args`), `p3_get_sa_num_quality_vals()` (`p3_get_sa_n_quality()`), `p3_set_gs_primer_io_wt_compl_any()` and `p3_set_gs_primer_io_wt_compl_any_th()` (in the header `p3_set_gs_primer_io_wt_wt_coml_any()`, in the library `p3_set_gs_primer_io_wt_wt_compl_any()`, also with `_th`).
 
 ### 10.6 Structs, enums and macros
+
+This table lists new and removed fields and new types of fields. The new names of the other fields are in 10.9.
 
 | Name | Change |
 |---|---|
 | `thal_args` | New at the end: `dmso_conc`, `dmso_fact`, `formamide_conc`. Neutral values are 0, 0.6 and 0 |
-| `thal_results` | New after `temp`: `dg`, `ds`, `dh` (all `double`, 0 without a structure). For a hairpin `align_end_1` and `align_end_2` are -1. `num_blocks` and `blocks` at the end are only for `thal()` |
+| `thal_results` | New after `tm`: `dg`, `ds`, `dh` (all `double`, 0 without a structure). For a hairpin `align_end_1` and `align_end_2` are -1. `num_memory_blocks` and `memory_blocks` at the end are only for `thal()` |
 | `thal_parameters` | `tstack_dh` and `tstack_tm_inf_ds` removed |
 | `_INFINITY` (`thal.h`) | A macro, was a variable. Use it as before, but do not declare it yourself |
-| `p3_global_settings` | New: `rev_comp_internal_oligo_g_c`, `no_internal_oligo_5_G`, `explain_flag`; `saved_pick_valid`, `saved_pick_left`, `saved_pick_right` and `saved_pick_intl` are only for reading `check_primers` records, `kmer_lists_loaded` only for `p3_run_record()` |
-| `seq_args` | New: `first_base_index`, `ok_regions_given`, `used_by_choose_primers`. Removed: `sequence_file`. Always create it with `create_seq_arg()`: a zeroed `first_base_index` would mean index 0 and not "not set" |
+| `p3_global_settings` | New: `revcomp_intl_g_rich`, `no_intl_5_prime_g`, `explain_flag`; `saved_pick_valid`, `saved_pick_left`, `saved_pick_right` and `saved_pick_intl` are only for reading `check_primers` records, `kmer_lists_loaded` only for `p3_run_record()` |
+| `seq_args` | New: `first_base_index`, `ok_regs_given`, `used_by_choose_primers`. Removed: `sequence_file`. Always create it with `create_seq_arg()`: a zeroed `first_base_index` would mean index 0 and not "not set" |
 | `p3retval` | New at the end: `program_error`, see `p3_get_rv_error_code()`, and `tag_error`, 1 if `p3_run_record()` calculated nothing because of an error in a tag. `checked_oligo` and `best_checked_oligo` are only for `choose_primers()`, not a result |
-| `args_for_one_oligo_or_primer` | New after `repeat_lib`: `repeat_lib_out_of_memory`, see `p3_set_gs_primer_mispriming_library()` in 10.7 |
-| `primer_rec` | New: `rev_comp` (1 if the oligo is printed as reverse complement of the template; always 1 for right primers) |
+| `args_for_one_oligo_or_primer` | New after `seq_lib`: `seq_lib_out_of_memory`, see `p3_set_gs_primer_mispriming_library()` in 10.7 |
+| `primer_rec` | New: `is_revcomp` (1 if the oligo is printed as reverse complement of the template; always 1 for right primers) |
 | `primer_pair` | `template_mispriming_struct` removed; it was never filled |
 | `pair_stats` | All fields are `long long` (were `int`) |
-| `rep_sim` | `min` and `max` are `int` (were `short`) |
+| `rep_sim` | `min_index` and `max_index` are `int` (were `short`) |
 | `dpal_args` | `fail_stop`, `force_long_maxgap1` and `score_max` removed |
 | `dpal_results` | `path` has one more row |
 | `pr_append_str` | `storage_size` is `size_t`. New at the end: `out_of_memory`, 1 if memory ran out while appending. Set up the struct with `init_pr_append_str()` or `create_pr_append_str()`, not by hand |
 | `masking_buffer` | Arrays twice as large (`MAX_BUFFER_SIZE` 10000) |
 | `tm_method_type` | New value `santalucia_2004` = 2 |
 | `PR_DEFAULT_PRODUCT_MAX_TM`, `PR_DEFAULT_PRODUCT_MIN_TM` | 100.0 and 0.0. Compare with `<` and `>`, not with `!=` |
-| `PR_OPT_NOT_SET` | New, -1: no optimum for `p_args.opt_gc_content`, `o_args.opt_gc_content`, `product_opt_size` and `product_opt_tm`. The old mark `DBL_MIN` for `product_opt_tm` would now be an optimum of 0 C |
+| `PR_OPT_NOT_SET` | New, -1: no optimum for `primer_args.opt_gc_content`, `intl_args.opt_gc_content`, `product_opt_size` and `product_opt_tm`. The old mark `DBL_MIN` for `product_opt_tm` would now be an optimum of 0 C |
 | `PR_FIRST_BASE_INDEX_NOT_SET`, `PR_MAX_FIRST_BASE_INDEX`, `PR_MAX_PRODUCT_SIZE` | New |
 | `_PR_DEFAULT_POSITION_PENALTIES(PA)` | Uses its argument. 2.6.1 always read a variable named `pa` |
 | `DPAL_EXIT_ON_ERROR`, `PR_ASSERT` | Removed |
@@ -780,42 +785,42 @@ These functions could not be linked from C with 2.6.1, because they were declare
 
 ```c
 pa->max_end_stability = 100.0;
-pa->p_args.max_template_mispriming = -1.0;
+pa->primer_args.max_template_mispriming = -1.0;
 pa->pair_max_template_mispriming = -1.0;
 pa->min_left_three_prime_distance = -1;
 pa->min_right_three_prime_distance = -1;
 pa->liberal_base = 0;
-pa->o_args.divalent_conc = 0.0;
-pa->o_args.dntp_conc = 0.0;
-pa->o_args.min_tm = 57.0;
-pa->o_args.opt_tm = 60.0;
-pa->o_args.max_tm = 63.0;
+pa->intl_args.divalent_conc = 0.0;
+pa->intl_args.dntp_conc = 0.0;
+pa->intl_args.min_tm = 57.0;
+pa->intl_args.opt_tm = 60.0;
+pa->intl_args.max_tm = 63.0;
 ```
 
   `explain_flag` is 1 by default. It needs no change: in the library only the value 2 has an effect.
 
 - **`choose_primers()`** checks most values of 4.3 itself and returns fatal errors in `glob_err`, errors of the record in `per_sequence_err`. The classes changed as in 3.3. It returns `NULL` only if memory runs out.
-- **`set_thal_default_args()`** sets `dv` 1.5 and `dntp` 0.6 (before: 0 and 0.8), `set_thal_oligo_default_args()` the same (before: 0 and 0).
-- **`thal()`** always sets `sec_struct`; it is `NULL` unless a structure was drawn (`THL_STRUCT`). A hairpin of more than 60 bases, a `maxLoop` outside 0 to 30, a DNA concentration of 0 or less (except for hairpins) and too little salt are errors: `temp` is `THAL_ERROR_SCORE` and `msg` holds the reason. For a dimer `THL_DEBUG_F` now prints the line with the values to stdout (before: nothing), and `THL_DEBUG` no longer prints the drawing.
+- **`set_thal_default_args()`** sets `divalent_conc` 1.5 and `dntp_conc` 0.6 (before: 0 and 0.8), `set_thal_oligo_default_args()` the same (before: 0 and 0).
+- **`thal()`** always sets `sec_struct`; it is `NULL` unless a structure was drawn (`THL_STRUCT`). A hairpin of more than 60 bases, a `maxLoop` outside 0 to 30, a DNA concentration of 0 or less (except for hairpins) and too little salt are errors: `tm` is `THAL_ERROR_SCORE` and `msg` holds the reason. For a dimer `THL_DEBUG_F` now prints the line with the values to stdout (before: nothing), and `THL_DEBUG` no longer prints the drawing.
 - **`oligotm()`** returns `OLIGOTM_ERROR` for a single base, more than 36 bases, a DNA concentration of 0 or less, a negative salt concentration and no salt at all. 2.6.1 returned a number. `oligodg()` has the same length limit. `seqtm()` uses `oligotm()` up to `nn_max_len` bases, so it returns `OLIGOTM_ERROR` for 37 to `nn_max_len` bases if you pass more than 36.
 - **`long_seq_tm()`** returns `OLIGOTM_ERROR` if there is no salt (before: -inf).
 - **`divalent_to_monovalent()`**, `oligotm()`, `seqtm()` and `long_seq_tm()` return `OLIGOTM_ERROR` for a negative dNTP concentration, now also without divalent cations.
-- **`symmetry()`** returns 0 for every sequence with an N. In 2.6.1 an N opposite an N counted as a match.
-- **Lowercase letters** count like uppercase letters in `oligotm()`, `oligodg()`, `end_oligodg()`, `seqtm()`, `long_seq_tm()` and `symmetry()`. 2.6.1 returned `OLIGOTM_ERROR` for a short sequence in lowercase letters, and a far too low Tm for one longer than `nn_max_len`.
+- **`is_self_complementary()`** returns 0 for every sequence with an N. In 2.6.1 an N opposite an N counted as a match.
+- **Lowercase letters** count like uppercase letters in `oligotm()`, `oligodg()`, `end_oligodg()`, `seqtm()`, `long_seq_tm()` and `is_self_complementary()`. 2.6.1 returned `OLIGOTM_ERROR` for a short sequence in lowercase letters, and a far too low Tm for one longer than `nn_max_len`.
 - **`dpal()`** never ends the program. It sets `score` to `DPAL_ERROR_SCORE` and `msg` to the reason. A negative `max_gap` is an error.
-- **`p3_print_oligo_lists()`** uses its argument `file_name` as base name (before: always `sa->sequence_name`). Unless `choose_primers()` returned lists, `p3_set_gs_primer_file_flag(pa, 1)` must be called before `choose_primers()`; otherwise it returns an error.
+- **`p3_print_oligo_lists()`** uses its argument `oligo_list_prefix` as base name (before: always `sa->sequence_name`). Unless `choose_primers()` returned lists, `p3_set_gs_primer_file_flag(pa, 1)` must be called before `choose_primers()`; otherwise it returns an error.
 - **`p3_set_gs_primer_mispriming_library()`** and `p3_set_gs_primer_internal_oligo_mishyb_library()` free the previous library, so do not keep a pointer to it. `NULL` or `""` removes the library. A file that cannot be read is reported by `choose_primers()` in `glob_err`. If the memory is too small for the library, `choose_primers()` returns `NULL`; 2.6.1 calculated without the library.
-- **`p3_set_gs_pair_compl_end_th()`** sets `pair_compl_end_th`. In 2.6.1 it overwrote `pair_compl_end`.
+- **`p3_set_gs_pair_compl_end_th()`** sets `pair_max_compl_end_th`. In 2.6.1 it overwrote the value without `_th`.
 - **`p3_read_line()`** returns `NULL` at the end of the file and on errors. `errno` is 0 at the end of the file, otherwise it tells the error.
 - **`p3_get_rv_and_gs_warnings()`** returns `NULL` if there are no warnings (`errno` is 0) or if memory runs out (`errno` is `ENOMEM`).
-- **Wrong arguments** ended in `abort()` in 2.6.1. Now `pr_oligo_sequence()` and the four similar functions return `NULL` if the oligo does not lie in the sequence, and `interval_array_t2_get_pair()` if there is no such pair. `choose_primers()` reports `NULL` for `pa` or `sa` in `glob_err`. In `pr_append_external()` and the similar functions a `NULL` text appends nothing.
+- **Wrong arguments** ended in `abort()` in 2.6.1. Now `pr_oligo_sequence()` and the four similar functions return `NULL` if the oligo does not lie in the sequence, and `interval_array_t2_get_interval()` if there is no such interval. `choose_primers()` reports `NULL` for `pa` or `sa` in `glob_err`. In `pr_append_external()` and the similar functions a `NULL` text appends nothing.
 - **`p3_set_program_name()`** has no effect any more; you can delete the call.
 - **`p3_reverse_complement()`** writes N for an unknown letter. 2.6.1 left that position of the output unset. U is an unknown letter, too; 2.6.1 wrote A for it.
 - **`retval->stop_codon_pos`** is 0-based in the full sequence and -1 without a stop codon. 2.6.1 returned another number if the included region did not start at 0.
-- **Template masking** (`mask_template`): the strand is chosen from the picked sides; `mp.mdir` is ignored. `create_default_formula_parameters()` returns `NULL` on error, with the reason in `parse_err`. `p3_run_record()` loads the k-mer lists itself, and `p3_destroy_global_settings()` frees them. If you set `mp.fp` yourself, your lists are used, and you free them as before.
-- NaN as concentration of salt, DNA or dNTPs or as DMSO or formamide setting is a fatal error in `glob_err`, and `error` 9 in `amplicontm()`. 2.6.1 calculated with it.
-- `repeat_sim.min` in `primer_rec` is the index of the library sequence with the smallest score. In 2.6.1 it was always 0.
-- `amplicontm()` and `ampliconfindsalt()` have the new error codes 6 to 11, explained in `amplicontm.h`. `error` 3 (no melting point) is now also set by `amplicontm()`. The melting curve changed slightly, see 9.4.
+- **Template masking** (`mask_template`): the strand is chosen from the picked sides; `mp.masking_direction` is ignored. `create_default_kmer_lists()` returns `NULL` on error, with the reason in `error_text`. `p3_run_record()` loads the k-mer lists itself, and `p3_destroy_global_settings()` frees them. If you set `mp.kmer_lists` yourself, your lists are used, and you free them as before.
+- NaN as concentration of salt, DNA or dNTPs or as DMSO or formamide setting is a fatal error in `glob_err`, and `amp_error` 9 in `amplicontm()`. 2.6.1 calculated with it.
+- `repeat_sim.min_index` in `primer_rec` is the index of the library sequence with the smallest score. In 2.6.1 it was always 0.
+- `amplicontm()` and `ampliconfindsalt()` have the new error codes 6 to 11, explained in `amplicontm.h`. `amp_error` 3 (no melting point) is now also set by `amplicontm()`. The melting curve changed slightly, see 9.4.
 
 The library never calls `exit()` or `abort()`. A bug in Primer3 that a check in `choose_primers()` finds is a fatal error in `glob_err` (`Program error (...)`), and the library can be used again. `oligotm()`, `oligodg()` and `seqtm()` can now be called in several threads at the same time, and so can `thal()`, `dpal()` and `choose_primers()` if the library is compiled with `-DP3_THREADS` (Section 11); without it `choose_primers()` is not reentrant, as before. Each thread needs its own settings and `seq_args` and calls `destroy_dpal_thal_arg_holder()` before it ends; otherwise it leaves 1.3 MB behind. All threads share the thermodynamic parameters and the path of the k-mer lists: load other parameter files and set `PRIMER_MASK_KMERLIST_PATH` before the threads start. `destroy_thal_structures()` and `destroy_dpal_thal_arg_holder()` free what the library keeps between two calls. Both can now be called at any time, and the library can be used again afterwards; after `destroy_thal_structures()` load your own parameter files again.
 
@@ -847,6 +852,127 @@ onmessage = async (event) => {
 - Every call starts with the default settings, unlike the records of a Boulder-IO file.
 - `PRIMER_MISPRIMING_LIBRARY` and `PRIMER_INTERNAL_MISHYB_LIBRARY` can be lists: `[['ALU*2.5', sequence], ...]`.
 - The module `primer3` has a file system of its own in memory. Write the files that a tag names into it first, such as the k-mer lists: `primer3.FS.writeFile('/homo_sapiens_11.list', bytes)`. A module has at most 2 GB of memory, too little for the full 16-mer list of a mammalian genome.
+
+### 10.9 New names
+
+Struct fields, functions, types and constants were renamed, so that a name says what it holds and the same thing has the same name everywhere. Each table lists the name in 2.6.1 and the name in 3.0.0. Here only the name changed; other changes are in the sections before.
+
+Work with the compiler: every old name is an error now, and none of them has another meaning in the same struct. Three rules:
+
+- Replace a field only in its own struct. Some old names stay valid elsewhere: `quality` is now `penalty` in `primer_rec`, but not in `seq_args`, and `compl_any` is now `self_any` in `oligo_weights` and `oligo_stats`, but not in `primer_pair`, `pair_weights` and `pair_stats`.
+- Code that copies the struct layouts without the headers (ctypes, cffi, other languages) gets no error. Compare it with the tables in 10.6 and here.
+- The setters `p3_set_gs_...()` and `p3_set_sa_...()` keep their names, except for those in the table.
+
+Fields of structs:
+
+| Struct | 2.6.1 → 3.0.0 |
+|---|---|
+| `seq_args` | `tar2` → `targets`, `excl2` → `excluded_regs`, `excl_internal2` → `intl_excluded_regs`, `ok_regions` → `ok_regs`, `primer_overlap_junctions_count` → `num_primer_overlap_junctions`, `intl_overlap_junctions_count` → `num_intl_overlap_junctions`, `incl_s` → `incl_start`, `incl_l` → `incl_length`, `n_quality` → `num_quality_vals`, `trimmed_masked_seq` → `trimmed_masked_seq_left`, `trimmed_masked_seq_r` → `trimmed_masked_seq_right`, `upcased_seq_r` → `upcased_seq_revcomp`, `internal_input` → `intl_input`, `overhang_right_rv` → `overhang_right_revcomp` |
+| `interval_array_t2` | `pairs` → `intervals`, `count` → `num_intervals` |
+| `interval_array_t4` | `left_pairs` → `left_intervals`, `right_pairs` → `right_intervals`, `count` → `num_intervals` |
+| `p3_global_settings` | `pick_internal_oligo` → `pick_intl_oligo`, `p_args` → `primer_args`, `o_args` → `intl_args`, `tm_santalucia` → `tm_method`, `pr_min` → `product_min_sizes`, `pr_max` → `product_max_sizes`, `num_intervals` → `num_product_size_ranges`, `pair_repeat_compl` → `pair_max_repeat_sim`, `pair_compl_any` → `pair_max_compl_any`, `pair_compl_any_th` → `pair_max_compl_any_th`, `pair_compl_end` → `pair_max_compl_end`, `pair_compl_end_th` → `pair_max_compl_end_th`, `thermodynamic_parameters` → `thal_parameters`, `max_diff_tm` → `pair_max_diff_tm`, `min_internal_three_prime_distance` → `min_intl_three_prime_distance`, `masking_parameters_changed` → `reload_kmer_lists`, `dump` → `dump_args` |
+| `args_for_one_oligo_or_primer` | `repeat_lib` → `seq_lib`, `max_gc` → `max_gc_content`, `min_gc` → `min_gc_content`, `num_ns_accepted` → `max_num_ns`, `min_end_quality` → `min_seq_end_quality`, `min_quality` → `min_seq_quality`, `max_repeat_compl` → `max_repeat_sim` |
+| `oligo_weights` | `compl_any` → `self_any`, `compl_any_th` → `self_any_th`, `compl_end` → `self_end`, `compl_end_th` → `self_end_th`, `end_quality` → `seq_end_quality`, `pos_penalty` → `position_penalty`, `temp_cutoff` → `tm_cutoff`, `temp_gt` → `tm_gt`, `temp_lt` → `tm_lt` |
+| `pair_weights` | `primer_quality` → `primer_penalty`, `io_quality` → `intl_penalty`, `temp_cutoff` → `tm_cutoff` |
+| `p3retval` | `fwd` → `left_list`, `intl` → `intl_list`, `rev` → `right_list`, `upstream_stop_codon` → `upstream_stop_codon_pos` |
+| `oligo_array` | `oligo` → `oligos`, `num_elem` → `num_oligos`, `type` → `oligo_type`, `expl` → `oligo_stats` |
+| `pair_array_t` | `expl` → `pair_stats` |
+| `primer_rec` | `temp` → `tm`, `quality` → `penalty`, `template_mispriming` → `template_mispriming_own`, `template_mispriming_r` → `template_mispriming_other`, `template_mispriming_struct` → `template_mispriming_own_struct`, `template_mispriming_r_struct` → `template_mispriming_other_struct`, `overlaps` → `too_close`, `overlaps_overlap_position` → `spans_junction` |
+| `primer_pair` | `pair_quality` → `penalty`, `target` → `spans_target`, `rep_name` → `library_seq_name` |
+| `oligo_problems` | `prob` → `bits` |
+| `rep_sim` | `name` → `library_seq_name`, `min` → `min_index`, `max` → `max_index`, `score` → `scores` |
+| `oligo_stats` | `ns` → `num_ns`, `target` → `overlaps_target`, `gc` → `gc_content`, `gc_end_high` → `high_end_gc`, `temp_min` → `low_tm`, `temp_max` → `high_tm`, `bound_min` → `low_bound`, `bound_max` → `high_bound`, `size_min` → `too_short`, `size_max` → `too_long`, `compl_any` → `self_any`, `compl_end` → `self_end`, `repeat_score` → `repeat_sim`, `stability` → `end_stability`, `gmasked` → `masked_3_prime`, `not_in_any_left_ok_region` → `not_in_any_left_ok_reg`, `not_in_any_right_ok_region` → `not_in_any_right_ok_reg`, `does_not_overlap_a_required_point` → `spans_no_junction` |
+| `pair_stats` | `product` → `product_size`, `target` → `spans_no_target`, `temp_diff` → `diff_tm`, `internal` → `no_intl`, `high_tm` → `high_product_tm`, `low_tm` → `low_product_tm`, `does_not_overlap_a_required_point` → `spans_no_junction`, `overlaps_oligo_in_better_pair` → `too_close`, `not_in_any_ok_region` → `not_in_any_ok_reg` |
+| `seq_lib` | `rev_compl_seqs` → `seqs_revcomp`, `weight` → `weights`, `repeat_file` → `library_path`, `error` → `error_text`, `warning` → `warnings`, `seq_num` → `num_seqs` |
+| `tm_ret` | `Tm` → `tm` |
+| `thal_args` | `type` → `align_type`, `mv` → `salt_conc`, `dv` → `divalent_conc`, `dntp` → `dntp_conc`, `temp` → `temp_kelvin` |
+| `thal_results` | `temp` → `tm` |
+| `dpal_args` | `flag` → `align_type`, `gap` → `gap_open`, `gapl` → `gap_extend`, `ssm` → `score_matrix` |
+| `amplicon_result` | `error` → `amp_error`, `mv` → `salt_conc`, `dv` → `divalent_conc`, `dntp` → `dntp_conc`, `dmso` → `dmso_conc`, `formamid` → `formamide_conc`, `seq_gc` → `gc_content`, `temp_len` → `num_temps`, `temp` → `temps`, `melt_len` → `num_melt_points` |
+| `masker_parameters` | `mdir` → `masking_direction`, `failure_rate` → `failure_rate_cutoff`, `abs_cutoff` → `kmer_count_cutoff`, `nucl_masked_in_5p_direction` → `num_masked_5p`, `nucl_masked_in_3p_direction` → `num_masked_3p`, `nlists` → `num_lists`, `fp` → `kmer_lists` |
+| `formula_parameters`, now `kmer_list` | `oligo_length` → `kmer_length`, `words_in_list` → `num_kmers`, `word_list` → `kmer_records`, `pointer` → `mapped_data`, `size` → `mapped_size`, `mm0` → `coefficient_mm0`, `mm1` → `coefficient_mm1`, `mm2` → `coefficient_mm2`, `mm0_2` → `coefficient_mm0_squared`, `mm1_2` → `coefficient_mm1_squared`, `mm2_2` → `coefficient_mm2_squared` |
+| `parameters_builder` | `fp_array` → `kmer_lists`, `intercept` → `formula_intercept`, `used_lists` → `list_file_names`, `nslots` → `storage_size`, `nfp` → `num_lists` |
+| `masking_buffer` | `non_nucleotide_positions` → `is_non_nucleotide`, `mask_positions_fwd` → `is_masked_fwd`, `mask_positions_rev` → `is_masked_rev`, `ri` → `read_index`, `wi` → `write_index`, `ei` → `keep_index`, `mi` → `num_to_mask_3p` |
+| `oligo_pair`, now `kmer_pair` | `fwd` → `kmer_word_fwd`, `rev` → `kmer_word_rev`, `score_fwd` → `failure_rate_fwd`, `score_rev` → `failure_rate_rev`, `abs_score` → `kmer_count` |
+| `oligo_counts`, now `kmer_counts` | `oligo_length` → `kmer_length` |
+| `output_sequence` | `sequence` → `masked_seq`, `pos` → `write_pos`, `sequence_fwd` → `masked_seq_fwd`, `sequence_rev` → `masked_seq_rev` |
+| `input_sequence` | `input_size` → `seq_len`, `current_pos` → `read_pos` |
+
+Functions; the arguments are the same:
+
+| 2.6.1 | 3.0.0 |
+|---|---|
+| `p3_get_rv_fwd()` | `p3_get_rv_left_list()` |
+| `p3_get_rv_rev()` | `p3_get_rv_right_list()` |
+| `p3_get_rv_intl()` | `p3_get_rv_intl_list()` |
+| `pr_oligo_rev_c_sequence()` | `pr_right_sequence()` |
+| `pr_oligo_rev_c_overhang_sequence()` | `pr_right_overhang_sequence()` |
+| `p3_get_sa_tar2()` | `p3_get_sa_targets()` |
+| `p3_get_sa_excl2()` | `p3_get_sa_excluded_regs()` |
+| `p3_get_sa_excl_internal2()` | `p3_get_sa_intl_excluded_regs()` |
+| `p3_add_to_sa_tar2()` | `p3_add_to_sa_targets()` |
+| `p3_add_to_sa_excl2()` | `p3_add_to_sa_excluded_regs()` |
+| `p3_add_to_sa_excl_internal2()` | `p3_add_to_sa_intl_excluded_regs()` |
+| `p3_set_sa_incl_s()` | `p3_set_sa_incl_start()` |
+| `p3_set_sa_incl_l()` | `p3_set_sa_incl_length()` |
+| `p3_set_sa_internal_input()` | `p3_set_sa_intl_input()` |
+| `p3_set_gs_prmin()` | `p3_set_gs_product_min_size()` |
+| `p3_set_gs_prmax()` | `p3_set_gs_product_max_size()` |
+| `p3_ol_is_ok()` | `p3_ol_is_completely_checked()` |
+| `interval_array_t2_get_pair()` | `interval_array_t2_get_interval()` |
+| `seq_lib_num_seq()` | `seq_lib_num_seqs()` |
+| `symmetry()` | `is_self_complementary()` |
+| `set_dpal_args()` | `set_dpal_primer_args()` |
+| `dpal_set_default_nt_args()` | `dpal_set_ntdpal_args()` |
+| `dpal_set_h_nt_matrix()` | `dpal_set_gc_matrix()` |
+| `add_variable_to_formula_parameters()` | `add_term_to_formula()` |
+| `get_oligo_frequencies()` | `get_kmer_counts()` |
+| `mask_oligo_region()` | `mask_kmer_reg()` |
+| `empty_buffer()` | `write_buffer()` |
+| `strip_string()` | `strip_line_end()` |
+| `mmap_by_filename()` | `map_list_file()` |
+| `p3_get_sa_ok_regions()` | `p3_get_sa_ok_regs()` |
+| `p3_add_to_sa_ok_regions()` | `p3_add_to_sa_ok_regs()` |
+| `get_nucl_value()` | `get_nucl_val()` |
+| `create_formula_parameters_from_list_file_name()` | `create_kmer_list_from_file_name()` |
+| `create_formula_parameters_from_list_file_prefix()` | `create_kmer_list_from_prefix()` |
+| `create_default_formula_parameters()` | `create_default_kmer_lists()` |
+| `read_formula_parameters_from_file()` | `read_formula_from_file()` |
+| `delete_formula_parameters()` | `delete_kmer_lists()` |
+| `pr_oligo_overhang_sequence()` | `pr_left_overhang_sequence()` |
+| `calculate_scores()` | `calculate_failure_rates()` |
+| `amp_init_all()` | `amp_init_memory_blocks()` |
+| `amp_free_all()` | `amp_free_memory_blocks()` |
+
+Types, enum values and macros:
+
+| 2.6.1 | 3.0.0 |
+|---|---|
+| `oligo_pair` | `kmer_pair` |
+| `oligo_counts` | `kmer_counts` |
+| `amp_tm_method_type` | `amp_tm_formula_type` |
+| `formula_parameters` | `kmer_list` |
+| `breslauer_auto` | `breslauer_1986` |
+| `santalucia_auto` | `santalucia_1998` |
+| `schildkraut_amps` | `schildkraut_salt_amp` |
+| `santalucia_amps` | `santalucia_salt_amp` |
+| `owczarzy_amps` | `owczarzy_salt_amp` |
+| `FWD` | `STRAND_FWD` |
+| `REV` | `STRAND_REV` |
+| `BOTH` | `STRAND_BOTH` |
+| `MASKED_CHAR` | `OTHER_CHAR` |
+| `DEFAULT_M5P` | `DEFAULT_NUM_MASKED_5P` |
+| `DEFAULT_M3P` | `DEFAULT_NUM_MASKED_3P` |
+| `DEFAULT_MASK_CHAR` | `DEFAULT_MASKING_CHAR` |
+| `DEFAULT_LIST_FILE_PREFIX` | `DEFAULT_LIST_PREFIX` |
+| `DEFAULT_WORD_LEN_1` | `DEFAULT_KMER_LENGTH_1` |
+| `DEFAULT_WORD_LEN_2` | `DEFAULT_KMER_LENGTH_2` |
+| `DEFAULT_NLIST_PARAMETERS` | `DEFAULT_NUM_TERMS` |
+| `KEEP_UNCERTAIN_REGION` | `KEEP_UNCERTAIN_REG` |
+| `DEFAULT_NLISTS` | `DEFAULT_NUM_LISTS` |
+| `DEFAULT_INTERCEPT` | `DEFAULT_FORMULA_INTERCEPT` |
+| `DEFAULT_FAILURE_RATE` | `DEFAULT_FAILURE_RATE_CUTOFF` |
+| `DEFAULT_ABS_CUTOFF` | `DEFAULT_KMER_COUNT_CUTOFF` |
 
 ## 11. Building, packaging, tests
 

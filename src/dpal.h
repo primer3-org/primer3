@@ -88,7 +88,7 @@ typedef struct {
                              * If non-0, check for and raise an error on an
                              * illegal character in the input strings.
                              */
-    int flag;                /* 
+    int align_type;          /* 
                               * One of DPAL_GLOBAL, DPAL_LOCAL,
                               * DPAL_GLOBAL_END, DPAL_LOCAL_END
                               */
@@ -97,19 +97,19 @@ typedef struct {
                              * Force the use of the long generic no-path
                              * function.
                              */
-    int gap;                 /* Score of the first base of a gap, */
-    int gapl;                /*
+    int gap_open;            /* Score of the first base of a gap, */
+    int gap_extend;          /*
                               * and of each further one, both 0 or negative:
-                              * n bases cost gap + (n - 1) * gapl.
+                              * n bases cost gap_open + (n - 1) * gap_extend.
                               */
     int max_gap;             /*
                               * The maximum allowable size for a gap,
                               * 0 for no gaps. Must not be negative.
                               */
-    dpal_ssm ssm;            /*
-                              * ssm[x][y] is the score of x opposite y in
-                              * hundredths, 100 for a match. INT_MIN marks
-                              * illegal characters.
+    dpal_ssm score_matrix;   /*
+                              * score_matrix[x][y] is the score of x opposite
+                              * y in hundredths, 100 for a match. INT_MIN
+                              * marks illegal characters.
                               */
 } dpal_args;
 
@@ -145,15 +145,15 @@ typedef enum dpal_mode {
   DPM_STRUCT  = 3
 } dpal_mode;
 
-/* Set all arguments to the defaults of ntdpal: as set_dpal_args(), but gaps
-   of up to 3 bases for -100 each, and the characters are checked. */
-void dpal_set_default_nt_args(dpal_args *);
+/* Set all arguments to the defaults of ntdpal: as set_dpal_primer_args(), but
+   gaps of up to 3 bases for -100 each, and the characters are checked. */
+void dpal_set_ntdpal_args(dpal_args *);
 
 /* Replace the matrix, for tests (ntdpal -h): C and G matches 300, A and T
    matches 200, mismatches and N -50. */
-void dpal_set_h_nt_matrix(dpal_args *a);
+void dpal_set_gc_matrix(dpal_args *dpal_args);
 
-/* The argument, a, must be a DNA scoring matrix.  Modifies a so that for a
+/* The argument must hold a DNA scoring matrix.  Modifies it so that for a
    match between any two ambiguity codes (or between ambiguity code and base),
    e.g. B and S, the score will be the maximum of score between any base in B
    and any base in S, in the example between any pair in {C, G, T} X {C, G}.
@@ -162,7 +162,7 @@ void dpal_set_h_nt_matrix(dpal_args *a);
 */
 int dpal_set_ambiguity_code_matrix(dpal_args *);
 
-/* The argument, a, must be a DNA scoring matrix.  Modifies a so that
+/* The argument must hold a DNA scoring matrix.  Modifies it so that
    each ambiguity code other than N (B, D, H, V, R, Y, K, M, S, W) is
    scored like N, that is as an unknown base and not as a consensus.
 */
@@ -171,22 +171,22 @@ void dpal_set_ambiguity_codes_like_n(dpal_args *);
 /* 
  * Align the first 2 arguments, using the scoring
  * matrix and other arguments supplied in the dpal_args
- * argument.  Return results in argument 'out'.
+ * argument.  Return results in argument 'dpal_res'.
  * The sequences are in upper case. dpal looks for similar bases: to see
  * whether two oligos bind to each other, pass the reverse complement of one.
  * An empty sequence gives the score 0.
- * On error, sets out->score to DPAL_ERROR_SCORE
- * and puts the reason in out->msg; errno is ENOMEM if memory ran out.
+ * On error, sets dpal_res->score to DPAL_ERROR_SCORE
+ * and puts the reason in dpal_res->msg; errno is ENOMEM if memory ran out.
  * Several threads can call dpal() at the same time only if the library is
  * compiled with -DP3_THREADS.
  */
 void dpal(const unsigned char *, const unsigned char*,
-          const dpal_args *, const dpal_mode mode, dpal_results *out);
+          const dpal_args *, const dpal_mode dpal_mode, dpal_results *dpal_res);
 
 /* Set all arguments to the values for picking primers: match 100, mismatch
    -100, N -25, gaps of one base for -200, DPAL_LOCAL, no check of the
    characters. */
-void set_dpal_args(dpal_args *);
+void set_dpal_primer_args(dpal_args *);
 
 #ifdef __cplusplus
     }

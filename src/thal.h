@@ -76,7 +76,7 @@
 /* A macro and not a variable: it stands in the initial values of the
    parameter tables, where the Microsoft compiler accepts no variable */
 #define _INFINITY INFINITY
-extern const double ABSOLUTE_ZERO;
+extern const double KELVIN_OFFSET;
 extern const int MAX_LOOP; /* largest maxLoop: the tables for bulges and
                               internal loops have 30 entries. The loop of a
                               hairpin may be longer. */
@@ -98,16 +98,16 @@ typedef enum thal_alignment_type {
 
 /* Structure for passing arguments to THermodynamic ALignment calculation */
 typedef struct {
-   thal_alignment_type type; /* thal_any after set_thal_default_args() */
+   thal_alignment_type align_type; /* thal_any after set_thal_default_args() */
    int maxLoop;  /* maximum size of a bulge or internal loop, 0 to 30; the loop
                     at the end of a hairpin is not limited */
-   double mv; /* concentration of monovalent cations in mM */
-   double dv; /* concentration of divalent cations in mM */
-   double dntp; /* concentration of dNTPs in mM */
+   double salt_conc; /* concentration of monovalent cations in mM */
+   double divalent_conc; /* concentration of divalent cations in mM */
+   double dntp_conc; /* concentration of dNTPs in mM */
    double dna_conc; /* concentration of the oligos in nM */
-   double temp; /* temperature (Kelvin) of the reported dG; it does not
-                   change the structure */
-   int dimer; /* used only by ntthal; thal() looks at type */
+   double temp_kelvin; /* temperature (Kelvin) of the reported dG; it does not
+                          change the structure */
+   int dimer; /* used only by ntthal; thal() looks at align_type */
    /* DMSO and formamide correct the reported melting temperature of a
       structure, also in the drawing, as oligotm() corrects the Tm of an
       oligo: Tm - dmso_conc * dmso_fact
@@ -120,14 +120,14 @@ typedef struct {
 
 /* Structure for receiving results from the thermodynamic alignment
    calculation. If there is no structure, or if a dimer never forms
-   (dH >= 0), temp, dg, ds and dh are 0 and align_end_1 and align_end_2
-   are -1. For a hairpin that never forms only temp is 0. After an error
-   temp is THAL_ERROR_SCORE, msg holds the reason and sec_struct is NULL;
+   (dH >= 0), tm, dg, ds and dh are 0 and align_end_1 and align_end_2
+   are -1. For a hairpin that never forms only tm is 0. After an error
+   tm is THAL_ERROR_SCORE, msg holds the reason and sec_struct is NULL;
    do not use the other fields. */
 typedef struct {
    char msg[255];
-   double temp; /* melting temperature in C */
-   double dg;   /* cal/mol, at the temperature temp of thal_args */
+   double tm;   /* melting temperature in C */
+   double dg;   /* cal/mol, at the temperature temp_kelvin of thal_args */
    double ds;   /* cal/(mol*K) */
    double dh;   /* cal/mol */
    /* The terminal base pair of a dimer, counted from 1; -1 for a
@@ -143,8 +143,8 @@ typedef struct {
                         degree sign &deg;, and the turn of a hairpin U+2510,
                         U+2502 and U+2518. */
    /* Not a result: the memory that thal() uses and frees at its end */
-   int num_blocks;
-   void *blocks[THAL_MAX_BLOCKS];
+   int num_memory_blocks;
+   void *memory_blocks[THAL_MAX_BLOCKS];
 } thal_results;
 
 /* The files from the directory primer3_config loaded as strings */
@@ -165,16 +165,16 @@ typedef struct thal_parameters {
   char *tstack2_ds;
 } thal_parameters;
 
-/* Bonus of a hairpin loop of 3 or 4 bases. loop holds the closing base pair
-   with the loop between, as numbers (A = 0, C = 1, G = 2, T = 3) and without
-   a '\0'; value is in cal/mol or cal/(mol*K). */
+/* Bonus of a hairpin loop of 3 or 4 bases. loop_codes holds the closing base
+   pair with the loop between, as numbers (A = 0, C = 1, G = 2, T = 3) and
+   without a '\0'; bonus is in cal/mol or cal/(mol*K). */
 struct triloop {
-  char loop[5];
-  double value; };
+  char loop_codes[5];
+  double bonus; };
 
 struct tetraloop {
-  char loop[6];
-  double value; };
+  char loop_codes[6];
+  double bonus; };
 
 /*
  * What thal() does with the structure, besides filling thal_results:
@@ -198,18 +198,18 @@ typedef enum thal_mode {
 
 /*** END OF TYPEDEFS ***/
 
-/* Fill *a with default values: a dimer (thal_any), the concentrations that
-   primer3_core uses by default, dG at 37 C, no DMSO and no formamide. Both
+/* Fill *thal_args with default values: a dimer (thal_any), the concentrations
+   that primer3_core uses by default, dG at 37 C, no DMSO and no formamide. Both
    functions set the same values; the second one is meant for probes. Call one
    of them before you set single members, so that all have a value. */
-void set_thal_default_args(thal_args *a);
-void set_thal_oligo_default_args(thal_args *a);
+void set_thal_default_args(thal_args *thal_args);
+void set_thal_oligo_default_args(thal_args *thal_args);
 
 /* thal_load_parameters() reads the thermodynamic values (parameters)
-   from the parameter files in the directory 'path' into 'a'.
+   from the parameter files in params_dir into thal_parameters.
    get_thermodynamic_values() then stores them in the process-wide
    tables that thal() uses. Both return 0 on success and -1 on error,
-   with the reason in o->msg. After -1 from get_thermodynamic_values()
+   with the reason in thal_res->msg. After -1 from get_thermodynamic_values()
    the tables are undefined (some may already hold the new values):
    call thal() only after a successful load. The numbers in the files
    have a '.' as decimal point and are read with strtod(), which
@@ -229,17 +229,18 @@ void set_thal_oligo_default_args(thal_args *a);
   thal_free_parameters(&tp);
 #endif
 
-/* Sets all pointers in *a to NULL. Call it once before the first
-   thal_load_parameters(), which frees what *a holds. Returns 0. */
-int  thal_set_null_parameters(thal_parameters *a);
+/* Sets all pointers in *thal_parameters to NULL. Call it once before the first
+   thal_load_parameters(), which frees what *thal_parameters holds. Returns
+   0. */
+int  thal_set_null_parameters(thal_parameters *thal_parameters);
 
-int  thal_load_parameters(const char *path, thal_parameters *a, thal_results* o);
+int  thal_load_parameters(const char *params_dir, thal_parameters *thal_parameters, thal_results* thal_res);
 
-/* Frees the loaded files in *a and sets the pointers to NULL. The tables that
-   get_thermodynamic_values() filled from them stay. Returns 0. */
-int  thal_free_parameters(thal_parameters *a);
+/* Frees the loaded files in *thal_parameters and sets the pointers to NULL. The
+   tables that get_thermodynamic_values() filled from them stay. Returns 0. */
+int  thal_free_parameters(thal_parameters *thal_parameters);
 
-int  get_thermodynamic_values(const thal_parameters *tp, thal_results *o);
+int  get_thermodynamic_values(const thal_parameters *thal_parameters, thal_results *thal_res);
 
 /* Frees loaded triloop and tetraloop tables at the end of the program. thal()
    then uses the built-in ones, but all other tables keep the loaded values.
@@ -252,29 +253,29 @@ void destroy_thal_structures();
    others (or failed half way), and frees loaded loop tables. */
 void thal_restore_default_values(void);
 
-/* Central method for finding the best alignment.  On error, o->temp
-   is set to THAL_ERROR_SCORE and a message is put in o->msg.  If thal
-   ran out of memory, o->msg is "Out of memory" and errno is ENOMEM
-   (thal sets errno to 0 at the start). An empty sequence is no error:
-   the result is that without a structure, and o->msg names the empty
-   sequence.
-   With a->type == thal_hairpin only oligo1 is folded and may have at
-   most THAL_MAX_ALIGN bases. oligo2 is checked like any sequence (not
-   empty, at most THAL_MAX_SEQ bases) but is otherwise not used;
-   primer3 passes oligo1 twice.
-   Checked are the pointers, the sequence lengths, a->type, a->maxLoop
-   (0 to 30), a->dna_conc (> 0, except for hairpins) and the salt
-   concentrations (finite and high enough for the salt correction).
-   The other members of a are used unchecked.
+/* Central method for finding the best alignment.  On error, thal_res->tm
+   is set to THAL_ERROR_SCORE and a message is put in thal_res->msg.  If
+   thal ran out of memory, thal_res->msg is "Out of memory" and errno is
+   ENOMEM (thal sets errno to 0 at the start). An empty sequence is no
+   error: the result is that without a structure, and thal_res->msg names
+   the empty sequence.
+   With align_type == thal_hairpin in thal_args only seq1 is folded and may
+   have at most THAL_MAX_ALIGN bases. seq2 is checked like any sequence
+   (not empty, at most THAL_MAX_SEQ bases) but is otherwise not used;
+   primer3 passes seq1 twice.
+   Checked are the pointers, the sequence lengths and in thal_args the
+   align_type, maxLoop (0 to 30), dna_conc (> 0, except for hairpins) and
+   the salt concentrations (finite and high enough for the salt
+   correction). The other members of thal_args are used unchecked.
    Several threads can call thal() at the same time only if the library is
    compiled with -DP3_THREADS.
 */
 
-void thal(const unsigned char *oligo1, 
-          const unsigned char *oligo2, 
-          const thal_args* a,
-          const thal_mode mode, 
-          thal_results* o);
+void thal(const unsigned char *seq1, 
+          const unsigned char *seq2, 
+          const thal_args* thal_args,
+          const thal_mode thal_mode, 
+          thal_results* thal_res);
 
 #ifdef __cplusplus
     }
