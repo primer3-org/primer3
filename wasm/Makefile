@@ -6,9 +6,10 @@
 #                 which must be built
 #   make clean    deletes build/ and dist/
 #
+# Copyright (c) 2026-2027 Andreas Untergasser
 # This file is part of primer3 and is distributed under the terms of the GNU
 # General Public License, version 2 or (at your option) any later version.
-# See the file gpl-2.0.txt in the source distribution.
+# See the file LICENSE in the source distribution.
 
 SRC  = ../src
 EMCC = emcc

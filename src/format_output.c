@@ -1,5 +1,5 @@
 /*
-Copyright (c) 1996,1997,1998,1999,2000,2001,2004,2006,2007,2008,2009,2010
+Copyright (c) 1996-2027
 Whitehead Institute for Biomedical Research, Steve Rozen
 (http://purl.com/STEVEROZEN), Andreas Untergasser and Helen Skaletsky
 All rights reserved.
@@ -18,7 +18,7 @@ All rights reserved.
     GNU General Public License for more details.
 
     You should have received a copy of the GNU General Public License
-    along with this software (file gpl-2.0.txt in the source
+    along with this software (file LICENSE in the source
     distribution); if not, write to the Free Software
     Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA
 
@@ -29,8 +29,8 @@ A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
 OWNERS OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
 SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
 LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
-DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANYT
-HEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 */
@@ -186,8 +186,10 @@ print_warnings(FILE *f,
   return P3_EXIT_OK;
 }
 
-/* format_pairs() and format_oligos() return P3_EXIT_OK or
-   P3_EXIT_OUT_OF_MEMORY */
+/* Print the report for a result with pairs: the best pair, the picture of the
+   sequence, the other pairs and the statistics; after an error only the
+   warnings and the error. Returns P3_EXIT_OK or P3_EXIT_OUT_OF_MEMORY. Write
+   errors are found later, by flush_report(). */
 static int
 format_pairs(FILE *f,
              const p3_global_settings *pa,
@@ -232,7 +234,7 @@ format_pairs(FILE *f,
       fprintf(f, "No internal oligo mishyb library specified\n");
   }
 
-  /* Does the sequence start at position 0 or 1 ? */
+  /* Print the index of the first base */
   fprintf(f, "Using %d-based sequence positions\n",
           p3_get_first_base_index(pa, sa));
   
@@ -275,10 +277,6 @@ print_summary(FILE *f, const p3_global_settings *pa,
     primer_pair *p;
     p = best_pairs->pairs + num;
     if (best_pairs->num_pairs > 0) {
-        /* 
-         * If the following format changes, also change the format in
-         * print_oligo.
-         */
         print_oligo_header(f, "OLIGO", print_lib_sim, pa->thermodynamic_oligo_alignment);
         print_oligo(f, "LEFT PRIMER", sa, p->left, FORWARD, pa,
                     pa->p_args.repeat_lib,
@@ -304,7 +302,8 @@ print_summary(FILE *f, const p3_global_settings *pa,
                        sa->ok_regions_given.right_pairs, pa, sa);
 }
 
-/* Print column headers for lines printed by print_oligo(). */
+/* Print the column headers for print_oligo(). The widths of the columns must
+   match the formats there. */
 static void
 print_oligo_header(FILE *f, const char *s, const int print_lib_sim,
                    const int thermodynamic_oligo_alignment)
@@ -319,7 +318,9 @@ print_oligo_header(FILE *f, const char *s, const int print_lib_sim,
              s, print_lib_sim ? "  rep " : "");
 }
 
-/* Print the line with the parameters */
+/* Print one oligo as a row below print_oligo_header(). title is the first
+   column, dir is FORWARD, REVERSE or INTERNAL, and seqlib is the library for
+   this kind of oligo or NULL. */
 static void
 print_oligo(FILE *f,
             const char *title,
@@ -375,6 +376,9 @@ print_oligo(FILE *f,
     }
 }
 
+/* Print the intervals of a tag, such as the targets, in one line; nothing if
+   num is 0. The starts are 0-based in the included region and are printed as
+   positions of the input. */
 static void
 print_pair_array(FILE *f, const char* title, int num,
                  const interval_array_t array,
@@ -392,6 +396,9 @@ print_pair_array(FILE *f, const char* title, int num,
     }
 }
 
+/* The same for the regions of SEQUENCE_PRIMER_PAIR_OK_REGION_LIST, one for
+   the left and one for the right primer. An empty region (-1, -1) is printed
+   empty. */
 static void
 print_2_pair_array(FILE *f, const char* title, int num,
                    const interval_array_t left_array,
@@ -418,6 +425,8 @@ print_2_pair_array(FILE *f, const char* title, int num,
     }
 }
 
+/* What lies on a base in the picture of the sequence; a base can have several
+   of these flags. VECTOR is everything outside of the included region. */
 #define VECTOR           (1<<0)
 #define LEFT_OLIGO       (1<<1)
 #define RIGHT_OLIGO      (1<<2)
@@ -459,6 +468,9 @@ print_seq(FILE *f,
     memset(notestr, ' ', len);
     notestr[len] = '\0';
 
+    /* i counts in the whole template, the oligos and regions count in the
+       included region, so incl_s is added. The start of a right primer is its
+       rightmost base. */
     for (i = 0; i < len; i++) {
         if (i < sa->incl_s || i >= sa->incl_s + sa->incl_l)
             notes[i] |= VECTOR;
@@ -535,6 +547,9 @@ print_seq(FILE *f,
           }
         }
     }
+    /* Each base gets one character: the first test that fits wins, in the
+       order of the KEYS below. Only sequencing primers are drawn over the
+       target. ')' and '(' are a left and a right primer on a target. */
     for (i = 0; i < len; i++) {
         if (notes[i] & VECTOR) {
             vector_found = 1;
@@ -618,6 +633,9 @@ print_seq(FILE *f,
     return 0;
 }
 
+/* Print the sequence s in lines of line_size bases, each with its position in
+   front. If something_found is 1, the characters of n, one for each base, are
+   printed below the bases. seq_size is the length of both. */
 static void
 print_seq_lines(FILE *f, const char *s, const char *n, int seq_size, 
                 int line_size, int something_found,
@@ -688,6 +706,7 @@ print_pair_info(FILE *f, const primer_pair *p, const seq_args *sa,
   }
 }
 
+/* Print the pairs after the best one, which print_summary() has printed */
 static void
 print_rest(FILE *f, const p3_global_settings *pa,
            const seq_args *sa,
@@ -717,11 +736,9 @@ print_rest(FILE *f, const p3_global_settings *pa,
     }
 }
 
-/* Print out the statistics of primer picking */
-/* This function does _not_ print out the no_orf statistic. */
 /* 1 if the lists hold only the given primers (PRIMER_PICK_ANYWAY=1).
    pick_primer_list and pick_sequencing_primers do not use given primers,
-   their lists hold all candidates. */
+   their lists hold all candidates. print_boulder.c has the same function. */
 static int
 only_given_oligos(const p3_global_settings *pa)
 {
@@ -730,6 +747,9 @@ only_given_oligos(const p3_global_settings *pa)
     && pa->primer_task != pick_sequencing_primers;
 }
 
+/* Print the statistics, first as a table and then with all counters as in the
+   PRIMER_..._EXPLAIN tags, and pr_release as the last line. An oligo that was
+   given with PRIMER_PICK_ANYWAY=1 has no statistics. */
 static void
 print_explain(FILE *f,
               const p3_global_settings *pa,
@@ -857,6 +877,9 @@ print_explain(FILE *f,
   fprintf(f, "%s\n", pr_release);
 }
 
+/* Print one row of the table in print_explain(). The order and the widths of
+   the columns must match the header there. t is the first column; "Left" and
+   "Right" also select the counter for the OK regions. */
 static void
 print_stat_line(FILE *f, const char *t, oligo_stats s,
                 int print_lib_sim, int lowercase_masking,
@@ -962,7 +985,11 @@ print_more_oligos(FILE *f,
   }
 }
 
-/* Format and print out one oligo */
+/* Print the report for a result without pairs (output_type primer_list): the
+   best oligo of each list, the picture of the sequence, the other oligos and
+   the statistics. For pick_primer_list and pick_sequencing_primers there is
+   no best oligo, for pick_primer_list also no picture. Returns P3_EXIT_OK or
+   P3_EXIT_OUT_OF_MEMORY. */
 static int
 format_oligos(FILE *f,
               const p3_global_settings *pa,

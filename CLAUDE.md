@@ -38,6 +38,7 @@ make clean_src        # cleans src only; `make clean` also deletes test temp fil
 In new or changed C/C++ code:
 - Write every `if`, `else if` and `else` with braces, never as a one-liner such as `if (x) y = 1;`.
 - Don't use the ternary operator `?:` to choose a value; write `if (...) { ... } else { ... }`.
+- A comment before a function says briefly what the function does, and what the code doesn't show: units, return values, who frees the memory. Don't comment what the name already says, and don't refer to `code_introduction.md`.
 
 Don't reformat untouched code. But when new code belongs under an existing braceless `if`, put it in that `if`: add the braces there rather than repeating the condition in a second block.
 

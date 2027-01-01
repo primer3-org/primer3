@@ -1,10 +1,10 @@
 /*
-Copyright (c) 1996,1997,1998,1999,2000,2001,2004,2006,2007,2008
+Copyright (c) 1996-2027
 Whitehead Institute for Biomedical Research, Steve Rozen
 (http://purl.com/STEVEROZEN/), Andreas Untergasser and Helen Skaletsky
 All rights reserved.
 
-    This file is part of primer3 software suite.
+    This file is part of the primer3 software suite.
 
     This software suite is free software;
     you can redistribute it and/or modify it under the terms
@@ -18,7 +18,7 @@ All rights reserved.
     GNU General Public License for more details.
 
     You should have received a copy of the GNU General Public License
-    along with this software (file gpl-2.0.txt in the source
+    along with this software (file LICENSE in the source
     distribution); if not, write to the Free Software
     Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA
 
@@ -44,8 +44,11 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "p3_threads.h"
 
 /*
- * Print an alignment on stderr, given the 2 aligned sequences, the "trace"
- * matrix, and the coordinate of the end point of the alignment to print.
+ * Draw the alignment that ends with the pair of the two int arguments. The
+ * "trace" matrix holds for each pair the pair before it; path_length in the
+ * result must be set. DPM_DEBUG prints the drawing on stderr and returns
+ * NULL. DPM_STRUCT returns it as a string that the caller frees, or NULL with
+ * msg set if memory runs out.
  */
 static char *print_align(const unsigned char *, const unsigned char *,
                          int[DPAL_MAX_ALIGN][DPAL_MAX_ALIGN][3], int, int,
@@ -60,9 +63,16 @@ static int  illegal_char(const unsigned char *, const dpal_ssm, char *);
 static const unsigned char *xlate_ambiguity_code(char);
 
 /*
- * The next function headers are for various versions of the
- * dynamic-programming alignment code optimized for particular input argument
- * values. 
+ * The versions of the alignment. Each one fills a table in which the cell (i,
+ * j) holds the best score of an alignment that ends with the pair X[i], Y[j]:
+ * the score of this pair plus the best of
+ *   cell (i-1, j-1)                           no gap
+ *   cell (i-1-n, j-1) + gap + (n-1) * gapl    n bases of X are skipped
+ *   cell (i-1, j-1-n) + gap + (n-1) * gapl    n bases of Y are skipped
+ * with n <= max_gap. The local kinds raise a negative score to 0, so that an
+ * alignment can start at any pair; the global kinds start at the first base
+ * of X or Y. In the names, long means sequences of any length, nopath that no
+ * path is returned and maxgap1 that max_gap must be 1.
  */
 static void _dpal_generic(const unsigned char *,
                           const unsigned char *,
@@ -162,7 +172,7 @@ dpal_set_h_nt_matrix(dpal_args *a) {
 }
 
 /* The argument a must be a DNA scoring matrix.
-   Modify a so that it for a match between
+   Modify a so that for a match between
    any two ambiguity codes (or between ambiguity code and base),
    e.g. B and S, the score will be the maximum of
    score between any base in B and any base in S,
@@ -195,7 +205,7 @@ dpal_set_ambiguity_code_matrix(dpal_args *a)
       }
       /* extreme is now the maximum score
          for a match between any 2 bases
-         represented *c1, *c2. */
+         represented by *c1, *c2. */
       a->ssm[*c1][*c2] = extreme;
     }
 
@@ -277,7 +287,8 @@ dpal(const unsigned char *X,
      dpal_results *out)
 {
   int xlen, ylen;
-  /* out->msg points here */
+  /* out->msg points here. msg[28] below is the '?', the place for the illegal
+     character: change the index together with the text. */
   static P3_THREAD_LOCAL char msg[] = "Illegal character in input: ?";
 
   if (NULL == out) return; /* Leave it to the caller to
@@ -352,6 +363,10 @@ dpal(const unsigned char *X,
   fail_action(out);
 }
 
+/* Align X and Y for every kind of alignment and every max_gap and return
+   score, end and path, but at most DPAL_MAX_ALIGN bases each. The only
+   version that keeps the whole table; DPM_DEBUG and DPM_STRUCT also draw the
+   alignment. */
 static void
 _dpal_generic(const unsigned char *X,
               const unsigned char *Y,
@@ -363,9 +378,10 @@ _dpal_generic(const unsigned char *X,
 {
 
     /* The "score matrix" (matrix of best scores) and the matrix of
-       "trace" pointers, with one row for each base of X. Allocated for
-       each call: static tables of the full size would take 41 MB, and all
-       threads would share them. */
+       "trace" pointers, with one row for each base of X: P[i][j][1] and
+       P[i][j][2] are the indexes in X and Y of the pair before the pair i, j
+       ([0] is not used). Allocated for each call: static tables of the full
+       size would take 41 MB, and all threads would share them. */
     int (*S)[DPAL_MAX_ALIGN] = NULL;
     int (*P)[DPAL_MAX_ALIGN][3] = NULL;
 
@@ -414,8 +430,8 @@ _dpal_generic(const unsigned char *X,
        alignment below? */
     if (DPAL_LOCAL != in->flag) {
         /* 
-         * For a non-local alignment we restrict our search for the maximum
-         * score to the last row.
+         * Every kind but DPAL_LOCAL ends at the last base of X, DPAL_GLOBAL
+         * also at that of Y. Start with the pair X[xlen-1], Y[0].
          */
         smax = S[xlen-1][0]; I=xlen-1; J=0;
     }
@@ -522,12 +538,11 @@ _dpal_generic(const unsigned char *X,
                     || (DPAL_GLOBAL_END == in->flag && i == xlen-1)
                     || (DPAL_LOCAL_END   == in->flag && i == xlen-1)
                     || (DPAL_GLOBAL == in->flag&& (i==xlen-1||j==ylen-1))) {
-                    /*  
-                     * If in->flag is DPAL_LOCAL, then a cell anywhere within
-                     * S may be the endpoint of the alignment.  If in->flag is
-                     * DPAL_GLOBAL_END, then only cells in the last row may be
-                     * the endpoint.  If in->flag is DPAL_GLOBAL cells in the
-                     * last row _or_ the last column may be the endpoint.
+                    /*
+                     * Where an alignment may end: with DPAL_LOCAL at any
+                     * pair, with DPAL_GLOBAL_END and DPAL_LOCAL_END at the
+                     * last base of X, with DPAL_GLOBAL at the last base of X
+                     * or Y.
                      */
                     smax = score;
                     I = i;
@@ -599,7 +614,11 @@ _dpal_generic(const unsigned char *X,
     fail_action(out);
 } /* _dpal_generic */
 
-/* Linear space, no path, for any value of maxgap and for any alignment. */
+/* Return score and end of the alignment, but no path, for every kind and
+   every max_gap and for sequences of any length. Keeps only the last max_gap
+   + 2 rows. The table is turned: a row of S belongs to a base of Y, S[mgy] to
+   Y[j] and S[mgy - k] to Y[j - k]; the index in a row is the base of X. The
+   comments below still call the bases of X rows, as in _dpal_generic(). */
 static void
 _dpal_long_nopath_generic(const unsigned char *X,
                           const unsigned char *Y,
@@ -656,8 +675,8 @@ _dpal_long_nopath_generic(const unsigned char *X,
        alignment below? */
     if (DPAL_LOCAL != in->flag) {
         /* 
-         * For a non-local alignment we restrict our search for the maximum
-         * score to the last row.
+         * Every kind but DPAL_LOCAL ends at the last base of X, DPAL_GLOBAL
+         * also at that of Y. Start with the pair X[xlen-1], Y[0].
          */
         smax = S[0][xlen-1]; I=xlen-1; J=0;
     }
@@ -716,12 +735,11 @@ _dpal_long_nopath_generic(const unsigned char *X,
                          || DPAL_LOCAL_END == in->flag) 
                         && i == xlen-1)
                     || (DPAL_GLOBAL == in->flag&& (i==xlen-1||j==ylen-1))) {
-                    /*  
-                     * If in->flag is DPAL_LOCAL, then a cell anywhere within
-                     * S may be the endpoint of the alignment.  If in->flag is
-                     * DPAL_GLOBAL_END, then only cells in the last row may be
-                     * the endpoint.  If in->flag is DPAL_GLOBAL cells in the
-                     * last row _or_ the last column may be the endpoint.
+                    /*
+                     * Where an alignment may end: with DPAL_LOCAL at any
+                     * pair, with DPAL_GLOBAL_END and DPAL_LOCAL_END at the
+                     * last base of X, with DPAL_GLOBAL at the last base of X
+                     * or Y.
                      */
                     smax = score;
                     I = i;
@@ -761,6 +779,10 @@ _dpal_long_nopath_generic(const unsigned char *X,
     fail_action(out);
 } /* _dpal_long_nopath_generic */
 
+/* Return only the score of the best DPAL_LOCAL alignment, for max_gap == 1.
+   With gaps of one base two earlier rows are enough: S2 is the row of X[i],
+   S1 that of X[i-1] and S0 that of X[i-2]; the index in a row is the base of
+   Y. */
 static void
 _dpal_long_nopath_maxgap1_local(const unsigned char *X,
                                 const unsigned char *Y,
@@ -786,7 +808,8 @@ _dpal_long_nopath_maxgap1_local(const unsigned char *X,
 
     CHECK_ERROR(ylen < 3,
                 "_dpal_long_nopath_maxgap1_local requires ylen >= 3\n");
-    /* Note: S2[0] and S2[1] do not get initialized in this case. */
+    /* The cells 0 and 1 of each row are calculated without a loop and need
+       Y[1]; dpal() gives shorter sequences to the generic versions. */
 
     P = (int *) malloc(3*sizeof(*P)*ylen);
     if (!P) { DPAL_OOM_ERROR; }
@@ -849,6 +872,10 @@ _dpal_long_nopath_maxgap1_local(const unsigned char *X,
     fail_action(out);
 } /* _dpal_long_nopath_maxgap1_local */
 
+/* Return only the score of the best DPAL_GLOBAL_END alignment, for max_gap ==
+   1 and xlen >= 4. The table is turned: S2 is the row of Y[j], S1 that of
+   Y[j-1] and S0 that of Y[j-2]; the index in a row is the base of X. An
+   alignment ends at the last base of X, that is in the last column. */
 static void
 _dpal_long_nopath_maxgap1_global_end(const unsigned char *X,
                                      const unsigned char *Y,
@@ -891,10 +918,14 @@ _dpal_long_nopath_maxgap1_global_end(const unsigned char *X,
     S1[j] = score;
   }
 
+  /* With each row an alignment gets at most two columns further: one pair and
+     one skipped base of X. Near the end of Y the cells on the left can
+     therefore no longer reach the last column and are left out. k is the last
+     row with all columns; each row after it starts two columns later (t). */
   k = ylen - (int)(xlen / 2) + 1;
   if (k<1) k = 1;
 
-  /* Set the rectangular part of almost the remainder of the matrix. */
+  /* The rows with all columns */
   for(j=2; j<k+1; j++) {
     S2[0] = in->ssm[X[0]][Y[j]];
     score = S1[0];
@@ -919,7 +950,7 @@ _dpal_long_nopath_maxgap1_global_end(const unsigned char *X,
     S = S0; S0 = S1; S1 = S2; S2 = S;
   }
 
-  /* Set the triangular part of almost the remainder of the matrix. */
+  /* The rows that start later */
   t = 2;
   for(j=k+1; j<ylen; j++) {
     for(i=t; i<xlen-1; i++) {
@@ -947,10 +978,14 @@ _dpal_long_nopath_maxgap1_global_end(const unsigned char *X,
   return;
  FAIL:
   fail_action(out);
-} /* _dpal_long_nopath_maxgap_global_end */
+} /* _dpal_long_nopath_maxgap1_global_end */
 
 
-/* Reconstruct the best path and print the alignment. */
+/* Write the alignment that ends at X[I] and Y[J] as three lines: X, a '|' for
+   each pair with a positive score, and Y, with '-' for gaps. P is the path
+   matrix of the calculation. DPM_DEBUG prints them to stderr in pieces of 70
+   characters and returns NULL. DPM_STRUCT returns a drawing, which the caller
+   frees, or NULL if memory runs out. */
 char *
 print_align(const unsigned char *X,
             const unsigned char *Y,
@@ -1084,6 +1119,9 @@ print_align(const unsigned char *X,
       strcpy(ret_str + ret_nr, "\\n   ");
       ret_nr += 5;
       ret_pr_once = -1;
+      /* The callers pass the reverse complement of the second oligo as Y. The
+         complement of Y is this oligo itself, written from its 3' to its 5'
+         end: the drawing shows the two oligos as they bind. */
       for(i=j;i<k;i++) {
         if (ret_pr_once < 0 && sy[i] != ' ') {
           ret_str[ret_nr - 3] = '3';
@@ -1122,6 +1160,8 @@ print_align(const unsigned char *X,
   return NULL;
 }  /* print_align(X,Y,P,I,J, dargs) */
 
+/* Return 1 and the character in *out if X has one without a score in ssm,
+   otherwise 0 */
 static int
 illegal_char(const unsigned char *X,
              const dpal_ssm ssm,
@@ -1137,6 +1177,8 @@ illegal_char(const unsigned char *X,
   }
 }
 
+/* As _dpal_long_nopath_maxgap1_local(), but for DPAL_LOCAL_END: an alignment
+   ends at the last base of X, so only the last row counts for smax. */
 static void
 _dpal_long_nopath_maxgap1_local_end(const unsigned char *X,
                                     const unsigned char *Y,
@@ -1162,7 +1204,8 @@ _dpal_long_nopath_maxgap1_local_end(const unsigned char *X,
 
   CHECK_ERROR(ylen < 3,
               "_dpal_long_nopath_maxgap1_local_end requires ylen >= 3\n");
-  /* Note: S2[0] and S2[1] do not get initialized in this case. */
+  /* The cells 0 and 1 of each row are calculated without a loop and need
+     Y[1]; dpal() gives shorter sequences to the generic versions. */
 
   P = (int *) malloc(3*sizeof(*P)*ylen);
   if (!P) { DPAL_OOM_ERROR; }
@@ -1239,4 +1282,4 @@ _dpal_long_nopath_maxgap1_local_end(const unsigned char *X,
   return;
  FAIL:
   fail_action(out);
-} /* _dpal_long_nopath_maxgap1_local */
+} /* _dpal_long_nopath_maxgap1_local_end */

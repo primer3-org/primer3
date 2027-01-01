@@ -1,5 +1,5 @@
 /*
-Copyright (c) 1996,1997,1998,1999,2000,2001,2004,2006,2007
+Copyright (c) 1996-2027
 Whitehead Institute for Biomedical Research, Steve Rozen
 (http://purl.com/STEVEROZEN/), Andreas Untergasser and Helen Skaletsky
 All rights reserved.
@@ -18,7 +18,7 @@ All rights reserved.
     GNU General Public License for more details.
 
     You should have received a copy of the GNU General Public License
-    along with this file (file gpl-2.0.txt in the source
+    along with this file (file LICENSE in the source
     distribution); if not, write to the Free Software
     Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA
 
@@ -41,8 +41,10 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "libprimer3.h"
 /* 
  * Write the result of choose_primers() for one record as a readable
- * report (--format_output) to f. Returns one of these values (see
- * p3_exit_codes.h) and prints no message for an error:
+ * report (--format_output) to f. With explain_flag the statistics follow and,
+ * as the last line, the release (fifth argument, see libprimer3_release()).
+ * Returns one of these values (see p3_exit_codes.h) and prints no message
+ * for an error:
  *   P3_EXIT_OK (0)
  *   P3_EXIT_OUT_OF_MEMORY (2)  also if retval is NULL, because
  *                              choose_primers() ran out of memory

@@ -1,4 +1,4 @@
-/* thal_draw.c — secondary-structure text-art renderers for ntthal.
+/* thal_draw.c — secondary-structure text-art renderers for thal().
    Split out of thal.c.  thal() calls drawDimer() only when mode != THL_FAST,
    but drawHairpin() in every mode: it also sets the values of the hairpin
    in thal_results (temp, dg, ds and dh). */
@@ -18,6 +18,8 @@ strcatc(char *str, char c)
    str[strlen(str)] = c;
 }
 
+/* Append str to *ret, which the first call allocates and later ones enlarge
+   when it is full; *space is its size */
 static void
 save_append_string(char **ret, int *space, thal_results *o,
                    const char *str, jmp_buf _jmp_buf)
@@ -50,18 +52,26 @@ save_append_char(char **ret, int *space, thal_results *o,
    save_append_string(ret, space, o, fix, _jmp_buf);
 }
 
+/* Prints or draws a dimer, depending on mode; its values must already be in
+   o. ps1, ps2: partner of each base of oligo1 and oligo2, counted from 1, 0 =
+   unpaired; at least one pair is required. oligo2 is the reversed copy (3' to
+   5'). Returns the drawing (THL_STRUCT), which the caller of thal() frees, or
+   NULL. */
 char *
 drawDimer(int *ps1, int *ps2, const thal_mode mode, double t37,
           const unsigned char *oligo1, const unsigned char *oligo2,
           int oligo1_len, int oligo2_len, jmp_buf _jmp_buf, thal_results *o)
 {
-   (void) t37; /* parameter is unused; kept for ABI compat with thal_internal.h */
+   (void) t37; /* not used, dG is already in o */
    int  ret_space = 0;
    char *ret_ptr = NULL;
    int ret_nr, ret_pr_once;
    char ret_para[400];
    char* ret_str[4];
    int i, j, k, numSS1, numSS2;
+   /* The four lines of the drawing, all of the same length: the unpaired and
+      the paired bases of oligo1, the paired and the unpaired ones of
+      oligo2 */
    char* duplex[4];
 
    if (mode != THL_STRUCT) {
@@ -221,7 +231,7 @@ drawDimer(int *ps1, int *ps2, const thal_mode mode, double t37,
      while (ret_nr > 0 && (ret_str[2][ret_nr] == ' ' || ret_str[2][ret_nr] == '-')) {
        ret_str[2][ret_nr--] = '\0';
      }
-     /* Write the 5' */
+     /* Write the 3' */
      ret_nr = 3;
      ret_pr_once = 1;
      while (ret_str[2][ret_nr] != '\0' && ret_pr_once == 1) {
@@ -241,12 +251,21 @@ drawDimer(int *ps1, int *ps2, const thal_mode mode, double t37,
      save_append_string(&ret_str[3], &ret_space, o, ret_str[2], _jmp_buf);
      save_append_string(&ret_str[3], &ret_space, o, " 5\'\\n", _jmp_buf);
 
+     /* The drawing outlives thal(), which frees its own memory at the end, so
+        it gets a block of its own. This must be the last call that can jump,
+        otherwise the block would be lost. */
      ret_ptr = (char *) safe_malloc(strlen(ret_str[3]) + 1, _jmp_buf, o);
      strcpy(ret_ptr, ret_str[3]);
    }
    return ret_ptr;
 }
 
+/* Calculates the melting temperature and dG of a hairpin from its H (mh) and
+   S (ms) and stores all four values in o, in every mode. Then prints or draws
+   the hairpin, depending on mode. bp: partner of each base, counted from 1, 0
+   = unpaired. temp: temperature of dG in Kelvin. tm_corr is added to the
+   melting temperature. Returns the drawing (THL_STRUCT), which the caller of
+   thal() frees, or NULL. */
 char *
 drawHairpin(int *bp, double mh, double ms, const thal_mode mode, double temp,
             double tm_corr,
@@ -498,6 +517,7 @@ drawHairpin(int *bp, double mh, double ms, const thal_mode mode, double temp,
      }
      save_append_string(&ret_str, &ret_space, o, "U+2518\\n", _jmp_buf);
 
+     /* The last call that can jump, see drawDimer() */
      ret_ptr = (char *) safe_malloc(strlen(ret_str) + 1, _jmp_buf, o);
      strcpy(ret_ptr, ret_str);
    }

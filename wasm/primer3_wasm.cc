@@ -2,9 +2,10 @@
    returns an object with the output tags. README.md explains how to build and
    use the module.
 
+   Copyright (c) 2026-2027 Andreas Untergasser
    This file is part of primer3 and is distributed under the terms of
    the GNU General Public License, version 2 or (at your option) any
-   later version.  See the file gpl-2.0.txt in the source distribution. */
+   later version.  See the file LICENSE in the source distribution. */
 
 #include <string>
 #include <emscripten/bind.h>
@@ -19,7 +20,8 @@ using emscripten::val;
 /* Output: the functions for p3_output_tags(), see print_boulder.h    */
 /* ------------------------------------------------------------------ */
 
-/* Set the property PRIMER_LEFT_0_TM of the result (context) */
+/* Set a property of the result (context). Its name comes in three parts:
+   "PRIMER_LEFT", 0 and "TM" are PRIMER_LEFT_0_TM. */
 static int
 store(void *context, const char *group, int number, const char *field,
       const val &value)
@@ -118,6 +120,8 @@ set_library(p3_record_state *rec, pr_append_str *err, const std::string &tag,
   }
 }
 
+/* Set one tag. null and undefined leave it out, true and false are 1 and 0,
+   and a list is a library. */
 static void
 set_tag(p3_record_state *rec, pr_append_str *err, const std::string &tag,
         const val &value)
@@ -150,6 +154,8 @@ set_tag(p3_record_state *rec, pr_append_str *err, const std::string &tag,
 /* The functions of the module                                        */
 /* ------------------------------------------------------------------ */
 
+/* Calculate one record with the given tags; functions store the output in the
+   returned object */
 static val
 calculate(const val &tags, const p3_output_functions *functions)
 {
@@ -168,6 +174,8 @@ calculate(const val &tags, const p3_output_functions *functions)
 
   init_pr_append_str(&err);
   if (pa != NULL && sa != NULL) {
+    /* If memory runs out, rec and retval are NULL. The functions accept that,
+       and p3_output_tags() returns P3_EXIT_OUT_OF_MEMORY. */
     rec = p3_begin_record(pa, sa, &err, NULL);
     /* These two are kept outside of pa: undo what an earlier call set */
     p3_set_tag(rec, "PRIMER_THERMODYNAMIC_PARAMETERS_PATH", "");
@@ -206,6 +214,8 @@ run(val tags)
   return calculate(tags, &functions);
 }
 
+/* Like run(), but every value is text, as primer3_core prints it:
+   p3_output_tags() passes the values without a function to store_text() */
 static val
 run_text(val tags)
 {

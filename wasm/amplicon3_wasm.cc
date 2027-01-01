@@ -2,6 +2,7 @@
     Amplicon3 for JavaScript: run() takes an object with the sequence and the
     options of amplicon3_core and returns an object with the results.
     README.md explains how to build and use the module.
+    Copyright (c) 2026-2027 Andreas Untergasser
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -104,9 +105,13 @@ set_option(option *table, const std::string &name, const val &value)
   return "wrong value of " + name;
 }
 
+/* run() of the module: takes an object with the sequence and the options and
+   returns one with the output tags, or with AMPLICON_ERROR */
 static val
 run(val input)
 {
+  /* Defaults and limits as in amplicontm_main.c: change both together. Pure
+     formamide has about 25.1 mol/l. */
   option table[OPTION_COUNT] = {
     { "mv",        0.0, DBL_MAX, 0, 50.0 },
     { "dv",        0.0, DBL_MAX, 0,  1.5 },
@@ -145,6 +150,7 @@ run(val input)
   amp_tm_method_type mf = (amp_tm_method_type) table[MF].value;
   amplicon_result ret;
 
+  /* This formula gives a melting point, but no curves */
   if (mf == bolton_amp) {
     output = 1;
   }

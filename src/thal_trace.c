@@ -51,6 +51,8 @@ static void dpt_dump_finish(void) {
    }
 }
 
+/* Open the files that THAL_DPT_DUMP_MD and THAL_DPT_DUMP_JSON name, "-" for
+   stderr; does nothing after the first call */
 static void dpt_dump_init(void) {
    if (dpt_dump_inited) {
       return;
@@ -105,10 +107,9 @@ void dpt_dump_close(void) {
    dpt_dump_call_started = 0;
 }
 
-/* Print one (i,j) cell to the JSON stream. Helper for dpt_dump.
-   The "init" state (valid bp, h==0, no predecessor) is emitted as
-   `state="init"` so the renderer can render it as gray rather than as
-   a +1M-cal/mol outlier. */
+/* Print one (i,j) cell to the JSON stream. Helper for dpt_dump. A start cell
+   (bases that can pair, no structure yet) gets the state "init" and no dG:
+   its dG of about +1,000,000 cal/mol is not a result. */
 static void dpt_cell_json(FILE *f, int i, int j, double h, double s,
                           int tb_i, int tb_j, double T) {
    fprintf(f, "{\"i\":%d,\"j\":%d", i, j);
@@ -194,7 +195,8 @@ void dpt_dump(struct dpt_entry **dpt, int len1, int len2,
    }
 }
 
-/* Dump send5/hend5 — markdown only (matplotlib renderer doesn't need it). */
+/* Writes the free energy at 37 C of send5 and hend5, only to the Markdown
+   dump */
 void send5_dump(double *send5, double *hend5, int len, const char *label) {
    if (!dpt_dump_inited) dpt_dump_init();
    if (!dpt_dump_md_fp) return;

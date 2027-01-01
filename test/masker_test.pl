@@ -4,7 +4,7 @@
 # C program primer3_masker (coded in masker_main.c)
 
 # ======================================================================
-# (c) Copyright 1996,1997,1998,1999,2000,2001,2004,2006,2007, 2008, 2009
+# (c) Copyright 1996-2027
 # Whitehead Institute for Biomedical Research, Steve Rozen, 
 # Andreas Untergasser and Helen Skaletsky
 # All rights reserved.
@@ -23,7 +23,7 @@
 #   GNU General Public License for more details.
 #
 #   You should have received a copy of the GNU General Public License
-#   along with this file (file gpl-2.0.txt in the source distribution); if
+#   along with this file (file LICENSE in the source distribution); if
 #   not, write to the Free Software Foundation, Inc., 51 Franklin St,
 #   Fifth Floor, Boston, MA 02110-1301 USA
 # 

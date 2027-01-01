@@ -1,11 +1,10 @@
 /*
- Copyright (c) 1996,1997,1998,1999,2000,2001,2004,2006,2007,2009,2010,
-               2011,2012
+ Copyright (c) 1996-2027
  Whitehead Institute for Biomedical Research, Steve Rozen
- (http://purl.com/STEVEROZEN/), and Helen Skaletsky
+ (http://purl.com/STEVEROZEN/), Andreas Untergasser and Helen Skaletsky
  All rights reserved.
 
-       This file is part of primer3 software suite.
+       This file is part of the primer3 software suite.
 
        This software suite is free software;
        you can redistribute it and/or modify it under the terms
@@ -19,7 +18,7 @@
        GNU General Public License for more details.
 
        You should have received a copy of the GNU General Public License
-       along with this software (file gpl-2.0.txt in the source
+       along with this software (file LICENSE in the source
        distribution); if not, write to the Free Software
        Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA
 
@@ -30,11 +29,24 @@
  OWNERS OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
  SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
  LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
- DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON A THEORY
+ DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY
  OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
  (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
  OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
+
+/* Thermodynamic alignment: thal() finds the most stable dimer of two oligos
+   or the best hairpin ("monomer") of one oligo by dynamic programming over
+   nearest-neighbor energies and calculates its melting temperature.
+
+   In all functions
+   - numSeq1, numSeq2 and dpt count the bases from 1;
+   - sequence 2 of a dimer is reversed (3' to 5'), so that paired bases face
+     each other;
+   - S is in cal/(mol K), H in cal/mol; EntropyEnthalpy (SH in the callers)
+     returns S in [0] and H in [1];
+   - S = -1 with H = _INFINITY means "not possible" and loses every
+     comparison: dG is then +infinity and H / S -infinity. */
 
 #include <limits.h>
 #include <errno.h>
@@ -58,8 +70,10 @@
 /* file-private constants */
 static const int min_hrpn_loop = 3;
 static const double R = 1.987; /* cal/Kmol, as in SantaLucia (1998) and oligotm() */
-static const double ILAS = (-300 / 310.15); /* Internal Loop Entropy ASymmetry correction -0.3kcal/mol*/
-static const double ILAH = 0.0; /* Internal Loop EntHalpy Asymmetry correction */
+/* Asymmetry of an internal loop: 0.3 kcal/mol at 37 C for each base that one
+   side has more than the other, all of it in the entropy */
+static const double ILAS = (-300 / 310.15); /* cal/(mol K) */
+static const double ILAH = 0.0; /* cal/mol */
 static const double dplx_init_H_dimer = 200;
 /* Duplex initiation of SantaLucia (1998): 0.1 kcal/mol and -2.8 cal/(mol K)
    for each terminal G-C pair, 2.3 kcal/mol and 4.1 cal/(mol K) for each
@@ -75,6 +89,9 @@ static const int is_complement[5][5] = { /* watson-crick bp -> 1; else 0 */
      {0, 0, 0, 0, 0}};
 
 /* constants exported through thal_internal.h */
+/* Start value of S in the cells of a hairpin whose bases can pair. With H =
+   0, dG is about +1,000,000 cal/mol at 37 C, so the first structure replaces
+   it. thal_trace.c recognizes these cells by this value. */
 const double MinEntropy = -3224.0;
 const double ABSOLUTE_ZERO = 273.15;
 const double TEMP_KELVIN = 310.15;
@@ -93,7 +110,6 @@ struct tracer {
 //=====================================================================================
 //Functions for dimer calculation
 //=====================================================================================
- /* calc-s thermod values into dynamic progr table (dimer) */
 static void fillMatrix_dimer(int maxLoop, struct dpt_entry **dpt, double salt_S,
                                  const unsigned char *numSeq1, const unsigned char *numSeq2, int oligo1_len,
                                  int oligo2_len, thal_results* o);
@@ -101,14 +117,9 @@ static void calc_bulge_internal_dimer(int ii, int jj, int i, int j, double* Entr
                                  const struct dpt_entry* const *dpt, double salt_S,
                                  const unsigned char *numSeq1, const unsigned char *numSeq2);
 static void traceback_dimer(int i, int j, int* ps1, int* ps2, const struct dpt_entry* const *dpt);
-/* calculate terminal entropy S and terminal enthalpy H starting reading from 5'end */
 static void LSH(int i, int j, double* EntropyEnthalpy,
                const unsigned char *numSeq1, const unsigned char *numSeq2);
 
-//=====================================================================================
-//Functions for dimer and hairpin calculation
-//=====================================================================================
-/* calculate terminal entropy S and terminal enthalpy H starting reading from 3'end */
 static void RSH(int i, int j, double* EntropyEnthalpy,
                const unsigned char *numSeq1, const unsigned char *numSeq2);
 
@@ -116,8 +127,7 @@ static void RSH(int i, int j, double* EntropyEnthalpy,
 //Functions for hairpin calculation
 //=====================================================================================
 static void initMatrix_monomer(struct dpt_entry **dpt, const unsigned char *numSeq1,
-                              int oligo1_len); /* initiates thermodynamic parameter tables of entropy and enthalpy for monomer */
- /* calcs thermod values into dynamic progr table (monomer) */
+                              int oligo1_len);
 static void fillMatrix_monomer(int maxLoop, struct dpt_entry **dpt, double salt_S,
                               const unsigned char *numSeq1, int oligo1_len, thal_results* o);
 static void calc_bulge_internal_monomer(int ii, int jj, int i, int j, double* EntropyEnthalpy, int traceback, int maxLoop,
@@ -131,7 +141,6 @@ static void end5_candidate(int variant, int i, int k,
                            const struct dpt_entry* const *dpt,
                            const unsigned char *numSeq1,
                            double *EntropyEnthalpy);
-/* finds the monomer structure with the lowest free energy at 37 C */
 static void calc_hairpin(int i, int j, double* EntropyEnthalpy, const struct dpt_entry* const *dpt,
                         const unsigned char *numSeq1, int oligo1_len);
 static void set_step(struct tracer *step, int i, int j, int mtrx);
@@ -143,8 +152,8 @@ static void traceback_monomer(int*, int, const struct dpt_entry* const *dpt, dou
 //=====================================================================================
 //Misc helper functions
 //=====================================================================================
-static int comp3loop(const void*, const void*); /* checks if sequence consists of specific triloop */
-static int comp4loop(const void*, const void*); /* checks if sequence consists of specific tetraloop */
+static int comp3loop(const void*, const void*);
+static int comp4loop(const void*, const void*);
 static int equal(double a, double b);
 
 //=====================================================================================
@@ -224,6 +233,9 @@ thal(const unsigned char *oligo_f,
    if(thal_check_errors(oligo_f, oligo_r, &len_f, &len_r, a, o))
       return;
 
+   /* oligo1 and oligo2 are copies of the input. thal_end2 (3) is calculated
+      like thal_end1 with exchanged sequences: from here on oligo1 is then the
+      second sequence, also in align_end_1 and in the drawing. */
    if(a->type!=3) {
       oligo1 = (unsigned char*) thal_malloc((len_f + 1) * sizeof(unsigned char), _jmp_buf, o);
       oligo2 = (unsigned char*) thal_malloc((len_r + 1) * sizeof(unsigned char), _jmp_buf, o);
@@ -275,7 +287,9 @@ thal(const unsigned char *oligo_f,
 
    for(int i = 1; i <= oligo1_len; ++i) numSeq1[i] = str2int(oligo1[i - 1]);
    for(int i = 1; i <= oligo2_len; ++i) numSeq2[i] = str2int(oligo2[i - 1]);
-   numSeq1[0] = numSeq1[oligo1_len + 1] = numSeq2[0] = numSeq2[oligo2_len + 1] = 4; /* mark as N-s */
+   /* An N before the first and after the last base, so that LSH() and RSH()
+      can look at the neighbors of every base. An N pairs with nothing. */
+   numSeq1[0] = numSeq1[oligo1_len + 1] = numSeq2[0] = numSeq2[oligo2_len + 1] = 4;
 
    if (a->type==4) { /* calculate structure of monomer */
       double mh, ms;
@@ -299,8 +313,8 @@ thal(const unsigned char *oligo_f,
                           send5, hend5, RC, salt_S, numSeq1, oligo1_len);
         /* bp marks both bases of each pair */
         double tm_corr = tm_correction(a, oligo1, bp, oligo1_len);
-        /* traceback for unimolecular structure */
-        /* with mode=THL_FAST or THL_DEBUG_F nothing is printed */
+        /* Also stores temp, dg, ds and dh in o, so it is called in every
+           mode */
         o->sec_struct=drawHairpin(bp, mh, ms, mode, a->temp, tm_corr,
                                   oligo1, oligo2, oligo1_len, oligo2_len,
                                   _jmp_buf, o);
@@ -308,6 +322,8 @@ thal(const unsigned char *oligo_f,
         fputs("No secondary structure could be calculated\n",stderr);
       }
 
+      /* temp still has its start value THAL_ERROR_SCORE, but there is no
+         message: no hairpin was found, which is not an error */
       if(o->temp==-_INFINITY && (!strcmp(o->msg, ""))) o->temp=0.0;
       thal_free_blocks(o);
       dpt_dump_close();
@@ -334,7 +350,7 @@ thal(const unsigned char *oligo_f,
       if(a->type==1)
          i = 1;
       else
-         i = oligo1_len; //THAL_END1: oligo1 3' end must be part of terminal pair
+         i = oligo1_len; //thal_end1: oligo1 3' end must be part of terminal pair
 
       for (; i <= oligo1_len; i++) {
          for (j = 1; j <= oligo2_len; j++) {
@@ -395,6 +411,10 @@ thal(const unsigned char *oligo_f,
 //Functions for dimer calculation
 //=====================================================================================
 
+/* Fills dpt for a dimer: each cell gets S and H of the most stable structure
+   at 37 C that ends with the pair (i, j), and in tb_i and tb_j the pair
+   before it (-1 if (i, j) is the first one). The right end and the initiation
+   are missing; thal() adds them. */
 static void fillMatrix_dimer(int maxLoop, struct dpt_entry **dpt, double salt_S,
                                  const unsigned char *numSeq1, const unsigned char *numSeq2, int oligo1_len,
                                  int oligo2_len, thal_results* o)
@@ -434,7 +454,11 @@ static void fillMatrix_dimer(int maxLoop, struct dpt_entry **dpt, double salt_S,
                   }
                }
                bestG = dpt[i][j].h + saved_RSH[1] - TEMP_KELVIN * (dpt[i][j].s + saved_RSH[0]);
-               for(d = 3; d <= maxLoop + 2; d++) { /* max=30, length over 30 is not allowed */
+               /* Loops: d = (i - ii) + (j - jj), so d - 2 bases are unpaired;
+                  d = 2 is the stack above. For each d, all pairs (ii, jj)
+                  inside the table are tried. saved_RSH is the same for all of
+                  them and does not change the choice. */
+               for(d = 3; d <= maxLoop + 2; d++) {
                   ii = i - 1;
                   jj = - ii - d + (j + i);
                   if (jj < 1) {
@@ -447,8 +471,9 @@ static void fillMatrix_dimer(int maxLoop, struct dpt_entry **dpt, double salt_S,
                         newG = SH[1]+saved_RSH[1] -TEMP_KELVIN*(SH[0]+saved_RSH[0]);
                         if(newG < bestG ) {
                            bestG = newG;
-                           //This condition is only here to pick the same alignment as the old traceback
-                           //when there are multiple, equal alignments.
+                           /* The same values except for rounding: keep the
+                              pair that was found first, so that rounding does
+                              not choose between equal structures */
                            if(!(equal(dpt[i][j].h, SH[1]) && equal(dpt[i][j].s, SH[0]))){
                               dpt[i][j].tb_i = ii;
                               dpt[i][j].tb_j = jj;
@@ -470,6 +495,11 @@ static void fillMatrix_dimer(int maxLoop, struct dpt_entry **dpt, double salt_S,
    } /* for */
 }
 
+/* Calculates S and H of a dimer that ends with the pair given second and has
+   a bulge or an internal loop between it and the pair given first: the cell
+   of the first pair, the loop and the salt correction for the second pair,
+   without the right end. H is _INFINITY if the loop is not allowed. Same
+   energy rules as in calc_bulge_internal_monomer(): change both together. */
 static void 
 calc_bulge_internal_dimer(int i, int j, int ii, int jj, double* EntropyEnthalpy,
                         const struct dpt_entry* const *dpt, double salt_S,
@@ -519,14 +549,9 @@ calc_bulge_internal_dimer(int i, int j, int ii, int jj, double* EntropyEnthalpy,
    return;
 }
 
-/*Each time the DPTs are modified, the traceback matrix stores the i and j values of the last
-complementary pair used in the S and H calculations. To find the alignment, just start at the
-i and j with the lowest dG and follow the traceback matrix.
-Example: if the terminal i and j are 10,10 you go to traceback_matrix[10][10] to see
-what the previous pairing is. If there is not an internal loop it would be 9,9. If it
-was 7,9 that would mean that there was a bulge loop, etc.
-After following the chain of indices, you know that i,j is the 5' terminal pair when
-traceback_matrix[i][j] == -1,-1*/
+/* Marks the base pairs of the dimer that ends with the pair (i, j): ps1[i-1]
+   = j and ps2[j-1] = i for each pair, counted from 1. Follows tb_i and tb_j
+   to the first pair (-1). ps1 and ps2 must be all 0 before (0 = unpaired). */
 static void 
 traceback_dimer(int i, int j, int* ps1, int* ps2, const struct dpt_entry* const *dpt)
 {
@@ -542,6 +567,11 @@ traceback_dimer(int i, int j, int* ps1, int* ps2, const struct dpt_entry* const 
    }
 }
 
+/* Calculates S and H of the left end of a dimer whose first base pair is (i,
+   j): the AT penalty and, if it stabilizes the end at 37 C, one term for the
+   neighbors i-1 and j-1. Left is towards the 5' end of sequence 1. Does not
+   check that i and j can pair. RSH() follows the same rules: change both
+   together. */
 static void 
 LSH(int i, int j, double* EntropyEnthalpy, const unsigned char *numSeq1, const unsigned char *numSeq2)
 {
@@ -563,6 +593,8 @@ LSH(int i, int j, double* EntropyEnthalpy, const unsigned char *numSeq1, const u
       /* Dangling end */
       S2 = atpS[numSeq1[i]][numSeq2[j]];
       H2 = atpH[numSeq1[i]][numSeq2[j]];
+      /* 4 = N, also before the first base: only the base of the other strand
+         dangles */
       if ((numSeq1[i-1] == 4)){
          S2 += dangleEntropies3[numSeq2[j]][numSeq2[j - 1]][numSeq1[i]];
          H2 += dangleEnthalpies3[numSeq2[j]][numSeq2[j - 1]][numSeq1[i]];
@@ -609,10 +641,9 @@ LSH(int i, int j, double* EntropyEnthalpy, const unsigned char *numSeq1, const u
    return;
 }
 
-//=====================================================================================
-//Functions used in both dimer and hairpin calculations
-//=====================================================================================
-
+/* Calculates S and H of the right end of a dimer whose last base pair is (i,
+   j), like LSH(), but with the neighbors i+1 and j+1. Returns S = -1 and H =
+   _INFINITY if i and j cannot pair. */
 static void 
 RSH(int i, int j, double* EntropyEnthalpy, const unsigned char *numSeq1, const unsigned char *numSeq2)
 {
@@ -687,6 +718,9 @@ RSH(int i, int j, double* EntropyEnthalpy, const unsigned char *numSeq1, const u
 //Functions used in hairpin calculations
 //=====================================================================================
 
+/* Sets the start values of dpt for a hairpin: H = _INFINITY if the bases
+   cannot pair or are too close, otherwise S = MinEntropy, which the first
+   structure replaces. */
 static void 
 initMatrix_monomer(struct dpt_entry **dpt, const unsigned char *numSeq1, int oligo1_len)
 {
@@ -706,6 +740,11 @@ initMatrix_monomer(struct dpt_entry **dpt, const unsigned char *numSeq1, int oli
    }
    dpt_dump(dpt, oligo1_len, oligo1_len, 1, "initMatrix_monomer");
 }
+
+/* Fills dpt for a hairpin: each cell gets S and H of the most stable
+   structure at 37 C that the pair (i, j) closes, without the outer end, which
+   end5_candidate() adds. Goes column by column, because a cell needs only
+   cells with a smaller j. Call initMatrix_monomer() before. */
 static void
 fillMatrix_monomer(int maxLoop, struct dpt_entry **dpt, double salt_S, const unsigned char *numSeq1, int oligo1_len, thal_results* o)
 {
@@ -730,6 +769,9 @@ fillMatrix_monomer(int maxLoop, struct dpt_entry **dpt, double salt_S, const uns
                dpt[i][j].h = H1;
             }
 
+            /* Loops: here d = jj - ii, unlike in fillMatrix_dimer(), so
+               j - i - 2 - d bases are unpaired, from 1 to maxLoop.
+               traceback_monomer() must try them in the same order. */
             int d, ii, jj;
             for (d = j - i - 3; d >= min_hrpn_loop + 1 && d >= j - i - 2 - maxLoop; --d){
                for (ii = i + 1; ii < j - d && ii <= oligo1_len; ++ii) {
@@ -745,6 +787,8 @@ fillMatrix_monomer(int maxLoop, struct dpt_entry **dpt, double salt_S, const uns
                   }
                }
             }
+            /* Last, because it compares the hairpin loop with the cell: SH is
+               then the best of all possibilities */
             calc_hairpin(i, j, SH, (const struct dpt_entry **)dpt, numSeq1, oligo1_len);
             dpt[i][j].s = SH[0];
             dpt[i][j].h = SH[1];
@@ -758,6 +802,9 @@ fillMatrix_monomer(int maxLoop, struct dpt_entry **dpt, double salt_S, const uns
    }
 }
 
+/* Calculates S and H of the hairpin loop that the pair (i, j) closes. Returns
+   the values of dpt[i][j] instead if they are more stable at 37 C, so call it
+   last for a pair. At least min_hrpn_loop bases must lie between i and j. */
 static void 
 calc_hairpin(int i, int j, double* EntropyEnthalpy, const struct dpt_entry* const *dpt, const unsigned char *numSeq1, int oligo1_len)
 {
@@ -824,6 +871,13 @@ calc_hairpin(int i, int j, double* EntropyEnthalpy, const struct dpt_entry* cons
    return;
 }
 
+/* Calculates S and H of a bulge or an internal loop between the outer pair
+   (i, j) and the inner pair (ii, jj) of a hairpin, with the salt correction
+   for (i, j). traceback == 1: returns the loop alone. traceback == 0: adds
+   dpt[ii][jj] and returns the sum, but only if it is more stable at 37 C than
+   dpt[i][j]. If there is nothing to return, EntropyEnthalpy stays unchanged:
+   set it to -1 and _INFINITY before the call. Same energy rules as in
+   calc_bulge_internal_dimer(): change both together. */
 static void 
 calc_bulge_internal_monomer(int i, int j, int ii, int jj, double* EntropyEnthalpy, int traceback, int maxLoop,
                         const struct dpt_entry* const *dpt, double salt_S,
@@ -870,7 +924,7 @@ calc_bulge_internal_monomer(int i, int j, int ii, int jj, double* EntropyEnthalp
    S += salt_S;
 
    if(traceback!=1) {
-      H += dpt[ii][jj].h; /* bulge koos otsaga, st bulge i,j-ni */
+      H += dpt[ii][jj].h; /* add the best structure that (ii, jj) closes */
       S += dpt[ii][jj].s;
    }
 
@@ -964,10 +1018,16 @@ end5_candidate(int variant, int i, int k,
    EntropyEnthalpy[1] = H;
 }
 
+/* Chooses the hairpin: send5[i] and hend5[i] get S and H of the hairpin with
+   the highest melting temperature within the bases 1..i, including its outer
+   end. The last entry, [oligo1_len], is the result for the sequence; its H is
+   _INFINITY if there is no hairpin. RC is always 0 for a hairpin. */
 static void
 calc_terminal_bp(const struct dpt_entry* const *dpt, double *send5, double *hend5, double RC,
-                  const unsigned char *numSeq1, int oligo1_len) { /* compute exterior loop */
+                  const unsigned char *numSeq1, int oligo1_len) {
    int i, k;
+   /* No hairpin yet: max_tm becomes _INFINITY / -1, that is -infinity, so
+      that every hairpin replaces it */
    send5[0] = send5[1] = -1.0;
    hend5[0] = hend5[1] = _INFINITY;
 
@@ -982,6 +1042,10 @@ calc_terminal_bp(const struct dpt_entry* const *dpt, double *send5, double *hend
       max_tm = (hend5[i - 1]) / (send5[i - 1] + RC);
       S_max = send5[i-1];
       H_max = hend5[i-1];
+      /* The bases 1..k stay free. The limit fits END5_1: with the last k the
+         pair (k+1, i) just encloses min_hrpn_loop bases. The shorter stems of
+         the other variants can then be too short; their cells hold
+         _INFINITY. */
       for(k = 0; k <= i - min_hrpn_loop - 2; ++k) {
          /* END5_1: stem (k+1..i), no flanks. The pair (k+1, i) may close a
             bulge or an internal loop, so k+2 and i-1 need not pair. */
@@ -1047,10 +1111,16 @@ set_step(struct tracer *step, int i, int j, int mtrx)
    step->mtrx = mtrx;
 }
 
+/* Marks the base pairs of the chosen hairpin: bp[i-1] = j and bp[j-1] = i,
+   counted from 1. bp must be all 0 before (0 = unpaired). The cells hold no
+   references for a hairpin, so the function calculates the possibilities of
+   calc_terminal_bp() and fillMatrix_monomer() again and follows the one with
+   the stored S and H: the terms and their order must be the same here and
+   there. */
 static void 
 traceback_monomer(int* bp, int maxLoop, const struct dpt_entry* const *dpt,
                double *send5, double *hend5, double RC, double salt_S,
-               const unsigned char *numSeq1, int oligo1_len) /* traceback for unimolecular structure */
+               const unsigned char *numSeq1, int oligo1_len)
 {
    int i, j;
    i = j = 0;
@@ -1137,6 +1207,8 @@ traceback_monomer(int* bp, int maxLoop, const struct dpt_entry* const *dpt,
             set_step(&next, i + 1, j - 1, 0);
          }
          else{
+            /* If no (ii, jj) fits either, (i, j) closes the hairpin loop:
+               next.mtrx stays -1, and the traceback ends */
             int d, done;
             for (done = 0, d = j - i - 3; d >= min_hrpn_loop + 1 && d >= j - i - 2 - maxLoop && !done; --d)
               for (ii = i + 1; ii < j - d; ++ii) {
@@ -1159,6 +1231,8 @@ traceback_monomer(int* bp, int maxLoop, const struct dpt_entry* const *dpt,
 //Misc helper functions
 //=====================================================================================
 
+/* Comparison functions for bsearch(). loop1: the closing base pair with the
+   loop between, in numSeq1. loop2: a struct triloop or struct tetraloop. */
 static int 
 comp3loop(const void* loop1, const void* loop2)
 {
@@ -1192,6 +1266,8 @@ comp4loop(const void* loop1, const void* loop2)
    return 0;
 }
 
+/* Returns 1 if a and b are the same except for rounding errors, otherwise 0.
+   Infinite values never match: they mark structures that are not possible. */
 static int 
 equal(double a, double b)
 {
@@ -1204,6 +1280,10 @@ equal(double a, double b)
 //Initializing functions
 //=====================================================================================
 
+/* Returns the salt correction of S for one base pair in cal/(mol K); mv, dv
+   and dntp are in mM. Same formula as in oligotm(), so that a perfect duplex
+   gets the same melting temperature. thal_check_errors() tests the argument
+   of the logarithm. */
 static double 
 saltCorrectS (double mv, double dv, double dntp)
 {
@@ -1211,6 +1291,9 @@ saltCorrectS (double mv, double dv, double dntp)
    return 0.368*((log((mv+120*(sqrt(fmax(0.0, dv-dntp))))/1000)));
 }
 
+/* Check the arguments of thal() and set *len_f and *len_r to the lengths of
+   the two sequences. Returns 1 after an error, with a message in o->msg,
+   otherwise 0. */
 static int
 thal_check_errors(const unsigned char *oligo_f, const unsigned char *oligo_r, int *len_f, int *len_r, const thal_args *a, thal_results *o){
    if (NULL == o) return 1; /* Leave it to the caller to crash */
@@ -1301,7 +1384,7 @@ void
 set_thal_default_args(thal_args *a)
 {
    memset(a, 0, sizeof(*a));
-   a->type = thal_any; /* thal_alignment_type THAL_ANY */
+   a->type = thal_any;
    a->maxLoop = MAX_LOOP;
    a->mv = 50; /* mM */
    a->dv = 1.5; /* mM, as in primer3_core and oligotm */
@@ -1319,7 +1402,7 @@ void
 set_thal_oligo_default_args(thal_args *a)    
 {
    memset(a, 0, sizeof(*a));
-   a->type = thal_any; /* thal_alignment_type THAL_ANY */
+   a->type = thal_any;
    a->maxLoop = MAX_LOOP;
    a->mv = 50; /* mM */
    a->dv = 1.5; /* mM, as in primer3_core */
@@ -1366,7 +1449,8 @@ tm_correction(const thal_args *a, const unsigned char *seq,
    return corr;
 }
 
-/* Return 1 if string is symmetrical, 0 otherwise. */
+/* Return 1 if seq is equal to its reverse complement, 0 otherwise; see
+   symmetry() in oligotm.h */
 static int 
 symmetry_thermo(const unsigned char* seq)
 {
@@ -1409,9 +1493,8 @@ allocate_DPT(int oligo1_len, int oligo2_len, jmp_buf _jmp_buf, thal_results *o){
    for(int i = 0; i < oligo1_len+1; i++){
       rows[i] = &dpt[i * (oligo2_len +1)];
    }
-   /* Pre-zero with a sentinel so the dump helpers can distinguish
-      unvisited cells from visited ones. Production behavior unchanged
-      because every cell that's read is also written first. */
+   /* Mark all cells as not calculated, only for the dumps of thal_trace.c:
+      the calculation writes every cell before it reads it */
    for (int i = 0; i <= oligo1_len; ++i) {
       for (int j = 0; j <= oligo2_len; ++j) {
          rows[i][j].h = NAN;
@@ -1455,6 +1538,7 @@ reverse(unsigned char *s)
 }
 
 
+/* strlen() for unsigned char; -1 for INT_MAX or more characters */
 static int 
 length_unsig_char(const unsigned char * str)
 {

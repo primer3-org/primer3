@@ -1,7 +1,7 @@
 #!/usr/bin/perl
 
-# Copyright (c) 2007,2010,2011
-# Triinu Koressaar and Maido Remm
+# Copyright (c) 2007-2027
+# Triinu Koressaar, Maido Remm and Andreas Untergasser
 # All rights reserved.
 # 
 #   This file is part of primer3, the libprimer3 library, the oligotm 
@@ -19,7 +19,7 @@
 #   GNU General Public License for more details.
 #
 #   You should have received a copy of the GNU General Public License
-#   along with this file (file gpl-2.0.txt in the source distribution); if
+#   along with this file (file LICENSE in the source distribution); if
 #   not, write to the Free Software Foundation, Inc., 51 Franklin St,
 #   Fifth Floor, Boston, MA 02110-1301 USA
 # 

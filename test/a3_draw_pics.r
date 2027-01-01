@@ -1,7 +1,7 @@
 #!/usr/bin/env Rscript
 
 #  option --all        draw all curves as jpg
-#  option --only=name  draw only the curves of test "name" as jpg
+#  option --only=name  draw only the curves of the file amplicon3/name as jpg
 
 args=commandArgs(trailingOnly=TRUE)
 draw_all <- FALSE

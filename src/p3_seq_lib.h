@@ -1,10 +1,10 @@
 /*
-Copyright (c) 1996,1997,1998,1999,2000,2001,2004,2006,2007,2008
+Copyright (c) 1996-2027
 Whitehead Institute for Biomedical Research, Steve Rozen
 (http://purl.com/STEVEROZEN/), Andreas Untergasser and Helen Skaletsky
 All rights reserved.
 
-    This file is part of primer3 and primer3 software suite.
+    This file is part of primer3 and the primer3 software suite.
 
     Primer3 and the primer3 software suite are free software;
     you can redistribute them and/or modify them under the terms
@@ -18,7 +18,7 @@ All rights reserved.
     GNU General Public License for more details.
 
     You should have received a copy of the GNU General Public License
-    along with this file (file gpl-2.0.txt in the source
+    along with this file (file LICENSE in the source
     distribution); if not, write to the Free Software
     Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA
 
@@ -50,7 +50,8 @@ typedef struct seq_lib {
                            of x->seqs[i], which lets us keep track of pairwise
                            mispriming.  See reverse_complement_seq_lib(). */
   double *weight;       /* An array of weights. */
-  char   *repeat_file;  /* The path of the file containing the library. */
+  char   *repeat_file;  /* The path of the file, or "given as sequences" after
+                           p3_init_library(). The report prints it. */
   pr_append_str error;  /* Global error message if any.  */
   pr_append_str warning;/* Warning message. */
 

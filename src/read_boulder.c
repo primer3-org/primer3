@@ -1,6 +1,5 @@
 /*
-Copyright (c) 1996,1997,1998,1999,2000,2001,2004,2006,2007,2008,2009,
-              2010,2011,2012
+Copyright (c) 1996-2027
 Whitehead Institute for Biomedical Research, Steve Rozen
 (http://purl.com/STEVEROZEN/), Andreas Untergasser and Helen Skaletsky.
 All rights reserved.
@@ -19,7 +18,7 @@ All rights reserved.
     GNU General Public License for more details.
 
     You should have received a copy of the GNU General Public License
-    along with this file (file gpl-2.0.txt in the source
+    along with this file (file LICENSE in the source
     distribution); if not, write to the Free Software
     Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA
 
@@ -147,9 +146,15 @@ static int    parse_seq_quality(const char *, seq_args *);
 
 
 /* The macros for store_tag(). Each one compares the tag; if it is the
-   right one, the macro stores the value and leaves the function. */
+   right one, the macro stores the value and leaves the function. They use
+   the local variables of store_tag(), among them parse_err: it decides
+   whether a wrong value ends only the record (SEQUENCE_... tags, first part
+   of the chain) or the program (PRIMER_... tags, second part). So a new tag
+   must stand in the right part. */
 #define COMPARE(TAG) (!strcmp(tag, TAG))
 
+/* For a string that is NULL at the start of each record, in sa or rec. If it
+   is set already, the tag came twice, which is an error. */
 #define COMPARE_AND_MALLOC(TAG,T)                  \
    if (COMPARE(TAG)) {                             \
        if (T) {                                    \
@@ -162,7 +167,8 @@ static int    parse_seq_quality(const char *, seq_args *);
        return P3_EXIT_OK;                          \
    }
 
-/* An empty value means that the tag is not set (NULL) */
+/* For a string in pa, which can hold the value of an earlier record: the new
+   value replaces it. An empty value means that the tag is not set (NULL). */
 #define OVERWRITE_COMPARE_AND_MALLOC(TAG,T)          \
    if (COMPARE(TAG)) {                               \
        if (T) {                                      \
@@ -181,13 +187,7 @@ static int    parse_seq_quality(const char *, seq_args *);
        return P3_EXIT_OK;                         \
    }
 
-/* This macro added 2011 08 28 to allow use
-   of the 'setting' functions, such as 
-   p3_set_gs_primer_self_end, in setting
-   arguments. At this point, this macro is
-   only used twice, and there are no analogous
-   macros for integers,etc.
-*/
+/* For a value that is stored with a function of libprimer3.h */
 #define COMPARE_FLOAT_USE_FN(TAG, set_function)        \
    if (COMPARE(TAG)) {                                 \
      parse_double(TAG, datum, &tmp_double, parse_err); \
@@ -583,6 +583,8 @@ store_tag(p3_record_state *rec, const char *tag, const char *datum)
          sa->start_codon_seq[1] = (char) toupper((unsigned char) datum[1]);
          sa->start_codon_seq[2] = (char) toupper((unsigned char) datum[2]);
        } else {
+         /* No codon: _pr_data_control() reports it if the record has a start
+            codon position */
          sa->start_codon_seq[0] = 'X';
        }
     }
@@ -627,7 +629,7 @@ store_tag(p3_record_state *rec, const char *tag, const char *datum)
   COMPARE_FLOAT("PRIMER_MAX_BOUND", pa->p_args.max_bound);
   COMPARE_FLOAT("PRIMER_PAIR_MAX_DIFF_TM", pa->max_diff_tm);
   if (COMPARE("PRIMER_TM_FORMULA")) {
-      tmp_int = -1;  /* stays invalid if parsing fails */
+      tmp_int = -1;  /* stays invalid if the number does not fit */
       parse_int("PRIMER_TM_FORMULA", datum, &tmp_int, parse_err);
       if (tmp_int < (int) breslauer_auto || tmp_int > (int) santalucia_2004) {
         pr_append_new_chunk(glob_err, "Illegal value for PRIMER_TM_FORMULA");
@@ -637,7 +639,7 @@ store_tag(p3_record_state *rec, const char *tag, const char *datum)
       return P3_EXIT_OK;
   }
   if (COMPARE("PRIMER_SALT_CORRECTIONS")) {
-    tmp_int = -1;  /* stays invalid if parsing fails */
+    tmp_int = -1;  /* stays invalid if the number does not fit */
     parse_int("PRIMER_SALT_CORRECTIONS", datum, &tmp_int, parse_err);
     if (tmp_int < (int) schildkraut || tmp_int > (int) owczarzy) {
       pr_append_new_chunk(glob_err, "Illegal value for PRIMER_SALT_CORRECTIONS");
@@ -712,7 +714,7 @@ store_tag(p3_record_state *rec, const char *tag, const char *datum)
                           "PRIMER_INTERNAL_MIN_THREE_PRIME_DISTANCE or PRIMER_MIN_RIGHT_THREE_PRIME_DISTANCE specified");
     } else {
       rec->min_3_prime_distance_global = 1;
-      /* set up individual flags */
+      /* This tag has no setting of its own */
       pa->min_left_three_prime_distance = min_three_prime_distance;
       pa->min_internal_three_prime_distance = min_three_prime_distance;
       pa->min_right_three_prime_distance = min_three_prime_distance;
@@ -932,7 +934,6 @@ store_tag(p3_record_state *rec, const char *tag, const char *datum)
   OVERWRITE_COMPARE_AND_MALLOC("PRIMER_INTERNAL_MUST_MATCH_FIVE_PRIME", pa->o_args.must_match_five_prime);
   OVERWRITE_COMPARE_AND_MALLOC("PRIMER_INTERNAL_MUST_MATCH_THREE_PRIME", pa->o_args.must_match_three_prime);
   /* weights for objective functions  */
-  /* CHANGE TEMP/temp -> TM/tm */
   COMPARE_FLOAT("PRIMER_WT_TM_GT", pa->p_args.weights.temp_gt);
   COMPARE_FLOAT("PRIMER_WT_TM_LT", pa->p_args.weights.temp_lt);
   COMPARE_FLOAT("PRIMER_WT_BOUND_GT", pa->p_args.weights.bound_gt);
@@ -1009,6 +1010,8 @@ store_tag(p3_record_state *rec, const char *tag, const char *datum)
                 parse_int("PRIMER_MASK_TEMPLATE", datum, &pa->mask_template, parse_err);
                 if (pa->mask_template != 0 && pa->mask_template != 1)
                   pr_append_new_chunk(glob_err, "Illegal value for PRIMER_MASK_TEMPLATE");
+                /* Load the lists for each record with this tag, also if path
+                   and prefix are unchanged */
                 pa->masking_parameters_changed = pa->mask_template;
                 return P3_EXIT_OK;
   }
@@ -1066,7 +1069,9 @@ finish_record(p3_record_state *rec)
   seq_args *sa = rec->sa;
   pr_append_str *glob_err = rec->glob_err;
 
-  /* Figure out the right settings for the tasks*/
+  /* PRIMER_TASK is applied only after the last tag, so that the order of the
+     tags does not matter. Names such as pick_left_only also set the picking
+     flags and win over the PRIMER_PICK_... tags of the same record. */
   if (rec->task != NULL) {
     if (p3_set_gs_primer_task(pa, rec->task) != 0) {
       pr_append_new_chunk(glob_err, "Unrecognized PRIMER_TASK");
@@ -1097,15 +1102,9 @@ finish_record(p3_record_state *rec)
     return P3_EXIT_OUT_OF_MEMORY;
   }
 
-  /* 
-   * WARNING: read_and_create_seq_lib uses p3_read_line, so repeat
-   * library files cannot be read inside the 
-   * while ((s = p3_read_line(stdin))...) loop of read_boulder_record().
-   *
-   * FIX ME, in fact the reading
-   * of the library contents probably belongs inside
-   * primer3_boulder_main.c or libprimer3.c.
-   */
+  /* The library files are read only now, after the last line of the record:
+     read_and_create_seq_lib() uses p3_read_line(), too, and would overwrite
+     the line on which read_lines() is working. */
 
   /* Read in the repeat libraries; an empty path means no library */
   if (NULL != rec->repeat_file_path) {
@@ -1195,7 +1194,8 @@ load_kmer_lists(p3_record_state *rec)
   if (pa->mask_template != 1) {
     return P3_EXIT_OK;
   }
-  /* The masking direction is chosen per record in _adjust_seq_args() */
+  /* The 16 bases at the 3' end of a primer give its failure rate. The masking
+     direction is set for each record in _adjust_seq_args(). */
   pa->mp.window_size = DEFAULT_WORD_LEN_2;
   if (pa->mp.fp != NULL
       && (!pa->kmer_lists_loaded || !pa->masking_parameters_changed)) {
@@ -1217,6 +1217,8 @@ load_kmer_lists(p3_record_state *rec)
                                                 rec->glob_err);
   pa->kmer_lists_loaded = 1;
   pa->masking_parameters_changed = 0;
+  /* masker.c reports a lack of memory only in the message: all these messages
+     contain this text */
   if (rec->glob_err->data != NULL
       && strstr(rec->glob_err->data, "Memory allocation") != NULL) {
     return check_memory(rec, P3_EXIT_OUT_OF_MEMORY);
@@ -1224,8 +1226,10 @@ load_kmer_lists(p3_record_state *rec)
   return check_memory(rec, P3_EXIT_OK);
 }
 
-/* Without PRIMER_MASK_KMERLIST_PATH, check for ../kmer_lists and
-   /opt/kmer_lists (on Windows on the current drive) */
+/* Set kmer_lists_path to ../kmer_lists/ or /opt/kmer_lists/ (on Windows on
+   the current drive) if PRIMER_MASK_KMERLIST_PATH has not set it. It stays
+   NULL if neither exists. Returns P3_EXIT_OK, also then, or
+   P3_EXIT_OUT_OF_MEMORY. */
 static int
 find_kmer_lists(void)
 {
@@ -1341,7 +1345,7 @@ read_lines(FILE *file_input,
     } else if (NULL != res && !strcmp(s, "PRIMER_EXPLAIN_FLAG")) {
       res->explain_flag = pa->explain_flag;
     }
-  }  /* while ((s = p3_read_line(stdin)) != NULL && strcmp(s,"=")) { */
+  }  /* End of the loop over the lines */
 
   /* Check if the record was terminated by "=" */
   if (NULL == s) { /* End of file or read error. */
@@ -1533,9 +1537,9 @@ read_open_p3_file(FILE *file,
     return ret_par;
   }
 
-  /* Check if the file type matches the expected type */
-  /* The file is read anyway. main() prints the warning with the
-     first record, so that no extra output record is written. */
+  /* Another type than the expected one gives only a warning. main() prints it
+     with the first record, so that no extra output record is written. The
+     lines are read as the expected type. */
   if (file_type != expected_file_type){
     pr_append2(warnings, "Unexpected P3_FILE_TYPE in ", file_name);
   }
@@ -1618,6 +1622,9 @@ tag_syntax_error(const char *tag_name, const char *datum,
     pr_append(err, datum);
 }
 
+/* Read the number in datum into *out; only spaces and tabs may follow it. An
+   error is a message in err; *out is 0 then, or the number if something else
+   follows it. */
 static void
 parse_double(const char *tag_name, const char *datum,
              double *out, pr_append_str *err)
@@ -1640,6 +1647,7 @@ parse_double(const char *tag_name, const char *datum,
     }
 }
 
+/* The same for an int. A number that does not fit leaves *out unchanged. */
 static void
 parse_int(const char *tag_name, const char *datum,
           int *out, pr_append_str *err)
@@ -1719,6 +1727,9 @@ parse_int_pair(const char    *tag_name, const char *datum,
     return nptr;
 }
 
+/* Add the intervals of a tag, "start,length" separated by spaces, to
+   interval_arr; those of an earlier tag of the same name are kept. The
+   positions stay as given. Errors are messages in err. */
 static void
 parse_interval_list(const char *tag_name,
                     const char *datum,
@@ -1742,7 +1753,7 @@ parse_interval_list(const char *tag_name,
 
 /*
  * For correct input, return a pointer to the first non-tab, non-space
- * character after the forth integer and after the separator sep2, and
+ * character after the fourth integer and after the separator sep2, and
  * place the integers in out1, out2, out3 and out4. On incorrect input,
  * return NULL; If any of the 4 integers is not specified, the
  * corresponding output value will be -1. A pair (start and length)
@@ -1880,6 +1891,10 @@ parse_2_int_pair(const char    *tag_name, const char *datum,
     return nptr;
 }
 
+/* Read "left_start,left_length,right_start,right_length;..." into
+   interval_arr. Unlike in parse_interval_list() the new list replaces an
+   earlier one. An empty pair, as in ",,300,50", is stored as -1, -1. Errors
+   are messages in err. */
 static void
 parse_2_interval_list(const char *tag_name,
                       const char *datum,
@@ -1951,6 +1966,8 @@ parse_intron_list(const char *s,
   return *count;
 }
 
+/* Store the value of PRIMER_PRODUCT_SIZE_RANGE, which may stand in double
+   quotes */
 static void
 parse_product_size(const char *tag_name, const char *in,
                    p3_global_settings *pa,
@@ -2016,13 +2033,10 @@ parse_product_size_list(const char *tag_name, const char *in,
     pa->num_intervals = i;
 }
 
-/* Would be worthwhile to test this a bit more off-by-one errors on
-   length of the quality score */
-
-/* This function returns the number of elements in
-   the sequence quality vector, and updates
-   sargs->quality,  sargs->n_quality,
-   and sargs->quality_storage_size. It returns -1 if memory runs out. */
+/* Read the quality values in s, separated by spaces, into sargs->quality;
+   they replace earlier ones. Returns their number, -1 if memory runs out, and
+   0 for an empty value and for a syntax error; the caller tells these two
+   apart and writes the message. */
 static int
 parse_seq_quality(const char *s,
                   seq_args *sargs) 

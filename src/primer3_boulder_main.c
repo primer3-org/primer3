@@ -1,6 +1,5 @@
 /*
-Copyright (c) 1996,1997,1998,1999,2000,2001,2004,2006,2007,2008,2009,
-              2010,2011,2012
+Copyright (c) 1996-2027
 Whitehead Institute for Biomedical Research, Steve Rozen
 (http://purl.com/STEVEROZEN/), Andreas Untergasser and Helen Skaletsky
 All rights reserved.
@@ -19,7 +18,7 @@ All rights reserved.
     GNU General Public License for more details.
 
     You should have received a copy of the GNU General Public License
-    along with this software (file gpl-2.0.txt in the source
+    along with this software (file LICENSE in the source
     distribution); if not, write to the Free Software
     Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA
 
@@ -282,7 +281,7 @@ main(int argc, char *argv[])
   }
 
   /* Read data from the settings file until a "=" line occurs.  Assign
-     parameter values for primer picking to pa and sa. */
+     parameter values for primer picking to global_pa. */
   if (!pr_is_empty(&p3_settings_path)) {
     read_status = read_p3_file(pr_append_str_chars(&p3_settings_path),
                                settings,
@@ -313,8 +312,8 @@ main(int argc, char *argv[])
     exit(P3_EXIT_INPUT_ERROR);
   }
 
-  /* If there are nonfatal errors, write the proper message
-   * and skip to the end of the loop */
+  /* Errors in SEQUENCE_... tags do not end the program. A settings file
+     cannot cause them, because only its PRIMER_... tags are read. */
   if (!pr_is_empty(&nonfatal_parse_err)) {
     if (format_output) {
         print_status = format_error(stdout, sarg->sequence_name,
@@ -382,9 +381,9 @@ main(int argc, char *argv[])
       }
     }
 
-    /* If it was necessary to use a left_input, right_input,
-       or internal_oligo_input primer that was
-       unacceptable, then add warnings. */
+    /* The report does not say which limits a given oligo violates
+       (PRIMER_PICK_ANYWAY=1), so add them to the warnings. print_boulder()
+       prints them as PRIMER_..._PROBLEMS. */
     if (global_pa->pick_anyway && format_output
         /* These two tasks do not use given primers */
         && global_pa->primer_task != pick_primer_list

@@ -140,6 +140,9 @@ dangle5_ds = np.zeros((5,5,5), dtype=float)
 dangle5_dh = np.zeros((5,5,5), dtype=float)
 
 
+# The rules for N and inf are the same as in getStack(), getStackint2(),
+# getTstack2() and getDangle() in thal_params.c: change both together, otherwise
+# built-in and loaded tables differ.
 idx = 0
 for i in range(5):
     for j in range(5):
@@ -239,6 +242,8 @@ matrices_5_5_5.append(["double dangleEnthalpies3[5][5][5]", dangle3_dh])
 matrices_5_5_5.append(["double dangleEntropies5[5][5][5]", dangle5_ds])
 matrices_5_5_5.append(["double dangleEnthalpies5[5][5][5]", dangle5_dh])
 
+# 6.9 and 2200.0 are AT_S and AT_H in thal_params.c, which are used when a
+# parameter set is loaded: change both together.
 outstr += "double atpS[5][5] = {"
 for i in range(5):
     outstr += "\n\t{"
@@ -437,27 +442,27 @@ This file is created by thal_default_params_create.py. Modify that script, not t
 requires python3, python3-numpy
 run "python3 thal_default_params_create.py" to regenerate this file.
 
-Globals initialize in this file:
+Globals initialized in this file:
 double atpS[5][5]; AT penalty 
 double atpH[5][5];  AT penalty 
-int numTriloops;  hairpin triloop penalties 
-int numTetraloops;  hairpin tetraloop penalties 
+int numTriloops;  number of entries in each triloop table
+int numTetraloops;  number of entries in each tetraloop table
 double dangleEntropies3[5][5][5]; thermodynamic parameters for 3' dangling ends
 double dangleEnthalpies3[5][5][5];  ther params for 3' dangling ends 
 double dangleEntropies5[5][5][5];   ther params for 5' dangling ends 
 double dangleEnthalpies5[5][5][5];  ther params for 5' dangling ends 
 double stackEntropies[5][5][5][5];  ther params for perfect match pairs 
 double stackEnthalpies[5][5][5][5];  ther params for perfect match pairs 
-double stackint2Entropies[5][5][5][5]; ther params for perfect match and internal mm 
-double stackint2Enthalpies[5][5][5][5];  ther params for perfect match and internal mm
+double stackint2Entropies[5][5][5][5]; pair and single mismatch (stackmm)
+double stackint2Enthalpies[5][5][5][5];  pair and single mismatch (stackmm)
 double interiorLoopEntropies[30];  interior loop params according to length of the loop 
 double bulgeLoopEntropies[30];  bulge loop params according to length of the loop 
 double hairpinLoopEntropies[30];  hairpin loop params according to length of the loop
 double interiorLoopEnthalpies[30];  same as interiorLoopEntropies but values of enthalpy 
 double bulgeLoopEnthalpies[30];  same as bulgeLoopEntropies but values of enthalpy 
 double hairpinLoopEnthalpies[30];  same as hairpinLoopEntropies but values of enthalpy 
-double tstack2Entropies[5][5][5][5];  ther params for internal terminal mismatches 
-double tstack2Enthalpies[5][5][5][5];  ther params for internal terminal mismatches 
+double tstack2Entropies[5][5][5][5];  mismatch at a helix end or loop edge
+double tstack2Enthalpies[5][5][5][5];  mismatch at a helix end or loop edge
 struct triloop* triloopEntropies;  ther penalties for given triloop seq-s 
 struct triloop* triloopEnthalpies;  ther penalties for given triloop seq-s 
 struct tetraloop* tetraloopEntropies;  ther penalties for given tetraloop seq-s 

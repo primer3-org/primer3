@@ -1,10 +1,10 @@
 /*
- Copyright (c) 1996,1997,1998,1999,2000,2001,2004,2006,2007,2008,2009
+ Copyright (c) 1996-2027
  Whitehead Institute for Biomedical Research, Steve Rozen
- (http://purl.com/STEVEROZEN/), and Helen Skaletsky
+ (http://purl.com/STEVEROZEN/), Andreas Untergasser and Helen Skaletsky
  All rights reserved.
  
-       This file is part of primer3 software suite.
+       This file is part of the primer3 software suite.
    
        This software suite is free software;
        you can redistribute it and/or modify it under the terms
@@ -18,7 +18,7 @@
        GNU General Public License for more details.
    
        You should have received a copy of the GNU General Public License
-       along with this software (file gpl-2.0.txt in the source
+       along with this software (file LICENSE in the source
        distribution); if not, write to the Free Software
        Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA
  
@@ -29,7 +29,7 @@
  OWNERS OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
  SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
  LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
- DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON A THEORY 
+ DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY
  OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
  (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
  OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
@@ -91,7 +91,6 @@ check_sequence(const unsigned char *seq)
    return 0;
 }
 
-/* Beginning of main */
 /* Print the error of a failed thal() call and exit. thal() sets errno
    to ENOMEM if it ran out of memory. */
 static void
@@ -396,7 +395,7 @@ int main(int argc, char** argv)
    if (check_sequence(oligo1) || check_sequence(oligo2)) {
       exit(P3_EXIT_INPUT_ERROR);
    }
-   /* read default thermodynamic parameters */
+   /* Load the files of -path; without it thal() uses the built-in values */
    thal_parameters thermodynamic_parameters;
    thal_set_null_parameters(&thermodynamic_parameters);
 

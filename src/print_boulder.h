@@ -1,5 +1,5 @@
 /*
-Copyright (c) 1996,1997,1998,1999,2000,2001,2004,2006,2007,2008
+Copyright (c) 1996-2027
 Whitehead Institute for Biomedical Research, Steve Rozen
 (http://purl.com/STEVEROZEN/), Andreas Untergasser and Helen Skaletsky
 All rights reserved.
@@ -18,7 +18,7 @@ All rights reserved.
     GNU General Public License for more details.
 
     You should have received a copy of the GNU General Public License
-    along with this file (file gpl-2.0.txt in the source
+    along with this file (file LICENSE in the source
     distribution); if not, write to the Free Software
     Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA
 
@@ -49,12 +49,19 @@ extern "C" {
    reason), see p3_exit_codes.h. print_boulder() can also return the errors
    2, 4 and 6 of p3_output_tags(). They print no message for an error. */
 
+/* Print the output tags of one record and the line "=". The
+   PRIMER_..._EXPLAIN tags are printed if explain_flag is not 0, whatever
+   pa->explain_flag is. */
 int    print_boulder(const p3_global_settings *,
                      const seq_args *, 
                      const p3retval *,
                      int   explain_flag);
 
+/* Print PRIMER_ERROR and the line "=", as a record of its own */
 int    print_boulder_error(const char *err);
+
+/* Print PRIMER_WARNING without the line "=": it belongs to the record whose
+   tags are printed next */
 int    print_boulder_warning(const char *err);
 
 /* ============================================================ */

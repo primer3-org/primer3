@@ -1,10 +1,10 @@
 /*
-Copyright (c) 1996,1997,1998,1999,2000,2001,2004,2006,2007,2008
+Copyright (c) 1996-2027
 Whitehead Institute for Biomedical Research, Steve Rozen
 (http://purl.com/STEVEROZEN/), Andreas Untergasser and Helen Skaletsky
 All rights reserved.
 
-    This file is part of primer3 and primer3 software suite.
+    This file is part of primer3 and the primer3 software suite.
 
     Primer3 and the primer3 software suite are free software;
     you can redistribute them and/or modify them under the terms
@@ -18,7 +18,7 @@ All rights reserved.
     GNU General Public License for more details.
 
     You should have received a copy of the GNU General Public License
-    along with this file (file gpl-2.0.txt in the source
+    along with this file (file LICENSE in the source
     distribution); if not, write to the Free Software
     Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA
 
@@ -52,6 +52,9 @@ static int   add_seq_to_seq_lib(seq_lib *sl,
                                 const char *seq_id_plus,
                                 const char *errfrag);
 
+/* Where the p3sl_...() functions jump to if memory runs out (not the _jmp_buf
+   in libprimer3.cc). Every function that other files can call needs its own
+   setjmp() before it uses them. */
 static P3_THREAD_LOCAL jmp_buf _jmp_buf;
 
 #define P3SL_INIT_BUF_SIZE 1024
@@ -63,6 +66,10 @@ static double parse_seq_name(char *s);
 static char   upcase_and_check_char(char *s);
 static void   reverse_complement_seq_lib(seq_lib  *lib);
 
+/* Appends an entry, without its reverse complement. seq_id_plus is the header
+   line without '>', errfrag the name of the library for a warning. Returns 0,
+   or 1 for a wrong weight or an empty sequence; then the message is in
+   sl->error, and the last entry of sl is incomplete. */
 static int
 add_seq_to_seq_lib(seq_lib *sl,
                    const char *seq,
@@ -96,7 +103,7 @@ add_seq_to_seq_lib(seq_lib *sl,
     return 1;
   }
 
-  /* sl->rev_compl_seqs[i] = */ sl->seqs[i] = (char*) p3sl_safe_malloc(strlen(seq) + 1);
+  sl->seqs[i] = (char*) p3sl_safe_malloc(strlen(seq) + 1);
   strcpy(sl->seqs[i], seq);
 
   /* Removes whitespace, so check for an empty sequence afterwards */
@@ -131,7 +138,8 @@ create_empty_seq_lib(void) {
   memset(lib, 0, sizeof(*lib));
   lib->names          = (char**) malloc(INIT_LIB_SIZE*sizeof(*lib->names));
   lib->seqs           = (char**) malloc(INIT_LIB_SIZE*sizeof(*lib->seqs));
-  /* FIX ME Can we get rid of rev_compl_seqs? */
+  /* rev_compl_seqs stays NULL until reverse_complement_seq_lib(). This marks
+     a library that is not complete, see p3_add_library_sequence(). */
   lib->weight         = (double*) malloc(INIT_LIB_SIZE*sizeof(*lib->weight));
   lib->storage_size   = INIT_LIB_SIZE;
   if (NULL == lib->names || NULL == lib->seqs || NULL == lib->weight) {
@@ -249,7 +257,7 @@ read_and_create_seq_lib(const char * filename, const char *errfrag) {
                 p3sl_append(&lib->error, " in ");
                 goto ERROR;
               }
-              /*"emtpy" the buffer */
+              /* Empty the buffer */
               seq_len = 0;
               *seq = '\0';
             }
@@ -327,6 +335,11 @@ destroy_seq_lib(seq_lib *p)
   free(p);
 }
 
+/* Completes the library: doubles its entries, so that entry n + i is the
+   reverse complement of entry i. rev_compl_seqs[i] is the other strand of
+   seqs[i] and points into seqs. A left primer is compared with seqs[i], a
+   right primer with rev_compl_seqs[i], so for each i the scores of a pair
+   belong to the same sequence and can be added. */
 static void
 reverse_complement_seq_lib(seq_lib  *lib)
 {
@@ -360,8 +373,9 @@ reverse_complement_seq_lib(seq_lib  *lib)
     return;
 }
 
-/* See comments in p3_seq_lib.h. If memory runs out, the functions above
-   leave through longjmp(); this one and the next return a code. */
+/* See comments in p3_seq_lib.h. If memory runs out, add_seq_to_seq_lib() and
+   reverse_complement_seq_lib() leave through longjmp(); this function and the
+   next one return a code. */
 int
 seq_lib_add_seq(seq_lib *lib, const char *name, const char *seq,
                 const char *errfrag)
@@ -400,6 +414,9 @@ seq_lib_warning_data(const seq_lib *lib) {
   else return lib->warning.data;
 }
 
+/* Returns the weight behind the first '*' in the header line s, 1 without a
+   '*' and -1 if it is no number from 0 to PR_MAX_LIBRARY_WT. s is not
+   changed: the weight stays in the name. */
 static double
 parse_seq_name(char *s)
 {

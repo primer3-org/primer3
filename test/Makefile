@@ -1,6 +1,5 @@
 # ======================================================================
-# (c) Copyright 1996,1997,1998,1999,2000,2001,2004,2006,2007,2008,2009,
-#       2010,2011
+# (c) Copyright 1996-2027
 # Whitehead Institute for Biomedical Research, Steve Rozen, 
 # Andreas Untergasser and Helen Skaletsky
 # All rights reserved.
@@ -20,7 +19,7 @@
 #   GNU General Public License for more details.
 #
 #   You should have received a copy of the GNU General Public License
-#   along with this file (file gpl-2.0.txt in the source distribution); if
+#   along with this file (file LICENSE in the source distribution); if
 #   not, write to the Free Software Foundation, Inc., 51 Franklin St,
 #   Fifth Floor, Boston, MA 02110-1301 USA
 # 
@@ -186,7 +185,7 @@ else
 	-rm -f ntdpal.*.valg.*   # valgrind output from dpal_test.pl --valgrind
 	-rm -f ntthal.*.valg.*   # valgrind output from thal_test.pl --valgrind
 	-rm -f masker.*.valg.*   # valgrind output from masker_test.pl --valgrind
-	-rm -f *.vg */*.vg       # valgrind output from p3test{,z}.pl --valgrind
+	-rm -f *.vg */*.vg       # valgrind output from cmdline_test.pl, a3test.pl, p3test.pl
 	-rm -f *.vg.core.*       # core files from crashed valgrind test
 	-rm -f ./core # in case we crashed and left a core file
 endif

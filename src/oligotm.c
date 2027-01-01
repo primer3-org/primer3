@@ -1,5 +1,5 @@
 /*
-Copyright (c) 1996,1997,1998,1999,2000,2001,2004,2006,2007
+Copyright (c) 1996-2027
 Whitehead Institute for Biomedical Research, Steve Rozen
 (http://purl.com/STEVEROZEN/), Andreas Untergasser and Helen Skaletsky
 All rights reserved.
@@ -17,7 +17,7 @@ All rights reserved.
     GNU General Public License for more details.
 
     You should have received a copy of the GNU General Public License
-    along with the oligotm library (file gpl-2.0.txt in the source
+    along with the oligotm library (file LICENSE in the source
     distribution); if not, write to the Free Software
     Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 
@@ -45,31 +45,31 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #endif
 static const double t_kelvin = 273.15;
 /*
- * Two tables of nearest-neighbor parameters for di-nucleotide
- * base pairs.
+ * Three sets of nearest-neighbor parameters. table[x][y] is the value of base
+ * x followed by base y (5' to 3'), in the order A, C, G, T, N. The numbers
+ * are stored without their sign, it is in the unit above each table.
  *
- * These are included in this file because they are not needed by
- * clients (callers) of oligotm().
+ * These are included in this file because they are not needed by clients
+ * (callers) of oligotm().
  *
  * Unknown bases (N): the last column (XN) and the last row (NX) hold
  * replacement values derived from the 16 known pairs.
- * - Breslauer 1986: XN is the mean of row X, NX the mean of column X,
- *   NN the mean of all 16 pairs.
- * - SantaLucia 1998 and 2004: the values that give the lowest Tm, that
- *   is the smallest dH and dG (row or column minimum) and the largest
- *   dS (row or column maximum); NN is the minimum or maximum of all.
- * Pair XN on one strand is pair N comp(X) on the other strand, so
- * table[X][N] must equal table[N][comp(X)]. Because the 16 known pairs
- * are symmetric in this way, row X and column comp(X) hold the same
- * values, and the rules above keep the Tm independent of the strand.
- * Keep both the row and the column in step when changing a table.
+ * - Breslauer 1986: XN is the mean of row X, NX the mean of column X, NN the
+ *   mean of all 16 pairs.
+ * - SantaLucia 1998 and 2004: the values that give the lowest Tm, that is the
+ *   smallest dH and dG (row or column minimum) and the largest dS (row or
+ *   column maximum); NN is the minimum or maximum of all.
+ * Pair XN on one strand is pair N comp(X) on the other strand, so table[X][N]
+ * must equal table[N][comp(X)]. Because the 16 known pairs are symmetric in
+ * this way, row X and column comp(X) hold the same values, and the rules
+ * above keep the Tm independent of the strand. Keep both the row and the
+ * column in step when changing a table.
  *
  * An N at the 5' or 3' end gets the end term of a C or G in oligotm()
- * (SantaLucia 1998: the C/G initiation; SantaLucia 2004: no terminal
- * AT penalty), which destabilizes more than the A/T term above 46 C.
- * With the table values for N, an oligo with an N at an end then has
- * a lower Tm than with any of the four bases there, for every Tm above
- * -8 C.
+ * (SantaLucia 1998: the C/G initiation; SantaLucia 2004: no terminal AT
+ * penalty), which destabilizes more than the A/T term above 46 C. With the
+ * table values for N, an oligo with an N at an end then has a lower Tm than
+ * with any of the four bases there, for every Tm above -8 C.
  */
 
 /* Table 1 (old parameters):
@@ -95,7 +95,7 @@ static const int Breslauer_1986_dS[5][5] =  {
      {169, 135, 129, 240, 168},  /* TA, TC, TG, TT, TN; */
      {168, 210, 220, 215, 203}}; /* NA, NC, NG, NT, NN; */
 
-/* dG *-0.001 cal/mol */
+/* dG at 25 C, *-0.001 kcal/mol */
 static const int Breslauer_1986_dG[5][5] =  {
      {1900, 1300, 1600, 1500, 1575},  /* AA, AC, AG, AT, AN; */
      {1900, 3100, 3600, 1600, 2550},  /* CA, CC, CG, CT, CN; */
@@ -127,7 +127,7 @@ static const int SantaLucia_1998_dS[5][5] =  {
      {213, 222, 227, 222, 227},  /* TA, TC, TG, TT, TN; */
      {227, 244, 272, 224, 272}}; /* NA, NC, NG, NT, NN; */
 
-/* dG *-0.001 cal/mol */
+/* dG at 37 C, *-0.001 kcal/mol */
 static const int SantaLucia_1998_dG[5][5] =  {
      {1000, 1440, 1280,  880,  880},  /* AA, AC, AG, AT, AN; */
      {1450, 1840, 2170, 1280, 1280},  /* CA, CC, CG, CT, CN; */
@@ -159,8 +159,7 @@ static const int SantaLucia_2004_dS[5][5] =  {
      {213, 222, 227, 213, 227},  /* TA, TC, TG, TT, TN; */
      {227, 244, 272, 224, 272}}; /* NA, NC, NG, NT, NN; */
 
-/* dG *-0.001 cal/mol */
-/* unmodified to SantaLucia_1998_dG */
+/* dG: SantaLucia_1998_dG, the values are the same */
 
 /* Return the fraction bound in percent for x = K * C / 4, or K * C
    for a symmetrical oligo, in the form with z = 1 / x from "GENERAL
@@ -196,6 +195,9 @@ oligotm(const  char *s,
         double annealing_temp)
 {
   int oligo_int[MAX_PRIMER_LENGTH+1];
+  /* Sums in the units of the tables, that is with the opposite sign: dh in
+     -100 cal/mol, ds in -0.1 cal/(K*mol). ds += 28 is an entropy of -2.8, dh
+     += -23 an enthalpy of +2300. */
   register int dh = 0, ds = 0;
   double delta_H = 0.0;
   double delta_S = 0.0;
@@ -303,6 +305,7 @@ oligotm(const  char *s,
         break;
     }
   } else if(tm_method == santalucia_2004) {
+    /* Start of the helix: dH +0.2 kcal/mol, dS -5.7 cal/(K*mol) */
     ds += 57;
     dh += -2;
 
@@ -332,6 +335,7 @@ oligotm(const  char *s,
         break;
     }
   } else {
+    /* Start of the helix: dS -10.8 cal/(K*mol); no terms for the ends */
     ds = 108;
     /* Sum the pairs up */
     for (i = 0; i < len; i++) {
@@ -373,8 +377,8 @@ oligotm(const  char *s,
   } else if (salt_corrections == santalucia) {
     K_mM = K_mM + divalent_to_monovalent(divalent_conc, dntp_conc);
     delta_S = delta_S + 0.368 * (len - 1) * log(K_mM / 1000.0 );
-    if(sym == 1) { /* primer is symmetrical */
-      /* Equation A */
+    if(sym == 1) {
+      /* Self-complementary: both strands are the same molecule, so ln(C) */
       ret.Tm = delta_H / (delta_S + 1.987 * log(DNA_nM/1000000000.0)) - t_kelvin;
       ret.Tm -= dmso_conc * dmso_fact;
       ret.Tm += (0.453 * ((double) GC_count) / len - 2.88) * formamide_conc;
@@ -384,7 +388,7 @@ oligotm(const  char *s,
         ret.bound = fraction_bound((DNA_nM/1000000000.0) * ka);
       }
     } else {
-      /* Equation B */
+      /* Two different strands with C / 2 each, so ln(C / 4) */
       ret.Tm = delta_H / (delta_S + 1.987 * log(DNA_nM/4000000000.0)) - t_kelvin;
       ret.Tm -= dmso_conc * dmso_fact;
       ret.Tm += (0.453 * ((double) GC_count) / len - 2.88) * formamide_conc;
@@ -399,6 +403,10 @@ oligotm(const  char *s,
     double free_divalent; /* conc of divalent cations minus dNTP conc */
     gcFract = (double)GC_count/((double)len);
     /**** BEGIN: UPDATED SALT BY OWCZARZY *****/
+    /* This correction is added to 1/Tm, in 1/K; the other two change the Tm
+       or the entropy. K_mM holds only the monovalent cations here,
+       free_divalent is in mol/l. The gas constant is 1.9872 on purpose, not
+       1.987 as above. */
     /* different salt corrections for monovalent (Owczarzy et al.,2004)
        and divalent cations (Owczarzy et al.,2008)
     */
@@ -409,7 +417,7 @@ oligotm(const  char *s,
                                                    or Eq 22 (monovalent corr, Owczarzy et al., 2004) should be used */
     double div_monov_ratio;
     if(dntp_conc >= divalent_conc) {
-      free_divalent = 0.00000000001; /* to not to get log(0) */
+      free_divalent = 0.00000000001; /* not to get log(0) */
     } else {
       free_divalent = (divalent_conc - dntp_conc)/1000.0;
     }
@@ -450,13 +458,12 @@ oligotm(const  char *s,
     }
     /**** END: UPDATED SALT BY OWCZARZY *****/
     if (sym == 1) {
-      /* primer is symmetrical */
-      /* Equation A */
+      /* As above: ln(C) for a self-complementary oligo, otherwise ln(C /
+         4) */
       ret.Tm = 1/((1/(delta_H
                     /
                     (delta_S + 1.9872 * log(DNA_nM/1000000000.0)))) + correction) - t_kelvin;
     } else {
-      /* Equation B */
       ret.Tm = 1/((1/(delta_H
                       /
                       (delta_S + 1.9872 * log(DNA_nM/4000000000.0)))) + correction) - t_kelvin;
@@ -552,7 +559,7 @@ oligodg(const char *s,      /* The sequence. */
 }
 
 double end_oligodg(const char *s,
-  int len, /* The number of characters to return. */
+  int len, /* Number of bases at the 3' end */
   int tm_method)
 {
   int x = strlen(s);
@@ -652,7 +659,7 @@ long_seq_tm(const char *s,
   return ret;
 }
 
- /* Return 1 if string is symmetrical, 0 otherwise. */
+/* See oligotm.h */
 int symmetry(const char* seq) {
              register char s;
              register char e;
@@ -690,8 +697,7 @@ double divalent_to_monovalent(double divalent,
 {
   if(divalent<0 || dntp<0) return OLIGOTM_ERROR;
   if(divalent<dntp)
-    /* According to theory, melting temperature does not depend on
-       divalent cations */
+    /* The dNTPs bind all divalent cations, none is left */
     divalent=dntp;
   return 120*(sqrt(divalent-dntp));
 }

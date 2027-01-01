@@ -1,5 +1,5 @@
 /*
-Copyright (c) 1996,1997,1998,1999,2000,2001,2004,2006,2007,2008,2009,2010
+Copyright (c) 1996-2027
 Whitehead Institute for Biomedical Research, Steve Rozen
 (http://purl.com/STEVEROZEN/), Andreas Untergasser and Helen Skaletsky
 All rights reserved.
@@ -18,7 +18,7 @@ All rights reserved.
     GNU General Public License for more details.
 
     You should have received a copy of the GNU General Public License
-    along with this file (file gpl-2.0.txt in the source
+    along with this file (file LICENSE in the source
     distribution); if not, write to the Free Software
     Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA
 
@@ -44,28 +44,36 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 extern "C" {
 #endif
 
+/* The type of a file, as its second line (P3_FILE_TYPE=...) names it. Of a
+   settings file only the PRIMER_... tags are stored, of the others all. */
 typedef enum p3_file_type {
         all_parameters    = 0,
         sequence          = 1,
         settings          = 2,
 } p3_file_type;
 
+/* The values of PRIMER_EXPLAIN_FLAG and P3_FILE_FLAG, if the tags were read;
+   otherwise the members stay unchanged. pa gets the values, too. */
 typedef struct read_boulder_record_results {
   int explain_flag;
   int file_flag;
 } read_boulder_record_results;
 
-extern char *kmer_lists_path; /* path to kmer lists files */
+/* The directory with the k-mer lists: PRIMER_MASK_KMERLIST_PATH or the
+   default directory that p3_run_record() found, otherwise NULL. Shared by all
+   settings and threads; the program frees it at its end. */
+extern char *kmer_lists_path;
 
 /* 
- * Read data from file_input until a "=" line occurs.  Assign
- * parameter values for primer picking to pa and sarg. Perform initial
- * data checking. Return 0 if no records or no _more_ records were
- * found, and 1 otherwise.  If nonfatal_err or fatal_err is not empty
- * (see pr_is_empty()) then the data is erroneous and should
- * not be processed. Echo the input lines to stdout.
+ * Read one record from file_input, the lines up to "=", and store its tags
+ * in pa and sarg; of a settings file only the PRIMER_... tags. With
+ * echo_output=1 the lines are printed to stdout.
+ * Return 0 if there was no record any more, otherwise 1. If fatal_err or
+ * nonfatal_err is not empty then (see pr_is_empty()), do not use the values.
  * Return P3_EXIT_OUT_OF_MEMORY (2) if memory runs out. The values are
  * incomplete then: destroy pa and sarg, and do not read on.
+ * warnings is not used, and the last argument can be NULL. The k-mer lists
+ * for PRIMER_MASK_TEMPLATE=1 are loaded only by p3_run_record().
  */
 int read_boulder_record(FILE *file_input,
                         const int *strict_tags,
@@ -78,11 +86,11 @@ int read_boulder_record(FILE *file_input,
                         pr_append_str *warnings,
                         read_boulder_record_results *);
 
-/* Read the header lines and the first record of file_name. Return 1
-   if a record was read, otherwise 0. Errors are reported in fatal_err
-   and nonfatal_err. Return P3_EXIT_OUT_OF_MEMORY if memory runs out, as
-   read_boulder_record() does. */
-/* pr_append_str is an append-only string ADT. */
+/* Read the header lines and the first record of file_name. If the file is not
+   of the type file_type, there is a message in warnings, and it is read as
+   file_type nevertheless. Return 1 if a record was read, otherwise 0. Errors
+   are reported in fatal_err and nonfatal_err. Return P3_EXIT_OUT_OF_MEMORY if
+   memory runs out, as read_boulder_record() does. */
 int read_p3_file(const char *file_name,
                  const p3_file_type file_type,
                  int echo_output,
@@ -142,7 +150,11 @@ int read_p3_file(const char *file_name,
 /* What is kept between the calls for one record */
 typedef struct p3_record_state p3_record_state;
 
-/* Return NULL if memory runs out. The other functions accept this NULL:
+/* Start a record. pa, sa and the two texts must exist until
+   p3_destroy_record(). After a record with PRIMER_TASK=check_primers this
+   function gives pa its own picking flags back (pick_left_primer and so on),
+   so a program that sets them itself does it after this call.
+   Return NULL if memory runs out. The other functions accept this NULL:
    p3_run_record() returns NULL, too, and those with a status
    P3_EXIT_OUT_OF_MEMORY. */
 p3_record_state *p3_begin_record(p3_global_settings *pa,

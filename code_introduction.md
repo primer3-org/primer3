@@ -851,7 +851,7 @@ The direction (`masking_direction`) determines which strands are scored: forward
 
 With `PRIMER_MASK_TEMPLATE=1` the masker runs as part of the primer search:
 
-1. `p3_run_record()` loads the lists with `create_default_formula_parameters()`, for the first record and whenever path or prefix change.
+1. `p3_run_record()` loads the lists with `create_default_formula_parameters()`, for each record that sets `PRIMER_MASK_TEMPLATE=1` and whenever path or prefix change.
 2. `_adjust_seq_args()` calls `read_and_mask_sequence()` for the included region, with lower-case letters as the mark and a separate output per strand. The result is in `sa->trimmed_masked_seq` (for left primers) and `sa->trimmed_masked_seq_r` (for right primers). The masker leaves letters that are already lower case as they are. Without `PRIMER_LOWERCASE_MASKING=1` it therefore gets an upper-case copy of the region, so that lower-case letters of the input do not count as masked.
 3. `calc_and_check_oligo_features()` uses `is_lowercase_masked()` to check the base at the 3' end of each candidate in the matching version. If it is lower case, the candidate is dropped.
 4. In addition, the same function computes for each candidate the failure rate of its last 16 bases (`h->failure_rate`). With `PRIMER_WT_MASK_FAILURE_RATE` it enters the penalty.

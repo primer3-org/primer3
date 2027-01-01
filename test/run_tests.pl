@@ -21,9 +21,10 @@
 # folded into a group, every failure becomes an error annotation and
 # the summary is added to the job summary ($GITHUB_STEP_SUMMARY).
 #
+# Copyright (c) 2026-2027 Andreas Untergasser
 # This file is part of primer3 and is distributed under the terms of
 # the GNU General Public License, version 2 or (at your option) any
-# later version.  See the file gpl-2.0.txt in the source distribution.
+# later version.  See the file LICENSE in the source distribution.
 # ======================================================================
 
 use strict;

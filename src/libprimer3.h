@@ -1,6 +1,5 @@
 /*
-Copyright (c) 1996,1997,1998,1999,2000,2001,2004,2006,2007,2008,2009,
-              2010,2011,2012
+Copyright (c) 1996-2027
 Whitehead Institute for Biomedical Research, Steve Rozen
 (http://purl.com/STEVEROZEN/), Andreas Untergasser and Helen Skaletsky
 All rights reserved.
@@ -19,7 +18,7 @@ All rights reserved.
     GNU General Public License for more details.
 
     You should have received a copy of the GNU General Public License
-    along with this file (file gpl-2.0.txt in the source
+    along with this file (file LICENSE in the source
     distribution); if not, write to the Free Software
     Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA
 
@@ -49,10 +48,13 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
   extern "C" {
 #endif
 
-/* ALIGN_SCORE_UNDEF is used only libprimer3 and clients, not in dpal */
+/* A value with this mark was not calculated: self_any, self_end, hairpin_th
+   and template_mispriming in primer_rec, template_mispriming in primer_pair.
+   Test for it before using them. */
 #define ALIGN_SCORE_UNDEF            -DBL_MAX
      
-/* These next 5 are exposed for format_output.c -- probably should be reviewed. */
+/* Default of inside_penalty and the only negative value that is allowed
+   there: no primer may overlap the target */
 #define PR_INFINITE_POSITION_PENALTY -1.0
 #define PR_DEFAULT_INSIDE_PENALTY     PR_INFINITE_POSITION_PENALTY
 #define PR_DEFAULT_OUTSIDE_PENALTY    0.0
@@ -63,6 +65,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #define PR_DEFAULT_PRODUCT_MAX_TM     100.0
 #define PR_DEFAULT_PRODUCT_MIN_TM     0.0
 
+/* The force_... fields in seq_args with this value are not set. First base
+   indexes must be greater, so no real position has this value. */
 #define PR_NULL_FORCE_POSITION       -1000000
 
 /* Largest PRIMER_FIRST_BASE_INDEX. Positions are read and printed as
@@ -86,35 +90,38 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
    PRIMER_PRODUCT_OPT_SIZE and PRIMER_PRODUCT_OPT_TM: the tag is not
    set, there is no optimum, and the weights of the tag are ignored.
    Every negative value means the same, for PRIMER_PRODUCT_OPT_SIZE
-   also 0. read_boulder_record() stores an empty
+   also 0. p3_set_tag() stores an empty
    PRIMER_PRODUCT_OPT_SIZE as PR_OPT_NOT_SET. */
 #define PR_OPT_NOT_SET                -1
 
-/*  Exposed in the read_boulder input routine.... */
+/* In seq_args.start_codon_pos every value up to PR_NULL_START_CODON_POS means
+   that there is no start codon; the macro tests it. The default is lower,
+   because choose_primers() subtracts the first base index (greater than
+   -1000000) and incl_s from it, and the result must still mean the same. */
 #define PR_NULL_START_CODON_POS       -1000000
 #define PR_DEFAULT_START_CODON_POS    -2000000
 #define PR_START_CODON_POS_IS_NULL(SA) ((SA)->start_codon_pos <= PR_NULL_START_CODON_POS)
 
+/* 1 if no position penalty is set: primers must not overlap a target, and
+   their distance to it does not count */
 #define _PR_DEFAULT_POSITION_PENALTIES(PA) \
     (PR_DEFAULT_INSIDE_PENALTY == (PA)->inside_penalty \
      && PR_DEFAULT_OUTSIDE_PENALTY == (PA)->outside_penalty)
 
+/* dpal() counts 100 for a matching base. Divided by this its scores are those
+   of the settings and results. */
 #define PR_ALIGN_SCORE_PRECISION 100.0
 
 #define MACRO_STRING(X) #X
 #define MACRO_VALUE_AS_STRING(A) MACRO_STRING(A)
 
-/* Enum to define tasks primer3 can do */
-typedef enum task { 
-  /* The first five tasks are no longer used: p3_set_gs_primer_task()
-     sets generic and the matching pick_... flags for their names.
-     They stay for programs that use the library. */
+/* What choose_primers() does, see PRIMER_TASK in the manual */
+typedef enum task {
+  /* These five are only names for p3_set_gs_primer_task(), which sets generic
+     and the matching pick_... flags for them. Do not store them in
+     primer_task: choose_primers() treats them like generic and does not set
+     the flags. */
   pick_pcr_primers               = 0,
-  /*  For backward compatibility, equivalent to
-      generic
-      plus pick_left_primer =1
-      plus pick_right_primer = 1
-      plus pick_internal_oligo = 0 */
   pick_pcr_primers_and_hyb_probe = 1,
   pick_left_only                 = 2,
   pick_right_only                = 3,
@@ -127,7 +134,10 @@ typedef enum task {
   check_primers                  = 10,
 } task;
 
-/* Enum explaining if output are pairs */
+/* Which part of p3retval holds the result: best_pairs (primer_pairs) or fwd,
+   rev and intl (primer_list). Pairs need pick_left_primer and
+   pick_right_primer and a task other than pick_primer_list and
+   pick_sequencing_primers. */
 typedef enum p3_output_type {
   primer_pairs    = 0,
   primer_list     = 1,
@@ -146,10 +156,14 @@ typedef struct pr_append_str {
 #include "thal.h"
 #include "dpal.h"
 
-/* 
- * Arguments to the primer program as a whole.  Values for these arguments are
- * retained _across_ different input records.  (These are the so-called
- * "Global" arguments in the documentation.)
+/*
+ * Weights in the penalty of an oligo, the sum of all weights times their
+ * value. ..._gt and ..._lt are multiplied by the amount above or below the
+ * optimum, the two qualities by the amount below quality_range_max and ..._th
+ * as described at temp_cutoff. Of x and x_th only one is used, see
+ * thermodynamic_oligo_alignment and thermodynamic_template_alignment.
+ * Internal oligos have no terms for end_quality, end_stability, failure_rate,
+ * pos_penalty and template_mispriming.
  */
 typedef struct oligo_weights {
 
@@ -168,7 +182,11 @@ typedef struct oligo_weights {
   double pos_penalty;
   double repeat_sim;
   double seq_quality;
-  double temp_cutoff;
+  double temp_cutoff; /* Not a weight but a distance in C, which no tag sets.
+                         With t the Tm of the structure and limit the Tm of
+                         the oligo minus temp_cutoff, a ..._th weight is
+                         multiplied by t - limit + 1 if t >= limit, otherwise
+                         by 1 / (limit - t + 1). */
   double temp_gt;
   double temp_lt;
   double bound_gt;
@@ -179,6 +197,9 @@ typedef struct oligo_weights {
 
 } oligo_weights;
 
+/* Weights in the penalty of a pair, used as in oligo_weights. primer_quality
+   is the weight of the penalties of both primers, io_quality that of the
+   penalty of the internal oligo. */
 typedef struct pair_weights {
   double primer_quality;
   double io_quality;
@@ -187,7 +208,7 @@ typedef struct pair_weights {
   double compl_any_th;
   double compl_end;
   double compl_end_th;
-  double temp_cutoff;
+  double temp_cutoff; /* As in oligo_weights, with the lower primer Tm */
   double product_tm_lt;
   double product_tm_gt;
   double product_size_lt;
@@ -197,16 +218,26 @@ typedef struct pair_weights {
   double template_mispriming_th;
 } pair_weights;
 
+/* For pick_sequencing_primers; all values are numbers of bases */
 typedef struct sequencing_parameters {
-  int lead;
-  int spacing;
-  int interval;
-  int accuracy;
+  int lead;     /* From the 3' end of a primer to the first readable base */
+  int spacing;  /* Between the 3' ends of two primers on the same strand */
+  int interval; /* Between the first readable bases of a left primer and of
+                   the right primer that reads the same region */
+  int accuracy; /* How far the 3' end may lie from the calculated position */
 } sequencing_parameters;
 
 #include "p3_exit_codes.h"
 #include "p3_seq_lib.h"
 
+/*
+ * Settings for primers (p_args) or for internal oligos (o_args). Units: Tm
+ * and the limits ending in _th in C; bound and GC content in percent;
+ * salt_conc, divalent_conc and dntp_conc in mM, dna_conc in nM, dmso_conc in
+ * percent, dmso_fact in C per percent, formamide_conc in mol/l. max_self_any,
+ * max_self_end, max_repeat_compl and max_template_mispriming are scores of
+ * dpal. The concentrations in p_args are also used for the Tm of the product.
+ */
 typedef struct args_for_one_oligo_or_primer {
   seq_lib       *repeat_lib;
   int            repeat_lib_out_of_memory; /* 1 if the memory was too small to
@@ -215,14 +246,13 @@ typedef struct args_for_one_oligo_or_primer {
   double opt_tm;
   double min_tm;
   double max_tm;
-  double opt_bound;
-  double min_bound;
+  double opt_bound;       /* The three bounds are only used with an */
+  double min_bound;       /* annealing_temp above 0 */
   double max_bound;
   double opt_gc_content;
   double max_gc;
   double min_gc;
 
-  /* Warning: also used for product Tm (TO DO: factor this out) */
   double salt_conc;
 
   double divalent_conc;
@@ -254,10 +284,8 @@ typedef struct args_for_one_oligo_or_primer {
   int    opt_size;
   int    min_size;
   int    max_size;
-  int    max_poly_x;      /* 
-                           * Maximum length of mononucleotide sequence in an
-                           * oligo.
-                           */
+  int    max_poly_x;      /* Longest run of the same base allowed in an oligo;
+                             below 1 means no limit. */
 
   int    min_5_prime_overlap_of_junction;   /* The number of basepairs
                                                the primer has to
@@ -265,7 +293,7 @@ typedef struct args_for_one_oligo_or_primer {
                                                junction. */
   int    min_3_prime_overlap_of_junction;
 
-  int    min_end_quality;
+  int    min_end_quality;   /* For the five 3' bases, only for primers */
   int    min_quality;       /* Minimum quality permitted for oligo sequence.*/
 
   double max_self_any;  
@@ -278,6 +306,8 @@ typedef struct args_for_one_oligo_or_primer {
                               * sequences.
                               */
 
+  /* A negative value means no limit. In o_args they must be negative:
+     internal oligos are not checked against the template. */
   double max_template_mispriming;
   double max_template_mispriming_th;
 
@@ -286,7 +316,8 @@ typedef struct args_for_one_oligo_or_primer {
   /* Primers and Oligos must match this 5 prime and 3 prime sequences.
      This allows to select a set of primer pair with an identical 3' end
      to avoid primer dimers. On the 5 prime end bases quenching
-     fluorochromes can be avoided.
+     fluorochromes can be avoided. NULL means no condition. The strings must
+     come from malloc(), because p3_destroy_global_settings() frees them.
      The sequence must be 5 nucleotides long and can contain the following letters:
 
      N Any nucleotide
@@ -317,6 +348,11 @@ typedef struct args_for_one_oligo_or_primer {
  * regions, product-size intervals, etc.
  */
 
+/*
+ * All settings (PRIMER_... tags). They are retained _across_ different input
+ * records, unlike seq_args. Create them with p3_create_global_settings(),
+ * which fills in the defaults.
+ */
 typedef struct p3_global_settings {
 
   /* ================================================== */
@@ -378,11 +414,12 @@ typedef struct p3_global_settings {
   /* If non-0, treat ambiguity codes in a mispriming/mishyb
      library as representing a consensus.  So, for example,
      S would match C or G.  N would match any nucleotide.
-     It turns out that this _not_ what one normally wants,
+     It turns out that this is _not_ what one normally wants,
      since many libraries contain strings of N, which then
      match every oligo (very bad).
   */
 
+  /* Range of the values allowed in seq_args.quality */
   int    quality_range_min;
   int    quality_range_max;
 
@@ -462,7 +499,9 @@ typedef struct p3_global_settings {
      oligos */
 
   double annealing_temp;
-  /* The actual annealing temperature of the PCR reaction. */
+  /* The actual annealing temperature of the PCR reaction in C, also for
+     internal oligos. 0 or less (the default) means that it is not given; the
+     fraction bound is not calculated then. */
 
   double max_end_stability;
   /* The maximum value allowed for the delta
@@ -485,8 +524,7 @@ typedef struct p3_global_settings {
   /* 
      lowercase_masking added by T.Koressaar. Enables design of primers
      from lowercase masked template.  A value of 1 directs primer3 to
-     reject primers overlapping lowercase a base exactly at the 3'
-     end.
+     reject oligos whose 3' end is a lowercase base.
 
      This property relies on the assumption that masked features
      (e.g. repeats) can partly overlap primer, but they cannot overlap the
@@ -507,9 +545,11 @@ typedef struct p3_global_settings {
                            * that spans the target.
                            */
 
-  double inside_penalty;  /* Multiply this value times the number of NT
-                           * positions by which the primer overlaps
-                           * the (unique) target to the 'position penalty'.
+  double inside_penalty;  /* Multiply this value times the number of bases
+                           * from the edge of the (unique) target to the 3' end
+                           * of a primer that overlaps it to get the 'position
+                           * penalty'. PR_INFINITE_POSITION_PENALTY (-1, the
+                           * default): no primer may overlap the target.
                            * Meaningless if there are multiple targets
                            * or if the primer cannot be part of a pair
                            * that spans the target.
@@ -529,10 +569,16 @@ typedef struct p3_global_settings {
                                  * pr_max)
                                  */
 
+  /* See PR_OPT_NOT_SET and PR_DEFAULT_PRODUCT_MAX_TM for the values that mean
+     no optimum and no limit. Tm in C. */
   int    product_opt_size;
   double product_max_tm;
   double product_min_tm;
   double product_opt_tm;
+  /* Upper limits for template_mispriming, repeat_sim, compl_any and compl_end
+     of a primer_pair. The ones ending in _th are Tm in C, the others scores
+     of dpal. A negative pair_max_template_mispriming or ..._th means no
+     limit. */
   double pair_max_template_mispriming;
   double pair_max_template_mispriming_th;
   double pair_repeat_compl;
@@ -584,18 +630,16 @@ typedef struct p3_global_settings {
   int    min_left_three_prime_distance;
   int    min_internal_three_prime_distance;
   int    min_right_three_prime_distance;
-  /* Minimum number of base pairs between the 3' ends of any two left
-     or any two right primers when returning num_return primer pairs.
-     The objective is get 'truly different' primer pairs.
-
-     Please see the user documentation (primer3_manual.htm) for
-     PRIMER_MIN_LEFT_THREE_PRIME_DISTANCE and
-     PRIMER_MIN_RIGHT_THREE_PRIME_DISTANCE.
-  */
+  /* Smallest distance in bases between the 3' ends of any two left (right)
+     primers of the returned pairs. 0: only the same primer is not used twice.
+     -1: no condition. Not applied to a side whose 3' end is given. The one
+     for internal oligos is only used with intl_overlap_junctions. */
   
-  int    mask_template;
-  int    masking_parameters_changed;
-  /* Turn on masking of the trimmed_orig_seq (added by M. Lepamets)*/
+  int    mask_template; /* 1: mask the template with the k-mer lists in mp.
+                           p3_run_record() loads them, choose_primers() does
+                           not (added by M. Lepamets). */
+  int    masking_parameters_changed; /* 1 if p3_run_record() must load the
+                                        k-mer lists again. */
       
   masker_parameters mp;
    /*
@@ -611,61 +655,56 @@ typedef struct p3_global_settings {
 typedef enum oligo_type { OT_LEFT = 0, OT_RIGHT = 1, OT_INTL = 2 }
   oligo_type;
 
-/* This struct captures information about the similarity of
-   an oligo (primer) to elements in a mispriming (repeat)
-   library (which is read in from a fasta file). */
+/* How similar an oligo is to the sequences of its mispriming library. */
 typedef struct rep_sim {
-  char *name;       /* Name of the sequence format with maximum
-                     * similarity to the oligo.
-                     */
+  char *name;       /* Name of the sequence with the highest score. Points
+                       into the library in the settings: copy it before that
+                       changes. */
 
-  int min;          /*
-                     * The index of the minimum score in slot 'score' (below).
-                     * (Used when the objective function involves
-                     * minimization of mispriming possibilities.)
-                     */
+  int min;          /* Index of the lowest score; Primer3 does not use it. */
 
-  int max;          /* The index of the maximum score in slot 'score'
-                       (below). */
+  int max;          /* Index of the highest score, not the score itself. */
 
-  double *score;   /*
-                    * Array of similarity (i.e. false-priming) scores,
-                    * one for each entry in the 'repeat_lib' slot
-                    * of the primargs struct.  In libprimer3.c,
-                    * score is set to NULL to indicate that
-                    * the rep_sim structure is uninitialized.
-                    */
+  double *score;    /* For each sequence of the library the score of dpal
+                       times its weight. NULL if the oligo was not compared
+                       or there is no library. If a score is too high, the
+                       oligo is rejected and the later ones are not set. */
 } rep_sim;
 
+/* What the checks of an oligo found, see p3_ol_has_any_problem() and
+   p3_get_ol_problem_string() */
 typedef struct oligo_problems {
   unsigned long int prob;
 } oligo_problems;
      
+/* One oligo. All values are for the part that binds to the template; only
+   self_any, self_end and hairpin_th are calculated with the overhang. */
 typedef struct primer_rec {
-        
+
   rep_sim repeat_sim;
   /* Information on the best repeat library (mispriming library)
    * match for this oligo (primer), plus additional scores.
    */
-        
-  double temp; /* The oligo melting temperature calculated for the
-                * primer. */
-        
-  double bound; /* The fraction of primers bound at the annealing
-                 * temperature. */
 
-  double gc_content;
-        
-  double position_penalty; 
+  double temp; /* Tm in C. */
+
+  double bound; /* Percent of the primers bound at annealing_temp;
+                   OLIGOTM_ERROR if that is not set. */
+
+  double gc_content; /* In percent of the bases that are not N. */
+
+  double position_penalty;
   /*
    * Penalty for distance from "ideal" position as specified
    * by inside_penalty and outside_penalty.
    */
 
-  double quality;  /* Part of objective function due to this primer. */
+  double quality;  /* The penalty of the oligo: 0 is ideal, smaller is
+                      better. */
         
   double end_stability;
-  /* Delta G of disruption of 5 3' bases. */
+  /* Delta G of disruption of the five 3' bases in kcal/mol, larger is more
+     stable. 0 for internal oligos. */
         
   int    start;    /* Position of the 5'-most base within the primer
                       WITH RESPECT TO THE seq_args FIELD
@@ -673,23 +712,30 @@ typedef struct primer_rec {
                       as its reverse complement (rev_comp) it is the
                       leftmost base as well, which is its 3' end. */
         
-  int    seq_quality; /* Minimum quality score of bases included. */   
-  int    seq_end_quality;  /* Minimum quality core of the 5 3' bases. */
-        
-        
-  double self_any; /* Self complementarity as local alignment. */
-        
-  double self_end; /* Self complementarity at 3' end. */
-        
-  double hairpin_th; /* hairpin, thermodynamical approach and calculated as any */
-        
-  double template_mispriming;
-  /* Max 3' complementarity to any ectopic site in template
-     on the strand that the primer binds at its own site. */
-  double template_mispriming_r;
-  /* Max 3' complementarity to any ectopic site in the
-     template on the other strand. */
+  int    seq_quality;      /* Lowest sequence quality of all bases ... */
+  int    seq_end_quality;  /* ... and of the five 3' bases. Without
+                              seq_args.quality both are quality_range_max. */
 
+  /* Dimer of the oligo with itself: anywhere (self_any) or with the 3' end
+     bound (self_end), and hairpin. With thermodynamic_oligo_alignment=1 they
+     are Tm in C, and 0 if the Tm is below 0. Otherwise the first two are
+     scores of dpal, and there is no hairpin_th. ALIGN_SCORE_UNDEF: not
+     calculated. */
+  double self_any;
+  double self_end;
+  double hairpin_th;
+
+  /* Strongest binding of a primer to a wrong place in the template: on the
+     strand that it binds at its own site, and on the other strand (_r). Tm in
+     C with thermodynamic_template_alignment=1, otherwise score of dpal.
+     ALIGN_SCORE_UNDEF: not calculated, as for every internal oligo. */
+  double template_mispriming;
+  double template_mispriming_r;
+
+  /* The structures as text, otherwise NULL. They are only drawn with
+     show_secondary_structure_alignment=1, for returned oligos and for values
+     above 0; those of template mispriming only with
+     thermodynamic_template_alignment=1. destroy_p3retval() frees them. */
   char *self_any_struct; /* Secondary structure of self_any */
 
   char *self_end_struct; /* Secondary structure of self_end */
@@ -700,54 +746,56 @@ typedef struct primer_rec {
 
   char *template_mispriming_r_struct; /* Secondary structure of template_mispriming_r */
 
-  char   length;   /* Length of the oligo. */
+  char   length;   /* Number of bases without the overhang. */
   char   num_ns;   /* Number of Ns in the oligo. */
         
   char   must_use; /* Non-0 if the oligo must be used even if it is illegal. */
-  char   overlaps; /* Non-0 if the oligo overlaps some oligo used in one of the best pairs. */
+  char   overlaps; /* Non-0 if the 3' end is too close to that of an oligo in
+                      a returned pair (see min_left_three_prime_distance), so
+                      that the oligo is not used any more. */
   int    rev_comp; /* Non-0 if the oligo is reverse complemented to the sequence. */
         
   oligo_problems problems;
-  char   overlaps_overlap_position;
+  char   overlaps_overlap_position; /* Non-0 if the oligo spans one of the
+                                       overlap junctions in seq_args. */
 
   char template_mispriming_ok; /* Non-0 if the oligo was checked for this already and it is ok. */
   
-  double failure_rate; /* Primer failure rate due to non-specific priming */
+  double failure_rate; /* Estimated probability (0 to 1) that the PCR fails,
+                          from the k-mer lists; 0 without mask_template. */
         
 } primer_rec;
 
-/* Return 1 if the oligo was checked to the end. It can still violate
-   constraints (PRIMER_PICK_ANYWAY), see p3_ol_has_any_problem(). */
+/* Return 1 if the checks of the oligo ran to the end. This does not mean that
+   it is acceptable; for that see p3_ol_has_any_problem(). */
 int p3_ol_is_ok(const primer_rec *);
 
-/* 
- * The structure for a pair of primers and for a pair of
- * primers plus an internal oligo.
+/*
+ * A pair of primers, with an internal oligo if one is picked. left, right and
+ * intl point into the lists of the p3retval; intl is NULL without an internal
+ * oligo.
  */
 typedef struct primer_pair {
-  double pair_quality;  /* Penalty value of the primer pair */
+  double pair_quality;  /* Penalty of the pair: 0 is ideal, smaller is
+                           better. */
 
   double diff_tm;       /* Absolute value of the difference between melting
                          * temperatures for left and right primers. 
                          */
    
-  double product_tm;    /* Estimated melting temperature of the product. */
+  double product_tm;    /* Tm of the product without the overhangs, in C. */
 
   double product_tm_oligo_tm_diff;
-                        /* Difference in Tm between the primer with lowest Tm
-                           the product Tm. */
+                        /* product_tm minus the lower Tm of both primers. */
 
-  double t_opt_a;
+  double t_opt_a;       /* Optimal annealing temperature in C after Rychlik et
+                           al. (1990): 0.3 * the lower primer Tm
+                           + 0.7 * product_tm - 14.9 */
 
-  double compl_any;     /* 
-                         * Local complementarity score between left and right
-                         * primers.
-                         */
-
-  double compl_end;     /* 
-                         * 3'-anchored global complementarity score between
-                         * left and right primers.
-                         */
+  /* Dimer of the two primers: anywhere (compl_any) or with a 3' end bound
+     (compl_end). Tm in C or score of dpal, as self_any in primer_rec. */
+  double compl_any;
+  double compl_end;
   
   double template_mispriming;
                         /* Maximum total mispriming score of both primers
@@ -759,31 +807,38 @@ typedef struct primer_pair {
 
   char *compl_end_struct; /* Secondary structure of compl_end */
 
-  double repeat_sim;    /* Maximum total similarity of both primers to the
-                         * sequence from given file in fasta format.
-                         */
+  double repeat_sim;    /* Largest sum of the scores of both primers for the
+                           same sequence of the mispriming library. */
   primer_rec *left;     /* Left primer. */
   primer_rec *right;    /* Right primer. */
   primer_rec *intl;     /* Internal oligo. */
 
-  char   must_use;
+  char   must_use;      /* Non-0 if the limits for pairs do not reject it:
+                           both primers must be used, or the task is
+                           check_primers. */
 
-  int    product_size;  /* Product size. */
+  int    product_size;  /* In the template, without the overhangs;
+                           PRIMER_PAIR_n_PRODUCT_SIZE includes them. */
   int    target;        /* 
                          * 1 if there is a target between the right and left
                          * primers, -1 if there is none but there should be
                          * (forced pair), 0 if there are no targets.
                          */
-  char   *rep_name;
+  char   *rep_name;     /* Name of the library sequence of repeat_sim, NULL
+                           without a library. Points into the library in the
+                           settings: copy it before that changes. */
 } primer_pair;
 
 typedef int interval_array_t[PR_MAX_INTERVAL_ARRAY][2];
 
+/* List of intervals, each as start and length */
 typedef struct interval_array_t2 {
   int pairs[PR_MAX_INTERVAL_ARRAY][2];
   int count;
 } interval_array_t2;
 
+/* List of pairs of intervals, one for the left and one for the right primer,
+   each as start and length. -1,-1 is an empty interval. */
 typedef struct interval_array_t4 {
   int left_pairs[PR_MAX_INTERVAL_ARRAY][2];
   int right_pairs[PR_MAX_INTERVAL_ARRAY][2];
@@ -801,6 +856,9 @@ int interval_array_t2_count(const interval_array_t2 *array);
 const int *
 interval_array_t2_get_pair(const interval_array_t2 *array, int i);
 
+/* How many candidates failed at which check (PRIMER_LEFT_EXPLAIN and so on).
+   The checks stop at the first failure, so a candidate counts only there. A
+   given primer that must be used (pick_anyway) counts at every failure. */
 typedef struct oligo_stats {
   int sequencing_location; /* Number of locations for sequencing primers    */
   int considered;          /* Total number of tested oligos of given type   */
@@ -828,8 +886,7 @@ typedef struct oligo_stats {
                              (valid for left primers only).                 */
   int template_mispriming; /* Template mispriming score too high.           */
   int ok;                  /* Number of acceptable oligos.                  */
-  int gmasked;             /* Added by T. Koressaar, number of gmasked
-                              oligos */
+  int gmasked;             /* 3' end on a masked (lowercase) base.          */
   int must_match_fail;     /* Added by A. Untergasser, number of oligos 
                               failing must match */
   int not_in_any_left_ok_region; /* Oligo not included in any of the
@@ -838,8 +895,8 @@ typedef struct oligo_stats {
   int not_in_any_right_ok_region;/* Oligo not included in any of the
                                     right regions given in
                                     SEQUENCE_PRIMER_PAIR_OK_REGION_LIST. */
-  int does_not_overlap_a_required_point; /* Oligo does not overlap one of
-                                            the "required sites". */
+  int does_not_overlap_a_required_point; /* Internal oligo spans none of the
+                                            intl_overlap_junctions. */
 
 } oligo_stats;
 
@@ -859,10 +916,11 @@ typedef struct pair_stats {
   /* Sum of template mispriming scores too high.                            */
   long long template_mispriming;
 
-  /* Neither oligo in the pairs overlaps one of the "required sites".       */
+  /* No primer of the pair spans one of the primer_overlap_junctions.       */
   long long does_not_overlap_a_required_point;
 
-  /* One of the oligos in the pair overlaps an oligo in a better_pair:       */
+  /* 3' end of a primer too close to that of one in a better pair, see
+     min_left_three_prime_distance. */
   long long overlaps_oligo_in_better_pair;
 
   /* The left and right oligos are not in any of the pair of regions given in
@@ -886,40 +944,45 @@ typedef struct pair_array_t {
 } pair_array_t;
 
 /*
- * Arguments relating to a single particular source sequence (for which
- * we will pick primer(s), etc.
+ * The input of one record. Create it with create_seq_arg(), which marks
+ * everything as not given; zeros would be valid values. The strings and
+ * quality must come from malloc(), because destroy_seq_args() frees them.
+ *
+ * All positions count from the first base index of the record, see
+ * p3_get_first_base_index(). choose_primers() converts them: after it they
+ * are indexes in trimmed_seq, negative to the left of the included region.
+ * Only incl_s becomes an index in sequence.
  */
 typedef struct seq_args {
 
-                          /* The net next 3 slots are presented as
-                           * indexes within the sequence slot, but
-                           * they are recalculated to be indexes
-                           * within trimmed_seq (i.e. within the
-                           * "included region").
-                           */
+  interval_array_t2 tar2; /* The targets: tar2.pairs[i][0] is the start of
+                           * target i, tar2.pairs[i][1] its length. */
 
-  interval_array_t2 tar2; /* The targets.  tar2->pairs[i][0] is the start
-                           * of the ith target, tar2->pairs[i][1] its length.  */
+  interval_array_t2 excl2;/* Regions that no primer may overlap. */
 
-  interval_array_t2 excl2;/* The number of excluded regions. */
-
-  interval_array_t2 excl_internal2; 
-                          /* Number of excluded regions for internal
-                             oligo; similar to excl2.*/
+  interval_array_t2 excl_internal2;
+                          /* Regions that no internal oligo may overlap. */
 
   interval_array_t4 ok_regions;
+                          /* If there are any, the left primer must lie in
+                             left_pairs[i] and the right primer in
+                             right_pairs[i] of the same i. -1,-1 is an empty
+                             region: this primer can lie anywhere. */
 
   interval_array_t4 ok_regions_given;
                           /* ok_regions before choose_primers() narrows
                              them, for the report of --format_output */
 
-  int primer_overlap_junctions[PR_MAX_INTERVAL_ARRAY]; 
-  /* List of overlap junction positions. */
+  /* Overlap junctions, for example places where two exons meet. Each value is
+     the base directly to the left of the junction. One primer of every pair
+     must span one of primer_overlap_junctions, every internal oligo one of
+     intl_overlap_junctions, with the numbers of bases in
+     min_5_prime_overlap_of_junction and min_3_prime_overlap_of_junction. */
+  int primer_overlap_junctions[PR_MAX_INTERVAL_ARRAY];
 
   int primer_overlap_junctions_count;
 
   int intl_overlap_junctions[PR_MAX_INTERVAL_ARRAY];
-  /* List of overlap junction positions. */
 
   int intl_overlap_junctions_count;
 
@@ -933,7 +996,9 @@ typedef struct seq_args {
                            * also the length of the trimmed_seq field.
                            * -1 means that no included region is given.
                            */
-  int  start_codon_pos;   /* Index of first base of the start codon. */
+  int  start_codon_pos;   /* First base of the start codon, see
+                             PR_START_CODON_POS_IS_NULL(). To the left of the
+                             included region it sets only the reading frame. */
   char start_codon_seq[4];  /* Sequence of the start codon, usually ATG\0 */
 
   int  first_base_index;  /* SEQUENCE_FIRST_BASE_INDEX: the index of the
@@ -945,23 +1010,29 @@ typedef struct seq_args {
                            * p3_get_first_base_index() to get the index
                            * that applies. */
 
-  int  *quality;             /* Vector of quality scores. */
-  int  n_quality;            /* Number of valid elements in 'quality' */
+  int  *quality;             /* One value for each base of sequence, or NULL */
+  int  n_quality;            /* 0 or the length of sequence */
   int  quality_storage_size; /* Amount of storage quality points to. */
 
-  char *sequence;         /* The template sequence itself as input, 
-                             not trimmed, not up-cased. */
+  char *sequence;         /* The template sequence itself as input, not
+                             trimmed, not up-cased. With check_primers it can
+                             be NULL: choose_primers() then builds a template
+                             from the given primers. */
   char *sequence_name;    /* An identifier for the sequence. */
-  char *trimmed_seq;      /* The included region only, _UPCASED_. */
 
-  /* Element add by T. Koressaar support lowercase masking: */
+  /* choose_primers() fills in these copies of the template. */
+  char *trimmed_seq;      /* The included region only, _UPCASED_. Every letter
+                             other than A, C, G and T is N. */
+
+  /* Element added by T. Koressaar to support lowercase masking: */
   char *trimmed_orig_seq; /* Trimmed version of the original,
                              mixed-case sequence. */
   
   /* Added by M. Lepamets */
-  char *trimmed_masked_seq; /* Masked version of the trimmed seq */
-  char *trimmed_masked_seq_r; /* Masked version of the other strand
-                                of the trimmed seq */                           
+  char *trimmed_masked_seq; /* Version of the trimmed seq masked for left
+                               primers */
+  char *trimmed_masked_seq_r; /* Version of the trimmed seq masked for right
+                                 primers (not the reverse complement) */
 
   char *upcased_seq;      /* Upper case version of sequence
                              (_not_ trimmed). */
@@ -969,14 +1040,17 @@ typedef struct seq_args {
   char *upcased_seq_r;    /* Upper case version of sequence, 
                              other strand (_not_ trimmed). */
 
+  /* Given primers and internal oligo, from 5' to 3' and without overhang; so
+     right_input is the reverse complement of the template. */
   char *left_input;       /* A left primer to check or design around. */
 
   char *right_input;      /* A right primer to check or design around. */
 
   char *internal_input;   /* An internal oligo to check or design around. */
   
-  /* Forced positions, given with the first base index; after
-     choose_primers() 0-based in the included region. */
+  /* Forced positions, PR_NULL_FORCE_POSITION if not given. start is the 5'
+     end and end the 3' end, so for the right primer start is the larger
+     number. */
   int force_left_start;   /* The forced 5' start left primer. */
   int force_left_end;     /* The forced 3' end left primer. */
   int force_right_start;  /* The forced 5' start right primer. */
@@ -1018,29 +1092,34 @@ typedef struct oligo_array {
  */
 typedef struct p3retval {
         
-  /* Arrays of oligo (primer) records. */
+  /* The oligos that passed the checks. With output_type primer_list they are
+     the result: the first num_return of each list, sorted by penalty (for
+     pick_sequencing_primers in the order of the positions). With primer_pairs
+     the result is best_pairs, which points to them, so do not sort or change
+     the lists. Oligos that are in no pair can then have values that were not
+     calculated (ALIGN_SCORE_UNDEF) or a problem that was found late
+     (p3_ol_has_any_problem()). */
   oligo_array fwd, intl, rev;
-        
-  /* Array of best primer pairs */
+
+  /* The pairs, best first. With several product size ranges the pairs of an
+     earlier range come first, also with a higher penalty. */
   pair_array_t best_pairs;
 
-  /* Enum to store type of output */
+  /* Which of the two above is the result */
   p3_output_type output_type;
 
-  /* Place for error messages */
-  pr_append_str glob_err;
-  pr_append_str per_sequence_err;
-  pr_append_str warnings;
+  /* Messages, separated by "; ". data is NULL if there are none. */
+  pr_append_str glob_err;         /* Illegal settings or a program error */
+  pr_append_str per_sequence_err; /* Errors that concern only this record */
+  pr_append_str warnings;         /* The result is valid nevertheless */
 
-  /* 
-   * An optional _output_, meaningful if a
-   * start_codon_pos is "not null".  The position of
-   * the initial base of the leftmost stop codon that
-   * is to the right of sa->start_codon_pos.
-   */
+  /* First base of the nearest stop codon in the reading frame of
+     start_codon_pos, to the right of it (stop_codon_pos) and to the left
+     (upstream_stop_codon). Unlike all other positions they are 0-based
+     indexes in the whole sequence. -1 if there is none or no start codon is
+     given. */
   int stop_codon_pos;
-
-  int upstream_stop_codon;  /* TO DO needs docs */
+  int upstream_stop_codon;
 
   int program_error;  /* 1 if glob_err holds a program error, see
                          p3_get_rv_error_code() */
@@ -1061,11 +1140,14 @@ typedef struct p3retval {
    NULL if memory runs out. */
 p3retval *create_p3retval(void);
 
-/* Deallocate a primer3 state. destroy_p3retval() frees everything,
+/* Free a result: destroy_p3retval() everything, and before it, if you like,
    destroy_secondary_structures() only the structure texts. */
 void destroy_secondary_structures(const p3_global_settings *pa, p3retval *retval);
 void destroy_p3retval(p3retval *);
 
+/* Frees the alignment arguments that choose_primers() keeps for its next
+   call. Call it once at the end of the program, with P3_THREADS at the end of
+   each thread. */
 void destroy_dpal_thal_arg_holder();
        
 /* get elements of p3retval */
@@ -1084,29 +1166,26 @@ const oligo_array *p3_get_rv_rev(const p3retval *r);
                                  glob_err */
 int p3_get_rv_error_code(const p3retval *r);
 
-/* TO DO -- needs more documentation
-   It is the responsibility of caller to free the return value.
-   Returns NULL if there are no warnings (errno is 0) or if memory runs
-   out (errno is ENOMEM). The warnings of the libraries in pa are left
-   out if retval->tag_error is set. */
+/* Return the warnings from reading the mispriming libraries in pa and from
+   choose_primers(), separated by "; ". The caller frees the text. NULL if
+   there are none (errno is 0) or if memory runs out (errno is ENOMEM). The
+   warnings of the libraries are left out if retval->tag_error is set. */
 char *p3_get_rv_and_gs_warnings(const p3retval *retval, 
                                       const p3_global_settings *pa);
 
-/* Return a char * describing global errors (usually/always?)  errors
-   caused by problems detected in the p3_global_settings * argument to
-   choose primers. Returned storage is free'ed on calling
-   destroy_p3retval(r).  Returns NULL if no error. */
+/* Return the errors that do not concern only this record: illegal settings in
+   pa or a bug in Primer3, see p3_get_rv_error_code(). NULL if there are none.
+   destroy_p3retval() frees the text. */
 const char *p3_get_rv_global_errors(const p3retval *r);
 
-/* Return a char * describing per-sequence errors (usually/always?)
-   errors caused by problems detected in the seq_args * argument to
-   choose primers. Returned storage is free'ed on calling
-   destroy_p3retval(r). Returns NULL if no error. */
+/* Return the errors that concern only this record: illegal values in sa, an
+   alignment that thal() could not calculate or list files that
+   p3_run_record() could not write. NULL if there are none. destroy_p3retval()
+   frees the text. */
 const char *p3_get_rv_per_sequence_errors(const p3retval *r);
 
-/* Return a char * describing warnings generated in
-   choose_primers. Returned storage is free'ed on calling
-   destroy_p3retval(r). Returns NULL if no warnings. */
+/* Return the warnings of choose_primers(), without those of the libraries.
+   NULL if there are none. destroy_p3retval() frees the text. */
 const char *p3_get_rv_warnings(const p3retval *r);
 
 p3_output_type p3_get_rv_output_type(const p3retval *r);
@@ -1118,25 +1197,43 @@ int            p3_get_rv_stop_codon_pos(p3retval *r);
 /* Functions for seq_args -- create, destroy, set, set slots */
 seq_args *create_seq_arg();
 void destroy_seq_args(seq_args *);
+
+/* The functions for sequence, sequence_name and the three inputs copy the
+   string and free the old one. It must not be NULL. They return 0 on success
+   and 1 if memory runs out. */
 int p3_set_sa_sequence(seq_args *sargs, const char *sequence);
+/* The same as p3_sa_add_to_quality_array(), without reporting a lack of
+   memory */
 void p3_set_sa_primer_sequence_quality(seq_args *sargs, int quality);
 int p3_set_sa_sequence_name(seq_args *sargs, const char* sequence_name);
 int p3_set_sa_left_input(seq_args *sargs, const char *left_input);
 int p3_set_sa_right_input(seq_args *sargs, const char *right_input);
 int p3_set_sa_internal_input(seq_args *sargs, const char *internal_input);
 void p3_set_sa_empty_quality(seq_args *sargs);
-/* Returns 0 on success and 1 if memory runs out. */
+/* Append the quality of the next base of the template. Returns 0 on success
+   and 1 if memory runs out. */
 int p3_sa_add_to_quality_array(seq_args *sargs, int quality);
 int p3_get_sa_n_quality(seq_args *sargs);
+
+/* Add the junction between the base at the given position, which counts from
+   the first base index, and the next one: to the list for primer pairs or to
+   the one for internal oligos. Return 0 on success and 1 if the list is
+   full. */
 int p3_sa_add_to_overlap_junctions_array(seq_args *, int);
 int p3_sa_add_to_intl_overlap_junctions_array(seq_args *, int);
 
-/* The following three functions return 0 on success,
-   1 on error (no space for additional intervals). */
+/* Add a target, a region excluded for primers or one excluded for internal
+   oligos, given as start (counted from the first base index) and length.
+   Return 0 on success and 1 if the list is full. */
 int p3_add_to_sa_tar2(seq_args *, int, int);
 int p3_add_to_sa_excl2(seq_args *, int, int);
 int p3_add_to_sa_excl_internal2(seq_args *, int, int);
 
+/* Add a pair of regions, given as start and length of the left one and start
+   and length of the right one: the left primer must lie in the first and the
+   right primer in the second one. -1, -1 means that this primer can lie
+   anywhere. Returns 0 on success, 1 if the list is full and 2 if only a
+   length is -1. */
 int p3_add_to_sa_ok_regions(seq_args *, int, int, int, int);
 
 const interval_array_t2 *p3_get_sa_tar2(const seq_args *sargs);
@@ -1147,16 +1244,11 @@ const interval_array_t4 *p3_get_sa_ok_regions(const seq_args *sargs);
 const int* p3_get_sa_overlap_junctions(const seq_args *sargs);
 const int* p3_get_sa_intl_overlap_junctions(const seq_args *sargs);
 
-/*
-  use p3_add_to_interval_array(interval_array_t2 *interval_arr, int i1, int i2);
-  to do the sets for tar2, excl2, and excl_internal2
-*/
+/* Append start and length to one of the lists tar2, excl2 and excl_internal2,
+   as p3_add_to_sa_tar2() does */
 int p3_add_to_interval_array(interval_array_t2 *interval_arr, int i1, int i2);
 
-/*
-  use p3_add_to_2_interval_array
-  to do the sets for ok_regions
-*/
+/* The same for ok_regions, as p3_add_to_sa_ok_regions() does */
 int p3_add_to_2_interval_array(interval_array_t4 *interval_arr, int i1, int i2, int i3, int i4);
 
 /*
@@ -1188,6 +1280,10 @@ p3_global_settings *p3_create_global_settings();
 
 void p3_destroy_global_settings(p3_global_settings *);
 
+/* Set the smallest or the largest product size of range i. An i outside of
+   the arrays is ignored, and num_intervals does not change; to set the list
+   of ranges use p3_empty_gs_product_size_range() and
+   p3_add_to_gs_product_size_range(). */
 void p3_set_gs_prmin (p3_global_settings * p , int val, int i);
 void p3_set_gs_prmax (p3_global_settings * p , int val, int i);
 void p3_set_gs_primer_opt_size(p3_global_settings * p , int val);
@@ -1237,10 +1333,12 @@ void p3_set_gs_primer_quality_range_max(p3_global_settings * p , int val);
 void p3_set_gs_primer_product_max_tm(p3_global_settings * p , double val);
 void p3_set_gs_primer_product_min_tm(p3_global_settings * p , double val);
 void p3_set_gs_primer_product_opt_tm(p3_global_settings * p , double val);
-/* Returns 0 on success, 1 if primer_task is not a known task name
-   (the settings stay unchanged). With "check_primers", also set the three
-   flags below for every record: 1 for each given oligo, 0 for the others.
-   p3_end_record() (read_boulder.h) does this itself. */
+/* Set primer_task by its name in PRIMER_TASK; case does not matter. The five
+   old names, such as pick_left_only, set generic and also the three pick_...
+   flags; all other names leave the flags as they are. After "check_primers"
+   set the flags for every record: 1 for each given oligo, 0 for the others
+   (p3_end_record() in read_boulder.h does this itself). Returns 0 on success
+   and 1 for an unknown name, which changes nothing. */
 int p3_set_gs_primer_task(p3_global_settings * p , const char * primer_task);
 void p3_set_gs_primer_pick_left_primer(p3_global_settings * p , int pick_left_primer);
 void p3_set_gs_primer_pick_right_primer(p3_global_settings * p , int pick_right_primer);
@@ -1272,6 +1370,8 @@ void p3_set_gs_primer_internal_oligo_self_any_th(p3_global_settings * p , double
 void p3_set_gs_primer_internal_oligo_self_end(p3_global_settings * p , double val);
 void p3_set_gs_primer_internal_oligo_self_end_th(p3_global_settings * p , double val);
 void p3_set_gs_primer_internal_oligo_hairpin_th(p3_global_settings * p , double val);
+/* Limits for the similarity to the mispriming or mishyb library. The limits
+   for the template have "template" in their names. */
 void p3_set_gs_primer_max_mispriming(p3_global_settings * p , double val);
 void p3_set_gs_primer_internal_oligo_max_mishyb(p3_global_settings * p , double val);
 void p3_set_gs_primer_pair_max_mispriming(p3_global_settings * p , double val);
@@ -1342,15 +1442,18 @@ void p3_set_gs_primer_pair_wt_product_size_lt(p3_global_settings * p , double va
 void p3_set_gs_primer_pair_wt_rep_sim(p3_global_settings * p , double val);
 void p3_set_gs_primer_pair_wt_template_mispriming(p3_global_settings * p , double val);
 void p3_set_gs_primer_pair_wt_template_mispriming_th(p3_global_settings * p , double val);
+/* The same as the functions p3_set_gs_primer_...() with the same ending */
 void p3_set_gs_pick_anyway(p3_global_settings * p , int pick_anyway);
 void p3_set_gs_lib_ambiguity_codes_consensus(p3_global_settings * p , int lib_ambiguity_codes_consensus);
 void p3_set_gs_quality_range_min(p3_global_settings * p , int quality_range_min);
 void p3_set_gs_quality_range_max(p3_global_settings * p , int quality_range_max);
 
+/* Delete all product size ranges, also the default one (100 to 300) */
 void p3_empty_gs_product_size_range(p3_global_settings *pgs);
-/* Return 1 on error (product size range is full);
-   otherwise return 0. */
 
+/* Append a product size range, given as smallest and largest size. The pair
+   search uses it only if the earlier ranges do not give enough pairs. Returns
+   0 on success and 1 if the list is full. */
 int  p3_add_to_gs_product_size_range(p3_global_settings *, int, int);
 args_for_one_oligo_or_primer *p3_get_gs_p_args(p3_global_settings * p);
 args_for_one_oligo_or_primer *p3_get_gs_o_args(p3_global_settings * p);
@@ -1359,6 +1462,7 @@ args_for_one_oligo_or_primer *p3_get_gs_o_args(p3_global_settings * p);
    not be below gc_clamp */
 void p3_set_gs_max_end_gc(p3_global_settings *p, int max_end_gc);
 
+/* The same as the functions p3_set_gs_primer_...() with the same ending */
 void p3_set_gs_max_end_stability(p3_global_settings * p , double max_end_stability);
 void p3_set_gs_gc_clamp(p3_global_settings * p , int gc_clamp);
 void p3_set_gs_lowercase_masking(p3_global_settings * p , int lowercase_masking);
@@ -1371,6 +1475,7 @@ void p3_set_gs_pair_max_template_mispriming(p3_global_settings * p ,
 void p3_set_gs_pair_max_template_mispriming_th(p3_global_settings * p ,
                                             double pair_max_template_mispriming_th);
      
+/* The same as p3_set_gs_primer_pair_max_mispriming() */
 void p3_set_gs_pair_repeat_compl(p3_global_settings * p, double pair_repeat_compl); 
 
 void p3_set_gs_pair_compl_any(p3_global_settings * p , double  pair_compl_any);
@@ -1419,15 +1524,28 @@ p3retval *choose_primers(const p3_global_settings *pa,
 /* For testing/debugging: print the values in pa and sa to stdout. */
 void p3_print_args(const p3_global_settings *pa, seq_args *sa) ;
 
-/* Print out the content of one primer array */
-/* Return 1 on error, otherwise 0. */
+/* Print the first oligos of an array (their number comes before the array) as
+   a table with three header lines. The two integers before the file are the
+   first base index, see p3_get_first_base_index(), and whether to add the
+   column for the mispriming library; the last one must be
+   thermodynamic_oligo_alignment of the settings. Returns 1 on error,
+   otherwise 0. */
 int    p3_print_one_oligo_list(const seq_args *, 
                                int, const primer_rec[],
                                const oligo_type, const int, 
                                const int, FILE *,int);
 
-/* These functions return a pointer to static storage, which the next call
-   overwrites, or NULL if the oligo does not lie in the sequence */
+/* Return the sequence of an oligo from 5' to 3', in upper and lower case as
+   in the template. The function must fit the type of the oligo, because start
+   is the rightmost base of a right primer:
+     left primer      pr_oligo_overhang_sequence(), or pr_oligo_sequence()
+                      without the overhang
+     right primer     pr_oligo_rev_c_overhang_sequence(), or
+                      pr_oligo_rev_c_sequence() without the overhang
+     internal oligo   pr_oligo_sequence(), or pr_internal_rev_c_sequence()
+                      if rev_comp is set
+   The result is in static storage, which the next call of the same function
+   overwrites. NULL if the oligo does not lie in the sequence. */
 char  *pr_oligo_sequence(const seq_args *, const primer_rec *);
 char  *pr_oligo_overhang_sequence(const seq_args *, const primer_rec *);
 
@@ -1441,12 +1559,18 @@ void          init_pr_append_str(pr_append_str *s);
 
 void          pr_set_empty(pr_append_str *);
 int           pr_is_empty(const pr_append_str *);
+
+/* Free the text. destroy_pr_append_str() also frees the struct, which must
+   come from create_pr_append_str(); destroy_pr_append_str_data() is for a
+   variable or a member set up with init_pr_append_str(). */
 void          destroy_pr_append_str(pr_append_str *);
 void          destroy_pr_append_str_data(pr_append_str *str);
 
-/* Return 1 on ENOMEM, otherwise 0. Like ferror() for a file, the member
-   out_of_memory remembers the error, so it is enough to look at it once
-   after several calls. */
+/* Append a text; if it is NULL, nothing happens. If the string is not empty,
+   pr_append_new_chunk_external() puts "; " before it and
+   pr_append_w_sep_external() puts sep. Return 1 on ENOMEM, otherwise 0. Like
+   ferror() for a file, the member out_of_memory remembers the error, so it is
+   enough to look at it once after several calls. */
 int           pr_append_external(pr_append_str *, const char *);
 
 int           pr_append_w_sep_external(pr_append_str *x, 
@@ -1455,6 +1579,7 @@ int           pr_append_w_sep_external(pr_append_str *x,
 
 int           pr_append_new_chunk_external(pr_append_str *, const char *);
 
+/* Return the text, or NULL if nothing was appended yet */
 const char *  pr_append_str_chars(const pr_append_str *x);
 
 /* Warning, return pointers to static storage;  overwritten on each call. */
@@ -1464,11 +1589,16 @@ const char *p3_get_oligo_array_explain_string(const oligo_array *);
 const char *libprimer3_release(void);
 const char *primer3_copyright(void);
 
-/* An accessor function for a primer_rec *. */
+/* Return the larger one of template_mispriming and template_mispriming_r, or
+   the structure that belongs to it (NULL if it was not drawn). The first two
+   functions do the same: whether the value is a score or a Tm depends on
+   thermodynamic_template_alignment. */
 double oligo_max_template_mispriming(const primer_rec *);
 double oligo_max_template_mispriming_thermod(const primer_rec *);
 char * oligo_max_template_mispriming_struct(const primer_rec *h);
 
+/* Compare two strings without regard to case. Returns 0 if they are equal and
+   1 if they differ or one is NULL; unlike strcmp() it gives no order. */
 int   strcmp_nocase(const char *, const char *);
 
 /* Has no effect any more, because the library prints no messages with the
@@ -1476,12 +1606,12 @@ int   strcmp_nocase(const char *, const char *);
 void
 p3_set_program_name(const char *name);
 
-/* 
- * Utility function for C clients -- will not overflow
- * buffer.  Warning: points to static storage that is over-written
- * on the next call. A UTF-8 byte order mark at the start of the line is
- * skipped.
- * Returns NULL at end of file and on error, and sets errno:
+/*
+ * Read one line of any length and return it without its line end. It is in
+ * static storage: the next call overwrites it, and a call that returns NULL
+ * frees it, so copy what you need. A UTF-8 byte order mark at the start of
+ * the line is skipped. Returns NULL at end of file and on error, and sets
+ * errno:
  *   0          end of file
  *   ENOMEM     out of memory
  *   EOVERFLOW  the line has INT_MAX - 1 or more characters
@@ -1507,7 +1637,8 @@ const char *p3_get_ol_problem_string(const primer_rec *oligo);
 
 /* 
    Creates up to three files, the names of which are based on the
-   argument 'file_name'.  One file is a table of forward primers, one a table
+   argument 'file_name' with the endings .for, .rev and .int; existing files
+   are overwritten.  One file is a table of forward primers, one a table
    of reverse primers, and one a table of internal hybridization
    oligos, depending on what the caller to choose_primers() requested
    (in the 'pa' argument).  Returns 0 on success, 1 on error.  If a
@@ -1524,7 +1655,7 @@ int    p3_print_oligo_lists(const p3retval*,
 
 
 /* 
-   Translate the values in the stats struct into an warning string.
+   Translate the values in the stats struct into a warning string.
    Call this function only if the 'stat's contains the _errors_
    associated with a given primer i.e. that primer was supplied by the
    caller and pick_anyway is set.
@@ -1536,11 +1667,9 @@ int add_must_use_warnings(pr_append_str *warning,
 
 
 
-/* 
-   Reverse and complement the sequence seq and put the result in s.
-   WARNING: It is up the caller to ensure that s points to enough
-   space.
-*/ 
+/* Write the reverse complement of the first sequence to the second one, which
+   must have room for as many characters and the end mark. Case is kept, and
+   every character that is no IUPAC code becomes N. */
 void   p3_reverse_complement(const char *, char *);
 
 #ifdef __cplusplus

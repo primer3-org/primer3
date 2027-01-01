@@ -1,12 +1,12 @@
-/* Copyright (c) 1996 - 2018
- Whitehead Institute for Biomedical Research, Steve Rozen, Andreas Untergasser
- (http://purl.com/STEVEROZEN/), and Helen Skaletsky
+/* Copyright (c) 1996-2027
+ Whitehead Institute for Biomedical Research, Steve Rozen
+ (http://purl.com/STEVEROZEN/), Andreas Untergasser and Helen Skaletsky
  All rights reserved.
 
-     This file is part the primer3 software suite.
+     This file is part of the primer3 software suite.
 
      This software suite is free software;
-     you can redistribute is and/or modify it under the terms
+     you can redistribute it and/or modify it under the terms
      of the GNU General Public License as published by the Free
      Software Foundation; either version 2 of the License, or (at
      your option) any later version.
@@ -17,7 +17,7 @@
      GNU General Public License for more details.
 
      You should have received a copy of the GNU General Public License
-     along with this file (file gpl-2.0.txt in the source
+     along with this file (file LICENSE in the source
      distribution); if not, write to the Free Software
      Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA
 
@@ -29,15 +29,14 @@
  SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
  LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
  DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
- THEORY OF LIABILITY, WHETHER IN CONTRACT, ST
- RICT LIABILITY, OR TORT
+ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
  (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
  OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 
 #ifndef _THAL_H
 #define _THAL_H
 
-#include <float.h> /* ! mul ei ole float.h-d includes DBL_MAX */
+#include <float.h>
 #include <math.h>
 #include <limits.h>
 
@@ -62,12 +61,9 @@
 #endif
 
 /* The maximum length of the other sequence in a thermodynamic
-   alignment. This value can be increased, though alignments against
-   very long sequences will be quite slow. As of 2012-05-18, we only
-   potentially see sequences longer this when checking for mispriming
-   in the template ('max_template_mispriming') in libprimer3.c, which
-   is really designed to find sites of ectopic primer very close (a
-   few kilobases) from the location of the candidate primer. */
+   alignment. This value can be increased, but the time grows with the
+   product of both lengths. Primer3 needs more than THAL_MAX_ALIGN bases
+   only to check for mispriming in the template. */
 #ifndef THAL_MAX_SEQ
 #define THAL_MAX_SEQ   10000
 #endif
@@ -81,35 +77,36 @@
    parameter tables, where the Microsoft compiler accepts no variable */
 #define _INFINITY INFINITY
 extern const double ABSOLUTE_ZERO;
-extern const int MAX_LOOP; /* the maximum size of loop that can be calculated;
-                              for larger loops formula must be implemented */
-extern const int MIN_LOOP;
+extern const int MAX_LOOP; /* largest maxLoop: the tables for bulges and
+                              internal loops have 30 entries. The loop of a
+                              hairpin may be longer. */
+extern const int MIN_LOOP; /* smallest maxLoop, 0: no bulges and no internal
+                              loops */
 
 /*** END CONSTANTS ***/
 
 /* BEGIN TYPEDEFs */
 
+/* What thal() looks for. A dimer is chosen by its free energy at 37 C, a
+   hairpin by its melting temperature. */
 typedef enum thal_alignment_type {
-  thal_any = 1,
-  thal_end1 = 2,
-  thal_end2 = 3,
-  thal_hairpin = 4,
+  thal_any = 1,     /* dimer, wherever the sequences pair */
+  thal_end1 = 2,    /* dimer, the 3' end of the first sequence is paired */
+  thal_end2 = 3,    /* dimer, the 3' end of the second sequence is paired */
+  thal_hairpin = 4, /* hairpin of the first sequence */
 } thal_alignment_type;
 
 /* Structure for passing arguments to THermodynamic ALignment calculation */
 typedef struct {
-   thal_alignment_type type; /* one of the
-              1 THAL_ANY, (by default)
-              2 THAL_END1,
-              3 THAL_END2,
-              4 THAL_HAIRPIN */
+   thal_alignment_type type; /* thal_any after set_thal_default_args() */
    int maxLoop;  /* maximum size of a bulge or internal loop, 0 to 30; the loop
                     at the end of a hairpin is not limited */
-   double mv; /* concentration of monovalent cations */
-   double dv; /* concentration of divalent cations */
-   double dntp; /* concentration of dNTP-s */
-   double dna_conc; /* concentration of oligonucleotides */
-   double temp; /* temperature (Kelvin) of the reported dG; the structure is chosen at 37 C */
+   double mv; /* concentration of monovalent cations in mM */
+   double dv; /* concentration of divalent cations in mM */
+   double dntp; /* concentration of dNTPs in mM */
+   double dna_conc; /* concentration of the oligos in nM */
+   double temp; /* temperature (Kelvin) of the reported dG; it does not
+                   change the structure */
    int dimer; /* used only by ntthal; thal() looks at type */
    /* DMSO and formamide correct the reported melting temperature of a
       structure, also in the drawing, as oligotm() corrects the Tm of an
@@ -141,7 +138,10 @@ typedef struct {
    int align_end_1;
    int align_end_2;
    char *sec_struct; /* Drawn structure (THL_STRUCT) or NULL; set by
-                        thal(), freed by the caller */
+                        thal(), freed by the caller. One line for an output
+                        tag: a line break is the two characters \n, the
+                        degree sign &deg;, and the turn of a hairpin U+2510,
+                        U+2502 and U+2518. */
    /* Not a result: the memory that thal() uses and frees at its end */
    int num_blocks;
    void *blocks[THAL_MAX_BLOCKS];
@@ -165,6 +165,9 @@ typedef struct thal_parameters {
   char *tstack2_ds;
 } thal_parameters;
 
+/* Bonus of a hairpin loop of 3 or 4 bases. loop holds the closing base pair
+   with the loop between, as numbers (A = 0, C = 1, G = 2, T = 3) and without
+   a '\0'; value is in cal/mol or cal/(mol*K). */
 struct triloop {
   char loop[5];
   double value; };
@@ -195,6 +198,10 @@ typedef enum thal_mode {
 
 /*** END OF TYPEDEFS ***/
 
+/* Fill *a with default values: a dimer (thal_any), the concentrations that
+   primer3_core uses by default, dG at 37 C, no DMSO and no formamide. Both
+   functions set the same values; the second one is meant for probes. Call one
+   of them before you set single members, so that all have a value. */
 void set_thal_default_args(thal_args *a);
 void set_thal_oligo_default_args(thal_args *a);
 
@@ -221,14 +228,23 @@ void set_thal_oligo_default_args(thal_args *a);
   }
   thal_free_parameters(&tp);
 #endif
+
+/* Sets all pointers in *a to NULL. Call it once before the first
+   thal_load_parameters(), which frees what *a holds. Returns 0. */
 int  thal_set_null_parameters(thal_parameters *a);
 
 int  thal_load_parameters(const char *path, thal_parameters *a, thal_results* o);
 
+/* Frees the loaded files in *a and sets the pointers to NULL. The tables that
+   get_thermodynamic_values() filled from them stay. Returns 0. */
 int  thal_free_parameters(thal_parameters *a);
 
 int  get_thermodynamic_values(const thal_parameters *tp, thal_results *o);
 
+/* Frees loaded triloop and tetraloop tables at the end of the program. thal()
+   then uses the built-in ones, but all other tables keep the loaded values.
+   To go on with the built-in values, call thal_restore_default_values()
+   instead. */
 void destroy_thal_structures();
 
 /* thal_restore_default_values() puts the built-in values back into the

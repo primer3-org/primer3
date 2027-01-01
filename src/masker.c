@@ -19,6 +19,7 @@
 
 #include "libprimer3.h"
 
+/* The first 4 bytes of a k-mer list of GenomeTester4 are "C4TG" */
 static const unsigned int glistmaker_code_match = 'G' << 24 | 'T' << 16 | '4' << 8 | 'C';
 
 /*==================================================================================
@@ -218,7 +219,9 @@ create_formula_parameters_from_list_file_name (const char *list_file_name, pr_ap
   }
   /* The header has 40 bytes: magic number (offset 0), k-mer length (12),
      number of k-mers (16, 8 bytes) and header size (32, 8 bytes).
-     Each k-mer record has 12 bytes: the k-mer (8) and its count (4). */
+     Each k-mer record has 12 bytes: the k-mer (8) and its count (4).
+     All numbers are little-endian. The records must be sorted by k-mer for
+     binary_search(); this is not checked. */
   if (size < 40) {
     pr_append_new_chunk_external (parse_err, "List file too short: ");
     pr_append_external (parse_err, fp->list_file_name);
@@ -686,6 +689,8 @@ void
 initialize_masking_buffer (masking_buffer *mbuffer, unsigned int word_length)
 {
   memset (mbuffer, 0, sizeof (masking_buffer));
+  /* As if word_length - 1 bases had been read before the first one, so that
+     ei has the right distance to wi from the start */
   mbuffer->ei = (MAX_BUFFER_SIZE - word_length + 1) % MAX_BUFFER_SIZE;
   return;
 }
@@ -718,10 +723,13 @@ add_char_to_buffer (char c, masking_buffer *mbuffer, int char_type)
       mbuffer->mask_positions_fwd[mbuffer->wi] = 1;
       mbuffer->mi -= 1;
     }
+    /* ei moves on by one base with each base that is added, so that ei - 1 is
+       always the leftmost base that this k-mer can mask. White space on the
+       way is skipped: only it has non_nucleotide_positions = 1 and
+       mask_positions_fwd = 0. */
     while (mbuffer->non_nucleotide_positions[mbuffer->ei] && !(mbuffer->mask_positions_fwd[mbuffer->ei])) {
       mbuffer->ei = TAKE_STEP_FORWARD(mbuffer->ei);
     }
-    /* when it finds the first non-whitespace character it increases the ei one more time */
     mbuffer->ei = TAKE_STEP_FORWARD(mbuffer->ei);
   } 
   if (char_type == WHITESPACE || char_type == MASKED_CHAR) {
@@ -780,6 +788,8 @@ empty_buffer (output_sequence *output_seq, const masker_parameters *mp, masking_
  *==================================================================================*/
 
 
+/* Returns the count of word in the list, or 0 if it is missing. word has
+   fp->oligo_length bases; its reverse complement is not looked up. */
 unsigned int 
 binary_search (formula_parameters *fp, unsigned long long word)
 {
@@ -808,6 +818,9 @@ binary_search (formula_parameters *fp, unsigned long long word)
 }
 
 
+/* Returns the count of word or of its reverse complement; the list has only
+   one of the two. The result is never 0: lists usually leave out the k-mers
+   that occur once, so a missing k-mer counts as 1. */
 unsigned int 
 get_frequency_of_canonical_oligo (formula_parameters *fp, unsigned long long word)
 {
@@ -815,8 +828,7 @@ get_frequency_of_canonical_oligo (formula_parameters *fp, unsigned long long wor
   freq_fwd = binary_search (fp, word);
   if (!freq_fwd) {
     freq_rev = binary_search (fp, get_reverse_complement (word, fp->oligo_length));
-    if(freq_rev==0){ /*heuristics is used, by default, for speed and memory issues, 
-          kmer lists are generated with kmers freq >1*/
+    if(freq_rev==0){
        freq_rev=1;
     }
     return freq_rev;
@@ -839,10 +851,13 @@ get_oligo_frequencies (oligo_counts *oc, formula_parameters *fp, unsigned long l
   
   if (mm > 0) {
     for (i = 0; i < fp->oligo_length; i++) {
+      /* XOR with 1, 2 or 3 turns a base into each of the three others */
       for (mismatch = 1; mismatch < 4; mismatch++) {
         unsigned long long mask = (unsigned long long) mismatch << (2 * i);
         count_1mm += get_frequency_of_canonical_oligo (fp, word ^ mask);
         if (mm > 1) {
+          /* The same change in both places: only 3 of the 9 combinations, as
+             the usage text of -l in masker_main.c says */
           for (j = i + 1; j < fp->oligo_length; j++) {
             unsigned long long mask2 = (unsigned long long) mismatch << (2 * j);
             count_2mm += get_frequency_of_canonical_oligo (fp, word ^ mask ^ mask2);
@@ -880,7 +895,7 @@ get_oligo_frequencies (oligo_counts *oc, formula_parameters *fp, unsigned long l
 void
 calculate_scores (oligo_pair *h, const masker_parameters *mp, unsigned int word_length)
 {
-  formula_parameters **fp_array = mp->fp; // fp[0] on pointer!!
+  formula_parameters **fp_array = mp->fp;
   unsigned int nlists = mp->nlists;
   unsigned int i;
   
@@ -890,6 +905,10 @@ calculate_scores (oligo_pair *h, const masker_parameters *mp, unsigned int word_
     unsigned int mm = (fp->mm2 || fp->mm2_2) ? 2 : ((fp->mm1 || fp->mm1_2) ? 1 : 0);
     
     
+    /* In the longest list both words have the same count, because h->rev is
+       the reverse complement of h->fwd: one lookup is enough for both
+       strands. A shorter list uses the last bases of both words, the two ends
+       of the window, so each strand needs its own lookup. */
     if ((mp->mdir == both_on_same || mp->mdir == both_separately || mp->abs_cutoff) && word_length == fp->oligo_length) {
       double score = 0.0;
       unsigned int abs_score = 0;
@@ -931,7 +950,9 @@ calculate_scores (oligo_pair *h, const masker_parameters *mp, unsigned int word_
       }
     }
   }
-  /* Not as exp(x) / (1 + exp(x)), which is NaN if exp(x) overflows */
+  /* A sum of 0 means that all counts are 1 (ln(1) is 0) or that the strand is
+     not scored. The result stays 0 then, so that the place is never masked.
+     Not as exp(x) / (1 + exp(x)), which is NaN if exp(x) overflows */
   if (h->score_fwd) {
     h->score_fwd = 1.0 / (1.0 + exp(-(h->score_fwd + mp->formula_intercept)));
   }
@@ -953,6 +974,9 @@ mask_oligo_region (oligo_pair *h, const masker_parameters *mp, masking_buffer *m
   
   if (mp->mdir != rev && ((mp->failure_rate && h->score_fwd > mp->failure_rate) || 
     (mp->abs_cutoff && h->abs_score >= mp->abs_cutoff))) {
+    /* From the last base, the 3' end of a left primer, to the left. Bases
+       that are masked already count, white space does not.
+       add_char_to_buffer() marks the bases that follow (mi). */
     int masked = 0, i = TAKE_STEP_BACK(mbuffer->wi);
     while (masked < mp->nucl_masked_in_5p_direction) {
       if (!mbuffer->non_nucleotide_positions[i] && !mbuffer->mask_positions_fwd[i]) {
@@ -968,6 +992,8 @@ mask_oligo_region (oligo_pair *h, const masker_parameters *mp, masking_buffer *m
   
   if (mp->mdir != fwd && ((mp->failure_rate && h->score_rev > mp->failure_rate) || 
     (mp->abs_cutoff && h->abs_score >= mp->abs_cutoff))) {
+    /* From ei - 1, nucl_masked_in_3p_direction bases before the first base of
+       the k-mer (the 3' end of a right primer), to the right */
     int masked = 0, i = TAKE_STEP_BACK(mbuffer->ei);    
     while (masked < mp->nucl_masked_in_5p_direction + mp->nucl_masked_in_3p_direction) {
       if (!mbuffer->non_nucleotide_positions[i] && !mbuffer->mask_positions_rev[i]) {
@@ -1016,8 +1042,9 @@ read_and_mask_sequence (input_sequence *input_seq, output_sequence *output_seq, 
         "k-mer length plus nucleotides masked in 3' direction must be at least 2");
     return;
   }
-  /* The masking window is the longest k-mer; more bases than that
-     cannot be masked in 5' direction */
+  /* mask_oligo_region() counts the bases to mask within the longest k-mer:
+     those before it may be written already, those after it are not read
+     yet */
   if (mp->nucl_masked_in_5p_direction > (int) word_length) {
     pr_append_new_chunk_external(parse_err,
         "Nucleotides masked in 5' direction must not exceed the longest k-mer length");
@@ -1102,6 +1129,8 @@ read_and_mask_sequence (input_sequence *input_seq, output_sequence *output_seq, 
         word_fwd <<= 2;
         word_fwd |= nucl_value;
       }
+      /* The complement of the new base becomes the first base (highest bits)
+         of the reverse complement */
       if (mp->mdir != fwd) {
         word_rev >>= 2;
         word_rev |= ((~nucl_value & 3) << ((word_length - 1) * 2));
@@ -1238,6 +1267,9 @@ create_binary_mask (unsigned int word_length)
 unsigned long long 
 get_nucl_value (char nucl)
 {
+  /* Bit 2 of the character is 0 in A and C and 1 in G, T and U. Bit 1 then
+     tells A from C, bit 4 tells G from T and U. Upper and lower case give the
+     same value. Other characters are not detected: N gives 2, like G. */
   static unsigned long long bit1 = 1 << 2;
   static unsigned long long bit2 = 3 << 1;
   if (nucl & bit1) {

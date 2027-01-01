@@ -1,6 +1,6 @@
 /*
     Amplicon3 calculates melting temperatures for amplicons.
-    Copyright (c) 2021 Andreas Untergasser
+    Copyright (c) 2021-2027 Andreas Untergasser
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -62,10 +62,6 @@ parse_int_range(const char *s, long min, long max, int *out)
   return 1;
 }
 
-/* Print the melting temperature of an amplicon on stdout. */
-/* This program provides a command line interface to
-   the function amplicontm() in amplicontm.c
-*/
 /* End the program after the output of --help or --version */
 static void
 exit_ok_after_output(void)
@@ -77,6 +73,9 @@ exit_ok_after_output(void)
   exit(P3_EXIT_OK);
 }
 
+/* Command line interface to amplicontm() and ampliconfindsalt(): prints the
+   melting points of a PCR product, its melting curve or the probabilities of
+   all positions on stdout. */
 int
 main(int argc, char **argv)
 {
@@ -147,7 +146,7 @@ main(int argc, char **argv)
 
    const char *copyright = 
 "    Amplicon3 calculates melting temperatures for amplicons.\n"
-"    Copyright (c) 2021 Andreas Untergasser\n"
+"    Copyright (c) 2021-2027 Andreas Untergasser\n"
 "\n"
 "    This program is free software: you can redistribute it and/or modify\n"
 "    it under the terms of the GNU General Public License as published by\n"

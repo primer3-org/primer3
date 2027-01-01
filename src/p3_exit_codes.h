@@ -1,6 +1,7 @@
 /* Exit status codes shared by primer3_core and the other programs
    (ntthal, ntdpal, oligotm, amplicon3_core, primer3_masker).
-   Each code means the same in every program. They are documented in
+   Each code means the same in every program. Library functions return them,
+   too, without ending the program. They are documented in
    primer3_manual.htm, section "EXIT STATUS CODES"; changing a value
    changes the interface for callers. */
 #ifndef P3_EXIT_CODES_H

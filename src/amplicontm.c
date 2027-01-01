@@ -1,6 +1,6 @@
 /*
     Amplicon3 calculates melting temperatures for amplicons.
-    Copyright (c) 2021 Andreas Untergasser
+    Copyright (c) 2021-2027 Andreas Untergasser
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -91,9 +91,7 @@ void amp_zero_double(double *arr, int element_count) {
 }
 
 
-/* Calculate the melting temperature of amplicon s.  See
-   amplicontm.h and oligotm.h for documentation of arguments.
-*/
+/* See amplicontm.h */
 amplicon_result amplicontm(const  char *inseq,
                            double mv,
                            double dv,
@@ -135,6 +133,7 @@ amplicon_result amplicontm(const  char *inseq,
       ret.melt_points[i] = -10.0;
     }
 
+    /* From here on in mol/l; the fields of ret stay in mM */
     mv /= 1000.0;
     dv /= 1000.0;
     dntp /= 1000.0;
@@ -162,8 +161,10 @@ amplicon_result amplicontm(const  char *inseq,
         ret.error = 9;
         return ret;
     }
-    /* The limit applies to the sodium equivalent, which includes the
-       divalent cations not bound by dNTPs (see the conversion of mv below) */
+    /* The limit applies to the sodium equivalent, which includes the divalent
+       cations not bound by dNTPs. 3.795 is 120 / sqrt(1000), the factor of
+       divalent_to_monovalent() in oligotm.c for mol/l instead of mM; the
+       conversion of mv below has to use the same. */
     double sodium_equivalent = mv;
     if (dv > dntp) {
         sodium_equivalent += sqrt(dv - dntp) * 3.795;
@@ -183,6 +184,9 @@ amplicon_result amplicontm(const  char *inseq,
     }
     for (i = 0 ; i < orilen ; i++) {
         ret.seq[ret.seq_len]=(char) toupper((unsigned char) inseq[i]);
+        /* Only A, C, G and T are kept: for any other character seq_len does
+           not move on, so the next one overwrites it. C and G fall
+           through. */
         switch(ret.seq[ret.seq_len]) {
             case 'C':
             case 'G':
@@ -285,7 +289,14 @@ amplicon_result amplicontm(const  char *inseq,
         rans = ret.melt;
     }
 
-    // constants
+    /* The model: each base pair is closed or open, and each conformation of
+       the whole amplicon has a weight, the product of
+         Beta         once, if any pair is closed: the strands have to meet
+         s_11[x][y]   for two closed neighbors with the bases x and y
+         s_end[x]     for each end of a helix of two or more pairs
+         s_010[x]     for a closed pair between two open ones
+         sigma * LEP * ratio^(m - 1)  for m open pairs between two helices
+       Open pairs at the ends of the amplicon cost nothing. */
     double alpha = 2.15; // Blossey & Carlon, 2003
     double sigma = 1.26e-4; // Blossey & Carlon, 2003
     double Beta = 1e-7; // between 10^-6 and 10^-8
@@ -365,6 +376,10 @@ amplicon_result amplicontm(const  char *inseq,
 
     double RT, s_11[4][4], s_end[4], s_010[4], Q_tot;
     double avg;
+    /* The weight of m open pairs between two helices is sigma times (2 * m +
+       3)^-alpha. LEP is this power for m = 1, LEP * ratio that for m = 2.
+       Every further pair counts ratio again: less than the formula gives, but
+       one multiplication replaces the sum over all earlier helices. */
     double LEP = pow(5, -alpha);
     double ratio = pow(7, -alpha)/LEP;
     int rescale_i, seq_length, exp1;
@@ -376,6 +391,17 @@ amplicon_result amplicontm(const  char *inseq,
     int *stack = (int *) amp_malloc(alloc_box, &alloc_count, sizeof(int) * ret.temp_len);
     amp_zero_int(stack, ret.temp_len);
 
+    /* Sums of the weights of all conformations of the part between one end of
+       the amplicon and pair b. The digits are the states of two neighbors in
+       the direction of the recursion, 0 = open, 1 = closed:
+         U_01[i]      b is closed and the pair before it open; the weight of b
+                      is still missing, it depends on the next pair
+         U_11[i]      b and the pair before it are closed; s_end is still
+                      missing if the helix ends at b
+         V_10[i + 1]  b is closed and the next pair open; V_10[0] stands for no
+                      closed pair at all
+       _LR runs from the left with b = i, _RL from the right with b =
+       seq_length - 1 - i. The index of V_10 is one higher than that of U. */
     double *V_10_LR = (double *) amp_malloc(alloc_box, &alloc_count, sizeof(double) * (seq_length + 1));
     double *U_01_LR = (double *) amp_malloc(alloc_box, &alloc_count, sizeof(double) * seq_length);
     double *U_11_LR = (double *) amp_malloc(alloc_box, &alloc_count, sizeof(double) * seq_length);
@@ -391,13 +417,22 @@ amplicon_result amplicontm(const  char *inseq,
         return ret;
     }
 
+    /* Schildkraut shifts the temperature instead of changing the entropy:
+       with mv = 1 the terms 0.368 * log(mv) below are 0 */
     if (salt_corrections == schildkraut_amps) {
         schildkraut_corr = 16.6 * log10(mv);
         mv = 1.0;
     }
 
     int pos = 2, k = 0, it = 0;
-    while (pos > 1) { // each temperature
+    /* Each pass calculates one temperature, index k; output 0 calculates all
+       of them. Otherwise first the lowest and the highest, then the middle
+       (stack[pos]) of the interval from stack[0] to stack[pos - 1], whose
+       ends are known. If the curve falls by less than 0.001 per degree from
+       stack[0] to the middle, the values between are interpolated: the curve
+       only falls, so a flat part contains no melting point. Finished when pos
+       is 1. */
+    while (pos > 1) {
         if (output==0) {
             if (k == ret.temp_len)
                 break;
@@ -428,6 +463,12 @@ amplicon_result amplicontm(const  char *inseq,
             }
         }
 
+        /* DMSO, formamide and the Schildkraut correction shift the melting
+           points, so the model is calculated at t[k] minus this shift: if
+           DMSO lowers the Tm by 3 C, at t[k] + 3 C. The same expression
+           stands in the three formulas below. 1.9871 is the gas constant of
+           DECIPHER, with which the results are compared; it differs from
+           oligotm.c on purpose. */
         RT = 1.9871*(273.15 + ret.dmso * ret.dmso_fact - schildkraut_corr
                             - (0.453 * ret.seq_gc / 100.0 - 2.88) * ret.formamid
                             + t[k]);
@@ -471,9 +512,12 @@ amplicon_result amplicontm(const  char *inseq,
         for (i = 2; i < seq_length; i++) {
             U_01_LR[i] = Beta*V_10_LR[0];
 
-            // loop entropy = SUM(sigma*(N + stiffness)^-alpha)
+            /* The loops in front of pair i: those of the last step, one pair
+               longer; below, the new ones of one open pair (i - 1) */
             if (i > 2)
                 U_01_LR[i] += ratio*(U_01_LR[i - 1] - U_01_LR[i]);
+            /* V_10_LR[i - 1] is from step i - 2 and lacks the rescaling of
+               step i - 1; exp1 is 0 or 1 */
             exp1 = rescale_i - rescale[i - 2];
             switch (exp1) {
                 case 0:
@@ -491,8 +535,12 @@ amplicon_result amplicontm(const  char *inseq,
             V_10_LR[i + 1] = s_010[seq[i]]*U_01_LR[i] + s_end[seq[i]]*U_11_LR[i];
             Q_tot += V_10_LR[i + 1];
 
-            // if the numbers are getting too large
-            // then rescale current elements
+            /* The sums can leave the range of double. Above rescale_G the
+               values of this step, V_10_LR[0] and Q_tot are therefore
+               multiplied by rescale_F. rescale[i] is the number of times so
+               far: the values of step i are the true ones times
+               rescale_F^rescale[i]. Not in the last steps, because the
+               recursion from the right starts there without a factor. */
             if (Q_tot > rescale_G && i < seq_length - 3) {
                 rescale_i++;
                 rescale[i] = rescale_i;
@@ -527,7 +575,7 @@ amplicon_result amplicontm(const  char *inseq,
         for (i = 2; i < seq_length; i++) {
             U_01_RL[i] = Beta*V_10_RL[0];
 
-            // loop entropy = SUM(sigma*(N + stiffness)^-alpha)
+            /* The loops as in the recursion from the left */
             if (i > 2)
                 U_01_RL[i] += ratio*(U_01_RL[i - 1] - U_01_RL[i]);
             /* V_10_RL[i - 1] is from step i - 2: apply the rescaling of
@@ -548,7 +596,9 @@ amplicon_result amplicontm(const  char *inseq,
             U_11_RL[i] = s_11[seq[seq_length - i - 1]][seq[seq_length - i]]*(U_01_RL[i - 1]*s_end[seq[seq_length - i]] + U_11_RL[i - 1]);
             V_10_RL[i + 1] = s_010[seq[seq_length - i - 1]]*U_01_RL[i] + s_end[seq[seq_length - i - 1]]*U_11_RL[i];
 
-            // rescale at the opposite indices as LR
+            /* Rescale at the same pairs as the recursion from the left. Then
+               the factors of the two values of a pair multiply to that of
+               Q_tot and cancel in p(i). */
             if (rescale[seq_length - i - 1]!=rescale[seq_length - i]) {
                 V_10_RL[i + 1] *= rescale_F;
                 U_01_RL[i] *= rescale_F;
@@ -557,8 +607,11 @@ amplicon_result amplicontm(const  char *inseq,
             }
         }
 
-        // calculate p(i) = closed
-        // (Tostesen, 2003) Eq. 11
+        /* p(i), the probability that pair i is closed (Tostesen 2003, Eq.
+           11): the weight of all conformations with i closed, divided by that
+           of all. The four terms: i is a helix of its own, the first pair of
+           a helix, the last one, or inside. Beta is in the values from both
+           sides, so it is divided out once. */
         if (output==0) {
             for (i = 1; i < seq_length - 1; i++) {
                 *(rans + k + i*ret.temp_len) = (U_01_LR[i]*s_010[seq[i]]*U_01_RL[seq_length - i - 1] + U_01_LR[i]*s_end[seq[i]]*U_11_RL[seq_length - i - 1] + U_11_LR[i]*s_end[seq[i]]*U_01_RL[seq_length - i - 1] + U_11_LR[i]*U_11_RL[seq_length - i - 1])/(Beta*Q_tot);
@@ -625,8 +678,9 @@ amplicon_result amplicontm(const  char *inseq,
     }
 
     if (output!=0) {
-        // negative derivative
-        // cubic spline interpolation
+        /* deriv, the negative slope of the curve. A natural cubic spline runs
+           through the points k - 1, k and k + 1; the a_.. and b_.. are the
+           equations for its slopes, k1 is the slope at point k. */
         double a_11, a_12, a_22, a_23, a_33;
         double b_1, b_2, b_3;
         double k1, temp = 0.0;
@@ -655,9 +709,11 @@ amplicon_result amplicontm(const  char *inseq,
             temp = k1;
         }
 
-        // Find the peaks
-        /* The scan starts at the highest temperature, so the first peak
-           has to rise above the derivative at that end */
+        /* The melting points: peaks of deriv that rise more than 0.001 above
+           the last minimum on their hot side (last_min). The scan starts at
+           the highest temperature, so the first peak has to rise above the
+           derivative at that end, and melt_points[0] is the highest melting
+           point; ampliconfindsalt() relies on this order. */
         last_min = *(ret.deriv + ret.temp_len - 1);
         for (k = ret.temp_len - 2; k > 0; k--) {
             if ((*(ret.deriv + k) - *(ret.deriv + k - 1) < 0.0000000001) &&

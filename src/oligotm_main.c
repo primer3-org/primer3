@@ -1,5 +1,5 @@
 /*
-Copyright (c) 1996,1997,1998,1999,2000,2001,2004,2006,2007,2008
+Copyright (c) 1996-2027
 Whitehead Institute for Biomedical Research, Steve Rozen
 (http://purl.com/STEVEROZEN/), Andreas Untergasser and Helen Skaletsky.
 All rights reserved.
@@ -18,7 +18,7 @@ All rights reserved.
     GNU General Public License for more details.
 
     You should have received a copy of the GNU General Public License
-    along with this software (file gpl-2.0.txt in the source
+    along with this software (file LICENSE in the source
     distribution); if not, write to the Free Software
     Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA
 
@@ -76,10 +76,6 @@ parse_int_range(const char *s, long min, long max, int *out)
   return 1;
 }
 
-/* Print the melting temperature of an oligo on stdout. */
-/* This program provides a command line interface to
-   the function oligotm() in oligotm.c
-*/
 /* End the program after the output of --help or --version */
 static void
 exit_ok_after_output(void)
@@ -91,6 +87,8 @@ exit_ok_after_output(void)
   exit(P3_EXIT_OK);
 }
 
+/* Command line interface to oligotm(): prints the melting temperature of an
+   oligo on stdout. */
 int
 main(int argc, char **argv)
 {
@@ -142,7 +140,7 @@ main(int argc, char **argv)
     "Prints oligo's melting temperature on stdout.\n";
 
    const char *copyright =
-"Copyright (c) 1996,1997,1998,1999,2000,2001,2004,2006\n"
+"Copyright (c) 1996-2027\n"
 "Whitehead Institute for Biomedical Research, Steve Rozen\n"
 "(http://purl.com/STEVEROZEN/), Andreas Untergasser and Helen Skaletsky\n"
 "All rights reserved.\n"
@@ -160,7 +158,7 @@ main(int argc, char **argv)
 "    GNU General Public License for more details.\n"
 "\n"
 "    You should have received a copy of the GNU General Public License\n"
-"    along with the oligotm library (file gpl-2.0.txt in the source\n"
+"    along with the oligotm library (file LICENSE in the source\n"
 "    distribution).  If not, see http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt;\n"
 "    or write to the Free Software Foundation, Inc.,\n"
 "    51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA\n";

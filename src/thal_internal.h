@@ -10,13 +10,16 @@
 
 #include "thal.h"  /* thal_mode, thal_results, etc. */
 
-/* DPT cell.  The DP matrix in fillMatrix_{dimer,monomer} is
-   `struct dpt_entry **`. */
+/* One cell dpt[i][j] of the DP table; i and j count from 1. Dimer: the best
+   structure whose last pair is base i of sequence 1 with base j of the
+   reversed sequence 2. Hairpin (i < j): the best structure that the pair (i,
+   j) closes. */
 struct dpt_entry {
-   double h;
-   double s;
-   int tb_i;  /* traceback predecessor i, -2 = unvisited, -1 = no predecessor */
-   int tb_j;  /* traceback predecessor j */
+   double h;  /* cal/mol; _INFINITY if i and j cannot pair */
+   double s;  /* cal/(mol K), salt correction included; -1 if they cannot */
+   int tb_i;  /* dimer: the pair before (i, j), -1 if there is none. Hairpin:
+                 always -1. -2 = cell not calculated */
+   int tb_j;
 };
 
 /* Defined in thal.c. */
@@ -108,7 +111,19 @@ void tableStartATH(double atp_value, double atpH[5][5]);
 /* Thermodynamic parameter tables.  Storage is provided by thal_params.c
    (the sole TU that includes thal_default_params.h, which carries the
    default initial values).  Everyone else reads them through these
-   extern declarations. */
+   extern declarations.
+
+   S is in cal/(mol K), H in cal/mol. The indices are bases as numbers, see
+   str2int(), in this order:
+
+      5'-X Y-3'    X-Z is a base pair, Y the next base after X towards the
+      3'-Z W-5'    3' end, W the next base after Z towards the 5' end.
+
+   stack, stackint2, tstack2: [X][Y][Z][W]; Y-W is a base pair in stack and a
+   mismatch in the other two. dangle...3: [X][Y][Z]. dangle...5: [X][Z][W].
+   atp: [X][Z]. Loop tables: [n - 1] is for n unpaired bases.
+   S = -1 with H = _INFINITY means "not allowed". This includes every N (4),
+   except in atp and as Y or W in tstack2, where it counts 0. */
 extern double atpS[5][5];
 extern double atpH[5][5];
 extern double dangleEntropies3[5][5][5];

@@ -1,5 +1,5 @@
 /*
-Copyright (c) 1996,1997,1998,1999,2000,2001,2004,2006,2007,2008
+Copyright (c) 1996-2027
 Whitehead Institute for Biomedical Research, Steve Rozen
 (http://purl.com/STEVEROZEN/), Andreas Untergasser and Helen Skaletsky
 All rights reserved.
@@ -18,7 +18,7 @@ All rights reserved.
     GNU General Public License for more details.
 
     You should have received a copy of the GNU General Public License
-    along with this file (file gpl-2.0.txt in the source
+    along with this file (file LICENSE in the source
     distribution); if not, write to the Free Software
     Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA
 
@@ -179,8 +179,10 @@ output_library_hit(output_target *out, const char *group, int number,
   check_result(out, result);
 }
 
-/* Give all tags of a record to out. Returns P3_EXIT_OK or the error that
-   p3_output_tags() returns. */
+/* Give all tags of a record to out. Every tag must go through one of the
+   functions output_...(): programs that call p3_output_tags() do not get what
+   is printed directly. Returns P3_EXIT_OK or the error that p3_output_tags()
+   returns. */
 static int
 output_all_tags(output_target *out,
                 const p3_global_settings *pa,
@@ -196,7 +198,8 @@ output_all_tags(output_target *out,
   /* Pointers for the primer set just printing */
   primer_rec *fwd, *rev, *intl;
  
-  /* Variables only used for Primer Lists */
+  /* How many oligos and pairs there are (num_...) and how many oligos of each
+     kind are printed (print_...) */
   int num_fwd, num_rev, num_int, num_pair, num_print;
   int print_fwd = 0;
   int print_rev = 0;
@@ -210,7 +213,8 @@ output_all_tags(output_target *out,
   /* The number of loop cycles */
   int loop_max;
     
-  /* That links to the included region */
+  /* incl_s: start of the included region, 0-based. The positions of the
+     oligos count from there, so the output adds it and first_base_index. */
   int i, incl_s;
   /* SEQUENCE_FIRST_BASE_INDEX or PRIMER_FIRST_BASE_INDEX */
   int first_base_index;
@@ -271,7 +275,9 @@ output_all_tags(output_target *out,
     output_explain_tags(out, pa, sa, retval);
   }
     
-  /* Print out the stop codon if a reading frame was specified */
+  /* Print out the stop codon if a reading frame was specified. Its position
+     counts in the whole template, so incl_s is not added. -1 means that there
+     is none; if -1 could be a position, -1000000 is printed. */
   if (!PR_START_CODON_POS_IS_NULL(sa)) {
     int stop = retval->stop_codon_pos;
     if (stop != -1) {
@@ -288,7 +294,7 @@ output_all_tags(output_target *out,
      * the array that can be printed. If more than needed,
      * set it to the number requested. */
 
-    /* Get how may primers should be printed */
+    /* Get how many primers should be printed */
     num_print = pa->num_return;
     /* Set how many primers will be printed */
     print_fwd = (num_print < num_fwd) ? num_print : num_fwd;
@@ -332,7 +338,8 @@ output_all_tags(output_target *out,
     /* The conditions for primer lists */
 
     if (retval->output_type == primer_list) {
-      /* Attach the selected primers to the pointers */
+      /* In a shorter list the pointer is behind the last oligo: use fwd, rev
+         and intl only if go_fwd, go_rev and go_int are 1 */
       fwd = &retval->fwd.oligo[i];
       rev = &retval->rev.oligo[i];
       intl = &retval->intl.oligo[i];
@@ -611,7 +618,8 @@ output_all_tags(output_target *out,
         output_integer(out, "PRIMER_INTERNAL", i, "MIN_SEQ_QUALITY",
                        intl->seq_quality);
       }
-      /* Has to be here and in primer pairs for backward compatibility */
+      /* For pairs this tag follows below, with the pair parameters: the order
+         of the tags must not change */
     }
         
     /* Print position penalty, this is for backward compatibility */
@@ -675,7 +683,8 @@ output_all_tags(output_target *out,
      /************************************************************************************/
      /* Print the pair parameters*/
     if (retval->output_type == primer_pairs) {
-      if (go_int == 1 && NULL != sa->quality) { /* FIX ME - Update the tests */
+      /* For lists this tag was printed above */
+      if (go_int == 1 && NULL != sa->quality) {
         output_integer(out, "PRIMER_INTERNAL", i, "MIN_SEQ_QUALITY",
                        intl->seq_quality);
       }
@@ -709,7 +718,8 @@ output_all_tags(output_target *out,
          output_text(out, "PRIMER_PAIR", i, "COMPL_END_STRUCT",
                      retval->best_pairs.pairs[i].compl_end_struct);
        }
-       /* Print product size */
+       /* The printed size includes the overhangs, as in print_pair_info() in
+          format_output.c; product_size and the size ranges do not */
        int product_size = retval->best_pairs.pairs[i].product_size;
        if (NULL != sa->overhang_left) {
          product_size += strlen(sa->overhang_left);
@@ -718,7 +728,8 @@ output_all_tags(output_target *out,
          product_size += strlen(sa->overhang_right);
        }
        output_integer(out, "PRIMER_PAIR", i, "PRODUCT_SIZE", product_size);
-       /* Print the product Tm if a Tm range is defined */
+       /* Print the product Tm, with a limit for it with more decimals and two
+          more tags */
        if (pa->product_max_tm < PR_DEFAULT_PRODUCT_MAX_TM ||
            pa->product_min_tm > PR_DEFAULT_PRODUCT_MIN_TM) {
          output_number(out, "PRIMER_PAIR", i, "PRODUCT_TM", 4,
@@ -835,7 +846,6 @@ end_record(void)
   return flush_stdout();
 }
 
-/* Print the data for chosen primer pairs to stdout in "boulderio" format. */
 int
 print_boulder(const p3_global_settings *pa,
               const seq_args *sa,
@@ -940,7 +950,7 @@ p3_get_boulder_text(const p3_global_settings *pa,
 
 /* 1 if the lists hold only the given primers (PRIMER_PICK_ANYWAY=1).
    pick_primer_list and pick_sequencing_primers do not use given primers,
-   their lists hold all candidates. */
+   their lists hold all candidates. format_output.c has the same function. */
 static int
 only_given_oligos(const p3_global_settings *pa)
 {
@@ -949,6 +959,8 @@ only_given_oligos(const p3_global_settings *pa)
     && pa->primer_task != pick_sequencing_primers;
 }
 
+/* Output the statistics of each kind of oligo that was picked and of the
+   pairs. An oligo that was given with PRIMER_PICK_ANYWAY=1 has none. */
 static void
 output_explain_tags(output_target *out,
                     const p3_global_settings *pa,

@@ -90,8 +90,9 @@ read_number(const char *p, double *v)
    return 1;
 }
 
-/* Read one number from *str. The number may be "inf" (mapped to _INFINITY).
-   "inf" is handled here rather than via sscanf to keep Windows happy. */
+/* Read one number from the next line of *str; "inf" becomes _INFINITY,
+   because read_number() accepts only finite values. longjmps through
+   `_jmp_buf` if there is no line left or no number in it. */
 static double
 readDouble(char **str, jmp_buf _jmp_buf, thal_results *o)
 {
@@ -236,8 +237,8 @@ readTLoop(char **str, char *s, double *v, int triloop, jmp_buf _jmp_buf, thal_re
    return 0;
 }
 
-/* Strip `#` line comments and collapse runs of blank / whitespace-only
-   leading lines from an in-memory parameter file. Operates in place. */
+/* Strip `#` comments, empty lines and the spaces and tabs at the start of
+   lines from an in-memory parameter file. Operates in place. */
 static void
 removeComments(char *data)
 {
@@ -295,10 +296,9 @@ removeComments(char *data)
    }
 }
 
-/* Strip a leading identifier column (e.g. "AA_AT" prefixes on the
-   stack/dangle/tstack2 tables) from an in-memory parameter file by
-   dropping every leading character in the [ACTGN_ \t] set. Operates
-   in place. */
+/* Remove the labels of the lines (such as "AA_AT") from an in-memory
+   parameter file, in place: drops every A, C, G, T, N, '_', space and tab,
+   wherever it stands. The values (numbers or "inf") contain none of them. */
 static void
 removeFirstColumn(char *data)
 {
@@ -670,6 +670,8 @@ duplicateLoop(const char *loop, int len, const char *fname,
    longjmp(_jmp_buf, 1);
 }
 
+/* The next two functions sort the loops of a file for bsearch(). A loop that
+   appears twice is an error. */
 static void
 sortTriloops(struct triloop *t, int num, const char *fname,
              jmp_buf _jmp_buf, thal_results *o)

@@ -1,11 +1,10 @@
 #!/usr/bin/perl
 
-# Regression test driver for the amplicon3_core executable.
-#
-# For usage, see the usage statement in the code, below.
+# Compares the expected results of a3test.pl (heli and only_mv) with those
+# of DECIPHER, which a3_run_decipher.r writes to amplicon3/decipher_*.
 #
 # ======================================================================
-# (c) Copyright 2021
+# (c) Copyright 2021-2027
 # Whitehead Institute for Biomedical Research, Steve Rozen, 
 # Andreas Untergasser and Helen Skaletsky
 # All rights reserved.
@@ -23,7 +22,7 @@
 #   GNU General Public License for more details.
 #
 #   You should have received a copy of the GNU General Public License
-#   along with this file (file gpl-2.0.txt in the source distribution); if
+#   along with this file (file LICENSE in the source distribution); if
 #   not, write to the Free Software Foundation, Inc., 51 Franklin St,
 #   Fifth Floor, Boston, MA 02110-1301 USA
 # 

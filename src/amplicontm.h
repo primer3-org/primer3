@@ -1,6 +1,6 @@
 /*
     Amplicon3 calculates melting temperatures for amplicons.
-    Copyright (c) 2021 Andreas Untergasser
+    Copyright (c) 2021-2027 Andreas Untergasser
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -60,22 +60,32 @@ typedef struct amplicon_result {
     double dmso_fact;  /* DMSO correction factor (default 0.6) */
     double formamid;   /* Concentration of formamide (mol/l) */
     int seq_len;   /* Length of the sequence. */
-    char *seq;     /* Sequence with ATCG only and in upper case. */
+    char *seq;     /* A, C, G and T of the sequence, in upper case. */
     double seq_gc;    /* GC content of the sequence in % . */
     int temp_len;  /* Number of temperatures. */
-    double *temp;  /* The list of temperatures. */
-    double *pos_prob;  /* The table of positional probabilities. The value of
-                          position i at temperature k is pos_prob[i * temp_len + k]. */
-    double *melt;  /* The melt curve as list [temp_len]. */
-    double *deriv;  /* The derivative of the melt curve as list [temp_len].  */
-    int melt_len;  /* Number of melting points found. */
-    double melt_points[10];  /* The list of temperatures. */
+    double *temp;  /* The temperatures in C: 60.0 to 100.0 in steps of 0.1. */
+    double *pos_prob;  /* With output 0: the probability that pair i of seq
+                          (from 0) is closed at temperature k is
+                          pos_prob[i * temp_len + k]. */
+    double *melt;  /* The melting curve [temp_len]: the mean of these
+                      probabilities over all pairs, 0 to 1. */
+    double *deriv;  /* The negative derivative of melt per C [temp_len]; its
+                       peaks are the melting points. */
+    int melt_len;  /* Number of melting points found, at most 10. */
+    double melt_points[10];  /* The melting points in C, the highest first;
+                                unused ones are -10. */
 } amplicon_result;
 
+/* Free the arrays of a result and set their pointers to NULL; *res itself
+   belongs to the caller. */
 void free_amplicon_result(amplicon_result *res);
 
 void amp_init_all(void **alloc_box, int max_count);
 
+/* malloc() for the working memory of amplicontm(): notes the block in
+   alloc_box at the index 1 to *alloc_count, so that amp_free_all() can free
+   all blocks at every return. The size of alloc_box is not checked: it must
+   be larger than the number of calls. */
 void *amp_malloc(void **alloc_box, int *alloc_count, size_t size);
 
 void amp_free_all(void **alloc_box, int alloc_count);
@@ -174,6 +184,16 @@ typedef enum amp_tm_method_type {
 
 
 
+/* Calculate the melting points of a PCR product and, with wright_amp, its
+   melting curve from 60 to 100 C. Characters of inseq other than A, C, G and
+   T are left out; positions in the result refer to its field seq. Look at the
+   field error first: with error 3 the curves are valid, after any other error
+   do not use the rest. The caller frees the result with
+   free_amplicon_result(), also after an error.
+   output: 0       only pos_prob, no melting points
+           1 or 2  melt, deriv and melt_points, both the same; the programs
+                   print the curves only with 2
+   With bolton_amp there is no curve, only melt_points[0]. */
 amplicon_result amplicontm(const  char *inseq,     /* The sequence. */
                            double monovalent_conc, /* Salt concentration (millimolar). */
                            double divalent_conc,   /* Concentration of divalent cations (millimolar) */
@@ -184,9 +204,15 @@ amplicon_result amplicontm(const  char *inseq,     /* The sequence. */
                            amp_tm_parameters_type tm_parameters,       /* See description above. */
                            amp_salt_correction_type salt_corrections,  /* See description above. */
                            amp_tm_method_type tm_formula,              /* See description above. */
-                           int output    /* 0 calc positional probabilities, 1 calc values, 2 calc 1 + curves */
+                           int output    /* 0, 1 or 2, see above. */
                            );
 
+/* Find the concentration of monovalent cations at which the highest melting
+   point of inseq is fs_temp (rounded to 0.1 C), without divalent cations and
+   dNTPs. Returns the result of amplicontm() for this concentration, which is
+   in the field mv (in mM), or error 10 or 11 if no concentration from 10 mM
+   to 1 M reaches fs_temp. The melting points of a curve are multiples of 0.1
+   C, so a range of concentrations can fit; the result is its middle. */
 amplicon_result ampliconfindsalt(const  char *inseq,  /* The sequence. */
                                  double fs_temp,      /* Desired melting temperature. */
                                  double dmso,         /* Concentration of DMSO (%) */

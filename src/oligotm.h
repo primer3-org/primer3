@@ -1,5 +1,5 @@
 /*
-Copyright (c) 1996,1997,1998,1999,2000,2001,2004,2006,2007,2008
+Copyright (c) 1996-2027
 Whitehead Institute for Biomedical Research, Steve Rozen
 (http://purl.com/STEVEROZEN/), Andreas Untergasser and Helen Skaletsky.
 All rights reserved.
@@ -18,7 +18,7 @@ All rights reserved.
     GNU General Public License for more details.
 
     You should have received a copy of the GNU General Public License
-    along with this software (file gpl-2.0.txt in the source
+    along with this software (file LICENSE in the source
     distribution); if not, write to the Free Software
     Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA
 
@@ -47,13 +47,17 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 /* In all functions below lowercase letters count like uppercase letters. */
 
+/* Result of oligotm(), seqtm() and long_seq_tm() */
 typedef struct tm_ret {
-  double Tm;
-  double bound;
+  double Tm;     /* In C, or OLIGOTM_ERROR */
+  double bound;  /* Percent of the primers that are bound at annealing_temp.
+                    OLIGOTM_ERROR if annealing_temp is 0 or less, with the
+                    owczarzy correction and from long_seq_tm(). */
 } tm_ret;
 
-/* Return the delta G of the last len bases of oligo if oligo is at least len
-   bases long; otherwise return the delta G of oligo. */
+/* Return the delta G of disruption of the last len bases of oligo, or of the
+   whole oligo if it is shorter, as if they were an oligo of their own. Unit,
+   sign and errors as for oligodg(). */
 double end_oligodg(const char *oligo, int len, int tm_method);
 
 /* Calculate the melting temperature of substr(seq, start, length) using the
@@ -69,7 +73,7 @@ double end_oligodg(const char *oligo, int len, int tm_method);
    and Cs in the sequence, and length is the length of the sequence.
 
    [DMSO] is the percent concentration of DMSO and dmso_fact the correction
-   factor, by default 0.6. GC_fract is the fraction of C and G in the *oligo
+   factor, by default 0.6. GC_fract is the fraction of C and G in seq
    and [formamide] the concentration of formamide in mol/l. See
    primer3_manual.htm for details and citations.
 
@@ -85,10 +89,9 @@ double end_oligodg(const char *oligo, int len, int tm_method);
    This function takes salt_conc to be the millimolar (mM) concentration,
    since mM is the usual units in PCR applications.
 
-   It returns OLIGOTM_ERROR for a negative divalent_conc, for a negative
-   dntp_conc together with divalent cations, if there is no salt
-   (salt_conc together with the divalent cations 0 or less), and if start
-   and length are not within seq.
+   It returns OLIGOTM_ERROR for a negative divalent_conc or dntp_conc, if
+   there is no salt (salt_conc together with the divalent cations 0 or
+   less), and if start and length are not within seq.
 
  */
 tm_ret long_seq_tm(const char *seq,
@@ -102,16 +105,15 @@ tm_ret long_seq_tm(const char *seq,
                    double formamide_conc);
 
 /* 
-   For olgigotm() and seqtm()
+   For oligotm() and seqtm()
 
    Both functions return the melting temperature of the given oligo
    calculated as specified by user.  oligotm() returns OLIGOTM_ERROR
    for sequences shorter than 2 or longer than MAX_PRIMER_LENGTH bases
    (which is defined elsewhere), for letters other than A, C, G, T and
-   N, for a dna_conc of 0 or less, for a negative salt_conc or
-   divalent_conc, for a negative dntp_conc together with divalent
-   cations, and if there is no salt at all (salt_conc 0 and
-   divalent_conc not above dntp_conc).  seqtm() uses oligotm() for
+   N, for a dna_conc of 0 or less, for a negative salt_conc,
+   divalent_conc or dntp_conc, and if there is no salt at all (salt_conc
+   0 and divalent_conc not above dntp_conc).  seqtm() uses oligotm() for
    sequences of length <= nn_max_len, and long_seq_tm(), a G+C% based
    formula, for longer sequences.
 
@@ -214,7 +216,7 @@ tm_ret seqtm(const  char *seq,  /* The sequence. */
              double formamide_conc, /* Concentration of formamide (mol/l) */
              int    nn_max_len,  /* The maximum sequence length for
                                     using the nearest neighbor model
-                                    (as implemented in oligotm.  For
+                                    (as implemented in oligotm).  For
                                     sequences longer than this, seqtm
                                     uses the "GC%" formula implemented
                                     in long_seq_tm.
@@ -226,21 +228,24 @@ tm_ret seqtm(const  char *seq,  /* The sequence. */
              );
 
      
-/* Return the delta G of disruption of oligo using the nearest neighbor model.
-   The length of seq should be relatively short, 
-   given the characteristics of the nearest
-   neighbor model.
-*/
+/* Return the delta G of disruption of seq from the nearest neighbor model in
+   kcal/mol: the higher, the more stable (the delta G of binding has the
+   opposite sign). It holds for 37 C (SantaLucia) or 25 C (Breslauer) and is
+   not corrected for salt. OLIGOTM_ERROR for 0 or more than MAX_PRIMER_LENGTH
+   bases, for letters other than A, C, G, T and N and for an unknown
+   tm_method. */
 double oligodg(const char *seq, 
                int tm_method /* See description above. */
                );
 
-/* Returns 1 if the sequence is self-complementary or symmetrical; 0
-   otherwise
-*/
+/* Return 1 if seq is equal to its reverse complement (such as GAATTC), 0
+   otherwise. An N makes it 0. */
 int symmetry(const char *seq);
 
-/* Converts divalent salt concentration to monovalent salt concentration */
+/* Return the concentration of monovalent cations that has the same effect on
+   the Tm as divalent: 120 * sqrt(divalent - dntp), all in mM. dNTPs bind
+   divalent cations, so with more dNTPs than cations the result is 0. Returns
+   OLIGOTM_ERROR for a negative argument. */
 
 double divalent_to_monovalent(double divalent, double dntp);
 

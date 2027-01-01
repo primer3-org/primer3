@@ -5,7 +5,7 @@
 # For usage, see the usage statement in the code, below.
 #
 # ======================================================================
-# (c) Copyright 2021
+# (c) Copyright 2021-2027
 # Whitehead Institute for Biomedical Research, Steve Rozen, 
 # Andreas Untergasser and Helen Skaletsky
 # All rights reserved.
@@ -23,7 +23,7 @@
 #   GNU General Public License for more details.
 #
 #   You should have received a copy of the GNU General Public License
-#   along with this file (file gpl-2.0.txt in the source distribution); if
+#   along with this file (file LICENSE in the source distribution); if
 #   not, write to the Free Software Foundation, Inc., 51 Franklin St,
 #   Fifth Floor, Boston, MA 02110-1301 USA
 # 
@@ -336,7 +336,7 @@ sub perldiff($$) {
         my $l1_orig = $l1;
         my $l2_orig = $l2;
 
-        # Handle the diff in empty_1.{out2,tmp2} due to
+        # Handle the diff in the usage message due to
         # different executable names.
         if ($exe ne $def_executable && $l1 =~/^USAGE:\s+\S+/) {
             $l1 =~ s/^USAGE:\s+\S+/USAGE: ... /i;
