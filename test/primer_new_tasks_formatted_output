@@ -588,10 +588,10 @@ TARGETS (start, len)*: 0,1527
       <<<<<<<<<<<****************
 
 KEYS (in order of precedence):
-****** target
+^^^^^^ left primer / right primer overlap
 >>>>>> left primer
 <<<<<< right primer
-^^^^^^ left primer / right primer overlap
+****** target
 
 
                     start  len      tm     gc%   any    3' seq
@@ -694,10 +694,10 @@ TARGETS (start, len)*: 450,37
                                  
 
 KEYS (in order of precedence):
-****** target
+^^^^^^ left primer / right primer overlap
 >>>>>> left primer
 <<<<<< right primer
-^^^^^^ left primer / right primer overlap
+****** target
 
 
                     start  len      tm     gc%   any    3' seq
@@ -794,10 +794,10 @@ TARGETS (start, len)*: 150,800
                                  
 
 KEYS (in order of precedence):
-****** target
+^^^^^^ left primer / right primer overlap
 >>>>>> left primer
 <<<<<< right primer
-^^^^^^ left primer / right primer overlap
+****** target
 
 
                     start  len      tm     gc%   any    3' seq
@@ -893,10 +893,10 @@ TARGETS (start, len)*: 150,800
                                  
 
 KEYS (in order of precedence):
-****** target
+^^^^^^ left primer / right primer overlap
 >>>>>> left primer
 <<<<<< right primer
-^^^^^^ left primer / right primer overlap
+****** target
 
 
                     start  len      tm     gc%   any    3' seq
@@ -991,10 +991,10 @@ TARGETS (start, len)*: 350,37 450,100 850,500 1200,100
       <<<<<<<<<<<                
 
 KEYS (in order of precedence):
-****** target
+^^^^^^ left primer / right primer overlap
 >>>>>> left primer
 <<<<<< right primer
-^^^^^^ left primer / right primer overlap
+****** target
 
 
                     start  len      tm     gc%   any    3' seq

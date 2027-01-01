@@ -597,6 +597,13 @@ print_seq(FILE *report_file,
     if (pa->pick_intl_oligo ==1 && sa->intl_excluded_regs.num_intervals > 0)
         fprintf(report_file, "xxxxxx excluded region for internal oligo\n");
 
+    /* Sequencing primers are drawn over the target */
+    if (pa->primer_task == pick_sequencing_primers) {
+        fprintf(report_file, "^^^^^^ left primer / right primer overlap\n");
+        fprintf(report_file, ">>>>>> left primer\n");
+        fprintf(report_file, "<<<<<< right primer\n");
+    }
+
     if (sa->targets.num_intervals > 0)
         fprintf(report_file, "****** target\n");
 
@@ -606,13 +613,7 @@ print_seq(FILE *report_file,
            fprintf(report_file, "<<<<<< right primer\n");
            if ( pa->pick_intl_oligo == 1 )
               fprintf(report_file, "^^^^^^ internal oligo\n");
-    } else if (pa->primer_task == pick_sequencing_primers) {
-        fprintf(report_file, ">>>>>> left primer\n");
-        fprintf(report_file, "<<<<<< right primer\n");
-        fprintf(report_file, "^^^^^^ left primer / right primer overlap\n");
-            
-    }
-    else {
+    } else if (pa->primer_task != pick_sequencing_primers) {
         if (left != NULL) {
             fprintf(report_file, ">>>>>> left primer\n");
         }
@@ -760,28 +761,19 @@ print_explain(FILE *report_file,
   const char *line_format;  /* Format string for the table headers */
   /* Template masking uses the lowercase masking check */
   int print_masked_3_prime = pa->lowercase_masking || pa->mask_template;
+  int print_left_stats = pa->pick_left_primer == 1
+    && !(only_given_oligos(pa) && sa->left_input);
+  int print_right_stats = pa->pick_right_primer == 1
+    && !(only_given_oligos(pa) && sa->right_input);
+  int print_intl_stats = pa->pick_intl_oligo == 1
+    && !(only_given_oligos(pa) && sa->intl_input);
   if(pa->thermodynamic_oligo_alignment==0)
     line_format    = "%6s%6s%6s%6s%6s%6s%6s%6s%6s%6s%6s%6s";
   else line_format = "%6s%6s%6s%6s%6s%6s%6s%6s%6s%6s%7s%6s";
 
   fprintf(report_file, "\nStatistics\n");
    
-  if (!only_given_oligos(pa) || !(
-                            (pa->pick_left_primer == 1 && pa->pick_intl_oligo == 0
-                             && pa->pick_right_primer == 1
-                             && sa->left_input && sa->right_input)
-                            || (pa->pick_left_primer == 1 && pa->pick_intl_oligo == 1
-                                && pa->pick_right_primer == 1
-                                && sa->left_input && sa->right_input && sa->intl_input)
-                            || (pa->pick_left_primer == 1 && pa->pick_intl_oligo == 0
-                                && pa->pick_right_primer == 0
-                                && sa->left_input)
-                            || (pa->pick_left_primer == 0 && pa->pick_intl_oligo == 0
-                                && pa->pick_right_primer == 1
-                                && sa->right_input)
-                            || (pa->pick_left_primer == 0 && pa->pick_intl_oligo == 1
-                                && pa->pick_right_primer == 0
-                                && sa->intl_input))) {
+  if (print_left_stats || print_right_stats || print_intl_stats) {
       /* print first row of header */
       if(pa->thermodynamic_oligo_alignment==0)
         fprintf(report_file, line_format, "", "con", "too",  "in",  "in",  "not", "",    "no",
@@ -834,35 +826,32 @@ print_explain(FILE *report_file,
       else
         fprintf(report_file, "%6s\n", "ok");
   }
-  if (pa->pick_left_primer == 1
-      && !(only_given_oligos(pa) && sa->left_input))
+  if (print_left_stats) {
     print_stat_line(report_file, "Left", retval->left_list.oligo_stats, 
                     print_repeat_sim, print_masked_3_prime, pa->thermodynamic_oligo_alignment);
+  }
   
-  if (pa->pick_right_primer == 1
-      && !(only_given_oligos(pa) && sa->right_input))
+  if (print_right_stats) {
     print_stat_line(report_file, "Right", retval->right_list.oligo_stats,
                     print_repeat_sim, print_masked_3_prime, pa->thermodynamic_oligo_alignment);
+  }
   
-  if (pa->pick_intl_oligo == 1
-      && !(only_given_oligos(pa) && sa->intl_input))
+  if (print_intl_stats) {
     print_stat_line(report_file, "Intl", retval->intl_list.oligo_stats, 
                     print_repeat_sim, print_masked_3_prime, pa->thermodynamic_oligo_alignment);
+  }
 
   /* The table above has no columns for some counters, so also print
      all counters as in PRIMER_LEFT/RIGHT/INTERNAL_EXPLAIN */
-  if (pa->pick_left_primer == 1
-      && !(only_given_oligos(pa) && sa->left_input)) {
+  if (print_left_stats) {
     fprintf(report_file, "Left Stats:\n%s\n",
             p3_get_oligo_array_explain_string(p3_get_rv_left_list(retval)));
   }
-  if (pa->pick_right_primer == 1
-      && !(only_given_oligos(pa) && sa->right_input)) {
+  if (print_right_stats) {
     fprintf(report_file, "Right Stats:\n%s\n",
             p3_get_oligo_array_explain_string(p3_get_rv_right_list(retval)));
   }
-  if (pa->pick_intl_oligo == 1
-      && !(only_given_oligos(pa) && sa->intl_input)) {
+  if (print_intl_stats) {
     fprintf(report_file, "Intl Stats:\n%s\n",
             p3_get_oligo_array_explain_string(p3_get_rv_intl_list(retval)));
   }

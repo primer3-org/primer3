@@ -393,9 +393,11 @@ New warnings that runs without warnings in 2.6.1 can give:
 - `PAIR_OK_REGIONS` shows the regions as given in the input and not the narrowed ones.
 - The column with the positions beside the sequence gets wider for positions with more than five digits.
 - In the table of statistics a space separates the counts also if they have more than five digits.
+- The head of this table is only printed if the table has rows. In 2.6.1 it also stood there alone, for example with `PRIMER_PICK_ANYWAY=1`, a given left primer, a given internal oligo and no right primer to pick.
 - A record that ends with an error also shows its warnings, before the error (`WARNINGS FOR <SEQUENCE_ID>` and `WARNING: ...`). In 2.6.1 they were missing.
 - The line `POSITION PENALTY, QUALITY: ...` is also printed if `SEQUENCE_START_CODON_POSITION` is given.
 - The picture shows `SEQUENCE_INTERNAL_EXCLUDED_REGION` (`x`) only if internal oligos are picked. In 2.6.1 it could hide primers.
+- For `PRIMER_TASK=pick_sequencing_primers` the `KEYS` below the picture list the target after the primers, because the primers are drawn over it.
 - Messages that are warnings now (3.3) start with `WARNING:` instead of `INPUT PROBLEM:`. With `PRIMER_PICK_ANYWAY=1` the warning `... is unacceptable: ...` has three new reasons: `Too many GCs at 3' end`, `High template mispriming score` and `Does not overlap a required point`. It no longer appears for a given oligo that the task does not use.
 - For primer lists the picture shows the best left primer, internal oligo and right primer together (before: only one of them), and the heading `ADDITIONAL OLIGOS` is printed once.
 
