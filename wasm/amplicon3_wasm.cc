@@ -32,11 +32,23 @@ typedef struct option {
   double min_allowed;
   double max_allowed;
   int whole_number;
-  double option_val;       /* the default, replaced by the value of the call */
+  double option_val; /* the default, replaced by the value of the call */
 } option;
 
 /* The options in the order of those in run() */
-enum { SALT_CONC, DIVALENT_CONC, DNTP_CONC, DMSO_CONC, DMSO_FACT, FORMAMIDE_CONC, WANTED_TM, TM_METHOD, SALT_CORRECTIONS, TM_FORMULA, NUM_OPTIONS };
+enum {
+  SALT_CONC,
+  DIVALENT_CONC,
+  DNTP_CONC,
+  DMSO_CONC,
+  DMSO_FACT,
+  FORMAMIDE_CONC,
+  WANTED_TM,
+  TM_METHOD,
+  SALT_CORRECTIONS,
+  TM_FORMULA,
+  NUM_OPTIONS
+};
 
 static val
 error_res(const std::string &error_msg)
@@ -52,27 +64,17 @@ static std::string
 error_text(int amp_error)
 {
   switch (amp_error) {
-    case 1:
-      return "out of memory";
-    case 2:
-      return "the sodium equivalent concentration must be at least 0.01 M";
-    case 3:
-      return "no melting temperature found between 60 and 100 C";
-    case 4:
-      return "sc: 2 (Owczarzy) is not supported";
-    case 5:
-      return "tp: 0 (Breslauer) is not supported";
-    case 6:
-      return "the sequence contains no A, C, G or T";
+    case 1: return "out of memory";
+    case 2: return "the sodium equivalent concentration must be at least 0.01 M";
+    case 3: return "no melting temperature found between 60 and 100 C";
+    case 4: return "sc: 2 (Owczarzy) is not supported";
+    case 5: return "tp: 0 (Breslauer) is not supported";
+    case 6: return "the sequence contains no A, C, G or T";
     case 7:
-      return "the sequence has fewer than " + std::to_string(AMP_MIN_LENGTH)
-        + " A, C, G or T";
-    case 10:
-      return "the melting temperature is above fs even with 10 mM sodium";
-    case 11:
-      return "the melting temperature is below fs even with 1 M sodium";
-    default:
-      return "wrong option";
+      return "the sequence has fewer than " + std::to_string(AMP_MIN_LENGTH) + " A, C, G or T";
+    case 10: return "the melting temperature is above fs even with 10 mM sodium";
+    case 11: return "the melting temperature is below fs even with 1 M sodium";
+    default: return "wrong option";
   }
 }
 
@@ -112,6 +114,7 @@ run(val input_options)
 {
   /* Defaults and limits as in amplicontm_main.c: change both together. Pure
      formamide has about 25.1 mol/l. */
+  /* clang-format off */
   option options[NUM_OPTIONS] = {
     { "mv",        0.0, DBL_MAX, 0, 50.0 },
     { "dv",        0.0, DBL_MAX, 0,  1.5 },
@@ -124,9 +127,10 @@ run(val input_options)
     { "sc",        0.0, 2.0,     1,  1.0 },
     { "mf",        0.0, 1.0,     1,  1.0 }
   };
+  /* clang-format on */
   val entries = val::global("Object").call<val>("entries", input_options);
   int num_entries = entries["length"].as<int>();
-  int output_format = 2;     /* with curves */
+  int output_format = 2; /* with curves */
   std::string given_seq;
   int i;
 
@@ -146,7 +150,8 @@ run(val input_options)
   }
 
   amp_tm_parameters_type tm_method = (amp_tm_parameters_type) options[TM_METHOD].option_val;
-  amp_salt_correction_type salt_corrections = (amp_salt_correction_type) options[SALT_CORRECTIONS].option_val;
+  amp_salt_correction_type salt_corrections
+      = (amp_salt_correction_type) options[SALT_CORRECTIONS].option_val;
   amp_tm_formula_type tm_formula = (amp_tm_formula_type) options[TM_FORMULA].option_val;
   amplicon_result amp_res;
 
@@ -155,14 +160,15 @@ run(val input_options)
     output_format = 1;
   }
   if (options[WANTED_TM].option_val < 0.0) {
-    amp_res = amplicontm(given_seq.c_str(), options[SALT_CONC].option_val, options[DIVALENT_CONC].option_val,
-                     options[DNTP_CONC].option_val, options[DMSO_CONC].option_val,
-                     options[DMSO_FACT].option_val, options[FORMAMIDE_CONC].option_val,
-                     tm_method, salt_corrections, tm_formula, output_format);
+    amp_res = amplicontm(
+        given_seq.c_str(), options[SALT_CONC].option_val, options[DIVALENT_CONC].option_val,
+        options[DNTP_CONC].option_val, options[DMSO_CONC].option_val, options[DMSO_FACT].option_val,
+        options[FORMAMIDE_CONC].option_val, tm_method, salt_corrections, tm_formula, output_format);
   } else {
     amp_res = ampliconfindsalt(given_seq.c_str(), options[WANTED_TM].option_val,
-                           options[DMSO_CONC].option_val, options[DMSO_FACT].option_val,
-                           options[FORMAMIDE_CONC].option_val, tm_method, salt_corrections, tm_formula, output_format);
+                               options[DMSO_CONC].option_val, options[DMSO_FACT].option_val,
+                               options[FORMAMIDE_CONC].option_val, tm_method, salt_corrections,
+                               tm_formula, output_format);
   }
 
   /* Without a melting point (error 3) there are still the curves, which
@@ -189,16 +195,16 @@ run(val input_options)
   output_tags.set("AMPLICON_GC_PERCENT", amp_res.gc_content);
   if (amp_res.num_melt_points > 0) {
     output_tags.set("AMPLICON_MELTPOINTS",
-               val::array(amp_res.melt_points, amp_res.melt_points + amp_res.num_melt_points));
+                    val::array(amp_res.melt_points, amp_res.melt_points + amp_res.num_melt_points));
   }
   if (output_format == 2) {
     output_tags.set("AMPLICON_SEQUENCE", val::u8string(amp_res.seq));
     output_tags.set("AMPLICON_TEMPERATURES",
-               val::array(amp_res.temps, amp_res.temps + amp_res.num_temps));
+                    val::array(amp_res.temps, amp_res.temps + amp_res.num_temps));
     output_tags.set("AMPLICON_MELT_CURVE",
-               val::array(amp_res.melt, amp_res.melt + amp_res.num_temps));
+                    val::array(amp_res.melt, amp_res.melt + amp_res.num_temps));
     output_tags.set("AMPLICON_DERIVATIVE_CURVE",
-               val::array(amp_res.deriv, amp_res.deriv + amp_res.num_temps));
+                    val::array(amp_res.deriv, amp_res.deriv + amp_res.num_temps));
   }
   free_amplicon_result(&amp_res);
   return output_tags;

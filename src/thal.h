@@ -41,11 +41,11 @@
 #include <limits.h>
 
 #ifdef __cplusplus
-  extern "C" {
+extern "C" {
 #endif
 
 #ifndef THAL_ERROR_SCORE
-# define THAL_ERROR_SCORE -_INFINITY
+#define THAL_ERROR_SCORE -_INFINITY
 #endif
 
 /* The maximum length of _one_ of the two sequences being aligned in a
@@ -65,7 +65,7 @@
    product of both lengths. Primer3 needs more than THAL_MAX_ALIGN bases
    only to check for mispriming in the template. */
 #ifndef THAL_MAX_SEQ
-#define THAL_MAX_SEQ   10000
+#define THAL_MAX_SEQ 10000
 #endif
 
 /* The largest number of memory blocks that one call of thal() uses */
@@ -98,24 +98,24 @@ typedef enum thal_alignment_type {
 
 /* Structure for passing arguments to THermodynamic ALignment calculation */
 typedef struct {
-   thal_alignment_type align_type; /* thal_any after set_thal_default_args() */
-   int maxLoop;  /* maximum size of a bulge or internal loop, 0 to 30; the loop
-                    at the end of a hairpin is not limited */
-   double salt_conc; /* concentration of monovalent cations in mM */
-   double divalent_conc; /* concentration of divalent cations in mM */
-   double dntp_conc; /* concentration of dNTPs in mM */
-   double dna_conc; /* concentration of the oligos in nM */
-   double temp_kelvin; /* temperature (Kelvin) of the reported dG; it does not
-                          change the structure */
-   int dimer; /* used only by ntthal; thal() looks at align_type */
-   /* DMSO and formamide correct the reported melting temperature of a
-      structure, also in the drawing, as oligotm() corrects the Tm of an
-      oligo: Tm - dmso_conc * dmso_fact
-         + (0.453 * GC fraction - 2.88) * formamide_conc,
-      with the GC fraction of the paired bases of the structure. */
-   double dmso_conc;      /* DMSO in percent; 0 by default */
-   double dmso_fact;      /* DMSO correction factor; 0.6 by default */
-   double formamide_conc; /* formamide in mol/l; 0 by default */
+  thal_alignment_type align_type; /* thal_any after set_thal_default_args() */
+  int maxLoop;                    /* maximum size of a bulge or internal loop, 0 to 30; the loop
+                                     at the end of a hairpin is not limited */
+  double salt_conc;               /* concentration of monovalent cations in mM */
+  double divalent_conc;           /* concentration of divalent cations in mM */
+  double dntp_conc;               /* concentration of dNTPs in mM */
+  double dna_conc;                /* concentration of the oligos in nM */
+  double temp_kelvin;             /* temperature (Kelvin) of the reported dG; it does not
+                                     change the structure */
+  int dimer;                      /* used only by ntthal; thal() looks at align_type */
+  /* DMSO and formamide correct the reported melting temperature of a
+     structure, also in the drawing, as oligotm() corrects the Tm of an
+     oligo: Tm - dmso_conc * dmso_fact
+        + (0.453 * GC fraction - 2.88) * formamide_conc,
+     with the GC fraction of the paired bases of the structure. */
+  double dmso_conc;      /* DMSO in percent; 0 by default */
+  double dmso_fact;      /* DMSO correction factor; 0.6 by default */
+  double formamide_conc; /* formamide in mol/l; 0 by default */
 } thal_args;
 
 /* Structure for receiving results from the thermodynamic alignment
@@ -125,26 +125,26 @@ typedef struct {
    tm is THAL_ERROR_SCORE, msg holds the reason and sec_struct is NULL;
    do not use the other fields. */
 typedef struct {
-   char msg[255];
-   double tm;   /* melting temperature in C */
-   double dg;   /* cal/mol, at the temperature temp_kelvin of thal_args */
-   double ds;   /* cal/(mol*K) */
-   double dh;   /* cal/mol */
-   /* The terminal base pair of a dimer, counted from 1; -1 for a
-      hairpin. align_end_1 counts from the 5' end of the first sequence,
-      align_end_2 from the 3' end of the second one. With thal_end2 the
-      sequences are swapped: align_end_1 counts from the 5' end of the
-      second sequence, align_end_2 from the 3' end of the first one. */
-   int align_end_1;
-   int align_end_2;
-   char *sec_struct; /* Drawn structure (THL_STRUCT) or NULL; set by
-                        thal(), freed by the caller. One line for an output
-                        tag: a line break is the two characters \n, the
-                        degree sign &deg;, and the turn of a hairpin U+2510,
-                        U+2502 and U+2518. */
-   /* Not a result: the memory that thal() uses and frees at its end */
-   int num_memory_blocks;
-   void *memory_blocks[THAL_MAX_BLOCKS];
+  char msg[255];
+  double tm; /* melting temperature in C */
+  double dg; /* cal/mol, at the temperature temp_kelvin of thal_args */
+  double ds; /* cal/(mol*K) */
+  double dh; /* cal/mol */
+  /* The terminal base pair of a dimer, counted from 1; -1 for a
+     hairpin. align_end_1 counts from the 5' end of the first sequence,
+     align_end_2 from the 3' end of the second one. With thal_end2 the
+     sequences are swapped: align_end_1 counts from the 5' end of the
+     second sequence, align_end_2 from the 3' end of the first one. */
+  int align_end_1;
+  int align_end_2;
+  char *sec_struct; /* Drawn structure (THL_STRUCT) or NULL; set by
+                       thal(), freed by the caller. One line for an output
+                       tag: a line break is the two characters \n, the
+                       degree sign &deg;, and the turn of a hairpin U+2510,
+                       U+2502 and U+2518. */
+  /* Not a result: the memory that thal() uses and frees at its end */
+  int num_memory_blocks;
+  void *memory_blocks[THAL_MAX_BLOCKS];
 } thal_results;
 
 /* The files from the directory primer3_config loaded as strings */
@@ -170,11 +170,13 @@ typedef struct thal_parameters {
    without a '\0'; bonus is in cal/mol or cal/(mol*K). */
 struct triloop {
   char loop_codes[5];
-  double bonus; };
+  double bonus;
+};
 
 struct tetraloop {
   char loop_codes[6];
-  double bonus; };
+  double bonus;
+};
 
 /*
  * What thal() does with the structure, besides filling thal_results:
@@ -187,14 +189,13 @@ struct tetraloop {
  * If there is no hairpin, THL_GENERAL and THL_DEBUG print a message to
  * stderr. A missing dimer is not reported, see align_end_1.
  */
-typedef enum thal_mode { 
-  THL_FAST    = 0,
+typedef enum thal_mode {
+  THL_FAST = 0,
   THL_GENERAL = 1,
   THL_DEBUG_F = 2,
-  THL_DEBUG   = 3, 
-  THL_STRUCT  = 4
+  THL_DEBUG = 3,
+  THL_STRUCT = 4
 } thal_mode;
-
 
 /*** END OF TYPEDEFS ***/
 
@@ -232,15 +233,16 @@ void set_thal_oligo_default_args(thal_args *thal_args);
 /* Sets all pointers in *thal_parameters to NULL. Call it once before the first
    thal_load_parameters(), which frees what *thal_parameters holds. Returns
    0. */
-int  thal_set_null_parameters(thal_parameters *thal_parameters);
+int thal_set_null_parameters(thal_parameters *thal_parameters);
 
-int  thal_load_parameters(const char *params_dir, thal_parameters *thal_parameters, thal_results* thal_res);
+int thal_load_parameters(const char *params_dir, thal_parameters *thal_parameters,
+                         thal_results *thal_res);
 
 /* Frees the loaded files in *thal_parameters and sets the pointers to NULL. The
    tables that get_thermodynamic_values() filled from them stay. Returns 0. */
-int  thal_free_parameters(thal_parameters *thal_parameters);
+int thal_free_parameters(thal_parameters *thal_parameters);
 
-int  get_thermodynamic_values(const thal_parameters *thal_parameters, thal_results *thal_res);
+int get_thermodynamic_values(const thal_parameters *thal_parameters, thal_results *thal_res);
 
 /* Frees loaded triloop and tetraloop tables at the end of the program. thal()
    then uses the built-in ones, but all other tables keep the loaded values.
@@ -271,14 +273,11 @@ void thal_restore_default_values(void);
    compiled with -DP3_THREADS.
 */
 
-void thal(const unsigned char *seq1, 
-          const unsigned char *seq2, 
-          const thal_args* thal_args,
-          const thal_mode thal_mode, 
-          thal_results* thal_res);
+void thal(const unsigned char *seq1, const unsigned char *seq2, const thal_args *thal_args,
+          const thal_mode thal_mode, thal_results *thal_res);
 
 #ifdef __cplusplus
-    }
+}
 #endif
 
 #endif

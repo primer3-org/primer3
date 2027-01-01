@@ -51,13 +51,11 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 typedef struct output_target {
   const p3_output_functions *output_functions;
   void *callback_data;
-  int error_code;  /* P3_EXIT_OK or the error that p3_output_tags() returns */
+  int error_code; /* P3_EXIT_OK or the error that p3_output_tags() returns */
 } output_target;
 
-static void   output_explain_tags(output_target *output_target,
-                                  const p3_global_settings *,
-                                  const seq_args *, 
-                                  const p3retval *);
+static void output_explain_tags(output_target *output_target, const p3_global_settings *,
+                                const seq_args *, const p3retval *);
 
 /* stop_output is what one of the functions of output_target returned */
 static void
@@ -86,7 +84,8 @@ output_text(output_target *output_target, const char *tag_group, int tag_number,
     output_target->error_code = P3_EXIT_PROGRAM_ERROR; /* An oligo outside of the sequence */
     return;
   }
-  stop_output = output_target->output_functions->text(output_target->callback_data, tag_group, tag_number, tag_field, tag_val);
+  stop_output = output_target->output_functions->text(output_target->callback_data, tag_group,
+                                                      tag_number, tag_field, tag_val);
   check_stop_output(output_target, stop_output);
 }
 
@@ -105,7 +104,8 @@ output_integer(output_target *output_target, const char *tag_group, int tag_numb
     output_text(output_target, tag_group, tag_number, tag_field, tag_val);
     return;
   }
-  stop_output = output_target->output_functions->integer(output_target->callback_data, tag_group, tag_number, tag_field, int_val);
+  stop_output = output_target->output_functions->integer(output_target->callback_data, tag_group,
+                                                         tag_number, tag_field, int_val);
   check_stop_output(output_target, stop_output);
 }
 
@@ -125,7 +125,8 @@ output_number(output_target *output_target, const char *tag_group, int tag_numbe
     output_text(output_target, tag_group, tag_number, tag_field, tag_val);
     return;
   }
-  stop_output = output_target->output_functions->number(output_target->callback_data, tag_group, tag_number, tag_field, double_val);
+  stop_output = output_target->output_functions->number(output_target->callback_data, tag_group,
+                                                        tag_number, tag_field, double_val);
   check_stop_output(output_target, stop_output);
 }
 
@@ -145,8 +146,8 @@ output_position(output_target *output_target, const char *tag_group, int tag_num
     output_text(output_target, tag_group, tag_number, tag_field, tag_val);
     return;
   }
-  stop_output = output_target->output_functions->position(output_target->callback_data, tag_group, tag_number, tag_field,
-                                    printed_start, length);
+  stop_output = output_target->output_functions->position(
+      output_target->callback_data, tag_group, tag_number, tag_field, printed_start, length);
   check_stop_output(output_target, stop_output);
 }
 
@@ -169,13 +170,14 @@ output_library_hit(output_target *output_target, const char *tag_group, int tag_
         || pr_append_external(&library_hit_text, library_seq_name)) {
       output_target->error_code = P3_EXIT_OUT_OF_MEMORY;
     } else {
-      output_text(output_target, tag_group, tag_number, tag_field, pr_append_str_chars(&library_hit_text));
+      output_text(output_target, tag_group, tag_number, tag_field,
+                  pr_append_str_chars(&library_hit_text));
     }
     destroy_pr_append_str_data(&library_hit_text);
     return;
   }
-  stop_output = output_target->output_functions->library_hit(output_target->callback_data, tag_group, tag_number, tag_field,
-                                       repeat_sim, library_seq_name);
+  stop_output = output_target->output_functions->library_hit(
+      output_target->callback_data, tag_group, tag_number, tag_field, repeat_sim, library_seq_name);
   check_stop_output(output_target, stop_output);
 }
 
@@ -184,11 +186,9 @@ output_library_hit(output_target *output_target, const char *tag_group, int tag_
    what is printed directly. Returns P3_EXIT_OK or the error that
    p3_output_tags() returns. */
 static int
-output_all_tags(output_target *output_target,
-                const p3_global_settings *pa,
-                const seq_args *sa,
-                const p3retval *retval,
-                int   explain_flag) {
+output_all_tags(output_target *output_target, const p3_global_settings *pa, const seq_args *sa,
+                const p3retval *retval, int explain_flag)
+{
   /* The pointers to warning tag */
   char *warning_msg;
 
@@ -197,22 +197,22 @@ output_all_tags(output_target *output_target,
 
   /* Pointers for the primer set just printing */
   primer_rec *left, *right, *intl;
- 
+
   /* How many oligos and pairs there are (num_...) and how many oligos of each
      kind are printed (print_...) */
   int num_left, num_right, num_intl, num_pairs, num_return;
   int num_returned_left = 0;
   int num_returned_right = 0;
   int num_returned_intl = 0;
-    
+
   /* Switches for printing this primer */
   int print_left = 0;
   int print_right = 0;
   int print_intl = 0;
-    
+
   /* The number of loop cycles */
   int num_returned_max;
-    
+
   /* incl_start: start of the included region, 0-based. The positions of the
      oligos count from there, so the output adds it and first_base_index. */
   int i, incl_start;
@@ -231,7 +231,7 @@ output_all_tags(output_target *output_target,
   first_base_index = p3_get_first_base_index(pa, sa);
 
   /* Check if there are warnings and print them */
-  if ((warning_msg = p3_get_rv_and_gs_warnings(retval, pa)) != NULL) { 
+  if ((warning_msg = p3_get_rv_and_gs_warnings(retval, pa)) != NULL) {
     output_text(output_target, "PRIMER_WARNING", P3_NO_NUMBER, "", warning_msg);
     free(warning_msg);
   } else if (errno == ENOMEM) {
@@ -243,14 +243,12 @@ output_all_tags(output_target *output_target,
     return P3_EXIT_OUT_OF_MEMORY;
   }
 
-  if (pr_append_new_chunk_external(combined_retval_err, 
-                                   retval->glob_err.data)) {
+  if (pr_append_new_chunk_external(combined_retval_err, retval->glob_err.data)) {
     destroy_pr_append_str(combined_retval_err);
     return P3_EXIT_OUT_OF_MEMORY;
   }
 
-  if (pr_append_new_chunk_external(combined_retval_err, 
-                                   retval->per_sequence_err.data)) {
+  if (pr_append_new_chunk_external(combined_retval_err, retval->per_sequence_err.data)) {
     destroy_pr_append_str(combined_retval_err);
     return P3_EXIT_OUT_OF_MEMORY;
   }
@@ -274,7 +272,7 @@ output_all_tags(output_target *output_target,
   if (explain_flag) {
     output_explain_tags(output_target, pa, sa, retval);
   }
-    
+
   /* Print out the stop codon if a reading frame was specified. Its position
      counts in the whole template, so incl_start is not added. -1 means that
      there is none; if -1 could be a position, -1000000 is printed. */
@@ -283,11 +281,12 @@ output_all_tags(output_target *output_target,
     if (printed_stop_codon_pos != -1) {
       printed_stop_codon_pos += first_base_index;
     } else if (first_base_index < 0) {
-      printed_stop_codon_pos = PR_NULL_START_CODON_POS;  /* -1000000: below every position */
+      printed_stop_codon_pos = PR_NULL_START_CODON_POS; /* -1000000: below every position */
     }
-    output_integer(output_target, "PRIMER_STOP_CODON_POSITION", P3_NO_NUMBER, "", printed_stop_codon_pos);
+    output_integer(output_target, "PRIMER_STOP_CODON_POSITION", P3_NO_NUMBER, "",
+                   printed_stop_codon_pos);
   }
-    
+
   /* How often has the loop to be done? */
   if (retval->output_type == primer_list) {
     /* For Primer Lists: Figure out how many primers are in
@@ -330,10 +329,10 @@ output_all_tags(output_target *output_target,
   output_integer(output_target, "PRIMER_INTERNAL_NUM_RETURNED", P3_NO_NUMBER, "",
                  num_returned_intl);
   output_integer(output_target, "PRIMER_PAIR_NUM_RETURNED", P3_NO_NUMBER, "", num_pairs);
-  
+
   /* --------------------------------------- */
   /* Start of the loop printing all pairs or primers or oligos */
-  for(i=0; i<num_returned_max && output_target->error_code == P3_EXIT_OK; i++) {
+  for (i = 0; i < num_returned_max && output_target->error_code == P3_EXIT_OK; i++) {
     /* What needs to be printed */
     /* The conditions for primer lists */
 
@@ -361,11 +360,11 @@ output_all_tags(output_target *output_target,
       } else {
         print_intl = 0;
       }
-    }  else {
+    } else {
       /* We will print primer pairs or pairs plus internal oligos */
       /* Get pointers to the primer_rec's that we will print */
-      left  = retval->best_pairs.pairs[i].left;
-      right  = retval->best_pairs.pairs[i].right;
+      left = retval->best_pairs.pairs[i].left;
+      right = retval->best_pairs.pairs[i].right;
       intl = retval->best_pairs.pairs[i].intl;
       /* Pairs must have left and right primers */
       print_left = 1;
@@ -377,7 +376,7 @@ output_all_tags(output_target *output_target,
         print_intl = 0;
       }
     }
-      
+
     /* Print out the Pair Penalties */
     if (retval->output_type == primer_pairs) {
       output_number(output_target, "PRIMER_PAIR", i, "PENALTY", 6,
@@ -397,36 +396,31 @@ output_all_tags(output_target *output_target,
 
     /* Print the oligo_problems */
     if (print_left == 1 && p3_ol_has_any_problem(left)) {
-      output_text(output_target, "PRIMER_LEFT", i, "PROBLEMS",
-                  p3_get_ol_problem_string(left));
+      output_text(output_target, "PRIMER_LEFT", i, "PROBLEMS", p3_get_ol_problem_string(left));
     }
     if (print_right == 1 && p3_ol_has_any_problem(right)) {
-      output_text(output_target, "PRIMER_RIGHT", i, "PROBLEMS",
-                  p3_get_ol_problem_string(right));
+      output_text(output_target, "PRIMER_RIGHT", i, "PROBLEMS", p3_get_ol_problem_string(right));
     }
     if (print_intl == 1 && p3_ol_has_any_problem(intl)) {
-      output_text(output_target, "PRIMER_INTERNAL", i, "PROBLEMS",
-                  p3_get_ol_problem_string(intl));
+      output_text(output_target, "PRIMER_INTERNAL", i, "PROBLEMS", p3_get_ol_problem_string(intl));
     }
 
     /* Print primer sequences. */
     if (print_left == 1) {
-      output_text(output_target, "PRIMER_LEFT", i, "SEQUENCE",
-                  pr_left_overhang_sequence(sa, left));
+      output_text(output_target, "PRIMER_LEFT", i, "SEQUENCE", pr_left_overhang_sequence(sa, left));
     }
     if (print_right == 1) {
       output_text(output_target, "PRIMER_RIGHT", i, "SEQUENCE",
                   pr_right_overhang_sequence(sa, right));
     }
-    if(print_intl == 1) {
+    if (print_intl == 1) {
       if (intl->is_revcomp > 0) {
         output_text(output_target, "PRIMER_INTERNAL", i, "SEQUENCE",
-                    pr_revcomp_intl_sequence(sa,intl));
+                    pr_revcomp_intl_sequence(sa, intl));
         output_integer(output_target, "PRIMER_INTERNAL", i, "REVERSE_COMPLEMENTED",
                        intl->is_revcomp);
       } else {
-        output_text(output_target, "PRIMER_INTERNAL", i, "SEQUENCE",
-                    pr_oligo_sequence(sa,intl));
+        output_text(output_target, "PRIMER_INTERNAL", i, "SEQUENCE", pr_oligo_sequence(sa, intl));
       }
     }
     /* Print primer start and length */
@@ -475,156 +469,148 @@ output_all_tags(output_target *output_target,
       output_number(output_target, "PRIMER_RIGHT", i, "GC_PERCENT", 3, right->gc_content);
     }
     if (print_intl == 1) {
-      output_number(output_target, "PRIMER_INTERNAL", i, "GC_PERCENT", 3,
-                    intl->gc_content);
+      output_number(output_target, "PRIMER_INTERNAL", i, "GC_PERCENT", 3, intl->gc_content);
     }
 
     /* Print primer self_any*/
-    if (print_left == 1 && pa->thermodynamic_oligo_alignment==0) {
+    if (print_left == 1 && pa->thermodynamic_oligo_alignment == 0) {
       output_number(output_target, "PRIMER_LEFT", i, "SELF_ANY", 2, left->self_any);
     }
-    if (print_right == 1 && pa->thermodynamic_oligo_alignment==0) {
+    if (print_right == 1 && pa->thermodynamic_oligo_alignment == 0) {
       output_number(output_target, "PRIMER_RIGHT", i, "SELF_ANY", 2, right->self_any);
     }
-    if (print_intl == 1 && pa->thermodynamic_oligo_alignment==0) {
+    if (print_intl == 1 && pa->thermodynamic_oligo_alignment == 0) {
       output_number(output_target, "PRIMER_INTERNAL", i, "SELF_ANY", 2, intl->self_any);
     }
     /* Print primer self_any thermodynamical approach */
-    if (print_intl == 1 && pa->thermodynamic_oligo_alignment==1) {
-      output_number(output_target, "PRIMER_INTERNAL", i, "SELF_ANY_TH", 2,
-                    intl->self_any);
+    if (print_intl == 1 && pa->thermodynamic_oligo_alignment == 1) {
+      output_number(output_target, "PRIMER_INTERNAL", i, "SELF_ANY_TH", 2, intl->self_any);
     }
-    if (print_left == 1 && pa->thermodynamic_oligo_alignment==1) {
+    if (print_left == 1 && pa->thermodynamic_oligo_alignment == 1) {
       output_number(output_target, "PRIMER_LEFT", i, "SELF_ANY_TH", 2, left->self_any);
     }
-    if (print_right == 1 && pa->thermodynamic_oligo_alignment==1) {
+    if (print_right == 1 && pa->thermodynamic_oligo_alignment == 1) {
       output_number(output_target, "PRIMER_RIGHT", i, "SELF_ANY_TH", 2, right->self_any);
     }
     /* Print primer secondary structures*/
-    if (print_left == 1 && pa->show_secondary_structure_alignment==1 && left->self_any_struct != NULL) {
-      output_text(output_target, "PRIMER_LEFT", i, "SELF_ANY_STRUCT",
-                  left->self_any_struct);
+    if (print_left == 1 && pa->show_secondary_structure_alignment == 1
+        && left->self_any_struct != NULL) {
+      output_text(output_target, "PRIMER_LEFT", i, "SELF_ANY_STRUCT", left->self_any_struct);
     }
-    if (print_right == 1 && pa->show_secondary_structure_alignment==1 && right->self_any_struct != NULL) {
-      output_text(output_target, "PRIMER_RIGHT", i, "SELF_ANY_STRUCT",
-                  right->self_any_struct);
+    if (print_right == 1 && pa->show_secondary_structure_alignment == 1
+        && right->self_any_struct != NULL) {
+      output_text(output_target, "PRIMER_RIGHT", i, "SELF_ANY_STRUCT", right->self_any_struct);
     }
-    if (print_intl == 1 && pa->show_secondary_structure_alignment==1 && intl->self_any_struct != NULL) {
-      output_text(output_target, "PRIMER_INTERNAL", i, "SELF_ANY_STRUCT",
-                  intl->self_any_struct);
+    if (print_intl == 1 && pa->show_secondary_structure_alignment == 1
+        && intl->self_any_struct != NULL) {
+      output_text(output_target, "PRIMER_INTERNAL", i, "SELF_ANY_STRUCT", intl->self_any_struct);
     }
 
     /* Print primer self_end and secondary structures*/
-    if (print_left == 1 && pa->thermodynamic_oligo_alignment==0) {
+    if (print_left == 1 && pa->thermodynamic_oligo_alignment == 0) {
       output_number(output_target, "PRIMER_LEFT", i, "SELF_END", 2, left->self_end);
     }
-    if (print_right == 1 && pa->thermodynamic_oligo_alignment==0) {
+    if (print_right == 1 && pa->thermodynamic_oligo_alignment == 0) {
       output_number(output_target, "PRIMER_RIGHT", i, "SELF_END", 2, right->self_end);
     }
-    if (print_intl == 1 && pa->thermodynamic_oligo_alignment==0) {
+    if (print_intl == 1 && pa->thermodynamic_oligo_alignment == 0) {
       output_number(output_target, "PRIMER_INTERNAL", i, "SELF_END", 2, intl->self_end);
     }
     /* Print primer self_end thermodynamical approach */
-    if (print_intl == 1 && pa->thermodynamic_oligo_alignment==1) {
-      output_number(output_target, "PRIMER_INTERNAL", i, "SELF_END_TH", 2,
-                    intl->self_end);
+    if (print_intl == 1 && pa->thermodynamic_oligo_alignment == 1) {
+      output_number(output_target, "PRIMER_INTERNAL", i, "SELF_END_TH", 2, intl->self_end);
     }
-    if (print_left == 1 && pa->thermodynamic_oligo_alignment==1) {
+    if (print_left == 1 && pa->thermodynamic_oligo_alignment == 1) {
       output_number(output_target, "PRIMER_LEFT", i, "SELF_END_TH", 2, left->self_end);
     }
-    if (print_right == 1 && pa->thermodynamic_oligo_alignment==1) {
+    if (print_right == 1 && pa->thermodynamic_oligo_alignment == 1) {
       output_number(output_target, "PRIMER_RIGHT", i, "SELF_END_TH", 2, right->self_end);
     }
     /* Print primer secondary structures*/
-    if (print_left == 1 && pa->show_secondary_structure_alignment==1 && left->self_end_struct != NULL) {
-      output_text(output_target, "PRIMER_LEFT", i, "SELF_END_STRUCT",
-                  left->self_end_struct);
+    if (print_left == 1 && pa->show_secondary_structure_alignment == 1
+        && left->self_end_struct != NULL) {
+      output_text(output_target, "PRIMER_LEFT", i, "SELF_END_STRUCT", left->self_end_struct);
     }
-    if (print_right == 1 && pa->show_secondary_structure_alignment==1 && right->self_end_struct != NULL) {
-      output_text(output_target, "PRIMER_RIGHT", i, "SELF_END_STRUCT",
-                  right->self_end_struct);
+    if (print_right == 1 && pa->show_secondary_structure_alignment == 1
+        && right->self_end_struct != NULL) {
+      output_text(output_target, "PRIMER_RIGHT", i, "SELF_END_STRUCT", right->self_end_struct);
     }
-    if (print_intl == 1 && pa->show_secondary_structure_alignment==1 && intl->self_end_struct != NULL) {
-      output_text(output_target, "PRIMER_INTERNAL", i, "SELF_END_STRUCT",
-                  intl->self_end_struct);
+    if (print_intl == 1 && pa->show_secondary_structure_alignment == 1
+        && intl->self_end_struct != NULL) {
+      output_text(output_target, "PRIMER_INTERNAL", i, "SELF_END_STRUCT", intl->self_end_struct);
     }
 
     /* Print primer hairpin */
-    if (print_left == 1 && pa->thermodynamic_oligo_alignment==1) {
+    if (print_left == 1 && pa->thermodynamic_oligo_alignment == 1) {
       output_number(output_target, "PRIMER_LEFT", i, "HAIRPIN_TH", 2, left->hairpin_th);
     }
-    if (print_right == 1 && pa->thermodynamic_oligo_alignment==1) {
+    if (print_right == 1 && pa->thermodynamic_oligo_alignment == 1) {
       output_number(output_target, "PRIMER_RIGHT", i, "HAIRPIN_TH", 2, right->hairpin_th);
     }
-    if (print_intl == 1 && pa->thermodynamic_oligo_alignment==1) {
-      output_number(output_target, "PRIMER_INTERNAL", i, "HAIRPIN_TH", 2,
-                    intl->hairpin_th);
+    if (print_intl == 1 && pa->thermodynamic_oligo_alignment == 1) {
+      output_number(output_target, "PRIMER_INTERNAL", i, "HAIRPIN_TH", 2, intl->hairpin_th);
     }
     /* Print primer secondary structures*/
-    if (print_left == 1 && pa->show_secondary_structure_alignment==1 && left->hairpin_struct != NULL) {
-      output_text(output_target, "PRIMER_LEFT", i, "HAIRPIN_STRUCT",
-                  left->hairpin_struct);
+    if (print_left == 1 && pa->show_secondary_structure_alignment == 1
+        && left->hairpin_struct != NULL) {
+      output_text(output_target, "PRIMER_LEFT", i, "HAIRPIN_STRUCT", left->hairpin_struct);
     }
-    if (print_right == 1 && pa->show_secondary_structure_alignment==1 && right->hairpin_struct != NULL) {
-      output_text(output_target, "PRIMER_RIGHT", i, "HAIRPIN_STRUCT",
-                  right->hairpin_struct);
+    if (print_right == 1 && pa->show_secondary_structure_alignment == 1
+        && right->hairpin_struct != NULL) {
+      output_text(output_target, "PRIMER_RIGHT", i, "HAIRPIN_STRUCT", right->hairpin_struct);
     }
-    if (print_intl == 1 && pa->show_secondary_structure_alignment==1 && intl->hairpin_struct != NULL) {
-      output_text(output_target, "PRIMER_INTERNAL", i, "HAIRPIN_STRUCT",
-                  intl->hairpin_struct);
+    if (print_intl == 1 && pa->show_secondary_structure_alignment == 1
+        && intl->hairpin_struct != NULL) {
+      output_text(output_target, "PRIMER_INTERNAL", i, "HAIRPIN_STRUCT", intl->hairpin_struct);
     }
 
     /*Print out primer mispriming scores */
-     if (seq_lib_num_seqs(pa->primer_args.seq_lib) > 0) {
-       if (print_left == 1) {
-         output_library_hit(output_target, "PRIMER_LEFT", i, "LIBRARY_MISPRIMING",
-                            left->repeat_sim.scores[left->repeat_sim.max_index],
-                            left->repeat_sim.library_seq_name);
-       }
-       if (print_right == 1) {
-         output_library_hit(output_target, "PRIMER_RIGHT", i, "LIBRARY_MISPRIMING",
-                            right->repeat_sim.scores[right->repeat_sim.max_index],
-                            right->repeat_sim.library_seq_name);
-       }
-       if (retval->output_type == primer_pairs) {
-         output_library_hit(output_target, "PRIMER_PAIR", i, "LIBRARY_MISPRIMING",
-                            retval->best_pairs.pairs[i].repeat_sim,
-                            retval->best_pairs.pairs[i].library_seq_name);
-       }
-     }
-                
-     /* Print out internal oligo mispriming scores */
-     if (print_intl == 1 && seq_lib_num_seqs(pa->intl_args.seq_lib) > 0) {
-       output_library_hit(output_target, "PRIMER_INTERNAL", i, "LIBRARY_MISHYB",
-                          intl->repeat_sim.scores[intl->repeat_sim.max_index],
-                          intl->repeat_sim.library_seq_name);
-     }
+    if (seq_lib_num_seqs(pa->primer_args.seq_lib) > 0) {
+      if (print_left == 1) {
+        output_library_hit(output_target, "PRIMER_LEFT", i, "LIBRARY_MISPRIMING",
+                           left->repeat_sim.scores[left->repeat_sim.max_index],
+                           left->repeat_sim.library_seq_name);
+      }
+      if (print_right == 1) {
+        output_library_hit(output_target, "PRIMER_RIGHT", i, "LIBRARY_MISPRIMING",
+                           right->repeat_sim.scores[right->repeat_sim.max_index],
+                           right->repeat_sim.library_seq_name);
+      }
+      if (retval->output_type == primer_pairs) {
+        output_library_hit(output_target, "PRIMER_PAIR", i, "LIBRARY_MISPRIMING",
+                           retval->best_pairs.pairs[i].repeat_sim,
+                           retval->best_pairs.pairs[i].library_seq_name);
+      }
+    }
+
+    /* Print out internal oligo mispriming scores */
+    if (print_intl == 1 && seq_lib_num_seqs(pa->intl_args.seq_lib) > 0) {
+      output_library_hit(output_target, "PRIMER_INTERNAL", i, "LIBRARY_MISHYB",
+                         intl->repeat_sim.scores[intl->repeat_sim.max_index],
+                         intl->repeat_sim.library_seq_name);
+    }
 
     /* If a sequence quality was provided, print it*/
-    if (NULL != sa->quality){
+    if (NULL != sa->quality) {
       if (print_left == 1) {
-        output_integer(output_target, "PRIMER_LEFT", i, "MIN_SEQ_QUALITY",
-                       left->seq_quality);
+        output_integer(output_target, "PRIMER_LEFT", i, "MIN_SEQ_QUALITY", left->seq_quality);
         output_integer(output_target, "PRIMER_LEFT", i, "MIN_END_SEQ_QUALITY",
                        left->seq_end_quality);
       }
       if (print_right == 1) {
-        output_integer(output_target, "PRIMER_RIGHT", i, "MIN_SEQ_QUALITY",
-                       right->seq_quality);
+        output_integer(output_target, "PRIMER_RIGHT", i, "MIN_SEQ_QUALITY", right->seq_quality);
         output_integer(output_target, "PRIMER_RIGHT", i, "MIN_END_SEQ_QUALITY",
                        right->seq_end_quality);
       }
       if (print_intl == 1 && (retval->output_type == primer_list)) {
-        output_integer(output_target, "PRIMER_INTERNAL", i, "MIN_SEQ_QUALITY",
-                       intl->seq_quality);
+        output_integer(output_target, "PRIMER_INTERNAL", i, "MIN_SEQ_QUALITY", intl->seq_quality);
       }
       /* For pairs this tag follows below, with the pair parameters: the order
          of the tags must not change */
     }
-        
+
     /* Print position penalty, this is for backward compatibility */
-    if (!_PR_DEFAULT_POSITION_PENALTIES(pa)
-        || !PR_START_CODON_POS_IS_NULL(sa)){
+    if (!_PR_DEFAULT_POSITION_PENALTIES(pa) || !PR_START_CODON_POS_IS_NULL(sa)) {
       if (print_left == 1) {
         output_number(output_target, "PRIMER_LEFT", i, "POSITION_PENALTY", 6,
                       left->position_penalty);
@@ -634,141 +620,137 @@ output_all_tags(output_target *output_target,
                       right->position_penalty);
       }
     }
-        
+
     /* Print primer end stability */
     if (print_left == 1) {
-      output_number(output_target, "PRIMER_LEFT", i, "END_STABILITY", 4,
-                    left->end_stability);
+      output_number(output_target, "PRIMER_LEFT", i, "END_STABILITY", 4, left->end_stability);
     }
     if (print_right == 1) {
-      output_number(output_target, "PRIMER_RIGHT", i, "END_STABILITY", 4,
-                    right->end_stability);
+      output_number(output_target, "PRIMER_RIGHT", i, "END_STABILITY", 4, right->end_stability);
     }
 
     /* Print primer template mispriming */
-    if ( (pa->thermodynamic_template_alignment == 0) && (print_left == 1) && 
-         (oligo_max_template_mispriming(left) != ALIGN_SCORE_UNDEF)) {
+    if ((pa->thermodynamic_template_alignment == 0) && (print_left == 1)
+        && (oligo_max_template_mispriming(left) != ALIGN_SCORE_UNDEF)) {
       output_number(output_target, "PRIMER_LEFT", i, "TEMPLATE_MISPRIMING", 4,
                     oligo_max_template_mispriming(left));
     }
-    if ( (pa->thermodynamic_template_alignment == 0) && (print_right == 1) && 
-         (oligo_max_template_mispriming(right) != ALIGN_SCORE_UNDEF)) {
+    if ((pa->thermodynamic_template_alignment == 0) && (print_right == 1)
+        && (oligo_max_template_mispriming(right) != ALIGN_SCORE_UNDEF)) {
       output_number(output_target, "PRIMER_RIGHT", i, "TEMPLATE_MISPRIMING", 4,
                     oligo_max_template_mispriming(right));
     }
 
     /* Print primer template mispriming, thermodynamical approach*/
-    if ( (pa->thermodynamic_template_alignment == 1) && (print_left == 1) &&
-         (oligo_max_template_mispriming(left) != ALIGN_SCORE_UNDEF)) {
+    if ((pa->thermodynamic_template_alignment == 1) && (print_left == 1)
+        && (oligo_max_template_mispriming(left) != ALIGN_SCORE_UNDEF)) {
       output_number(output_target, "PRIMER_LEFT", i, "TEMPLATE_MISPRIMING_TH", 4,
                     oligo_max_template_mispriming(left));
     }
-    if ( (pa->thermodynamic_template_alignment == 1) && (print_right == 1) &&
-         (oligo_max_template_mispriming(right) != ALIGN_SCORE_UNDEF)) {
+    if ((pa->thermodynamic_template_alignment == 1) && (print_right == 1)
+        && (oligo_max_template_mispriming(right) != ALIGN_SCORE_UNDEF)) {
       output_number(output_target, "PRIMER_RIGHT", i, "TEMPLATE_MISPRIMING_TH", 4,
                     oligo_max_template_mispriming(right));
     }
     /* Print primer secondary structures*/
-    if ((print_left == 1) && (pa->show_secondary_structure_alignment==1) && 
-        (oligo_max_template_mispriming_struct(left) != NULL)) {
+    if ((print_left == 1) && (pa->show_secondary_structure_alignment == 1)
+        && (oligo_max_template_mispriming_struct(left) != NULL)) {
       output_text(output_target, "PRIMER_LEFT", i, "TEMPLATE_MISPRIMING_STRUCT",
                   oligo_max_template_mispriming_struct(left));
     }
-    if ((print_right == 1) && (pa->show_secondary_structure_alignment==1) &&
-        (oligo_max_template_mispriming_struct(right) != NULL)) {
+    if ((print_right == 1) && (pa->show_secondary_structure_alignment == 1)
+        && (oligo_max_template_mispriming_struct(right) != NULL)) {
       output_text(output_target, "PRIMER_RIGHT", i, "TEMPLATE_MISPRIMING_STRUCT",
                   oligo_max_template_mispriming_struct(right));
     }
 
-     /************************************************************************************/
-     /* Print the pair parameters*/
+    /************************************************************************************/
+    /* Print the pair parameters*/
     if (retval->output_type == primer_pairs) {
       /* For lists this tag was printed above */
       if (print_intl == 1 && NULL != sa->quality) {
-        output_integer(output_target, "PRIMER_INTERNAL", i, "MIN_SEQ_QUALITY",
-                       intl->seq_quality);
+        output_integer(output_target, "PRIMER_INTERNAL", i, "MIN_SEQ_QUALITY", intl->seq_quality);
       }
       /* Print pair comp_any */
-       if(pa->thermodynamic_oligo_alignment==0) {
-         output_number(output_target, "PRIMER_PAIR", i, "COMPL_ANY", 2,
-                       retval->best_pairs.pairs[i].compl_any);
-       }
-       if(pa->thermodynamic_oligo_alignment==1) {
-         output_number(output_target, "PRIMER_PAIR", i, "COMPL_ANY_TH", 2,
-                       retval->best_pairs.pairs[i].compl_any);
-       }
-       /* Print primer secondary structures*/
-       if (pa->show_secondary_structure_alignment==1 && 
-           retval->best_pairs.pairs[i].compl_any_struct != NULL) {
-         output_text(output_target, "PRIMER_PAIR", i, "COMPL_ANY_STRUCT",
-                     retval->best_pairs.pairs[i].compl_any_struct);
-       }
-       /* Print pair comp_end */
-       if(pa->thermodynamic_oligo_alignment==0) {
-         output_number(output_target, "PRIMER_PAIR", i, "COMPL_END", 2,
-                       retval->best_pairs.pairs[i].compl_end);
-       }
-       if(pa->thermodynamic_oligo_alignment==1) {
-         output_number(output_target, "PRIMER_PAIR", i, "COMPL_END_TH", 2,
-                       retval->best_pairs.pairs[i].compl_end);
-       }
-       /* Print primer secondary structures*/
-       if (pa->show_secondary_structure_alignment==1 && 
-           retval->best_pairs.pairs[i].compl_end_struct != NULL) {
-         output_text(output_target, "PRIMER_PAIR", i, "COMPL_END_STRUCT",
-                     retval->best_pairs.pairs[i].compl_end_struct);
-       }
-       /* The printed size includes the overhangs, as in print_pair_info() in
-          format_output.c; printed_product_size and the size ranges do not */
-       int printed_product_size = retval->best_pairs.pairs[i].product_size;
-       if (NULL != sa->overhang_left) {
-         printed_product_size += strlen(sa->overhang_left);
-       }
-       if (NULL != sa->overhang_right) {
-         printed_product_size += strlen(sa->overhang_right);
-       }
-       output_integer(output_target, "PRIMER_PAIR", i, "PRODUCT_SIZE", printed_product_size);
-       /* Print the product Tm, with a limit for it with more decimals and two
-          more tags */
-       if (pa->product_max_tm < PR_DEFAULT_PRODUCT_MAX_TM ||
-           pa->product_min_tm > PR_DEFAULT_PRODUCT_MIN_TM) {
-         output_number(output_target, "PRIMER_PAIR", i, "PRODUCT_TM", 4,
-                       retval->best_pairs.pairs[i].product_tm);
-         
-         output_number(output_target, "PRIMER_PAIR", i, "PRODUCT_TM_OLIGO_TM_DIFF", 4,
-                       retval->best_pairs.pairs[i].product_tm_oligo_tm_diff);
-         
-         output_number(output_target, "PRIMER_PAIR", i, "T_OPT_A", 4,
-                       retval->best_pairs.pairs[i].t_opt_a);
-       } else {
-         output_number(output_target, "PRIMER_PAIR", i, "PRODUCT_TM", 1,
-                       retval->best_pairs.pairs[i].product_tm);
-       }
-      
+      if (pa->thermodynamic_oligo_alignment == 0) {
+        output_number(output_target, "PRIMER_PAIR", i, "COMPL_ANY", 2,
+                      retval->best_pairs.pairs[i].compl_any);
+      }
+      if (pa->thermodynamic_oligo_alignment == 1) {
+        output_number(output_target, "PRIMER_PAIR", i, "COMPL_ANY_TH", 2,
+                      retval->best_pairs.pairs[i].compl_any);
+      }
+      /* Print primer secondary structures*/
+      if (pa->show_secondary_structure_alignment == 1
+          && retval->best_pairs.pairs[i].compl_any_struct != NULL) {
+        output_text(output_target, "PRIMER_PAIR", i, "COMPL_ANY_STRUCT",
+                    retval->best_pairs.pairs[i].compl_any_struct);
+      }
+      /* Print pair comp_end */
+      if (pa->thermodynamic_oligo_alignment == 0) {
+        output_number(output_target, "PRIMER_PAIR", i, "COMPL_END", 2,
+                      retval->best_pairs.pairs[i].compl_end);
+      }
+      if (pa->thermodynamic_oligo_alignment == 1) {
+        output_number(output_target, "PRIMER_PAIR", i, "COMPL_END_TH", 2,
+                      retval->best_pairs.pairs[i].compl_end);
+      }
+      /* Print primer secondary structures*/
+      if (pa->show_secondary_structure_alignment == 1
+          && retval->best_pairs.pairs[i].compl_end_struct != NULL) {
+        output_text(output_target, "PRIMER_PAIR", i, "COMPL_END_STRUCT",
+                    retval->best_pairs.pairs[i].compl_end_struct);
+      }
+      /* The printed size includes the overhangs, as in print_pair_info() in
+         format_output.c; printed_product_size and the size ranges do not */
+      int printed_product_size = retval->best_pairs.pairs[i].product_size;
+      if (NULL != sa->overhang_left) {
+        printed_product_size += strlen(sa->overhang_left);
+      }
+      if (NULL != sa->overhang_right) {
+        printed_product_size += strlen(sa->overhang_right);
+      }
+      output_integer(output_target, "PRIMER_PAIR", i, "PRODUCT_SIZE", printed_product_size);
+      /* Print the product Tm, with a limit for it with more decimals and two
+         more tags */
+      if (pa->product_max_tm < PR_DEFAULT_PRODUCT_MAX_TM
+          || pa->product_min_tm > PR_DEFAULT_PRODUCT_MIN_TM) {
+        output_number(output_target, "PRIMER_PAIR", i, "PRODUCT_TM", 4,
+                      retval->best_pairs.pairs[i].product_tm);
+
+        output_number(output_target, "PRIMER_PAIR", i, "PRODUCT_TM_OLIGO_TM_DIFF", 4,
+                      retval->best_pairs.pairs[i].product_tm_oligo_tm_diff);
+
+        output_number(output_target, "PRIMER_PAIR", i, "T_OPT_A", 4,
+                      retval->best_pairs.pairs[i].t_opt_a);
+      } else {
+        output_number(output_target, "PRIMER_PAIR", i, "PRODUCT_TM", 1,
+                      retval->best_pairs.pairs[i].product_tm);
+      }
+
       /* Print the primer pair template mispriming */
-      if ((pa->thermodynamic_template_alignment == 0) && (retval->best_pairs.pairs[i].template_mispriming != ALIGN_SCORE_UNDEF)) {
+      if ((pa->thermodynamic_template_alignment == 0)
+          && (retval->best_pairs.pairs[i].template_mispriming != ALIGN_SCORE_UNDEF)) {
         output_number(output_target, "PRIMER_PAIR", i, "TEMPLATE_MISPRIMING", 2,
                       retval->best_pairs.pairs[i].template_mispriming);
       }
-       /* Print the primer pair template mispriming. Thermodynamic approach.  */
-       if ((pa->thermodynamic_template_alignment == 1) && (retval->best_pairs.pairs[i].template_mispriming != ALIGN_SCORE_UNDEF)) {
-         output_number(output_target, "PRIMER_PAIR", i, "TEMPLATE_MISPRIMING_TH", 2,
-                       retval->best_pairs.pairs[i].template_mispriming);
-       }
+      /* Print the primer pair template mispriming. Thermodynamic approach.  */
+      if ((pa->thermodynamic_template_alignment == 1)
+          && (retval->best_pairs.pairs[i].template_mispriming != ALIGN_SCORE_UNDEF)) {
+        output_number(output_target, "PRIMER_PAIR", i, "TEMPLATE_MISPRIMING_TH", 2,
+                      retval->best_pairs.pairs[i].template_mispriming);
+      }
 
     } /* End of print parameters of primer pairs */
-        
+
   } /* End of the big loop printing all data */
-    
+
   return output_target->error_code;
 }
 
 int
-p3_output_tags(const p3_global_settings *pa,
-               const seq_args *sa,
-               const p3retval *retval,
-               const p3_output_functions *output_functions,
-               void *callback_data)
+p3_output_tags(const p3_global_settings *pa, const seq_args *sa, const p3retval *retval,
+               const p3_output_functions *output_functions, void *callback_data)
 {
   output_target output_target;
 
@@ -815,9 +797,7 @@ print_tag(void *callback_data, const char *tag_group, int tag_number, const char
   return 0;
 }
 
-static const p3_output_functions print_functions = {
-  print_tag, NULL, NULL, NULL, NULL
-};
+static const p3_output_functions print_functions = {print_tag, NULL, NULL, NULL, NULL};
 
 /* Write everything out. fflush() reports only its own errors, ferror() also
    those of earlier writes. errno tells the reason of an error (EIO if it is
@@ -847,10 +827,8 @@ print_end_of_record(void)
 }
 
 int
-print_boulder(const p3_global_settings *pa,
-              const seq_args *sa,
-              const p3retval *retval,
-              int   explain_flag)
+print_boulder(const p3_global_settings *pa, const seq_args *sa, const p3retval *retval,
+              int explain_flag)
 {
   output_target output_target;
   int error_code;
@@ -866,14 +844,14 @@ print_boulder(const p3_global_settings *pa,
 }
 
 int
-print_boulder_error(const char *error_msg) 
+print_boulder_error(const char *error_msg)
 {
   print_tag(NULL, "PRIMER_ERROR", P3_NO_NUMBER, "", error_msg);
   return print_end_of_record();
 }
 
 int
-print_boulder_warning(const char *warning_msg) 
+print_boulder_warning(const char *warning_msg)
 {
   print_tag(NULL, "PRIMER_WARNING", P3_NO_NUMBER, "", warning_msg);
   return flush_stdout();
@@ -921,23 +899,17 @@ append_tag(void *callback_data, const char *tag_group, int tag_number, const cha
   char tag[TAG_NAME_SIZE];
 
   join_tag(tag, tag_group, tag_number, tag_field);
-  if (append_string(text_buffer, tag)
-      || append_string(text_buffer, "=")
-      || append_string(text_buffer, tag_val)
-      || append_string(text_buffer, "\n")) {
+  if (append_string(text_buffer, tag) || append_string(text_buffer, "=")
+      || append_string(text_buffer, tag_val) || append_string(text_buffer, "\n")) {
     return 1;
   }
   return 0;
 }
 
-static const p3_output_functions append_functions = {
-  append_tag, NULL, NULL, NULL, NULL
-};
+static const p3_output_functions append_functions = {append_tag, NULL, NULL, NULL, NULL};
 
 char *
-p3_get_boulder_text(const p3_global_settings *pa,
-                    const seq_args *sa,
-                    const p3retval *retval)
+p3_get_boulder_text(const p3_global_settings *pa, const seq_args *sa, const p3retval *retval)
 {
   text_buffer text_buffer = {NULL, 0, 0};
   int error_code = p3_output_tags(pa, sa, retval, &append_functions, &text_buffer);
@@ -955,39 +927,32 @@ p3_get_boulder_text(const p3_global_settings *pa,
 static int
 only_given_oligos(const p3_global_settings *pa)
 {
-  return pa->pick_anyway
-    && pa->primer_task != pick_primer_list
-    && pa->primer_task != pick_sequencing_primers;
+  return pa->pick_anyway && pa->primer_task != pick_primer_list
+         && pa->primer_task != pick_sequencing_primers;
 }
 
 /* Output the statistics of each kind of oligo that was picked and of the
    pairs. An oligo that was given with PRIMER_PICK_ANYWAY=1 has none. */
 static void
-output_explain_tags(output_target *output_target,
-                    const p3_global_settings *pa,
-                    const seq_args *sa, 
+output_explain_tags(output_target *output_target, const p3_global_settings *pa, const seq_args *sa,
                     const p3retval *retval)
 {
-  if (pa->pick_left_primer == 1
-      && !(only_given_oligos(pa) && sa->left_input)) {
+  if (pa->pick_left_primer == 1 && !(only_given_oligos(pa) && sa->left_input)) {
     output_text(output_target, "PRIMER_LEFT_EXPLAIN", P3_NO_NUMBER, "",
                 p3_get_oligo_array_explain_string(p3_get_rv_left_list(retval)));
   }
 
-  if (pa->pick_right_primer == 1
-      && !(only_given_oligos(pa) && sa->right_input)) {
+  if (pa->pick_right_primer == 1 && !(only_given_oligos(pa) && sa->right_input)) {
     output_text(output_target, "PRIMER_RIGHT_EXPLAIN", P3_NO_NUMBER, "",
                 p3_get_oligo_array_explain_string(p3_get_rv_right_list(retval)));
   }
 
-  if ( pa->pick_intl_oligo == 1
-      && !(only_given_oligos(pa) && sa->intl_input)) {
+  if (pa->pick_intl_oligo == 1 && !(only_given_oligos(pa) && sa->intl_input)) {
     output_text(output_target, "PRIMER_INTERNAL_EXPLAIN", P3_NO_NUMBER, "",
                 p3_get_oligo_array_explain_string(p3_get_rv_intl_list(retval)));
   }
 
-  if (pa->pick_right_primer == 1 
-      && pa->pick_left_primer == 1) {
+  if (pa->pick_right_primer == 1 && pa->pick_left_primer == 1) {
     output_text(output_target, "PRIMER_PAIR_EXPLAIN", P3_NO_NUMBER, "",
                 p3_get_pair_array_explain_string(p3_get_rv_best_pairs(retval)));
   }

@@ -39,7 +39,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #define PR_FORMAT_OUTPUT_H 1
 
 #include "libprimer3.h"
-/* 
+/*
  * Write the result of choose_primers() for one record as a readable
  * report (--format_output) to report_file. With explain_flag the statistics
  * follow and, as the last line, the release (fifth argument, see
@@ -53,19 +53,15 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  *                              reason
  */
 
-int print_format_output(FILE *report_file, 
-                        const p3_global_settings *pa,
-                        const seq_args *sa, 
-                        const p3retval *, 
-                        const char *,
-                        int   explain_flag);
+int print_format_output(FILE *report_file, const p3_global_settings *pa, const seq_args *sa,
+                        const p3retval *, const char *, int explain_flag);
 
 /* Write an error that ends a record. Returns P3_EXIT_OK or
    P3_EXIT_OUTPUT_ERROR, as print_format_output(). */
-int format_error(FILE *report_file, const char* sequence_name, const char *error_msg);
+int format_error(FILE *report_file, const char *sequence_name, const char *error_msg);
 
 /* Write warnings. The next call of one of the functions above finds write
    errors. */
-void format_warning(FILE *report_file, const char* sequence_name, const char *warning_msg);
+void format_warning(FILE *report_file, const char *sequence_name, const char *warning_msg);
 
 #endif

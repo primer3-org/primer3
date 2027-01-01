@@ -8,18 +8,18 @@
 #include <setjmp.h>
 #include <stddef.h>
 
-#include "thal.h"  /* thal_mode, thal_results, etc. */
+#include "thal.h" /* thal_mode, thal_results, etc. */
 
 /* One cell dpt[i][j] of the DP table; i and j count from 1. Dimer: the best
    structure whose last pair is base i of sequence 1 with base j of the
    reversed sequence 2. Hairpin (i < j): the best structure that the pair (i,
    j) closes. */
 struct dpt_entry {
-   double H;  /* cal/mol; _INFINITY if i and j cannot pair */
-   double S;  /* cal/(mol K), salt correction included; -1 if they cannot */
-   int prev_i;  /* dimer: the pair before (i, j), -1 if there is none. Hairpin:
-                   always -1. -2 = cell not calculated */
-   int prev_j;
+  double H;   /* cal/mol; _INFINITY if i and j cannot pair */
+  double S;   /* cal/(mol K), salt correction included; -1 if they cannot */
+  int prev_i; /* dimer: the pair before (i, j), -1 if there is none. Hairpin:
+                 always -1. -2 = cell not calculated */
+  int prev_j;
 };
 
 /* Defined in thal.c. */
@@ -33,14 +33,16 @@ extern const double START_ENTROPY;
    error message to `thal_res`. Defined in thal_util.c. */
 void *safe_calloc(size_t num_elem, size_t elem_size, jmp_buf _jmp_buf, thal_results *thal_res);
 void *safe_malloc(size_t num_bytes, jmp_buf _jmp_buf, thal_results *thal_res);
-void *safe_realloc(void *old_memory_block, size_t num_bytes, jmp_buf _jmp_buf, thal_results *thal_res);
+void *safe_realloc(void *old_memory_block, size_t num_bytes, jmp_buf _jmp_buf,
+                   thal_results *thal_res);
 
 /* The same for memory that thal() needs only until its end. The blocks are
    listed in thal_res, and thal() frees them together with thal_free_blocks(),
    also after a longjmp(). Do not call free() for them. */
 void *thal_calloc(size_t num_elem, size_t elem_size, jmp_buf _jmp_buf, thal_results *thal_res);
 void *thal_malloc(size_t num_bytes, jmp_buf _jmp_buf, thal_results *thal_res);
-void *thal_realloc(void *old_memory_block, size_t num_bytes, jmp_buf _jmp_buf, thal_results *thal_res);
+void *thal_realloc(void *old_memory_block, size_t num_bytes, jmp_buf _jmp_buf,
+                   thal_results *thal_res);
 void thal_free_blocks(thal_results *thal_res);
 
 /* Dump API.  No-ops when neither THAL_DPT_DUMP_MD nor THAL_DPT_DUMP_JSON
@@ -52,21 +54,18 @@ void thal_free_blocks(thal_results *thal_res);
    The files stay open for all thal() calls of the process; see
    thal_trace.c. dpt_dump_end_call() ends one thal() call. */
 void dpt_dump_end_call(void);
-void dpt_dump(struct dpt_entry **dpt, int num_rows, int num_columns,
-              int is_hairpin, const char *dump_title);
+void dpt_dump(struct dpt_entry **dpt, int num_rows, int num_columns, int is_hairpin,
+              const char *dump_title);
 void prefix_dump(double *prefix_S, double *prefix_H, int strand1_len, const char *dump_title);
 
 /* Secondary-structure text-art rendering. Defined in thal_draw.c. */
 char *drawDimer(int *partner1, int *partner2, const thal_mode thal_mode, double temp_kelvin,
-                const unsigned char *strand1, const unsigned char *strand2,
-                int strand1_len, int strand2_len,
-                jmp_buf _jmp_buf, thal_results *thal_res);
+                const unsigned char *strand1, const unsigned char *strand2, int strand1_len,
+                int strand2_len, jmp_buf _jmp_buf, thal_results *thal_res);
 char *report_hairpin(int *partner, double dh, double ds, const thal_mode thal_mode,
-                  double temp_kelvin, double tm_corr,
-                  const unsigned char *strand1,
-                  const unsigned char *strand2,
-                  int strand1_len, int strand2_len,
-                  jmp_buf _jmp_buf, thal_results *thal_res);
+                     double temp_kelvin, double tm_corr, const unsigned char *strand1,
+                     const unsigned char *strand2, int strand1_len, int strand2_len,
+                     jmp_buf _jmp_buf, thal_results *thal_res);
 
 /* DNA-base → small-integer encoding (A=0, C=1, G=2, T=3, anything else=4).
    Defined in thal.c; needed by thal_params.c's triloop/tetraloop loaders. */
@@ -76,35 +75,25 @@ unsigned char base2int(char base);
    from the corresponding `thal_parameters->*_dh` / `thal_parameters->*_ds`
    strings.  Defined and dispatched in thal_params.c, which also owns the
    (default-initialised) storage for the destination arrays. */
-void getStack(double stackEntropies[5][5][5][5],
-              double stackEnthalpies[5][5][5][5],
+void getStack(double stackEntropies[5][5][5][5], double stackEnthalpies[5][5][5][5],
               const thal_parameters *thal_parameters, jmp_buf _jmp_buf, thal_results *thal_res);
-void getStackmm(double stackmmEntropies[5][5][5][5],
-                  double stackmmEnthalpies[5][5][5][5],
-                  const thal_parameters *thal_parameters, jmp_buf _jmp_buf, thal_results *thal_res);
-void getDangle(double dangleEntropies3[5][5][5],
-               double dangleEnthalpies3[5][5][5],
-               double dangleEntropies5[5][5][5],
-               double dangleEnthalpies5[5][5][5],
-               const thal_parameters *thal_parameters, jmp_buf _jmp_buf, thal_results *thal_res);
-void getLoop(double hairpinLoopEntropies[30],
-             double internalLoopEntropies[30],
-             double bulgeLoopEntropies[30],
-             double hairpinLoopEnthalpies[30],
-             double internalLoopEnthalpies[30],
-             double bulgeLoopEnthalpies[30],
-             const thal_parameters *thal_parameters, jmp_buf _jmp_buf, thal_results *thal_res);
-void getTstack2(double tstack2Entropies[5][5][5][5],
-                double tstack2Enthalpies[5][5][5][5],
+void getStackmm(double stackmmEntropies[5][5][5][5], double stackmmEnthalpies[5][5][5][5],
                 const thal_parameters *thal_parameters, jmp_buf _jmp_buf, thal_results *thal_res);
-void getTriloop(struct triloop **triloopEntropies,
-                struct triloop **triloopEnthalpies,
-                int *num_loops, const thal_parameters *thal_parameters,
-                jmp_buf _jmp_buf, thal_results *thal_res);
-void getTetraloop(struct tetraloop **tetraloopEntropies,
-                  struct tetraloop **tetraloopEnthalpies,
-                  int *num_loops, const thal_parameters *thal_parameters,
-                  jmp_buf _jmp_buf, thal_results *thal_res);
+void getDangle(double dangleEntropies3[5][5][5], double dangleEnthalpies3[5][5][5],
+               double dangleEntropies5[5][5][5], double dangleEnthalpies5[5][5][5],
+               const thal_parameters *thal_parameters, jmp_buf _jmp_buf, thal_results *thal_res);
+void getLoop(double hairpinLoopEntropies[30], double internalLoopEntropies[30],
+             double bulgeLoopEntropies[30], double hairpinLoopEnthalpies[30],
+             double internalLoopEnthalpies[30], double bulgeLoopEnthalpies[30],
+             const thal_parameters *thal_parameters, jmp_buf _jmp_buf, thal_results *thal_res);
+void getTstack2(double tstack2Entropies[5][5][5][5], double tstack2Enthalpies[5][5][5][5],
+                const thal_parameters *thal_parameters, jmp_buf _jmp_buf, thal_results *thal_res);
+void getTriloop(struct triloop **triloopEntropies, struct triloop **triloopEnthalpies,
+                int *num_loops, const thal_parameters *thal_parameters, jmp_buf _jmp_buf,
+                thal_results *thal_res);
+void getTetraloop(struct tetraloop **tetraloopEntropies, struct tetraloop **tetraloopEnthalpies,
+                  int *num_loops, const thal_parameters *thal_parameters, jmp_buf _jmp_buf,
+                  thal_results *thal_res);
 void fill_atpS(double at_penalty, double atpS[5][5]);
 void fill_atpH(double at_penalty, double atpH[5][5]);
 

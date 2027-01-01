@@ -47,9 +47,9 @@ extern "C" {
 /* The type of a file, as its second line (P3_FILE_TYPE=...) names it. Of a
    settings file only the PRIMER_... tags are stored, of the others all. */
 typedef enum p3_file_type {
-        all_parameters    = 0,
-        sequence          = 1,
-        settings          = 2,
+  all_parameters = 0,
+  sequence = 1,
+  settings = 2,
 } p3_file_type;
 
 /* The values of PRIMER_EXPLAIN_FLAG and P3_FILE_FLAG, if the tags were read;
@@ -64,7 +64,7 @@ typedef struct read_boulder_record_results {
    settings and threads; the program frees it at its end. */
 extern char *kmer_lists_path;
 
-/* 
+/*
  * Read one record from boulder_file, the lines up to "=", and store its tags
  * in pa and sa; of a settings file only the PRIMER_... tags. With
  * echo_input=1 the lines are printed to stdout.
@@ -75,31 +75,19 @@ extern char *kmer_lists_path;
  * settings_warnings is not used, and the last argument can be NULL. The k-mer
  * lists for PRIMER_MASK_TEMPLATE=1 are loaded only by p3_run_record().
  */
-int read_boulder_record(FILE *boulder_file,
-                        const int *strict_tags,
-                        int echo_input,
-                        const p3_file_type expected_file_type,
-                        p3_global_settings *pa, 
-                        seq_args *sa,
-                        pr_append_str *glob_err,
-                        pr_append_str *per_sequence_err,
-                        pr_append_str *settings_warnings,
-                        read_boulder_record_results *);
+int read_boulder_record(FILE *boulder_file, const int *strict_tags, int echo_input,
+                        const p3_file_type expected_file_type, p3_global_settings *pa, seq_args *sa,
+                        pr_append_str *glob_err, pr_append_str *per_sequence_err,
+                        pr_append_str *settings_warnings, read_boulder_record_results *);
 
 /* Read the header lines and the first record of file_name. If the file is not
    of the type expected_file_type, there is a message in settings_warnings, and
    it is read as expected_file_type nevertheless. Return 1 if a record was read,
    otherwise 0. Errors are reported in glob_err and per_sequence_err. Return
    P3_EXIT_OUT_OF_MEMORY if memory runs out, as read_boulder_record() does. */
-int read_p3_file(const char *file_name,
-                 const p3_file_type expected_file_type,
-                 int echo_input,
-                 int strict_tags,
-                 p3_global_settings *pa, 
-                 seq_args *sa,
-                 pr_append_str *glob_err,
-                 pr_append_str *per_sequence_err,
-                 pr_append_str *settings_warnings,
+int read_p3_file(const char *file_name, const p3_file_type expected_file_type, int echo_input,
+                 int strict_tags, p3_global_settings *pa, seq_args *sa, pr_append_str *glob_err,
+                 pr_append_str *per_sequence_err, pr_append_str *settings_warnings,
                  read_boulder_record_results *record_flags);
 
 /* ============================================================ */
@@ -157,12 +145,10 @@ typedef struct p3_record_state p3_record_state;
    Return NULL if memory runs out. The other functions accept this NULL:
    p3_run_record() returns NULL, too, and those with a status
    P3_EXIT_OUT_OF_MEMORY. */
-p3_record_state *p3_begin_record(p3_global_settings *pa,
-                                 seq_args *sa,
-                                 pr_append_str *glob_err,
+p3_record_state *p3_begin_record(p3_global_settings *pa, seq_args *sa, pr_append_str *glob_err,
                                  pr_append_str *per_sequence_err);
 
-int  p3_set_tag(p3_record_state *rec, const char *tag, const char *tag_val);
+int p3_set_tag(p3_record_state *rec, const char *tag, const char *tag_val);
 
 /* A mispriming library without a file; tag is "PRIMER_MISPRIMING_LIBRARY" or
    "PRIMER_INTERNAL_MISHYB_LIBRARY".
@@ -174,22 +160,17 @@ int  p3_set_tag(p3_record_state *rec, const char *tag, const char *tag_val);
    p3_delete_library() deletes the library, so that there is none.
    All return P3_EXIT_OK, P3_EXIT_OUT_OF_MEMORY or P3_EXIT_INPUT_ERROR; the
    message is appended to glob_err. */
-int  p3_init_library(p3_record_state *rec, const char *tag);
-int  p3_delete_library(p3_record_state *rec, const char *tag);
-int  p3_add_library_sequence(p3_record_state *rec,
-                             const char *tag,
-                             const char *library_seq_name,
-                             const char *library_seq);
+int p3_init_library(p3_record_state *rec, const char *tag);
+int p3_delete_library(p3_record_state *rec, const char *tag);
+int p3_add_library_sequence(p3_record_state *rec, const char *tag, const char *library_seq_name,
+                            const char *library_seq);
 
 /* The same from a file: read the lines up to "=" and call p3_set_tag() for
    each. Return 0 if there was no record any more, 1 otherwise (also after
    an error, which p3_run_record() reports) and P3_EXIT_OUT_OF_MEMORY (2).
    With strict_tags=1 an unknown tag is an error. With echo_input=1 the
    lines are printed to stdout. */
-int  p3_read_record(FILE *boulder_file,
-                    p3_record_state *rec,
-                    int strict_tags,
-                    int echo_input);
+int p3_read_record(FILE *boulder_file, p3_record_state *rec, int strict_tags, int echo_input);
 
 /* Do what primer3_core does between reading and printing a record: call
    p3_end_record(), load the k-mer lists for PRIMER_MASK_TEMPLATE=1, call
@@ -205,7 +186,7 @@ p3retval *p3_run_record(p3_record_state *rec);
    a program that wants to look at the errors before p3_run_record(), or
    calls choose_primers() itself. Returns P3_EXIT_INPUT_ERROR if there is
    a message from any tag. */
-int  p3_end_record(p3_record_state *rec);
+int p3_end_record(p3_record_state *rec);
 
 /* Free rec, but not pa, sa, the result and the error texts of the caller */
 void p3_destroy_record(p3_record_state *rec);

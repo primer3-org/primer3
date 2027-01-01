@@ -24,10 +24,10 @@ typedef struct tag_value {
   const char *val;
 } tag_value;
 
-#define TEMPLATE \
-  "GCTTGCATGCCTGCAGGTCGACTCTAGAGGATCCCCCTACATTTTAGCATCAGTGAGTACAGCATGCTTACTGGAAG" \
+#define TEMPLATE                                                                   \
+  "GCTTGCATGCCTGCAGGTCGACTCTAGAGGATCCCCCTACATTTTAGCATCAGTGAGTACAGCATGCTTACTGGAAG"  \
   "AGAGGGTCATGCAACAGATTAGGAGGTAAGTTTGCAAAGGCAGGCTAAGGAGGAGACGCACTGAATGCCATGGTAAGA" \
-  "ACTCTGGACATAAAAATATTGGAAGTTGTTGAGCAAGTNAAAAAAATGTTTGGAAGTGTTACTTTAGCAATGGCAAG" \
+  "ACTCTGGACATAAAAATATTGGAAGTTGTTGAGCAAGTNAAAAAAATGTTTGGAAGTGTTACTTTAGCAATGGCAAG"  \
   "ATGATAGTATGGAATAGATTGGCAGAATGAAGGCAAAATGATTAGACATATTGCATTAAGGTAAAAAATGATAACTG"
 
 static pr_append_str glob_err, per_sequence_err;
@@ -91,8 +91,8 @@ set_record(p3_global_settings *pa, seq_args *sa, const tag_value *tags)
 static void
 print_picking_flags(const char *when, const p3_global_settings *pa)
 {
-  printf("%s: left %d, right %d, internal %d\n", when, pa->pick_left_primer,
-         pa->pick_right_primer, pa->pick_intl_oligo);
+  printf("%s: left %d, right %d, internal %d\n", when, pa->pick_left_primer, pa->pick_right_primer,
+         pa->pick_intl_oligo);
 }
 
 /* Right values are stored, and the functions do not write into them */
@@ -100,19 +100,19 @@ static void
 test_vals(void)
 {
   static const tag_value tags[] = {
-    { "SEQUENCE_ID", "a=b" },
-    { "SEQUENCE_TARGET", "37,21 80,5" },
-    { "SEQUENCE_QUALITY", "10 20 30" },
-    { "SEQUENCE_OVERLAP_JUNCTION_LIST", "50 60" },
-    { "SEQUENCE_PRIMER_PAIR_OK_REGION_LIST", "1,20,60,20 ; ,,70,9" },
-    { "SEQUENCE_START_CODON_SEQUENCE", "gtg" },
-    { "PRIMER_OPT_SIZE", "21" },
-    { "PRIMER_OPT_TM", "59.5" },
-    { "PRIMER_PRODUCT_SIZE_RANGE", "\"80-120 100-200\" ignored" },
-    { "PRIMER_EXPLAIN_FLAG", "2" },
-    { "P3_FILE_FLAG", "1" },
-    { "P3_COMMENT", "ignored" },
-    { NULL, NULL }
+      {"SEQUENCE_ID", "a=b"},
+      {"SEQUENCE_TARGET", "37,21 80,5"},
+      {"SEQUENCE_QUALITY", "10 20 30"},
+      {"SEQUENCE_OVERLAP_JUNCTION_LIST", "50 60"},
+      {"SEQUENCE_PRIMER_PAIR_OK_REGION_LIST", "1,20,60,20 ; ,,70,9"},
+      {"SEQUENCE_START_CODON_SEQUENCE", "gtg"},
+      {"PRIMER_OPT_SIZE", "21"},
+      {"PRIMER_OPT_TM", "59.5"},
+      {"PRIMER_PRODUCT_SIZE_RANGE", "\"80-120 100-200\" ignored"},
+      {"PRIMER_EXPLAIN_FLAG", "2"},
+      {"P3_FILE_FLAG", "1"},
+      {"P3_COMMENT", "ignored"},
+      {NULL, NULL},
   };
   p3_global_settings *pa = new_settings();
   seq_args *sa = new_sequence();
@@ -120,13 +120,13 @@ test_vals(void)
   printf("--- values\n");
   set_record(pa, sa, tags);
   printf("id %s, targets %d, qualities %d, junctions %d, ok regions %d, "
-         "start codon %.3s\n", sa->sequence_name, sa->targets.num_intervals,
-         sa->num_quality_vals, sa->num_primer_overlap_junctions,
-         sa->ok_regs.num_intervals, sa->start_codon_seq);
+         "start codon %.3s\n",
+         sa->sequence_name, sa->targets.num_intervals, sa->num_quality_vals,
+         sa->num_primer_overlap_junctions, sa->ok_regs.num_intervals, sa->start_codon_seq);
   printf("size %d, Tm %.1f, ranges %d: %d-%d %d-%d, explain %d, file %d\n",
          pa->primer_args.opt_size, pa->primer_args.opt_tm, pa->num_product_size_ranges,
-         pa->product_min_sizes[0], pa->product_max_sizes[0], pa->product_min_sizes[1], pa->product_max_sizes[1],
-         pa->explain_flag, pa->file_flag);
+         pa->product_min_sizes[0], pa->product_max_sizes[0], pa->product_min_sizes[1],
+         pa->product_max_sizes[1], pa->explain_flag, pa->file_flag);
   destroy_seq_args(sa);
   p3_destroy_global_settings(pa);
 }
@@ -136,23 +136,23 @@ static void
 test_errors(void)
 {
   static const tag_value wrong_tags[] = {
-    { "PRIMER_NO_SUCH_TAG", "1" },
-    { "primer_opt_size", "20" },
-    { "", "" },
-    { "SEQUENCE_ID", "x" },
-    { "SEQUENCE_ID", "y" },
-    { "SEQUENCE_TARGET", "x" },
-    { "PRIMER_OPT_SIZE", "abc" },
-    { "PRIMER_PICK_ANYWAY", "2" },
-    { "PRIMER_PRODUCT_SIZE_RANGE", "\"80-120" },
-    { "PRIMER_OPT_TM", "60.0" },
-    { NULL, NULL }
+      {"PRIMER_NO_SUCH_TAG", "1"},
+      {"primer_opt_size", "20"},
+      {"", ""},
+      {"SEQUENCE_ID", "x"},
+      {"SEQUENCE_ID", "y"},
+      {"SEQUENCE_TARGET", "x"},
+      {"PRIMER_OPT_SIZE", "abc"},
+      {"PRIMER_PICK_ANYWAY", "2"},
+      {"PRIMER_PRODUCT_SIZE_RANGE", "\"80-120"},
+      {"PRIMER_OPT_TM", "60.0"},
+      {NULL, NULL},
   };
   /* These are found only at the end of the record */
   static const tag_value wrong_end[] = {
-    { "PRIMER_TASK", "no_such_task" },
-    { "PRIMER_MISPRIMING_LIBRARY", "no_such_file" },
-    { NULL, NULL }
+      {"PRIMER_TASK", "no_such_task"},
+      {"PRIMER_MISPRIMING_LIBRARY", "no_such_file"},
+      {NULL, NULL},
   };
   p3_global_settings *pa = new_settings();
   seq_args *sa = new_sequence();
@@ -198,14 +198,14 @@ static void
 test_check_primers(void)
 {
   static const tag_value check[] = {
-    { "PRIMER_TASK", "check_primers" },
-    { "PRIMER_PICK_RIGHT_PRIMER", "0" },
-    { "SEQUENCE_INTERNAL_OLIGO", "ACGTACGTACGTACGTACGT" },
-    { NULL, NULL }
+      {"PRIMER_TASK", "check_primers"},
+      {"PRIMER_PICK_RIGHT_PRIMER", "0"},
+      {"SEQUENCE_INTERNAL_OLIGO", "ACGTACGTACGTACGTACGT"},
+      {NULL, NULL},
   };
   static const tag_value generic[] = {
-    { "PRIMER_TASK", "generic" },
-    { NULL, NULL }
+      {"PRIMER_TASK", "generic"},
+      {NULL, NULL},
   };
   p3_global_settings *pa = new_settings();
   p3_global_settings *other_pa = new_settings();
@@ -236,11 +236,9 @@ print_pairs(const seq_args *sa, const p3retval *retval)
   int i;
 
   for (i = 0; i < pairs->num_pairs; i++) {
-    printf("left %d,%d %s\n", pairs->pairs[i].left->start,
-           pairs->pairs[i].left->length,
+    printf("left %d,%d %s\n", pairs->pairs[i].left->start, pairs->pairs[i].left->length,
            pr_oligo_sequence(sa, pairs->pairs[i].left));
-    printf("right %d,%d %s\n", pairs->pairs[i].right->start,
-           pairs->pairs[i].right->length,
+    printf("right %d,%d %s\n", pairs->pairs[i].right->start, pairs->pairs[i].right->length,
            pr_right_sequence(sa, pairs->pairs[i].right));
   }
 }
@@ -250,10 +248,10 @@ static void
 test_primers(void)
 {
   static const tag_value tags[] = {
-    { "SEQUENCE_TEMPLATE", TEMPLATE },
-    { "PRIMER_PRODUCT_SIZE_RANGE", "100-250" },
-    { "PRIMER_NUM_RETURN", "1" },
-    { NULL, NULL }
+      {"SEQUENCE_TEMPLATE", TEMPLATE},
+      {"PRIMER_PRODUCT_SIZE_RANGE", "100-250"},
+      {"PRIMER_NUM_RETURN", "1"},
+      {NULL, NULL},
   };
   p3_global_settings *pa = new_settings();
   seq_args *sa = new_sequence();
@@ -283,7 +281,7 @@ typedef struct expected_output {
   const char *next_line;
   int texts, integers, numbers, positions, library_hits;
   int differences;
-  int not_rounded;   /* 1 if a number has more digits than its text */
+  int not_rounded; /* 1 if a number has more digits than its text */
 } expected_output;
 
 /* Compare a tag and its value with the next line. The parts of the tag are
@@ -314,8 +312,8 @@ compare_line(expected_output *expected, const char *tag_group, int tag_number,
 }
 
 static int
-compare_text(void *callback_data, const char *tag_group, int tag_number,
-             const char *tag_field, const char *tag_val)
+compare_text(void *callback_data, const char *tag_group, int tag_number, const char *tag_field,
+             const char *tag_val)
 {
   expected_output *expected = (expected_output *) callback_data;
 
@@ -324,8 +322,8 @@ compare_text(void *callback_data, const char *tag_group, int tag_number,
 }
 
 static int
-compare_integer(void *callback_data, const char *tag_group, int tag_number,
-                const char *tag_field, int int_val)
+compare_integer(void *callback_data, const char *tag_group, int tag_number, const char *tag_field,
+                int int_val)
 {
   expected_output *expected = (expected_output *) callback_data;
   char tag_val[50];
@@ -336,8 +334,8 @@ compare_integer(void *callback_data, const char *tag_group, int tag_number,
 }
 
 static int
-compare_number(void *callback_data, const char *tag_group, int tag_number,
-               const char *tag_field, double double_val)
+compare_number(void *callback_data, const char *tag_group, int tag_number, const char *tag_field,
+               double double_val)
 {
   expected_output *expected = (expected_output *) callback_data;
   const char *digit = strchr(expected->next_line, '.');
@@ -359,8 +357,8 @@ compare_number(void *callback_data, const char *tag_group, int tag_number,
 }
 
 static int
-compare_position(void *callback_data, const char *tag_group, int tag_number,
-                 const char *tag_field, int printed_start, int length)
+compare_position(void *callback_data, const char *tag_group, int tag_number, const char *tag_field,
+                 int printed_start, int length)
 {
   expected_output *expected = (expected_output *) callback_data;
   char tag_val[50];
@@ -385,8 +383,8 @@ compare_library_hit(void *callback_data, const char *tag_group, int tag_number,
 /* Get the output with functions and compare it with boulder_text */
 static void
 compare_output(const char *title, const p3_output_functions *output_functions,
-               const char *boulder_text, const p3_global_settings *pa,
-               const seq_args *sa, const p3retval *retval)
+               const char *boulder_text, const p3_global_settings *pa, const seq_args *sa,
+               const p3retval *retval)
 {
   expected_output expected = {NULL, 0, 0, 0, 0, 0, 0, 0};
   int error_code;
@@ -397,24 +395,18 @@ compare_output(const char *title, const p3_output_functions *output_functions,
     printf("tags are missing before: %.40s\n", expected.next_line);
   }
   printf("%d  %s: %d text, %d integer, %d number, %d position, "
-         "%d library_hit, %d different, more digits %d\n", error_code, title,
-         expected.texts, expected.integers, expected.numbers,
-         expected.positions, expected.library_hits, expected.differences,
-         expected.not_rounded);
+         "%d library_hit, %d different, more digits %d\n",
+         error_code, title, expected.texts, expected.integers, expected.numbers, expected.positions,
+         expected.library_hits, expected.differences, expected.not_rounded);
 }
 
 /* Print the output as text and compare it with what the functions get */
 static void
-check_output(const p3_global_settings *pa, const seq_args *sa,
-             const p3retval *retval)
+check_output(const p3_global_settings *pa, const seq_args *sa, const p3retval *retval)
 {
-  static const p3_output_functions only_text = {
-    compare_text, NULL, NULL, NULL, NULL
-  };
-  static const p3_output_functions all_types = {
-    compare_text, compare_integer, compare_number, compare_position,
-    compare_library_hit
-  };
+  static const p3_output_functions only_text = {compare_text, NULL, NULL, NULL, NULL};
+  static const p3_output_functions all_types
+      = {compare_text, compare_integer, compare_number, compare_position, compare_library_hit};
   char *boulder_text = p3_get_boulder_text(pa, sa, retval);
 
   if (NULL == boulder_text) {
@@ -430,8 +422,8 @@ check_output(const p3_global_settings *pa, const seq_args *sa,
 /* Stops the output with the third tag. -1 is what functions in Python
    extensions return for an error. */
 static int
-stop_at_third_tag(void *callback_data, const char *tag_group, int tag_number,
-                  const char *tag_field, const char *tag_val)
+stop_at_third_tag(void *callback_data, const char *tag_group, int tag_number, const char *tag_field,
+                  const char *tag_val)
 {
   int *num_tags = (int *) callback_data;
 
@@ -444,32 +436,24 @@ stop_at_third_tag(void *callback_data, const char *tag_group, int tag_number,
 
 /* Output that stops early, and calls with NULL */
 static void
-test_stop_and_null(const p3_global_settings *pa, const seq_args *sa,
-                   const p3retval *retval)
+test_stop_and_null(const p3_global_settings *pa, const seq_args *sa, const p3retval *retval)
 {
-  p3_output_functions output_functions = {
-    stop_at_third_tag, NULL, NULL, NULL, NULL
-  };
+  p3_output_functions output_functions = {stop_at_third_tag, NULL, NULL, NULL, NULL};
   int num_tags = 0;
   int error_code;
 
   printf("--- output that stops early, and NULL\n");
   error_code = p3_output_tags(pa, sa, retval, &output_functions, &num_tags);
   printf("%d  stopped after %d tags\n", error_code, num_tags);
-  printf("%d  no settings\n",
-         p3_output_tags(NULL, sa, retval, &output_functions, &num_tags));
-  printf("%d  no sequence\n",
-         p3_output_tags(pa, NULL, retval, &output_functions, &num_tags));
-  printf("%d  no result\n",
-         p3_output_tags(pa, sa, NULL, &output_functions, &num_tags));
-  printf("%d  no functions\n",
-         p3_output_tags(pa, sa, retval, NULL, &num_tags));
+  printf("%d  no settings\n", p3_output_tags(NULL, sa, retval, &output_functions, &num_tags));
+  printf("%d  no sequence\n", p3_output_tags(pa, NULL, retval, &output_functions, &num_tags));
+  printf("%d  no result\n", p3_output_tags(pa, sa, NULL, &output_functions, &num_tags));
+  printf("%d  no functions\n", p3_output_tags(pa, sa, retval, NULL, &num_tags));
   output_functions.text = NULL;
   printf("%d  no function for text\n",
          p3_output_tags(pa, sa, retval, &output_functions, &num_tags));
   printf("%d  error code without a result\n", p3_get_rv_error_code(NULL));
-  printf("%d  text without a result is NULL\n",
-         p3_get_boulder_text(pa, sa, NULL) == NULL);
+  printf("%d  text without a result is NULL\n", p3_get_boulder_text(pa, sa, NULL) == NULL);
 }
 
 /* A pair with a tag of each type */
@@ -477,14 +461,14 @@ static void
 test_output_pairs(void)
 {
   static const tag_value tags[] = {
-    { "SEQUENCE_TEMPLATE", TEMPLATE },
-    { "PRIMER_PRODUCT_SIZE_RANGE", "100-250" },
-    { "PRIMER_NUM_RETURN", "1" },
-    { "PRIMER_PICK_INTERNAL_OLIGO", "1" },
-    { "PRIMER_MISPRIMING_LIBRARY", "not_for_production.lib" },
-    { "PRIMER_INTERNAL_MISHYB_LIBRARY", "not_for_production.lib" },
-    { "PRIMER_SECONDARY_STRUCTURE_ALIGNMENT", "1" },
-    { NULL, NULL }
+      {"SEQUENCE_TEMPLATE", TEMPLATE},
+      {"PRIMER_PRODUCT_SIZE_RANGE", "100-250"},
+      {"PRIMER_NUM_RETURN", "1"},
+      {"PRIMER_PICK_INTERNAL_OLIGO", "1"},
+      {"PRIMER_MISPRIMING_LIBRARY", "not_for_production.lib"},
+      {"PRIMER_INTERNAL_MISHYB_LIBRARY", "not_for_production.lib"},
+      {"PRIMER_SECONDARY_STRUCTURE_ALIGNMENT", "1"},
+      {NULL, NULL},
   };
   p3_global_settings *pa = new_settings();
   seq_args *sa = new_sequence();
@@ -510,18 +494,18 @@ static void
 test_output_lists(void)
 {
   static const tag_value lists[] = {
-    { "SEQUENCE_TEMPLATE", "AGCCTTCCCACTAACCCAGTCAATTCACTTAA" },
-    { "SEQUENCE_QUALITY", "40 41 42 43 44 45 46 47 48 49 50 51 52 53 54 55 "
-      "40 41 42 43 44 45 46 47 48 49 50 51 52 53 54 55" },
-    { "PRIMER_TASK", "pick_primer_list" },
-    { "PRIMER_PICK_INTERNAL_OLIGO", "1" },
-    { "PRIMER_NUM_RETURN", "2" },
-    { NULL, NULL }
+      {"SEQUENCE_TEMPLATE", "AGCCTTCCCACTAACCCAGTCAATTCACTTAA"},
+      {"SEQUENCE_QUALITY", "40 41 42 43 44 45 46 47 48 49 50 51 52 53 54 55 "
+                           "40 41 42 43 44 45 46 47 48 49 50 51 52 53 54 55"},
+      {"PRIMER_TASK", "pick_primer_list"},
+      {"PRIMER_PICK_INTERNAL_OLIGO", "1"},
+      {"PRIMER_NUM_RETURN", "2"},
+      {NULL, NULL},
   };
   static const tag_value wrong_target[] = {
-    { "SEQUENCE_TEMPLATE", "AGCCTTCCCACTAACCCAGTCAATTCACTTAA" },
-    { "SEQUENCE_TARGET", "100,5" },
-    { NULL, NULL }
+      {"SEQUENCE_TEMPLATE", "AGCCTTCCCACTAACCCAGTCAATTCACTTAA"},
+      {"SEQUENCE_TARGET", "100,5"},
+      {NULL, NULL},
   };
   p3_global_settings *pa = new_settings();
   seq_args *sa = new_sequence();
@@ -572,9 +556,9 @@ run_record(const char *title, const tag_value *tags)
   if (NULL == retval) {
     fail("out of memory");
   }
-  printf("%d  %s: tag error %d, masked %d left and %d right\n",
-         p3_get_rv_error_code(retval), title, retval->tag_error,
-         retval->left_list.oligo_stats.masked_3_prime, retval->right_list.oligo_stats.masked_3_prime);
+  printf("%d  %s: tag error %d, masked %d left and %d right\n", p3_get_rv_error_code(retval), title,
+         retval->tag_error, retval->left_list.oligo_stats.masked_3_prime,
+         retval->right_list.oligo_stats.masked_3_prime);
   if (!pr_is_empty(&retval->glob_err)) {
     printf("fatal: %s\n", pr_append_str_chars(&retval->glob_err));
   }
@@ -592,40 +576,40 @@ test_run_record(void)
 {
   /* As in test_primers() */
   static const tag_value good[] = {
-    { "SEQUENCE_TEMPLATE", TEMPLATE },
-    { "PRIMER_PRODUCT_SIZE_RANGE", "100-250" },
-    { "PRIMER_NUM_RETURN", "1" },
-    { NULL, NULL }
+      {"SEQUENCE_TEMPLATE", TEMPLATE},
+      {"PRIMER_PRODUCT_SIZE_RANGE", "100-250"},
+      {"PRIMER_NUM_RETURN", "1"},
+      {NULL, NULL},
   };
   static const tag_value wrong_sequence_tag[] = {
-    { "SEQUENCE_TEMPLATE", TEMPLATE },
-    { "SEQUENCE_TARGET", "x" },
-    { NULL, NULL }
+      {"SEQUENCE_TEMPLATE", TEMPLATE},
+      {"SEQUENCE_TARGET", "x"},
+      {NULL, NULL},
   };
   /* The task is checked only at the end of the record */
   static const tag_value wrong_primer_tags[] = {
-    { "SEQUENCE_TEMPLATE", TEMPLATE },
-    { "PRIMER_OPT_SIZE", "abc" },
-    { "PRIMER_TASK", "no_such_task" },
-    { NULL, NULL }
+      {"SEQUENCE_TEMPLATE", TEMPLATE},
+      {"PRIMER_OPT_SIZE", "abc"},
+      {"PRIMER_TASK", "no_such_task"},
+      {NULL, NULL},
   };
   static const tag_value files_without_id[] = {
-    { "SEQUENCE_TEMPLATE", TEMPLATE },
-    { "P3_FILE_FLAG", "1" },
-    { NULL, NULL }
+      {"SEQUENCE_TEMPLATE", TEMPLATE},
+      {"P3_FILE_FLAG", "1"},
+      {NULL, NULL},
   };
   /* The lists in ../kmer_lists are small and mask nothing at the default
      failure rate. The weight changes the pair. */
   static const tag_value masked[] = {
-    { "SEQUENCE_TEMPLATE", TEMPLATE },
-    { "PRIMER_PRODUCT_SIZE_RANGE", "100-250" },
-    { "PRIMER_NUM_RETURN", "1" },
-    { "PRIMER_THERMODYNAMIC_OLIGO_ALIGNMENT", "0" },
-    { "PRIMER_THERMODYNAMIC_TEMPLATE_ALIGNMENT", "0" },
-    { "PRIMER_MASK_TEMPLATE", "1" },
-    { "PRIMER_MASK_FAILURE_RATE", "0.02" },
-    { "PRIMER_WT_MASK_FAILURE_RATE", "1000" },
-    { NULL, NULL }
+      {"SEQUENCE_TEMPLATE", TEMPLATE},
+      {"PRIMER_PRODUCT_SIZE_RANGE", "100-250"},
+      {"PRIMER_NUM_RETURN", "1"},
+      {"PRIMER_THERMODYNAMIC_OLIGO_ALIGNMENT", "0"},
+      {"PRIMER_THERMODYNAMIC_TEMPLATE_ALIGNMENT", "0"},
+      {"PRIMER_MASK_TEMPLATE", "1"},
+      {"PRIMER_MASK_FAILURE_RATE", "0.02"},
+      {"PRIMER_WT_MASK_FAILURE_RATE", "1000"},
+      {NULL, NULL},
   };
 
   printf("--- p3_run_record()\n");
@@ -665,10 +649,10 @@ run_library_record(p3_global_settings *pa, seq_args *sa, p3_record_state *rec)
   if (NULL == boulder_text) {
     fail("out of memory");
   }
-  printf("%d  record, %d sequences with the reverse complements\n",
-         p3_get_rv_error_code(retval),
+  printf("%d  record, %d sequences with the reverse complements\n", p3_get_rv_error_code(retval),
          seq_lib_num_seqs(pa->primer_args.seq_lib));
-  for (input_line = strtok(boulder_text, "\n"); input_line != NULL; input_line = strtok(NULL, "\n")) {
+  for (input_line = strtok(boulder_text, "\n"); input_line != NULL;
+       input_line = strtok(NULL, "\n")) {
     if (strstr(input_line, "LIBRARY") != NULL) {
       printf("%s\n", input_line);
     }
@@ -687,8 +671,7 @@ test_library(void)
   printf("--- library from sequences\n");
   rec = begin_library_record(pa, sa);
   printf("%d  init\n", p3_init_library(rec, LIBRARY));
-  printf("%d  add\n",
-         p3_add_library_sequence(rec, LIBRARY, "light", "agagga"));
+  printf("%d  add\n", p3_add_library_sequence(rec, LIBRARY, "light", "agagga"));
   printf("%d  add the same with a weight\n",
          p3_add_library_sequence(rec, LIBRARY, "heavy*1.5", "agagga"));
   run_library_record(pa, sa, rec);
@@ -712,15 +695,12 @@ test_library(void)
 
   sa = new_sequence();
   rec = begin_library_record(pa, sa);
-  printf("%d  add without init\n",
-         p3_add_library_sequence(rec, LIBRARY, "a", "ACGT"));
+  printf("%d  add without init\n", p3_add_library_sequence(rec, LIBRARY, "a", "ACGT"));
   printf("%d  no tag\n", p3_init_library(rec, ""));
   printf("%d  wrong tag\n", p3_delete_library(rec, "PRIMER_OPT_SIZE"));
   printf("%d  init\n", p3_init_library(rec, LIBRARY));
-  printf("%d  empty sequence\n",
-         p3_add_library_sequence(rec, LIBRARY, "b", " "));
-  printf("%d  wrong weight\n",
-         p3_add_library_sequence(rec, LIBRARY, "c*-1", "ACGT"));
+  printf("%d  empty sequence\n", p3_add_library_sequence(rec, LIBRARY, "b", " "));
+  printf("%d  wrong weight\n", p3_add_library_sequence(rec, LIBRARY, "c*-1", "ACGT"));
   run_library_record(pa, sa, rec);
   destroy_seq_args(sa);
   p3_destroy_global_settings(pa);
@@ -729,8 +709,7 @@ test_library(void)
   sa = new_sequence();
   rec = begin_library_record(pa, sa);
   printf("%d  init\n", p3_init_library(rec, LIBRARY));
-  printf("%d  also a file\n",
-         p3_set_tag(rec, LIBRARY, "not_for_production.lib"));
+  printf("%d  also a file\n", p3_set_tag(rec, LIBRARY, "not_for_production.lib"));
   run_library_record(pa, sa, rec);
   destroy_seq_args(sa);
   p3_destroy_global_settings(pa);

@@ -35,8 +35,10 @@ make clean_src        # cleans src only; `make clean` also deletes test temp fil
 
 ## Code style
 
+All C and C++ files are formatted with `clang-format` (version 20 or later, rules in `.clang-format`): run `clang-format -i <file>` on every file you change. The generated `src/thal_default_params.h` is left out (`.clang-format-ignore`), and tables with aligned columns stand between `/* clang-format off */` and `/* clang-format on */`.
+
 In new or changed C/C++ code:
-- Write every `if`, `else if` and `else` with braces, never as a one-liner such as `if (x) y = 1;`.
+- Write every `if`, `else if`, `else`, `for` and `while` with braces, never as a one-liner such as `if (x) y = 1;`. `clang-format` adds missing braces, but not in macros.
 - Don't use the ternary operator `?:` to choose a value; write `if (...) { ... } else { ... }`.
 - A comment before a function says briefly what the function does, and what the code doesn't show: units, return values, who frees the memory. Don't comment what the name already says, and don't refer to `code_introduction.md`.
 
@@ -49,7 +51,7 @@ Names of variables, parameters and fields:
 - The only variable of a type in a function may have the name of the type (`seq_lib *seq_lib`). From there on the name means the variable, so write `struct seq_lib` for the type and `sizeof(*seq_lib)` for its size.
 - Setters and getters such as `p3_set_gs_...()` keep their short parameter names (`val`).
 
-Don't reformat untouched code. But when new code belongs under an existing braceless `if`, put it in that `if`: add the braces there rather than repeating the condition in a second block.
+When new code belongs under an existing `if`, put it in that block rather than repeating the condition in a second one.
 
 ## Tests
 

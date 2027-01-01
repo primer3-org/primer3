@@ -49,8 +49,8 @@ store_text(void *callback_data, const char *tag_group, int tag_number, const cha
 }
 
 static int
-store_integer(void *callback_data, const char *tag_group, int tag_number,
-              const char *tag_field, int int_val)
+store_integer(void *callback_data, const char *tag_group, int tag_number, const char *tag_field,
+              int int_val)
 {
   return store(callback_data, tag_group, tag_number, tag_field, val(int_val));
 }
@@ -63,8 +63,8 @@ store_number(void *callback_data, const char *tag_group, int tag_number, const c
 }
 
 static int
-store_position(void *callback_data, const char *tag_group, int tag_number,
-               const char *tag_field, int printed_start, int length)
+store_position(void *callback_data, const char *tag_group, int tag_number, const char *tag_field,
+               int printed_start, int length)
 {
   val start_and_length = val::array();
 
@@ -74,8 +74,8 @@ store_position(void *callback_data, const char *tag_group, int tag_number,
 }
 
 static int
-store_library_hit(void *callback_data, const char *tag_group, int tag_number,
-                  const char *tag_field, double repeat_sim, const char *library_seq_name)
+store_library_hit(void *callback_data, const char *tag_group, int tag_number, const char *tag_field,
+                  double repeat_sim, const char *library_seq_name)
 {
   val library_hit = val::array();
 
@@ -116,16 +116,14 @@ set_library(p3_record_state *rec, pr_append_str *error_text, const std::string &
     }
     std::string library_seq_name = library_entry[0].as<std::string>();
     std::string library_seq = library_entry[1].as<std::string>();
-    p3_add_library_sequence(rec, tag.c_str(), library_seq_name.c_str(),
-                            library_seq.c_str());
+    p3_add_library_sequence(rec, tag.c_str(), library_seq_name.c_str(), library_seq.c_str());
   }
 }
 
 /* Set one tag. null and undefined leave it out, true and false are 1 and 0,
    and a list is a library. */
 static void
-set_tag(p3_record_state *rec, pr_append_str *error_text, const std::string &tag,
-        const val &js_val)
+set_tag(p3_record_state *rec, pr_append_str *error_text, const std::string &tag, const val &js_val)
 {
   std::string tag_val;
 
@@ -207,10 +205,8 @@ calculate(const val &input_tags, const p3_output_functions *output_functions)
 static val
 run(val input_tags)
 {
-  static const p3_output_functions output_functions = {
-    store_text, store_integer, store_number, store_position,
-    store_library_hit
-  };
+  static const p3_output_functions output_functions
+      = {store_text, store_integer, store_number, store_position, store_library_hit};
 
   return calculate(input_tags, &output_functions);
 }
@@ -220,9 +216,7 @@ run(val input_tags)
 static val
 run_text(val input_tags)
 {
-  static const p3_output_functions output_functions = {
-    store_text, NULL, NULL, NULL, NULL
-  };
+  static const p3_output_functions output_functions = {store_text, NULL, NULL, NULL, NULL};
 
   return calculate(input_tags, &output_functions);
 }

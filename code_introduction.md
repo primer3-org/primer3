@@ -171,7 +171,7 @@ The remaining files belong to `primer3_core`:
 | File | Task |
 |---|---|
 | `read_boulder.c` | Read the input, store it in the data structures and run a record (`p3_run_record()`). Part of `libprimer3.a`, so that other programs can set tags without a file |
-| `libprimer3.cc`, `libprimer3.h` | The core: generate candidates, check them, score them, search pairs (about 11,000 lines) |
+| `libprimer3.cc`, `libprimer3.h` | The core: generate candidates, check them, score them, search pairs (about 12,000 lines) |
 | `print_boulder.c` | Write the result as `TAG=VALUE` lines. Part of `libprimer3.a`, so that other programs can get the tags without printing |
 | `format_output.c` | Write the result as a readable report (`--format_output`) |
 | `p3_seq_lib.c` | Load libraries of repeat sequences |
@@ -979,7 +979,7 @@ If you do not understand a value in the output, this table leads you to the plac
 
 ### 10.1 Reading order
 
-1. `primer3_boulder_main.c`: read `main()` completely, and then `p3_run_record()` in `read_boulder.c`. Together they are about 450 lines, and after that you know the overall framework.
+1. `primer3_boulder_main.c`: read `main()` completely, and then `p3_run_record()` in `read_boulder.c`. Together they are about 420 lines, and after that you know the overall framework.
 2. `libprimer3.h`: the structures from Section 2.3.
 3. `libprimer3.cc` in the order of the pipeline: `choose_primers()`, `pick_oligos_in_range()`, `calc_and_check_oligo_features()`, `calc_oligo_penalty()`, `choose_pair_or_triple()`, `characterize_pair()`, `calc_pair_penalty()`.
 4. `oligotm.c`: `oligotm()`. Short and self-contained.
@@ -1014,6 +1014,7 @@ Three settings of `primer3_core` help with understanding:
 - **State across records.** Settings, loaded libraries, the parameters of `thal` and the k-mer lists stay in effect for all following records. Anything derived from one record does not belong in the settings.
 - **Sentinel values.** Errors of the calculation modules come as a return value, not as a status code (Section 3.13).
 - **The output is an interface.** Tag names and number formats are read by other programs and compared character by character by the tests.
+- **Formatting.** All C and C++ files are formatted with `clang-format` (version 20 or later) and the rules in `.clang-format`. After a change run `clang-format -i <file>`.
 - **Same numbers on all systems.** The tests run on Linux, macOS and Windows against the same expected outputs. Floating-point calculations must therefore produce the same printed digits everywhere.
 
 ---

@@ -41,8 +41,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <string.h>
 
 /* Limits of the options; larger values overflow the scores */
-#define MAX_GAP_PENALTY 10000
-#define MACRO_STRING(X) #X
+#define MAX_GAP_PENALTY        10000
+#define MACRO_STRING(X)        #X
 #define MACRO_VAL_AS_STRING(X) MACRO_STRING(X)
 #include <errno.h>
 #include <stdio.h>
@@ -52,34 +52,35 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 static void
 exit_ok_after_output(void)
 {
-    if (fflush(stdout) == EOF || ferror(stdout)) {
-        perror("writing stdout failed");
-        exit(P3_EXIT_OUTPUT_ERROR);
-    }
-    exit(P3_EXIT_OK);
+  if (fflush(stdout) == EOF || ferror(stdout)) {
+    perror("writing stdout failed");
+    exit(P3_EXIT_OUTPUT_ERROR);
+  }
+  exit(P3_EXIT_OK);
 }
 
 int
-main(int argc, const char**argv)
+main(int argc, const char **argv)
 {
-    dpal_args dpal_args;
-    dpal_results dpal_res;
-    const unsigned char *seq1, *seq2;
-    int i;
-    int print_align_end = 0; /* 
-                              * Print align_end_1 and align_end_2 from
-                              * dpal_results.
-                              */
-    int use_ambiguity_codes = 0;
-    int use_gc_matrix = 0;
-    char align_letter;
-    dpal_mode dpal_mode = DPM_GENERAL;
-    int draw_alignment = 0;
-    int score_only = 0;
-    char *rest;
-    double gap_penalty;
-    long max_gap;
-    const char *usage = 
+  dpal_args dpal_args;
+  dpal_results dpal_res;
+  const unsigned char *seq1, *seq2;
+  int i;
+  int print_align_end = 0; /*
+                            * Print align_end_1 and align_end_2 from
+                            * dpal_results.
+                            */
+  int use_ambiguity_codes = 0;
+  int use_gc_matrix = 0;
+  char align_letter;
+  dpal_mode dpal_mode = DPM_GENERAL;
+  int draw_alignment = 0;
+  int score_only = 0;
+  char *rest;
+  double gap_penalty;
+  long max_gap;
+  /* clang-format off */
+  const char *usage =
       "\nUsage: %s [-g <gval>] [-l <lval>] [-m <mval>] [-a] [-h]\n"
       "                 [-f1|-f2] [-p] [-s] [-e] <seq1> <seq2> <mode>"
       "\n\nwhere\n\n"
@@ -125,158 +126,174 @@ main(int argc, const char**argv)
       "       G at the last base of <seq1>.  For example,\n"
       "       ACCCCTTTTTTTTTTTTT AT g aligns only the last two bases\n"
       "       (score 0) instead of A----------------T (score -14).\n\n";
+  /* clang-format on */
 
-    dpal_set_ntdpal_args(&dpal_args);
-    for (i=1; i < argc; ++i) {
-        if (!strcmp("--help", argv[i])) {
-            printf(usage, argv[0]);
-            exit_ok_after_output();
-        } else if (!strcmp("-v", argv[i]) || !strcmp("--version", argv[i])) {
-            fputs(P3_VERSION_LINE("ntdpal"), stdout);
-            exit_ok_after_output();
-        } else if (!strcmp("-p", argv[i])) {
-            draw_alignment = 1;
-        } else if (!strcmp("-l", argv[i])) {
-          if (i+1 >= argc) {
-            /* Missing value */
-            fprintf(stderr, usage, argv[0]);
-            exit(P3_EXIT_USAGE);
-          }
-          gap_penalty = strtod(argv[i+1], &rest);
-          /* rest == argv[i+1]: empty value, no number read */
-          if (rest == argv[i+1] || '\0' != *rest
-              || !(gap_penalty >= 0 && gap_penalty <= MAX_GAP_PENALTY)) {
-            fprintf(stderr, usage, argv[0]);
-            exit(P3_EXIT_USAGE);
-          }
-          /* Round: 0.29 * 100 is 28.999... in floating point */
-          dpal_args.gap_extend = -(int) (gap_penalty * 100 + 0.5);
-          i++;
-        } else if (!strcmp("-e", argv[i])) {
-          print_align_end = 1;
-        } else if (!strcmp("-a", argv[i])) {
-          use_ambiguity_codes = 1;
-        } else if (!strcmp("-h", argv[i])) {
-          use_gc_matrix = 1;
-        } else if (!strcmp("-g", argv[i])) {
-          if (i+1 >= argc) {
-            /* Missing value */
-            fprintf(stderr, usage, argv[0]);
-            exit(P3_EXIT_USAGE);
-          }
-          gap_penalty = strtod(argv[i+1], &rest);
-          /* rest == argv[i+1]: empty value, no number read */
-          if (rest == argv[i+1] || '\0' != *rest
-              || !(gap_penalty >= 0 && gap_penalty <= MAX_GAP_PENALTY)) {
-            fprintf(stderr, usage, argv[0]);
-            exit(P3_EXIT_USAGE);
-          }
-          /* Round: 0.29 * 100 is 28.999... in floating point */
-          dpal_args.gap_open = -(int) (gap_penalty * 100 + 0.5);
-          i++;
-        } else if (!strcmp("-m", argv[i])) {
-          if (i+1 >= argc) {
-            /* Missing value */
-            fprintf(stderr, usage, argv[0]);
-            exit(P3_EXIT_USAGE);
-          }
-          max_gap = strtol(argv[i+1], &rest, 10);
-          /* rest == argv[i+1]: empty value, no number read */
-          if (rest == argv[i+1] || '\0' != *rest
-              || max_gap < 0 || max_gap > DPAL_MAX_ALIGN) {
-            fprintf(stderr, usage, argv[0]);
-            exit(P3_EXIT_USAGE);
-          }
-          dpal_args.max_gap = (int) max_gap;
-          i++;
-        } else if (!strcmp("-s", argv[i])) {
-           score_only = 1;
-        } else if (!strcmp("-f1", argv[i])) {
-          dpal_args.force_generic = 1;
-        } else if (!strcmp("-f2", argv[i])) {
-          dpal_args.force_long_generic = 1;
-        } else if (!strncmp("-", argv[i], 1)) {
-          /* Unknown option. */
-          fprintf(stderr, usage, argv[0]);
-          exit(P3_EXIT_USAGE);
-        } else
-          break;                /* all args processed. go on to sequences. */
-    }
-    if (use_gc_matrix) dpal_set_gc_matrix(&dpal_args);
-    if (use_ambiguity_codes) dpal_set_ambiguity_code_matrix(&dpal_args);
-    if (draw_alignment && score_only) {
+  dpal_set_ntdpal_args(&dpal_args);
+  for (i = 1; i < argc; ++i) {
+    if (!strcmp("--help", argv[i])) {
+      printf(usage, argv[0]);
+      exit_ok_after_output();
+    } else if (!strcmp("-v", argv[i]) || !strcmp("--version", argv[i])) {
+      fputs(P3_VERSION_LINE("ntdpal"), stdout);
+      exit_ok_after_output();
+    } else if (!strcmp("-p", argv[i])) {
+      draw_alignment = 1;
+    } else if (!strcmp("-l", argv[i])) {
+      if (i + 1 >= argc) {
+        /* Missing value */
         fprintf(stderr, usage, argv[0]);
         exit(P3_EXIT_USAGE);
-    } else {
-      if (draw_alignment) {
-        dpal_mode = DPM_DEBUG;
-      } else if (score_only) {
-        dpal_mode = DPM_FAST;
-      } else {
-        dpal_mode = DPM_GENERAL;
-      } 
-    }
-    dpal_args.align_type = -1;
-    
-    if ((argc - i) != 3){
-      /* Not enough remaining arguments. */
+      }
+      gap_penalty = strtod(argv[i + 1], &rest);
+      /* rest == argv[i+1]: empty value, no number read */
+      if (rest == argv[i + 1] || '\0' != *rest
+          || !(gap_penalty >= 0 && gap_penalty <= MAX_GAP_PENALTY)) {
+        fprintf(stderr, usage, argv[0]);
+        exit(P3_EXIT_USAGE);
+      }
+      /* Round: 0.29 * 100 is 28.999... in floating point */
+      dpal_args.gap_extend = -(int) (gap_penalty * 100 + 0.5);
+      i++;
+    } else if (!strcmp("-e", argv[i])) {
+      print_align_end = 1;
+    } else if (!strcmp("-a", argv[i])) {
+      use_ambiguity_codes = 1;
+    } else if (!strcmp("-h", argv[i])) {
+      use_gc_matrix = 1;
+    } else if (!strcmp("-g", argv[i])) {
+      if (i + 1 >= argc) {
+        /* Missing value */
+        fprintf(stderr, usage, argv[0]);
+        exit(P3_EXIT_USAGE);
+      }
+      gap_penalty = strtod(argv[i + 1], &rest);
+      /* rest == argv[i+1]: empty value, no number read */
+      if (rest == argv[i + 1] || '\0' != *rest
+          || !(gap_penalty >= 0 && gap_penalty <= MAX_GAP_PENALTY)) {
+        fprintf(stderr, usage, argv[0]);
+        exit(P3_EXIT_USAGE);
+      }
+      /* Round: 0.29 * 100 is 28.999... in floating point */
+      dpal_args.gap_open = -(int) (gap_penalty * 100 + 0.5);
+      i++;
+    } else if (!strcmp("-m", argv[i])) {
+      if (i + 1 >= argc) {
+        /* Missing value */
+        fprintf(stderr, usage, argv[0]);
+        exit(P3_EXIT_USAGE);
+      }
+      max_gap = strtol(argv[i + 1], &rest, 10);
+      /* rest == argv[i+1]: empty value, no number read */
+      if (rest == argv[i + 1] || '\0' != *rest || max_gap < 0 || max_gap > DPAL_MAX_ALIGN) {
+        fprintf(stderr, usage, argv[0]);
+        exit(P3_EXIT_USAGE);
+      }
+      dpal_args.max_gap = (int) max_gap;
+      i++;
+    } else if (!strcmp("-s", argv[i])) {
+      score_only = 1;
+    } else if (!strcmp("-f1", argv[i])) {
+      dpal_args.force_generic = 1;
+    } else if (!strcmp("-f2", argv[i])) {
+      dpal_args.force_long_generic = 1;
+    } else if (!strncmp("-", argv[i], 1)) {
+      /* Unknown option. */
       fprintf(stderr, usage, argv[0]);
       exit(P3_EXIT_USAGE);
-    }
-    seq1 = (unsigned char *) argv[i];
-    seq2 = (unsigned char *) argv[i+1];
-    align_letter = *argv[i+2];
-    if (strlen(argv[i+2]) != 1) {
-        /* Only the letters themselves, not words that begin with one */
-        fprintf(stderr, usage, argv[0]);
-        exit(P3_EXIT_USAGE);
-    }
-    if ('l' == align_letter)
-        dpal_args.align_type = DPAL_LOCAL;
-    else if ('e' == align_letter || 'G' == align_letter)
-        dpal_args.align_type = DPAL_GLOBAL_END;
-    else if ('g' == align_letter)
-        dpal_args.align_type = DPAL_GLOBAL;
-    else if ('L' == align_letter)
-        dpal_args.align_type = DPAL_LOCAL_END;
-    else {
-        fprintf(stderr, usage, argv[0]);
-        exit(P3_EXIT_USAGE);
-    }
-    /* The fast versions that dpal() chooses with -s do not return the end of
-       the alignment; this one does */
-    if(print_align_end == 1) dpal_args.force_long_generic = 1;
-
-    errno = 0;
-    dpal(seq1, seq2, &dpal_args, dpal_mode, &dpal_res);
-    if (dpal_res.score == DPAL_ERROR_SCORE) {
-      int saved_errno = errno; /* fprintf may change errno */
-      fprintf(stderr, "Error: %s\n", dpal_res.msg);
-      if (saved_errno == ENOMEM) {
-        exit(P3_EXIT_OUT_OF_MEMORY);
-      }
-      exit(P3_EXIT_INPUT_ERROR);
-    }
-    if (dpal_mode == DPM_FAST) {
-      printf("%.2f\n", 0.01 * dpal_res.score);
-      if (print_align_end) {
-        if(dpal_res.align_end_1 >= 0) printf("align_end_1=%d ",dpal_res.align_end_1);
-        if(dpal_res.align_end_2 >= 0) printf("align_end_2=%d\n",dpal_res.align_end_2);
-      }
     } else {
-      printf("|%s|  |%s| %c ", seq1, seq2, align_letter); 
-      printf("score=%.2f len=%d ", (0.01 * dpal_res.score), dpal_res.path_length);
-      if (print_align_end) {
-        if(dpal_res.align_end_1 >= 0) printf("align_end_1=%d ",dpal_res.align_end_1);
-        if(dpal_res.align_end_2 >= 0) printf("align_end_2=%d ",dpal_res.align_end_2);
+      break; /* all args processed. go on to sequences. */
+    }
+  }
+  if (use_gc_matrix) {
+    dpal_set_gc_matrix(&dpal_args);
+  }
+  if (use_ambiguity_codes) {
+    dpal_set_ambiguity_code_matrix(&dpal_args);
+  }
+  if (draw_alignment && score_only) {
+    fprintf(stderr, usage, argv[0]);
+    exit(P3_EXIT_USAGE);
+  } else {
+    if (draw_alignment) {
+      dpal_mode = DPM_DEBUG;
+    } else if (score_only) {
+      dpal_mode = DPM_FAST;
+    } else {
+      dpal_mode = DPM_GENERAL;
+    }
+  }
+  dpal_args.align_type = -1;
+
+  if ((argc - i) != 3) {
+    /* Not enough remaining arguments. */
+    fprintf(stderr, usage, argv[0]);
+    exit(P3_EXIT_USAGE);
+  }
+  seq1 = (unsigned char *) argv[i];
+  seq2 = (unsigned char *) argv[i + 1];
+  align_letter = *argv[i + 2];
+  if (strlen(argv[i + 2]) != 1) {
+    /* Only the letters themselves, not words that begin with one */
+    fprintf(stderr, usage, argv[0]);
+    exit(P3_EXIT_USAGE);
+  }
+  if ('l' == align_letter) {
+    dpal_args.align_type = DPAL_LOCAL;
+  } else if ('e' == align_letter || 'G' == align_letter) {
+    dpal_args.align_type = DPAL_GLOBAL_END;
+  } else if ('g' == align_letter) {
+    dpal_args.align_type = DPAL_GLOBAL;
+  } else if ('L' == align_letter) {
+    dpal_args.align_type = DPAL_LOCAL_END;
+  } else {
+    fprintf(stderr, usage, argv[0]);
+    exit(P3_EXIT_USAGE);
+  }
+  /* The fast versions that dpal() chooses with -s do not return the end of
+     the alignment; this one does */
+  if (print_align_end == 1) {
+    dpal_args.force_long_generic = 1;
+  }
+
+  errno = 0;
+  dpal(seq1, seq2, &dpal_args, dpal_mode, &dpal_res);
+  if (dpal_res.score == DPAL_ERROR_SCORE) {
+    int saved_errno = errno; /* fprintf may change errno */
+    fprintf(stderr, "Error: %s\n", dpal_res.msg);
+    if (saved_errno == ENOMEM) {
+      exit(P3_EXIT_OUT_OF_MEMORY);
+    }
+    exit(P3_EXIT_INPUT_ERROR);
+  }
+  if (dpal_mode == DPM_FAST) {
+    printf("%.2f\n", 0.01 * dpal_res.score);
+    if (print_align_end) {
+      if (dpal_res.align_end_1 >= 0) {
+        printf("align_end_1=%d ", dpal_res.align_end_1);
       }
-      for (i=0; i<dpal_res.path_length; i++)
-        printf("|%d,%d", dpal_res.path[i][0],dpal_res.path[i][1]);
-      printf("|\n");
+      if (dpal_res.align_end_2 >= 0) {
+        printf("align_end_2=%d\n", dpal_res.align_end_2);
+      }
     }
-    if (fflush(stdout) == EOF || ferror(stdout)) {
-      perror("writing stdout failed");
-      exit(P3_EXIT_OUTPUT_ERROR);
+  } else {
+    printf("|%s|  |%s| %c ", seq1, seq2, align_letter);
+    printf("score=%.2f len=%d ", (0.01 * dpal_res.score), dpal_res.path_length);
+    if (print_align_end) {
+      if (dpal_res.align_end_1 >= 0) {
+        printf("align_end_1=%d ", dpal_res.align_end_1);
+      }
+      if (dpal_res.align_end_2 >= 0) {
+        printf("align_end_2=%d ", dpal_res.align_end_2);
+      }
     }
-    return 0;
+    for (i = 0; i < dpal_res.path_length; i++) {
+      printf("|%d,%d", dpal_res.path[i][0], dpal_res.path[i][1]);
+    }
+    printf("|\n");
+  }
+  if (fflush(stdout) == EOF || ferror(stdout)) {
+    perror("writing stdout failed");
+    exit(P3_EXIT_OUTPUT_ERROR);
+  }
+  return 0;
 }

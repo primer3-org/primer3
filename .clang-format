@@ -1,0 +1,19 @@
+# Format of the C and C++ files: clang-format -i FILE (version 20 or later).
+BasedOnStyle: LLVM
+ColumnLimit: 100
+IndentCaseLabels: true
+BreakAfterReturnType: TopLevelDefinitions
+BreakBeforeBraces: Custom
+BraceWrapping:
+  AfterFunction: true
+BreakBeforeBinaryOperators: All
+SpaceAfterCStyleCast: true
+AllowShortFunctionsOnASingleLine: None
+AllowShortCaseLabelsOnASingleLine: true
+AlignConsecutiveMacros: true
+AlignEscapedNewlines: Left
+BreakStringLiterals: false
+ReflowComments: IndentOnly
+SortIncludes: Never
+InsertBraces: true
+InsertNewlineAtEOF: true

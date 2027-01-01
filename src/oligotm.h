@@ -35,12 +35,11 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 */
 
-
 #ifndef _OLIGO_TM
 #define _OLIGO_TM 1
 
 #ifdef __cplusplus
-  extern "C" {
+extern "C" {
 #endif
 
 #define OLIGOTM_ERROR -999999.9999
@@ -49,10 +48,10 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 /* Result of oligotm(), seqtm() and long_seq_tm() */
 typedef struct tm_ret {
-  double tm;     /* In C, or OLIGOTM_ERROR */
-  double bound;  /* Percent of the primers that are bound at annealing_temp.
-                    OLIGOTM_ERROR if annealing_temp is 0 or less, with the
-                    owczarzy correction and from long_seq_tm(). */
+  double tm;    /* In C, or OLIGOTM_ERROR */
+  double bound; /* Percent of the primers that are bound at annealing_temp.
+                   OLIGOTM_ERROR if annealing_temp is 0 or less, with the
+                   owczarzy correction and from long_seq_tm(). */
 } tm_ret;
 
 /* Return the delta G of disruption of the last end_len bases of seq, or of the
@@ -94,17 +93,10 @@ double end_oligodg(const char *seq, int end_len, int tm_method);
    less), and if first and length are not within seq.
 
  */
-tm_ret long_seq_tm(const char *seq,
-                   int first, 
-                   int length, 
-                   double salt_conc, 
-                   double divalent_conc, 
-                   double dntp_conc,
-                   double dmso_conc,
-                   double dmso_fact,
-                   double formamide_conc);
+tm_ret long_seq_tm(const char *seq, int first, int length, double salt_conc, double divalent_conc,
+                   double dntp_conc, double dmso_conc, double dmso_fact, double formamide_conc);
 
-/* 
+/*
    For oligotm() and seqtm()
 
    Both functions return the melting temperature of the given oligo
@@ -120,15 +112,15 @@ tm_ret long_seq_tm(const char *seq,
    We use the following typedefs:
 */
 typedef enum tm_method_type {
-        breslauer_1986      = 0,
-        santalucia_1998     = 1,
-        santalucia_2004     = 2,
+  breslauer_1986 = 0,
+  santalucia_1998 = 1,
+  santalucia_2004 = 2,
 } tm_method_type;
 
 typedef enum salt_correction_type {
-        schildkraut    = 0,
-        santalucia     = 1,
-        owczarzy       = 2,
+  schildkraut = 0,
+  santalucia = 1,
+  owczarzy = 2,
 } salt_correction_type;
 
 /*
@@ -157,7 +149,7 @@ typedef enum salt_correction_type {
    http://dx.doi.org/10.1073/pnas.83.11.3746], are used.  This is
    the method and the table that primer3 used up to and including
    version 1.0.1
- 
+
    If salt_corrections==schildkraut, then formula for
    salt correction in the paper [Schildkraut, C, and Lifson, S (1965)
    "Dependence of the melting temperature of DNA on salt
@@ -174,12 +166,12 @@ typedef enum salt_correction_type {
    nearest-neighbor thermodynamics", Proc Natl Acad Sci 95:1460-65
    http://dx.doi.org/10.1073/pnas.95.4.1460] is used.
 
-   *THIS IS THE RECOMMENDED VALUE*. 
-  
+   *THIS IS THE RECOMMENDED VALUE*.
+
    If salt_corrections==owczarzy, then formula for
-   salt correction in the paper [Owczarzy, R., Moreira, B.G., You, Y., 
-   Behlke, M.A., and Walder, J.A. (2008) "Predicting stability of DNA 
-   duplexes in solutions containing magnesium and monovalent cations", 
+   salt correction in the paper [Owczarzy, R., Moreira, B.G., You, Y.,
+   Behlke, M.A., and Walder, J.A. (2008) "Predicting stability of DNA
+   duplexes in solutions containing magnesium and monovalent cations",
    Biochemistry 47:5336-53 http://dx.doi.org/10.1021/bi702363u] is used.
    If sqrt([Mg++]) / [monovalent cations] (both molar) is below 0.22,
    the monovalent salt correction (Eq 22) in the paper [Owczarzy R,
@@ -190,53 +182,51 @@ typedef enum salt_correction_type {
 
  */
 
-tm_ret oligotm(const  char *seq,     /* The sequence. */
-               double dna_conc,      /* DNA concentration (nanomolar). */
-               double salt_conc,     /* Salt concentration (millimolar). */
-               double divalent_conc, /* Concentration of divalent cations (millimolar) */
-               double dntp_conc,     /* Concentration of dNTPs (millimolar) */
-               double dmso_conc,     /* Concentration of DMSO (%) */
-               double dmso_fact,     /* DMSO correction factor, default 0.6 */
-               double formamide_conc, /* Concentration of formamide (mol/l) */
-               tm_method_type tm_method,    /* See description above. */
+tm_ret oligotm(const char *seq,          /* The sequence. */
+               double dna_conc,          /* DNA concentration (nanomolar). */
+               double salt_conc,         /* Salt concentration (millimolar). */
+               double divalent_conc,     /* Concentration of divalent cations (millimolar) */
+               double dntp_conc,         /* Concentration of dNTPs (millimolar) */
+               double dmso_conc,         /* Concentration of DMSO (%) */
+               double dmso_fact,         /* DMSO correction factor, default 0.6 */
+               double formamide_conc,    /* Concentration of formamide (mol/l) */
+               tm_method_type tm_method, /* See description above. */
                salt_correction_type salt_corrections, /* See description above. */
                double annealing_temp /* Actual annealing temperature of the PCR reaction */
-               );
+);
 
 /* Return the melting temperature of a given sequence, 'seq', of any
    length.
 */
-tm_ret seqtm(const  char *seq,  /* The sequence. */
-             double dna_conc,   /* DNA concentration (nanomolar). */
-             double salt_conc,  /* Concentration of monovalent cations (millimolar). */
-             double divalent_conc, /* Concentration of divalent cations (millimolar) */
-             double dntp_conc,     /* Concentration of dNTPs (millimolar) */
-             double dmso_conc,     /* Concentration of DMSO (%) */
-             double dmso_fact,     /* DMSO correction factor, default 0.6 */
+tm_ret seqtm(const char *seq,       /* The sequence. */
+             double dna_conc,       /* DNA concentration (nanomolar). */
+             double salt_conc,      /* Concentration of monovalent cations (millimolar). */
+             double divalent_conc,  /* Concentration of divalent cations (millimolar) */
+             double dntp_conc,      /* Concentration of dNTPs (millimolar) */
+             double dmso_conc,      /* Concentration of DMSO (%) */
+             double dmso_fact,      /* DMSO correction factor, default 0.6 */
              double formamide_conc, /* Concentration of formamide (mol/l) */
-             int    nn_max_len,  /* The maximum sequence length for
-                                    using the nearest neighbor model
-                                    (as implemented in oligotm).  For
-                                    sequences longer than this, seqtm
-                                    uses the "GC%" formula implemented
-                                    in long_seq_tm.
-                                 */
+             int nn_max_len,        /* The maximum sequence length for
+                                       using the nearest neighbor model
+                                       (as implemented in oligotm).  For
+                                       sequences longer than this, seqtm
+                                       uses the "GC%" formula implemented
+                                       in long_seq_tm.
+                                    */
 
-             tm_method_type  tm_method,       /* See description above. */
+             tm_method_type tm_method,              /* See description above. */
              salt_correction_type salt_corrections, /* See description above. */
              double annealing_temp /* Actual annealing temperature of the PCR reaction */
-             );
+);
 
-     
 /* Return the delta G of disruption of seq from the nearest neighbor model in
    kcal/mol: the higher, the more stable (the delta G of binding has the
    opposite sign). It holds for 37 C (SantaLucia) or 25 C (Breslauer) and is
    not corrected for salt. OLIGOTM_ERROR for 0 or more than MAX_PRIMER_LENGTH
    bases, for letters other than A, C, G, T and N and for an unknown
    tm_method. */
-double oligodg(const char *seq, 
-               int tm_method /* See description above. */
-               );
+double oligodg(const char *seq, int tm_method /* See description above. */
+);
 
 /* Return 1 if seq is equal to its reverse complement (such as GAATTC), 0
    otherwise. An N makes it 0. */
@@ -250,7 +240,7 @@ int is_self_complementary(const char *seq);
 double divalent_to_monovalent(double divalent_conc, double dntp_conc);
 
 #ifdef __cplusplus
-    }
+}
 #endif
 
 #endif

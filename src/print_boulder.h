@@ -52,17 +52,14 @@ extern "C" {
 /* Print the output tags of one record and the line "=". The
    PRIMER_..._EXPLAIN tags are printed if explain_flag is not 0, whatever
    pa->explain_flag is. */
-int    print_boulder(const p3_global_settings *,
-                     const seq_args *, 
-                     const p3retval *,
-                     int   explain_flag);
+int print_boulder(const p3_global_settings *, const seq_args *, const p3retval *, int explain_flag);
 
 /* Print PRIMER_ERROR and the line "=", as a record of its own */
-int    print_boulder_error(const char *error_msg);
+int print_boulder_error(const char *error_msg);
 
 /* Print PRIMER_WARNING without the line "=": it belongs to the record whose
    tags are printed next */
-int    print_boulder_warning(const char *warning_msg);
+int print_boulder_warning(const char *warning_msg);
 
 /* ============================================================ */
 /* Output without printing: one tag with its value at a time    */
@@ -96,14 +93,14 @@ int    print_boulder_warning(const char *warning_msg);
 #define P3_NO_NUMBER (-1)
 
 typedef struct p3_output_functions {
-  int (*text)(void *callback_data, const char *tag_group, int tag_number,
-              const char *tag_field, const char *tag_val);
-  int (*integer)(void *callback_data, const char *tag_group, int tag_number,
-                 const char *tag_field, int int_val);
-  int (*number)(void *callback_data, const char *tag_group, int tag_number,
-                const char *tag_field, double double_val);
-  int (*position)(void *callback_data, const char *tag_group, int tag_number,
-                  const char *tag_field, int printed_start, int length);
+  int (*text)(void *callback_data, const char *tag_group, int tag_number, const char *tag_field,
+              const char *tag_val);
+  int (*integer)(void *callback_data, const char *tag_group, int tag_number, const char *tag_field,
+                 int int_val);
+  int (*number)(void *callback_data, const char *tag_group, int tag_number, const char *tag_field,
+                double double_val);
+  int (*position)(void *callback_data, const char *tag_group, int tag_number, const char *tag_field,
+                  int printed_start, int length);
   int (*library_hit)(void *callback_data, const char *tag_group, int tag_number,
                      const char *tag_field, double repeat_sim, const char *library_seq_name);
 } p3_output_functions;
@@ -124,18 +121,13 @@ typedef struct p3_output_functions {
  */
 #define P3_OUTPUT_STOPPED 1
 
-int    p3_output_tags(const p3_global_settings *pa,
-                      const seq_args *sa,
-                      const p3retval *retval,
-                      const p3_output_functions *output_functions,
-                      void *callback_data);
+int p3_output_tags(const p3_global_settings *pa, const seq_args *sa, const p3retval *retval,
+                   const p3_output_functions *output_functions, void *callback_data);
 
 /* The same output as one string, with the line "=" at the end, as
    print_boulder() prints it. The caller frees it. Returns NULL after each
    error of p3_output_tags(). */
-char  *p3_get_boulder_text(const p3_global_settings *pa,
-                           const seq_args *sa,
-                           const p3retval *retval);
+char *p3_get_boulder_text(const p3_global_settings *pa, const seq_args *sa, const p3retval *retval);
 
 #ifdef __cplusplus
 }

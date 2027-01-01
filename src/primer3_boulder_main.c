@@ -49,10 +49,10 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "p3_version.h"
 
 /* Some function prototypes */
-static void   print_usage(FILE *usage_output);
-static void   exit_ok_after_output(void);
-static void   out_of_memory_exit(void);
-static void   exit_if_print_failed(int error_code);
+static void print_usage(FILE *usage_output);
+static void exit_ok_after_output(void);
+static void out_of_memory_exit(void);
+static void exit_if_print_failed(int error_code);
 
 /* Other global variables. */
 static const char *pr_release;
@@ -72,7 +72,7 @@ main(int argc, char *argv[])
   p3_global_settings *pa;
   seq_args *sa;
   /* Defaults: PRIMER_EXPLAIN_FLAG=1, P3_FILE_FLAG=0 */
-  read_boulder_record_results record_flags = {1,0};
+  read_boulder_record_results record_flags = {1, 0};
 
   pr_append_str p3_settings_path;
   pr_append_str output_path;
@@ -84,20 +84,20 @@ main(int argc, char *argv[])
   /* Some variables needed by getopt */
   int option_letter, option_index = 0;
   struct option long_options[] = {
-    {"about", no_argument, 0, 'a'},
-    {"help", no_argument, 0, 'h'},
-    {"version", no_argument, 0, 'v'},
-    {"format_output", no_argument, &format_output, 1},
-    {"strict_tags", no_argument, &strict_tags, 1},
-    {"p3_settings_file", required_argument, 0, 'p'},
-    {"echo_settings_file", no_argument, &echo_settings, 1},
-    {"io_version", required_argument, 0, 'i'},
-    {"default_version", required_argument, 0, 'd'},
-    {"Dump_args", no_argument, 0, 'D'},
-    {"2x_compat", no_argument, 0, '2'},
-    {"output", required_argument, 0, 'o'},
-    {"error", required_argument, 0, 'e'},
-    {0, 0, 0, 0}
+      {"about", no_argument, 0, 'a'},
+      {"help", no_argument, 0, 'h'},
+      {"version", no_argument, 0, 'v'},
+      {"format_output", no_argument, &format_output, 1},
+      {"strict_tags", no_argument, &strict_tags, 1},
+      {"p3_settings_file", required_argument, 0, 'p'},
+      {"echo_settings_file", no_argument, &echo_settings, 1},
+      {"io_version", required_argument, 0, 'i'},
+      {"default_version", required_argument, 0, 'd'},
+      {"Dump_args", no_argument, 0, 'D'},
+      {"2x_compat", no_argument, 0, '2'},
+      {"output", required_argument, 0, 'o'},
+      {"error", required_argument, 0, 'e'},
+      {0, 0, 0, 0},
   };
   int show_about = 0, compat_2x = 0, invalid_flag = 0;
   int show_help = 0, show_version = 0;
@@ -105,7 +105,7 @@ main(int argc, char *argv[])
   p3_record_state *rec = NULL;
   /* Retval will point to the return value from p3_run_record(). */
   p3retval *retval = NULL;
-  int input_found=0;
+  int input_found = 0;
   int read_status;
   int error_code;
 
@@ -124,76 +124,65 @@ main(int argc, char *argv[])
   opterr = 0;
   while ((option_letter = getopt_long_only(argc, argv, "", long_options, &option_index)) != -1) {
     switch (option_letter) {
-    case 'a':
-      show_about = 1;
-      break;
-    case 'h':
-      show_help = 1;
-      break;
-    case 'v':
-      show_version = 1;
-      break;
-    case 'p':
-      /* An empty name, for example from an unset shell variable, would
-         silently run with the defaults */
-      if (optarg[0] == '\0') {
-        fprintf(stderr, "%s: --p3_settings_file needs a file name\n",
-                pr_program_name);
-        exit(P3_EXIT_USAGE);
-      }
-      /* A repeated option replaces the earlier value */
-      pr_set_empty(&p3_settings_path);
-      if (pr_append_external(&p3_settings_path, optarg)) {
-        out_of_memory_exit();
-      }
-      break;
-    case 'i': /* io_version */
-      /* Only 4 is accepted. The option has no effect and is not in the
-         usage list; it is kept so that old scripts still run. */
-      if (!strcmp(optarg, "4")) {
-        io_version = 4;
-      } else {
-        io_version = -1;
-      }
-      break;
+      case 'a': show_about = 1; break;
+      case 'h': show_help = 1; break;
+      case 'v': show_version = 1; break;
+      case 'p':
+        /* An empty name, for example from an unset shell variable, would
+           silently run with the defaults */
+        if (optarg[0] == '\0') {
+          fprintf(stderr, "%s: --p3_settings_file needs a file name\n", pr_program_name);
+          exit(P3_EXIT_USAGE);
+        }
+        /* A repeated option replaces the earlier value */
+        pr_set_empty(&p3_settings_path);
+        if (pr_append_external(&p3_settings_path, optarg)) {
+          out_of_memory_exit();
+        }
+        break;
+      case 'i': /* io_version */
+        /* Only 4 is accepted. The option has no effect and is not in the
+           usage list; it is kept so that old scripts still run. */
+        if (!strcmp(optarg, "4")) {
+          io_version = 4;
+        } else {
+          io_version = -1;
+        }
+        break;
 
-    case 'd': /* default_version */
-      /* Only 2 is accepted. The option has no effect and is not in the
-         usage list; it is kept so that old scripts still run. It does not
-         restore the defaults of releases 2.3.5 to 2.6.1, see
-         settings_files/primer3_v2_6_1_default_settings.txt. */
-      if (!strcmp(optarg, "2")) {
-        default_version = 2;
-      } else {
-        default_version = -1;
-      }
-      break;
+      case 'd': /* default_version */
+        /* Only 2 is accepted. The option has no effect and is not in the
+           usage list; it is kept so that old scripts still run. It does not
+           restore the defaults of releases 2.3.5 to 2.6.1, see
+           settings_files/primer3_v2_6_1_default_settings.txt. */
+        if (!strcmp(optarg, "2")) {
+          default_version = 2;
+        } else {
+          default_version = -1;
+        }
+        break;
 
-    case 'D':  /* Undocumented flag for testing; causes 
-                  values of arguments to be echoed to
-                  stdout. */
-      dump_args = 1;
-      break;
-    case '2':
-      compat_2x = 1;
-      break;
-    case 'o':
-      pr_set_empty(&output_path);
-      if (pr_append_external(&output_path, optarg)) {
-        out_of_memory_exit();
-      }
+      case 'D': /* Undocumented flag for testing; causes
+                   values of arguments to be echoed to
+                   stdout. */
+        dump_args = 1;
+        break;
+      case '2': compat_2x = 1; break;
+      case 'o':
+        pr_set_empty(&output_path);
+        if (pr_append_external(&output_path, optarg)) {
+          out_of_memory_exit();
+        }
 
-      break;
-    case 'e':
-      pr_set_empty(&error_path);
-      if (pr_append_external(&error_path, optarg)) {
-        out_of_memory_exit();
-      }
+        break;
+      case 'e':
+        pr_set_empty(&error_path);
+        if (pr_append_external(&error_path, optarg)) {
+          out_of_memory_exit();
+        }
 
-      break;
-    case '?':
-      invalid_flag = 1;
-      break;
+        break;
+      case '?': invalid_flag = 1; break;
     }
   }
   /* Open the output and error files specified */
@@ -204,12 +193,10 @@ main(int argc, char *argv[])
        second open can wait forever. */
     int stderr_copy = dup(fileno(stderr));
     /* reassign stderr */
-    if (freopen(pr_append_str_chars(&error_path), "w", stderr)
-        == NULL) {
+    if (freopen(pr_append_str_chars(&error_path), "w", stderr) == NULL) {
       FILE *old_stderr = fdopen(stderr_copy, "w");
       if (old_stderr != NULL) {
-        fprintf(old_stderr, "Error creating file %s\n",
-                pr_append_str_chars(&error_path));
+        fprintf(old_stderr, "Error creating file %s\n", pr_append_str_chars(&error_path));
         fclose(old_stderr);
       }
       exit(P3_EXIT_OUTPUT_ERROR);
@@ -220,10 +207,8 @@ main(int argc, char *argv[])
 
   if (!pr_is_empty(&output_path)) {
     /* reassign stdout */
-    if (freopen(pr_append_str_chars(&output_path), "w", stdout)
-        == NULL) {
-      fprintf(stderr, "Error creating file %s\n",
-              pr_append_str_chars(&output_path));
+    if (freopen(pr_append_str_chars(&output_path), "w", stdout) == NULL) {
+      fprintf(stderr, "Error creating file %s\n", pr_append_str_chars(&output_path));
       exit(P3_EXIT_OUTPUT_ERROR);
     }
     destroy_pr_append_str_data(&output_path);
@@ -272,7 +257,7 @@ main(int argc, char *argv[])
   if (!pa) {
     out_of_memory_exit();
   }
-  pa->dump_args = dump_args ;
+  pa->dump_args = dump_args;
 
   /* Settings files have to be read in just below, and
      the functions need a temporary sa */
@@ -283,13 +268,9 @@ main(int argc, char *argv[])
   /* Read data from the settings file until a "=" line occurs.  Assign
      parameter values for primer picking to pa. */
   if (!pr_is_empty(&p3_settings_path)) {
-    read_status = read_p3_file(pr_append_str_chars(&p3_settings_path),
-                               settings,
-                               echo_settings && !format_output,
-                               strict_tags,
-                               pa, sa, &glob_err,
-                               &per_sequence_err, &settings_warnings,
-                               &record_flags);
+    read_status = read_p3_file(pr_append_str_chars(&p3_settings_path), settings,
+                               echo_settings && !format_output, strict_tags, pa, sa, &glob_err,
+                               &per_sequence_err, &settings_warnings, &record_flags);
     if (read_status == P3_EXIT_OUT_OF_MEMORY) {
       out_of_memory_exit();
     }
@@ -300,14 +281,12 @@ main(int argc, char *argv[])
      message and exit */
   if (glob_err.data != NULL) {
     if (format_output) {
-        error_code = format_error(stdout, sa->sequence_name,
-                                    glob_err.data);
+      error_code = format_error(stdout, sa->sequence_name, glob_err.data);
     } else {
-        error_code = print_boulder_error(glob_err.data);
+      error_code = print_boulder_error(glob_err.data);
     }
     exit_if_print_failed(error_code);
-    fprintf(stderr, "%s: %s\n",
-              pr_program_name, glob_err.data);
+    fprintf(stderr, "%s: %s\n", pr_program_name, glob_err.data);
     destroy_seq_args(sa);
     exit(P3_EXIT_INPUT_ERROR);
   }
@@ -316,10 +295,9 @@ main(int argc, char *argv[])
      cannot cause them, because only its PRIMER_... tags are read. */
   if (!pr_is_empty(&per_sequence_err)) {
     if (format_output) {
-        error_code = format_error(stdout, sa->sequence_name,
-                                    per_sequence_err.data);
+      error_code = format_error(stdout, sa->sequence_name, per_sequence_err.data);
     } else {
-        error_code = print_boulder_error(per_sequence_err.data);
+      error_code = print_boulder_error(per_sequence_err.data);
     }
     exit_if_print_failed(error_code);
   }
@@ -343,8 +321,7 @@ main(int argc, char *argv[])
     pr_set_empty(&per_sequence_err);
 
     /* See read_boulder.h for documentation on these functions. */
-    rec = p3_begin_record(pa, sa, &glob_err,
-                          &per_sequence_err);
+    rec = p3_begin_record(pa, sa, &glob_err, &per_sequence_err);
     read_status = p3_read_record(stdin, rec, strict_tags, !format_output);
     if (read_status == P3_EXIT_OUT_OF_MEMORY) {
       out_of_memory_exit();
@@ -364,15 +341,13 @@ main(int argc, char *argv[])
 
     /* The warnings from the settings file are printed with the first
        record without an error in its tags, before its own warnings */
-    if (!pr_is_empty(&settings_warnings)
-        && pr_is_empty(&glob_err)
+    if (!pr_is_empty(&settings_warnings) && pr_is_empty(&glob_err)
         && pr_is_empty(&per_sequence_err)) {
       if (format_output) {
         format_warning(stdout, sa->sequence_name, settings_warnings.data);
         destroy_pr_append_str_data(&settings_warnings);
       } else {
-        if (pr_append_new_chunk_external(&settings_warnings,
-                                         retval->warnings.data)) {
+        if (pr_append_new_chunk_external(&settings_warnings, retval->warnings.data)) {
           out_of_memory_exit();
         }
         destroy_pr_append_str_data(&retval->warnings);
@@ -384,42 +359,35 @@ main(int argc, char *argv[])
     /* The report does not say which limits a given oligo violates
        (PRIMER_PICK_ANYWAY=1), so add them to the warnings. print_boulder()
        prints them as PRIMER_..._PROBLEMS. */
-    if (pa->pick_anyway && format_output
+    if (pa->pick_anyway
+        && format_output
         /* These two tasks do not use given primers */
-        && pa->primer_task != pick_primer_list
-        && pa->primer_task != pick_sequencing_primers) {
-      if (sa->left_input && (pa->pick_left_primer
-                               || pa->primer_task == check_primers)) {
-        if (add_must_use_warnings(&retval->warnings,
-                                  "Left primer", &retval->left_list.oligo_stats)) {
+        && pa->primer_task != pick_primer_list && pa->primer_task != pick_sequencing_primers) {
+      if (sa->left_input && (pa->pick_left_primer || pa->primer_task == check_primers)) {
+        if (add_must_use_warnings(&retval->warnings, "Left primer",
+                                  &retval->left_list.oligo_stats)) {
           out_of_memory_exit();
         }
       }
-      if (sa->right_input && (pa->pick_right_primer
-                                || pa->primer_task == check_primers)) {
-        if (add_must_use_warnings(&retval->warnings,
-                                  "Right primer", &retval->right_list.oligo_stats)) {
+      if (sa->right_input && (pa->pick_right_primer || pa->primer_task == check_primers)) {
+        if (add_must_use_warnings(&retval->warnings, "Right primer",
+                                  &retval->right_list.oligo_stats)) {
           out_of_memory_exit();
         }
       }
-      if (sa->intl_input
-          && (pa->pick_intl_oligo
-              || pa->primer_task == check_primers)) {
-        if (add_must_use_warnings(&retval->warnings,
-                                  "Hybridization probe", &retval->intl_list.oligo_stats)) {
+      if (sa->intl_input && (pa->pick_intl_oligo || pa->primer_task == check_primers)) {
+        if (add_must_use_warnings(&retval->warnings, "Hybridization probe",
+                                  &retval->intl_list.oligo_stats)) {
           out_of_memory_exit();
         }
       }
     }
 
     if (format_output) {
-      error_code = print_format_output(stdout, pa,
-                                         sa, retval, pr_release,
-                                         pa->explain_flag);
+      error_code = print_format_output(stdout, pa, sa, retval, pr_release, pa->explain_flag);
     } else {
       /* Use boulder output */
-      error_code = print_boulder(pa, sa, retval,
-                                   pa->explain_flag);
+      error_code = print_boulder(pa, sa, retval, pa->explain_flag);
     }
     exit_if_print_failed(error_code);
 
@@ -435,8 +403,8 @@ main(int argc, char *argv[])
     destroy_seq_args(sa);
     sa = NULL;
 
-  }   /* while (1) (processing boulder io records) ...
-         End of the primary working loop */
+  } /* while (1) (processing boulder io records) ...
+       End of the primary working loop */
 
   /* To avoid being distracted when looking for leaks: */
   destroy_thal_structures();
@@ -490,16 +458,9 @@ print_usage(FILE *usage_output)
   fprintf(usage_output, "%s", primer3_copyright());
 
   fprintf(usage_output, "\n\nUSAGE: %s %s %s %s %s %s %s %s %s %s %s\n", pr_program_name,
-          "[--format_output]", 
-          "[--p3_settings_file=<file_path>]",
-          "[--echo_settings_file]",
-          "[--strict_tags]", 
-          "[--output=<file_path>]", 
-          "[--error=<file_path>]",
-          "[--about]",
-          "[--help]",
-          "[--version]",
-          "[input_file]");
+          "[--format_output]", "[--p3_settings_file=<file_path>]", "[--echo_settings_file]",
+          "[--strict_tags]", "[--output=<file_path>]", "[--error=<file_path>]", "[--about]",
+          "[--help]", "[--version]", "[input_file]");
   fprintf(usage_output, "This is primer3 (%s)\n", pr_release);
   fprintf(usage_output, "Input can also be provided on standard input.\n");
   fprintf(usage_output, "For example:\n");
@@ -516,4 +477,3 @@ exit_ok_after_output(void)
   }
   exit(P3_EXIT_OK);
 }
-

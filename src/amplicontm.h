@@ -29,7 +29,7 @@
 #include <stddef.h> /* size_t */
 
 #ifdef __cplusplus
-  extern "C" {
+extern "C" {
 #endif
 
 /* error codes: 0 - no errors
@@ -52,28 +52,28 @@
 */
 
 typedef struct amplicon_result {
-    int amp_error;  /* See description above. */
-    double salt_conc;  /* Salt concentration (millimolar). */
-    double divalent_conc;  /* Concentration of divalent cations (millimolar) */
-    double dntp_conc;  /* Concentration of dNTPs (millimolar) */
-    double dmso_conc;  /* Concentration of DMSO (%) */
-    double dmso_fact;  /* DMSO correction factor (default 0.6) */
-    double formamide_conc;  /* Concentration of formamide (mol/l) */
-    int seq_len;   /* Length of the sequence. */
-    char *seq;     /* A, C, G and T of the sequence, in upper case. */
-    double gc_content;  /* GC content of the sequence in % . */
-    int num_temps;  /* Number of temperatures. */
-    double *temps;  /* The temperatures in C: 60.0 to 100.0 in steps of 0.1. */
-    double *pos_prob;  /* With output_format 0: the probability that pair i of
-                          seq (from 0) is closed at temperature k is
-                          pos_prob[i * num_temps + k]. */
-    double *melt;  /* The melting curve [num_temps]: the mean of these
-                      probabilities over all pairs, 0 to 1. */
-    double *deriv;  /* The negative derivative of melt per C [num_temps]; its
-                       peaks are the melting points. */
-    int num_melt_points;  /* Number of melting points found, at most 10. */
-    double melt_points[10];  /* The melting points in C, the highest first;
-                                unused ones are -10. */
+  int amp_error;          /* See description above. */
+  double salt_conc;       /* Salt concentration (millimolar). */
+  double divalent_conc;   /* Concentration of divalent cations (millimolar) */
+  double dntp_conc;       /* Concentration of dNTPs (millimolar) */
+  double dmso_conc;       /* Concentration of DMSO (%) */
+  double dmso_fact;       /* DMSO correction factor (default 0.6) */
+  double formamide_conc;  /* Concentration of formamide (mol/l) */
+  int seq_len;            /* Length of the sequence. */
+  char *seq;              /* A, C, G and T of the sequence, in upper case. */
+  double gc_content;      /* GC content of the sequence in % . */
+  int num_temps;          /* Number of temperatures. */
+  double *temps;          /* The temperatures in C: 60.0 to 100.0 in steps of 0.1. */
+  double *pos_prob;       /* With output_format 0: the probability that pair i of
+                             seq (from 0) is closed at temperature k is
+                             pos_prob[i * num_temps + k]. */
+  double *melt;           /* The melting curve [num_temps]: the mean of these
+                             probabilities over all pairs, 0 to 1. */
+  double *deriv;          /* The negative derivative of melt per C [num_temps]; its
+                             peaks are the melting points. */
+  int num_melt_points;    /* Number of melting points found, at most 10. */
+  double melt_points[10]; /* The melting points in C, the highest first;
+                             unused ones are -10. */
 } amplicon_result;
 
 /* Free the arrays of a result and set their pointers to NULL; *amp_res itself
@@ -95,14 +95,14 @@ void amp_zero_int(int *int_array, int num_elem);
 void amp_zero_double(double *double_array, int num_elem);
 
 typedef enum amp_tm_parameters_type {
-        breslauer_amp      = 0,
-        santalucia_amp     = 1,
+  breslauer_amp = 0,
+  santalucia_amp = 1,
 } amp_tm_parameters_type;
 
 typedef enum amp_salt_correction_type {
-        schildkraut_salt_amp    = 0,
-        santalucia_salt_amp     = 1,
-        owczarzy_salt_amp       = 2,
+  schildkraut_salt_amp = 0,
+  santalucia_salt_amp = 1,
+  owczarzy_salt_amp = 2,
 } amp_salt_correction_type;
 
 /*
@@ -151,8 +151,8 @@ typedef enum amp_salt_correction_type {
  */
 
 typedef enum amp_tm_formula_type {
-        bolton_amp      = 0,
-        wright_amp      = 1,
+  bolton_amp = 0,
+  wright_amp = 1,
 } amp_tm_formula_type;
 
 /*
@@ -181,9 +181,6 @@ typedef enum amp_tm_formula_type {
 
  */
 
-
-
-
 /* Calculate the melting points of a PCR product and, with wright_amp, its
    melting curve from 60 to 100 C. Characters of given_seq other than A, C, G
    and T are left out; positions in the result refer to its field seq. Look at
@@ -194,18 +191,19 @@ typedef enum amp_tm_formula_type {
                   1 or 2  melt, deriv and melt_points, both the same; the
                           programs print the curves only with 2
    With bolton_amp there is no curve, only melt_points[0]. */
-amplicon_result amplicontm(const  char *given_seq,  /* The sequence. */
-                           double salt_conc,       /* Salt concentration (millimolar). */
-                           double divalent_conc,   /* Concentration of divalent cations (millimolar) */
-                           double dntp_conc,       /* Concentration of dNTPs (millimolar) */
-                           double dmso_conc,       /* Concentration of DMSO (%) */
-                           double dmso_fact,       /* DMSO correction factor (default 0.6) */
-                           double formamide_conc,  /* Concentration of formamide (mol/l) */
-                           amp_tm_parameters_type tm_method,           /* See description above. */
-                           amp_salt_correction_type salt_corrections,  /* See description above. */
-                           amp_tm_formula_type tm_formula,             /* See description above. */
-                           int output_format  /* 0, 1 or 2, see above. */
-                           );
+amplicon_result
+amplicontm(const char *given_seq,            /* The sequence. */
+           double salt_conc,                 /* Salt concentration (millimolar). */
+           double divalent_conc,             /* Concentration of divalent cations (millimolar) */
+           double dntp_conc,                 /* Concentration of dNTPs (millimolar) */
+           double dmso_conc,                 /* Concentration of DMSO (%) */
+           double dmso_fact,                 /* DMSO correction factor (default 0.6) */
+           double formamide_conc,            /* Concentration of formamide (mol/l) */
+           amp_tm_parameters_type tm_method, /* See description above. */
+           amp_salt_correction_type salt_corrections, /* See description above. */
+           amp_tm_formula_type tm_formula,            /* See description above. */
+           int output_format                          /* 0, 1 or 2, see above. */
+);
 
 /* Find the concentration of monovalent cations at which the highest melting
    point of given_seq is wanted_tm (rounded to 0.1 C), without divalent cations
@@ -213,19 +211,20 @@ amplicon_result amplicontm(const  char *given_seq,  /* The sequence. */
    is in the field salt_conc (in mM), or error 10 or 11 if no concentration from
    10 mM to 1 M reaches wanted_tm. The melting points of a curve are multiples
    of 0.1 C, so a range of concentrations can fit; the result is its middle. */
-amplicon_result ampliconfindsalt(const  char *given_seq,  /* The sequence. */
-                                 double wanted_tm,    /* Desired melting temperature. */
-                                 double dmso_conc,    /* Concentration of DMSO (%) */
-                                 double dmso_fact,    /* DMSO correction factor (default 0.6) */
-                                 double formamide_conc,  /* Concentration of formamide (mol/l) */
-                                 amp_tm_parameters_type tm_method,           /* See description above. */
-                                 amp_salt_correction_type salt_corrections,  /* See description above. */
-                                 amp_tm_formula_type tm_formula,             /* See description above. */
-                                 int output_format  /* See description above. */
-                                 );
+amplicon_result
+ampliconfindsalt(const char *given_seq,            /* The sequence. */
+                 double wanted_tm,                 /* Desired melting temperature. */
+                 double dmso_conc,                 /* Concentration of DMSO (%) */
+                 double dmso_fact,                 /* DMSO correction factor (default 0.6) */
+                 double formamide_conc,            /* Concentration of formamide (mol/l) */
+                 amp_tm_parameters_type tm_method, /* See description above. */
+                 amp_salt_correction_type salt_corrections, /* See description above. */
+                 amp_tm_formula_type tm_formula,            /* See description above. */
+                 int output_format                          /* See description above. */
+);
 
 #ifdef __cplusplus
-  }
+}
 #endif
 
 #endif
