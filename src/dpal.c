@@ -186,7 +186,7 @@ dpal_set_ambiguity_code_matrix(dpal_args *dpal_args)
   const unsigned char *code1_ptr, *code2_ptr;
   const unsigned char *iupac_codes = (unsigned char *) "BDHVRYKMSWN";
   const unsigned char *all_bases = (unsigned char *) "ACGT";
-  const unsigned char *bases1, *bases2, *base1_ptr, *base2_ptr;
+  const unsigned char *bases1, *bases2, *base1_ptr, *base2_ptr, *base_ptr;
   int score_max_pair;
   for (code1_ptr = iupac_codes; *code1_ptr; code1_ptr++) {
     bases1 = xlate_ambiguity_code(*code1_ptr);
@@ -212,15 +212,15 @@ dpal_set_ambiguity_code_matrix(dpal_args *dpal_args)
     }
 
     /* Do matches between *code1_ptr and all bases. */
-    for (base2_ptr = all_bases; *base2_ptr; base2_ptr++) {
+    for (base_ptr = all_bases; *base_ptr; base_ptr++) {
       score_max_pair = INT_MIN;
       for (base1_ptr = bases1; *base1_ptr; base1_ptr++) {
-        if (dpal_args->score_matrix[*base1_ptr][*base2_ptr] > score_max_pair) {
-          score_max_pair = dpal_args->score_matrix[*base1_ptr][*base2_ptr];
+        if (dpal_args->score_matrix[*base1_ptr][*base_ptr] > score_max_pair) {
+          score_max_pair = dpal_args->score_matrix[*base1_ptr][*base_ptr];
         }
       }
-      dpal_args->score_matrix[*code1_ptr][*base2_ptr] = score_max_pair;
-      dpal_args->score_matrix[*base2_ptr][*code1_ptr] = score_max_pair;
+      dpal_args->score_matrix[*code1_ptr][*base_ptr] = score_max_pair;
+      dpal_args->score_matrix[*base_ptr][*code1_ptr] = score_max_pair;
     }
   }
   return 1;
@@ -388,11 +388,11 @@ _dpal_generic(const unsigned char *seq1,
     int (*score_table)[DPAL_MAX_ALIGN] = NULL;
     int (*path_table)[DPAL_MAX_ALIGN][3] = NULL;
 
-    register int i, j, k, max_step, score_gap2;
+    register int i, j, k, max_step, score_gap2, score_candidate;
     register int gap_open = dpal_args->gap_open, gap_extend = dpal_args->gap_extend, max_gap = dpal_args->max_gap;
 
     int prev_i = -99, prev_j = -99;
-    int path_last;
+    int path_index, path_last;
 
     int align_end_1 = -99, align_end_2 = -99; /* Coordinates of the maximum score. */
     int score_best;       /* The optimum score. */
@@ -496,9 +496,9 @@ _dpal_generic(const unsigned char *seq1,
                 score_best_gap=INT_MIN;
                 max_step=(max_gap+1>i||max_gap<0)?i:max_gap+1;
                 for(k=2; k<=max_step; k++) {
-                    score_gap2 = score_table[i-k][j-1] + gap_open + gap_extend*(k-2);
-                    if(score_gap2>score_best_gap){
-                        score_best_gap=score_gap2;
+                    score_candidate = score_table[i-k][j-1] + gap_open + gap_extend*(k-2);
+                    if(score_candidate>score_best_gap){
+                        score_best_gap=score_candidate;
                         prev_i = i-k;
                     }
                 }
@@ -507,9 +507,9 @@ _dpal_generic(const unsigned char *seq1,
                 score_best_gap=INT_MIN;
                 max_step=(max_gap+1>j||max_gap<0)?j:max_gap+1;
                 for(k=2;k<=max_step;k++) {
-                    score_gap2 = score_table[i-1][j-k] + gap_open + gap_extend*(k-2);
-                    if(score_gap2>score_best_gap){
-                        score_best_gap=score_gap2;
+                    score_candidate = score_table[i-1][j-k] + gap_open + gap_extend*(k-2);
+                    if(score_candidate>score_best_gap){
+                        score_best_gap=score_candidate;
                         prev_j = j-k;
                     }
                 }
@@ -565,30 +565,30 @@ _dpal_generic(const unsigned char *seq1,
     /* align_end_1 and align_end_2 now specify the last pair of an optimum
        alignment. */
 
-    k = (align_end_1 > align_end_2) ? align_end_1+1 : align_end_2+1;
-    path_last=k;
+    path_index = (align_end_1 > align_end_2) ? align_end_1+1 : align_end_2+1;
+    path_last=path_index;
 
-    dpal_res->path[k][0]=align_end_1; dpal_res->path[k][1]=align_end_2;
-    while(dpal_res->path[k][0]!=0&&dpal_res->path[k][1]!=0) {
+    dpal_res->path[path_index][0]=align_end_1; dpal_res->path[path_index][1]=align_end_2;
+    while(dpal_res->path[path_index][0]!=0&&dpal_res->path[path_index][1]!=0) {
         if ((dpal_args->align_type== DPAL_LOCAL || dpal_args->align_type == DPAL_LOCAL_END)
-                 &&score_table[dpal_res->path[k][0]][dpal_res->path[k][1]]==0) {
-          k++; break;
+                 &&score_table[dpal_res->path[path_index][0]][dpal_res->path[path_index][1]]==0) {
+          path_index++; break;
         }
-        dpal_res->path[k-1][0] = path_table[dpal_res->path[k][0]][dpal_res->path[k][1]][1];
-        dpal_res->path[k-1][1] = path_table[dpal_res->path[k][0]][dpal_res->path[k][1]][2];
-        k--;
+        dpal_res->path[path_index-1][0] = path_table[dpal_res->path[path_index][0]][dpal_res->path[path_index][1]][1];
+        dpal_res->path[path_index-1][1] = path_table[dpal_res->path[path_index][0]][dpal_res->path[path_index][1]][2];
+        path_index--;
     }
     /* A cell in row 0 or column 0 with score 0 is not part of a local
        alignment either */
     if ((dpal_args->align_type == DPAL_LOCAL || dpal_args->align_type == DPAL_LOCAL_END)
-        && k < path_last
-        && score_table[dpal_res->path[k][0]][dpal_res->path[k][1]] == 0) {
-        k++;
+        && path_index < path_last
+        && score_table[dpal_res->path[path_index][0]][dpal_res->path[path_index][1]] == 0) {
+        path_index++;
     }
-    if (k>0) {
-        for (i=0;i<=path_last-k;i++) {
-            dpal_res->path[i][0] = dpal_res->path[i+k][0];
-            dpal_res->path[i][1] = dpal_res->path[i+k][1];
+    if (path_index>0) {
+        for (i=0;i<=path_last-path_index;i++) {
+            dpal_res->path[i][0] = dpal_res->path[i+path_index][0];
+            dpal_res->path[i][1] = dpal_res->path[i+path_index][1];
         }
     }
 
@@ -601,7 +601,7 @@ _dpal_generic(const unsigned char *seq1,
         dpal_res->score = score_best;
         dpal_res->align_end_1 = align_end_1;
         dpal_res->align_end_2 = align_end_2;
-        dpal_res->path_length = path_last - k + 1;
+        dpal_res->path_length = path_last - path_index + 1;
     }
     if (dpal_mode > 1) { 
       dpal_res->sec_struct = draw_align(seq1,seq2,path_table,align_end_1,align_end_2,dpal_args,dpal_mode,dpal_res);
@@ -814,7 +814,7 @@ _dpal_long_nopath_maxgap1_local(const unsigned char *seq1,
 #endif
 
     FAIL_IF(seq2_len < 3,
-                "_dpal_long_nopath_maxgap1_local requires ylen >= 3\n");
+                "_dpal_long_nopath_maxgap1_local requires seq2_len >= 3\n");
     /* The cells 0 and 1 of each row are calculated without a loop and need
        seq2[1]; dpal() gives shorter sequences to the generic versions. */
 
@@ -1005,9 +1005,10 @@ draw_align(const unsigned char *seq1,
             const dpal_mode dpal_mode,
             dpal_results *dpal_res)
 {
-  /* k below can be max(align_end_1, align_end_2) + 1 = DPAL_MAX_ALIGN */
+  /* path_last can be max(align_end_1, align_end_2) + 1 = DPAL_MAX_ALIGN */
   int path1[DPAL_MAX_ALIGN + 1],path2[DPAL_MAX_ALIGN + 1];
-  int k,i,j,path_last,column,drawing_len,label_written;
+  int i,j,path_index,path_last,column,num_columns,piece_first,drawing_len,label_written;
+  int seq_offset; /* so many bases one sequence starts behind the other */
   char seq1_line[3*DPAL_MAX_ALIGN],seq2_line[3*DPAL_MAX_ALIGN],pair_line[3*DPAL_MAX_ALIGN];
   char drawing[9*(DPAL_MAX_ALIGN + 10)];
   char *sec_struct = NULL;
@@ -1015,35 +1016,35 @@ draw_align(const unsigned char *seq1,
   for (i=0; i < 3*DPAL_MAX_ALIGN; i++) {
     seq1_line[i] = ' '; seq2_line[i] = ' '; pair_line[i] = ' ';
   }
-  if(align_end_1>align_end_2)k=align_end_1+1;
-  else k=align_end_2+1;
+  if(align_end_1>align_end_2)path_last=align_end_1+1;
+  else path_last=align_end_2+1;
 
-  path_last=k;
-  path1[k] = align_end_1;
-  path2[k] = align_end_2;
+  path_index=path_last;
+  path1[path_index] = align_end_1;
+  path2[path_index] = align_end_2;
   /* A local alignment can start before row 0 or column 0 is reached;
      path_length counts only its own base pairs */
-  while(path1[k]!=0&&path2[k]!=0 && path_last - k + 1 < dpal_res->path_length){
-    path1[k-1] = path_table[path1[k]][path2[k]][1];
-    path2[k-1] = path_table[path1[k]][path2[k]][2];
-    k--;
+  while(path1[path_index]!=0&&path2[path_index]!=0 && path_last - path_index + 1 < dpal_res->path_length){
+    path1[path_index-1] = path_table[path1[path_index]][path2[path_index]][1];
+    path2[path_index-1] = path_table[path1[path_index]][path2[path_index]][2];
+    path_index--;
   }
-  if(path1[k]>path2[k]){
-    for(i=0;i<path1[k];i++)seq1_line[i] = seq1[i];
-    for(i=0;i<path1[k]-path2[k];i++)seq2_line[i] = ' ';
-    j = path1[k]-path2[k];
-    for(i=path1[k]-path2[k];i<path1[k];i++)seq2_line[i] = seq2[i-j];
-    column = path1[k];
+  if(path1[path_index]>path2[path_index]){
+    seq_offset = path1[path_index]-path2[path_index];
+    for(i=0;i<path1[path_index];i++)seq1_line[i] = seq1[i];
+    for(i=0;i<seq_offset;i++)seq2_line[i] = ' ';
+    for(i=seq_offset;i<path1[path_index];i++)seq2_line[i] = seq2[i-seq_offset];
+    column = path1[path_index];
   }
   else{
-    for(i=0;i<path2[k];i++)seq2_line[i] = seq2[i];
-    for(i=0;i<path2[k]-path1[k];i++)seq1_line[i] = ' ';
-    j= path2[k]-path1[k];
-    for(i=j;i<path2[k];i++)seq1_line[i] = seq1[i-j];
-    column = path2[k];
+    seq_offset = path2[path_index]-path1[path_index];
+    for(i=0;i<path2[path_index];i++)seq2_line[i] = seq2[i];
+    for(i=0;i<seq_offset;i++)seq1_line[i] = ' ';
+    for(i=seq_offset;i<path2[path_index];i++)seq1_line[i] = seq1[i-seq_offset];
+    column = path2[path_index];
   }
   for(i=0;i<column;i++)pair_line[i] = ' ';
-  for(i=k;i<path_last;i++){
+  for(i=path_index;i<path_last;i++){
     seq1_line[column] = seq1[path1[i]];
     seq2_line[column] = seq2[path2[i]];
     if (dpal_args->score_matrix[(unsigned char)seq1_line[column]][(unsigned char)seq2_line[column]] > 0)
@@ -1079,34 +1080,33 @@ draw_align(const unsigned char *seq1,
   else pair_line[column]=' ';
   column++;
   if (strlen((char *) seq1) - align_end_1 > strlen((char *) seq2)-align_end_2) {
-    k = column + strlen((char *) seq1) - align_end_1 - 1;
+    num_columns = column + strlen((char *) seq1) - align_end_1 - 1;
   } else {
-    k = column + strlen((char *) seq2) - align_end_2 - 1;
+    num_columns = column + strlen((char *) seq2) - align_end_2 - 1;
   }
   if (dpal_mode == DPM_DEBUG) {
-    j=0;
-    while(j<k){
-      for(i=j;i<j+70;i++) fprintf(stderr, "%c",seq1_line[i]);
+    piece_first=0;
+    while(piece_first<num_columns){
+      for(i=piece_first;i<piece_first+70;i++) fprintf(stderr, "%c",seq1_line[i]);
       fprintf(stderr, "\n");
-      for(i=j;i<j+70;i++) fprintf(stderr, "%c",pair_line[i]);
+      for(i=piece_first;i<piece_first+70;i++) fprintf(stderr, "%c",pair_line[i]);
       fprintf(stderr, "\n");
-      for(i=j;i<j+70;i++) fprintf(stderr, "%c",seq2_line[i]);
+      for(i=piece_first;i<piece_first+70;i++) fprintf(stderr, "%c",seq2_line[i]);
       fprintf(stderr,"\n");
       for(i=0;i<70;i++)   fprintf(stderr, "_");
       fprintf(stderr, "\n");
-      j +=70;
+      piece_first +=70;
     }
     return NULL;
   }
   if (dpal_mode == DPM_STRUCT) {
     /* One block without line breaks, as thal() draws it */
-    j=0;
     drawing_len = 0;
-    while(j<k){
+    if(num_columns>0){
       strcpy(drawing + drawing_len, "   ");
       drawing_len += 3;
       label_written = -1;
-      for(i=j;i<k;i++) {
+      for(i=0;i<num_columns;i++) {
         if (label_written < 0 && seq1_line[i] != ' ') {
           drawing[drawing_len - 3] = '5';
           drawing[drawing_len - 2] = '\'';
@@ -1119,7 +1119,7 @@ draw_align(const unsigned char *seq1,
       }
       strcpy(drawing + drawing_len, " 3\'\\n   ");
       drawing_len += 8;
-      for(i=j;i<k;i++) {
+      for(i=0;i<num_columns;i++) {
         drawing[drawing_len++] = pair_line[i];
       }
       while (drawing_len > 0 && drawing[drawing_len - 1] == ' ') {
@@ -1131,7 +1131,7 @@ draw_align(const unsigned char *seq1,
       /* The callers pass the reverse complement of the second oligo as seq2.
          The complement of seq2 is this oligo itself, written from its 3' to its
          5' end: the drawing shows the two oligos as they bind. */
-      for(i=j;i<k;i++) {
+      for(i=0;i<num_columns;i++) {
         if (label_written < 0 && seq2_line[i] != ' ') {
           drawing[drawing_len - 3] = '3';
           drawing[drawing_len - 2] = '\'';
@@ -1154,7 +1154,6 @@ draw_align(const unsigned char *seq1,
       }
       strcpy(drawing + drawing_len, " 5\'\\n");
       drawing_len += 5;
-      j = k;
     }
     drawing[drawing_len++] = '\0';
     sec_struct = (char *) malloc(strlen(drawing) + 1);
@@ -1212,7 +1211,7 @@ _dpal_long_nopath_maxgap1_local_end(const unsigned char *seq1,
 #endif
 
   FAIL_IF(seq2_len < 3,
-              "_dpal_long_nopath_maxgap1_local_end requires ylen >= 3\n");
+              "_dpal_long_nopath_maxgap1_local_end requires seq2_len >= 3\n");
   /* The cells 0 and 1 of each row are calculated without a loop and need
      seq2[1]; dpal() gives shorter sequences to the generic versions. */
 

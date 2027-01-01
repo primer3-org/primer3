@@ -114,16 +114,16 @@ static void dpt_cell_json(FILE *dump_file, int i, int j, double H, double S,
                           int prev_i, int prev_j, double temp_kelvin) {
    fprintf(dump_file, "{\"i\":%d,\"j\":%d", i, j);
    if (prev_i == -2) {
-      fprintf(dump_file, ",\"state\":\"unvisited\",\"h\":null,\"s\":null,\"g\":null");
+      fprintf(dump_file, ",\"state\":\"unvisited\",\"H\":null,\"S\":null,\"G\":null");
    } else if (!isFinite(H)) {
-      fprintf(dump_file, ",\"state\":\"invalid\",\"h\":null,\"s\":%g,\"g\":null", S);
+      fprintf(dump_file, ",\"state\":\"invalid\",\"H\":null,\"S\":%g,\"G\":null", S);
    } else if (H == 0.0 && S == START_ENTROPY) {
-      fprintf(dump_file, ",\"state\":\"init\",\"h\":0,\"s\":%g,\"g\":null", S);
+      fprintf(dump_file, ",\"state\":\"init\",\"H\":0,\"S\":%g,\"G\":null", S);
    } else {
       double G = H - temp_kelvin * S;
-      fprintf(dump_file, ",\"state\":\"filled\",\"h\":%g,\"s\":%g,\"g\":%g", H, S, G);
+      fprintf(dump_file, ",\"state\":\"filled\",\"H\":%g,\"S\":%g,\"G\":%g", H, S, G);
    }
-   fprintf(dump_file, ",\"tb_i\":%d,\"tb_j\":%d}", prev_i, prev_j);
+   fprintf(dump_file, ",\"prev_i\":%d,\"prev_j\":%d}", prev_i, prev_j);
 }
 
 /* dpt_dump: snapshot the DPT after some step. `is_hairpin` flips index
@@ -163,7 +163,7 @@ void dpt_dump(struct dpt_entry **dpt, int num_rows, int num_columns,
             } else {
                double G = dpt[i][j].H - temp_kelvin * dpt[i][j].S;
                if (dpt[i][j].prev_i >= 0)
-                  fprintf(dump_file, " %.0f<br>tb=%d,%d |", G, dpt[i][j].prev_i, dpt[i][j].prev_j);
+                  fprintf(dump_file, " %.0f<br>prev=%d,%d |", G, dpt[i][j].prev_i, dpt[i][j].prev_j);
                else
                   fprintf(dump_file, " %.0f |", G);
             }
@@ -177,7 +177,7 @@ void dpt_dump(struct dpt_entry **dpt, int num_rows, int num_columns,
       FILE *dump_file = dpt_dump_json_file;
       if (!dpt_dump_json_first) fprintf(dump_file, ",\n");
       dpt_dump_json_first = 0;
-      fprintf(dump_file, "  {\"call\":%d,\"step\":%d,\"label\":\"%s\",\"is_hairpin\":%s,\"len1\":%d,\"len2\":%d,\"temp\":%g,\"cells\":[\n",
+      fprintf(dump_file, "  {\"call\":%d,\"step\":%d,\"label\":\"%s\",\"is_hairpin\":%s,\"num_rows\":%d,\"num_columns\":%d,\"temp_kelvin\":%g,\"cells\":[\n",
               dpt_dump_call, dump_step, dump_title, is_hairpin ? "true" : "false", num_rows, num_columns, temp_kelvin);
       int is_first_cell = 1;
       for (int i = 1; i <= num_rows; ++i) {
@@ -204,7 +204,7 @@ void prefix_dump(double *prefix_S, double *prefix_H, int strand1_len, const char
    FILE *dump_file = dpt_dump_md_file;
    int dump_step = ++dpt_dump_step;
    double temp_kelvin = TEMP_37C;
-   fprintf(dump_file, "\n### Step %d: %s — send5 / hend5 prefix DP\n\n", dump_step, dump_title);
+   fprintf(dump_file, "\n### Step %d: %s — prefix_S / prefix_H\n\n", dump_step, dump_title);
    fprintf(dump_file, "| i |");
    for (int i = 0; i <= strand1_len; ++i) fprintf(dump_file, " %d |", i);
    fprintf(dump_file, "\n|---|");

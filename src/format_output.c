@@ -42,9 +42,6 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "libprimer3.h"
 
 #include "p3_exit_codes.h"
-#define FORWARD 1
-#define INTERNAL 0
-#define REVERSE -1
 
 static int format_pairs(FILE *report_file, 
                         const p3_global_settings *pa,
@@ -69,7 +66,7 @@ static void print_explain(FILE *, const p3_global_settings *, const seq_args *,
 static void print_pair_info(FILE *, const primer_pair *, const seq_args *,
                             const p3_global_settings *);
 static void print_oligo(FILE *, const char *, const seq_args *,
-                        const primer_rec *, int, const p3_global_settings *, 
+                        const primer_rec *, oligo_type, const p3_global_settings *, 
                         const seq_lib*, int);
 static void print_oligo_header(FILE *, const char *, const int, const int);
 static void print_intervals(FILE *, const char*, int,
@@ -278,14 +275,14 @@ print_summary(FILE *report_file, const p3_global_settings *pa,
     pair = best_pairs->pairs + pair_index;
     if (best_pairs->num_pairs > 0) {
         print_oligo_header(report_file, "OLIGO", print_repeat_sim, pa->thermodynamic_oligo_alignment);
-        print_oligo(report_file, "LEFT PRIMER", sa, pair->left, FORWARD, pa,
+        print_oligo(report_file, "LEFT PRIMER", sa, pair->left, OT_LEFT, pa,
                     pa->primer_args.seq_lib,
                     print_repeat_sim);
-        print_oligo(report_file, "RIGHT PRIMER", sa, pair->right, REVERSE, pa,
+        print_oligo(report_file, "RIGHT PRIMER", sa, pair->right, OT_RIGHT, pa,
                     pa->primer_args.seq_lib,
                     print_repeat_sim);
         if ( pa->pick_intl_oligo == 1 )
-            print_oligo(report_file, "INTERNAL OLIGO", sa, pair->intl, INTERNAL,
+            print_oligo(report_file, "INTERNAL OLIGO", sa, pair->intl, OT_INTL,
                         pa, pa->intl_args.seq_lib,
                         print_repeat_sim);
     }
@@ -319,14 +316,13 @@ print_oligo_header(FILE *report_file, const char *title, const int print_repeat_
 }
 
 /* Print one oligo as a row below print_oligo_header(). title is the first
-   column, oligo_type is FORWARD, REVERSE or INTERNAL, and seq_lib is the
-   library for this kind of oligo or NULL. */
+   column, and seq_lib is the library for this kind of oligo or NULL. */
 static void
 print_oligo(FILE *report_file,
             const char *title,
             const seq_args *sa,
             const primer_rec *oligo,
-            int oligo_type,
+            oligo_type oligo_type,
             const p3_global_settings *pa,
             const seq_lib *seq_lib,
             int print_repeat_sim)
@@ -334,9 +330,9 @@ print_oligo(FILE *report_file,
     const char *line_format;
     const char *full_seq;
     /* The primers with their overhangs, as in the Boulder-IO output */
-    if (oligo_type == FORWARD) {
+    if (oligo_type == OT_LEFT) {
       full_seq = pr_left_overhang_sequence(sa, oligo);
-    } else if (oligo_type == REVERSE) {
+    } else if (oligo_type == OT_RIGHT) {
       full_seq = pr_right_overhang_sequence(sa, oligo);
     } else if (oligo->is_revcomp > 0) {
       full_seq = pr_revcomp_intl_sequence(sa, oligo);
@@ -720,15 +716,15 @@ print_more_pairs(FILE *report_file, const p3_global_settings *pa,
     fprintf(report_file, "   "); print_oligo_header(report_file, "", print_repeat_sim, pa->thermodynamic_oligo_alignment);
     for (i = 1; i < best_pairs->num_pairs; i++) {
         fprintf(report_file, "\n%2d ", i);
-        print_oligo(report_file, "LEFT PRIMER", sa, best_pairs->pairs[i].left, FORWARD,
+        print_oligo(report_file, "LEFT PRIMER", sa, best_pairs->pairs[i].left, OT_LEFT,
                     pa, pa->primer_args.seq_lib, print_repeat_sim);
         fprintf(report_file, "   ");
-        print_oligo(report_file, "RIGHT PRIMER", sa, best_pairs->pairs[i].right, REVERSE,
+        print_oligo(report_file, "RIGHT PRIMER", sa, best_pairs->pairs[i].right, OT_RIGHT,
                     pa, pa->primer_args.seq_lib, print_repeat_sim);
         if ( pa->pick_intl_oligo == 1) {
             fprintf(report_file, "   ");
             print_oligo(report_file, "INTERNAL OLIGO", sa, best_pairs->pairs[i].intl,
-                        INTERNAL, pa, pa->intl_args.seq_lib, print_repeat_sim);
+                        OT_INTL, pa, pa->intl_args.seq_lib, print_repeat_sim);
         }
         if (best_pairs->pairs[i].product_size > 0) {
             fprintf(report_file, "   ");
@@ -954,7 +950,7 @@ print_more_oligos(FILE *report_file,
                   const seq_args *sa,
                   const primer_rec *oligos,
                   int num_oligos,
-                  int oligo_type,
+                  oligo_type oligo_type,
                   const p3_global_settings *pa,
                   const seq_lib *seq_lib,
                   int print_repeat_sim,
@@ -1071,21 +1067,21 @@ format_oligos(FILE *report_file,
     /* Print out the first line with the best primers */
     if ((pa->pick_left_primer) && (retval != NULL )
                && (retval->left_list.num_oligos > 0)){
-      print_oligo(report_file, "LEFT_PRIMER", sa, retval->left_list.oligos, FORWARD, 
+      print_oligo(report_file, "LEFT_PRIMER", sa, retval->left_list.oligos, OT_LEFT, 
                   pa, pa->primer_args.seq_lib, print_repeat_sim);
       left_best = retval->left_list.oligos;
       num_printed = 1;
     }
     if ((pa->pick_intl_oligo) && (retval != NULL )
              && (retval->intl_list.num_oligos > 0)){
-      print_oligo(report_file, "INTERNAL_OLIGO", sa, retval->intl_list.oligos, INTERNAL, 
+      print_oligo(report_file, "INTERNAL_OLIGO", sa, retval->intl_list.oligos, OT_INTL, 
                   pa, pa->intl_args.seq_lib, print_repeat_sim);
       intl_best = retval->intl_list.oligos;
       num_printed = 1;
     }
     if ((pa->pick_right_primer) && (retval != NULL )
              && (retval->right_list.num_oligos > 0)) {
-      print_oligo(report_file, "RIGHT_PRIMER", sa, retval->right_list.oligos, REVERSE, 
+      print_oligo(report_file, "RIGHT_PRIMER", sa, retval->right_list.oligos, OT_RIGHT, 
                   pa, pa->primer_args.seq_lib, print_repeat_sim);
           right_best = retval->right_list.oligos;
           num_printed = 1;
@@ -1112,19 +1108,19 @@ format_oligos(FILE *report_file,
   /* Print out the other primers */
   if ((pa->pick_left_primer) && (retval != NULL)) {
     print_more_oligos(report_file, "LEFT_PRIMER", sa, retval->left_list.oligos,
-                      retval->left_list.num_oligos, FORWARD, pa,
+                      retval->left_list.num_oligos, OT_LEFT, pa,
                       pa->primer_args.seq_lib, print_repeat_sim, num_printed,
                       &additional_title_printed, 1);
   }
   if ((pa->pick_intl_oligo) && (retval != NULL)) {
     print_more_oligos(report_file, "INTERNAL_OLIGO", sa, retval->intl_list.oligos,
-                      retval->intl_list.num_oligos, INTERNAL, pa,
+                      retval->intl_list.num_oligos, OT_INTL, pa,
                       pa->intl_args.seq_lib, print_repeat_sim, num_printed,
                       &additional_title_printed, 1);
   }
   if ((pa->pick_right_primer) && (retval != NULL)) {
     print_more_oligos(report_file, "RIGHT_PRIMER", sa, retval->right_list.oligos,
-                      retval->right_list.num_oligos, REVERSE, pa,
+                      retval->right_list.num_oligos, OT_RIGHT, pa,
                       pa->primer_args.seq_lib, print_repeat_sim, num_printed,
                       &additional_title_printed, 0);
   }

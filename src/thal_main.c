@@ -66,7 +66,6 @@ parse_finite(const char *number_text, double *double_val)
   return 1;
 }
 
-char *endptr; /* reading input */
 int i; /* index */
 const unsigned char *seq1, *seq2;     /* inserted oligo sequences */
 char *params_dir = NULL; /* path to the parameter files */

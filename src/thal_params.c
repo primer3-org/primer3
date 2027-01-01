@@ -35,6 +35,7 @@ next_params_line(char **text_ptr, jmp_buf _jmp_buf, thal_results *thal_res)
    }
    char *line_end = *text_ptr;
    char *line_start = *text_ptr;
+   char *next_line_pos;
    while (1) {
       if ((*line_end == '\n') || (*line_end == '\0')) {
          char *params_line = NULL;
@@ -49,24 +50,21 @@ next_params_line(char **text_ptr, jmp_buf _jmp_buf, thal_results *thal_res)
          strncpy(params_line, line_start, (line_end - line_start + 1));
          params_line[line_end - line_start] = '\0';
 
-         if (*line_end == '\0') {
+         next_line_pos = line_end;
+         if (*line_end == '\n') {
+            next_line_pos++;
+         }
+         if (*next_line_pos == '\0') {
             *text_ptr = NULL;
          } else {
-            line_end++;
-            if (*line_end == '\0') {
-               *text_ptr = NULL;
-            } else {
-               *text_ptr = line_end;
-            }
+            *text_ptr = next_line_pos;
          }
-         if (line_end == line_start) {
-            if (params_line != NULL) {
-               free(params_line);
-            }
+         /* Nothing left, not even an empty line */
+         if (next_line_pos == line_start) {
+            free(params_line);
             return NULL;
-         } else {
-            return params_line;
          }
+         return params_line;
       }
       line_end++;
    }
@@ -127,56 +125,58 @@ static void
 readLoop(char **text_ptr, double *internal_val, double *bulge_val, double *hairpin_val, jmp_buf _jmp_buf, thal_results *thal_res)
 {
    char *params_line = next_params_line(text_ptr, _jmp_buf, thal_res);
-   char *column1_ptr, *column2_ptr;
+   char *column_start, *column_end;
    if (params_line == NULL) {
       strcpy(thal_res->msg, "Thermodynamic loop parameter file has too few lines");
       longjmp(_jmp_buf, 1);
    }
-   column1_ptr = params_line;
-   while (isspace((unsigned char) *column1_ptr)) column1_ptr++;
-   while (isdigit((unsigned char) *column1_ptr)) column1_ptr++;
-   while (isspace((unsigned char) *column1_ptr)) column1_ptr++;
-   column2_ptr = column1_ptr;
+   column_start = params_line;
+   while (isspace((unsigned char) *column_start)) column_start++;
+   while (isdigit((unsigned char) *column_start)) column_start++;
+   while (isspace((unsigned char) *column_start)) column_start++;
+   column_end = column_start;
    /* Stop at the end of the line; a line with fewer than three values
       would otherwise be read past its end. */
-   while (*column2_ptr != '\0' && !isspace((unsigned char) *column2_ptr)) column2_ptr++;
-   if (*column2_ptr == '\0') {
+   while (*column_end != '\0' && !isspace((unsigned char) *column_end)) column_end++;
+   if (*column_end == '\0') {
       strcpy(thal_res->msg, "Thermodynamic loop parameter line has too few values");
       free(params_line);
       longjmp(_jmp_buf, 1);
    }
-   *column2_ptr = '\0'; column2_ptr++;
-   if (!strcmp(column1_ptr, "inf")) {
+   *column_end = '\0';
+   if (!strcmp(column_start, "inf")) {
       *internal_val = _INFINITY;
-   } else if (!read_number(column1_ptr, internal_val)) {
-      snprintf(thal_res->msg, 255, "Illegal value in thermodynamic loop parameter file: %.200s", column1_ptr);
+   } else if (!read_number(column_start, internal_val)) {
+      snprintf(thal_res->msg, 255, "Illegal value in thermodynamic loop parameter file: %.200s", column_start);
       free(params_line);
       longjmp(_jmp_buf, 1);
    }
-   while (isspace((unsigned char) *column2_ptr)) column2_ptr++;
-   column1_ptr = column2_ptr;
-   while (*column1_ptr != '\0' && !isspace((unsigned char) *column1_ptr)) column1_ptr++;
-   if (*column1_ptr == '\0') {
+   column_start = column_end + 1;
+   while (isspace((unsigned char) *column_start)) column_start++;
+   column_end = column_start;
+   while (*column_end != '\0' && !isspace((unsigned char) *column_end)) column_end++;
+   if (*column_end == '\0') {
       strcpy(thal_res->msg, "Thermodynamic loop parameter line has too few values");
       free(params_line);
       longjmp(_jmp_buf, 1);
    }
-   *column1_ptr = '\0'; column1_ptr++;
-   if (!strcmp(column2_ptr, "inf")) {
+   *column_end = '\0';
+   if (!strcmp(column_start, "inf")) {
       *bulge_val = _INFINITY;
-   } else if (!read_number(column2_ptr, bulge_val)) {
-      snprintf(thal_res->msg, 255, "Illegal value in thermodynamic loop parameter file: %.200s", column2_ptr);
+   } else if (!read_number(column_start, bulge_val)) {
+      snprintf(thal_res->msg, 255, "Illegal value in thermodynamic loop parameter file: %.200s", column_start);
       free(params_line);
       longjmp(_jmp_buf, 1);
    }
-   while (isspace((unsigned char) *column1_ptr)) column1_ptr++;
-   column2_ptr = column1_ptr;
-   while (!isspace((unsigned char) *column2_ptr) && (*column2_ptr != '\0')) column2_ptr++;
-   *column2_ptr = '\0';
-   if (!strcmp(column1_ptr, "inf")) {
+   column_start = column_end + 1;
+   while (isspace((unsigned char) *column_start)) column_start++;
+   column_end = column_start;
+   while (!isspace((unsigned char) *column_end) && (*column_end != '\0')) column_end++;
+   *column_end = '\0';
+   if (!strcmp(column_start, "inf")) {
       *hairpin_val = _INFINITY;
-   } else if (!read_number(column1_ptr, hairpin_val)) {
-      snprintf(thal_res->msg, 255, "Illegal value in thermodynamic loop parameter file: %.200s", column1_ptr);
+   } else if (!read_number(column_start, hairpin_val)) {
+      snprintf(thal_res->msg, 255, "Illegal value in thermodynamic loop parameter file: %.200s", column_start);
       free(params_line);
       longjmp(_jmp_buf, 1);
    }
@@ -191,14 +191,14 @@ readLoopBonus(char **text_ptr, char *loop_text, double *bonus, int is_triloop, j
 {
    char *params_line = next_params_line(text_ptr, _jmp_buf, thal_res);
    if (!params_line) return -1;
-   char *column1_ptr = params_line, *column2_ptr;
-   while (isspace((unsigned char) *column1_ptr)) column1_ptr++;
-   column2_ptr = column1_ptr;
-   while (isalpha((unsigned char) *column2_ptr)) column2_ptr++;
+   char *column_start = params_line, *column_end;
+   while (isspace((unsigned char) *column_start)) column_start++;
+   column_end = column_start;
+   while (isalpha((unsigned char) *column_end)) column_end++;
    /* The loop sequence must be followed by whitespace and a value;
-      without this check column2_ptr would move past the end of the line */
-   if (!isspace((unsigned char) *column2_ptr)) {
-      snprintf(thal_res->msg, 255, "Illegal line in triloop/tetraloop parameter file: %.200s", column1_ptr);
+      without this check column_start would move past the end of the line */
+   if (!isspace((unsigned char) *column_end)) {
+      snprintf(thal_res->msg, 255, "Illegal line in triloop/tetraloop parameter file: %.200s", column_start);
       free(params_line);
       longjmp(_jmp_buf, 1);
    }
@@ -209,26 +209,27 @@ readLoopBonus(char **text_ptr, char *loop_text, double *bonus, int is_triloop, j
       if (is_triloop) {
          loop_len = 5;
       }
-      if (column2_ptr - column1_ptr != loop_len) {
-         snprintf(thal_res->msg, 255, "Illegal loop length in triloop/tetraloop parameter file: %.190s", column1_ptr);
+      if (column_end - column_start != loop_len) {
+         snprintf(thal_res->msg, 255, "Illegal loop length in triloop/tetraloop parameter file: %.190s", column_start);
          free(params_line);
          longjmp(_jmp_buf, 1);
       }
    }
-   *column2_ptr = '\0'; column2_ptr++;
+   *column_end = '\0';
    if (is_triloop) {
-      strncpy(loop_text, column1_ptr, 5);
+      strncpy(loop_text, column_start, 5);
    } else {
-      strncpy(loop_text, column1_ptr, 6);
+      strncpy(loop_text, column_start, 6);
    }
-   while (isspace((unsigned char) *column2_ptr)) column2_ptr++;
-   column1_ptr = column2_ptr;
-   while (!isspace((unsigned char) *column1_ptr) && (*column1_ptr != '\0')) column1_ptr++;
-   *column1_ptr = '\0';
-   if (!strcmp(column2_ptr, "inf")) {
+   column_start = column_end + 1;
+   while (isspace((unsigned char) *column_start)) column_start++;
+   column_end = column_start;
+   while (!isspace((unsigned char) *column_end) && (*column_end != '\0')) column_end++;
+   *column_end = '\0';
+   if (!strcmp(column_start, "inf")) {
       *bonus = _INFINITY;
-   } else if (!read_number(column2_ptr, bonus)) {
-      snprintf(thal_res->msg, 255, "Illegal value in triloop/tetraloop parameter file: %.200s", column2_ptr);
+   } else if (!read_number(column_start, bonus)) {
+      snprintf(thal_res->msg, 255, "Illegal value in triloop/tetraloop parameter file: %.200s", column_start);
       free(params_line);
       longjmp(_jmp_buf, 1);
    }

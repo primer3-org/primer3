@@ -152,6 +152,7 @@ The old defaults bring back the old rules, but not always the old primers, becau
 | `--default_version=2`, `--io_version=4` | Still accepted, without effect; no longer in the usage message |
 | `--p3_settings_file`, `--output`, `--error` | If an option is given twice, the last value counts (before: both values were joined) |
 | `--p3_settings_file=` without a name | Invalid command line, exit code 1. 2.6.1 used the defaults without a message; this happens easily with an unset variable in a script |
+| `--Dump_args` | Debugging output, not in the manual: it uses the new names of the fields (10.9) and has more lines. Do not parse it |
 
 All other options are unchanged: `--format_output`, `--strict_tags`, `--echo_settings_file` and the input file as last argument.
 
@@ -541,6 +542,7 @@ For all of them:
 - FASTA from a pipe keeps its header lines. 2.6.1 lost all of them; with a file name or `<` it kept them.
 - The path of `-lh` does not have to end with `/`.
 - Now errors (1): `-p 0`, `-a 0`, `-m5` above the longest k-mer length, 16 with the default lists, `-m3` above 5000 (before: a crash), an unknown direction after `-d` (before: a warning), more than four values after `-l`, `nan` as coefficient, and a missing value of `-p`, `-a`, `-m5`, `-m3`, `-c` or `-d` (before: a warning and the default value, for `-c` a crash). An input file that does not exist ends with 4 (before: 1), and so does a read error (before: 0, with the masked sequence cut off at that point).
+- The debugging output of `-D` on stderr uses the new names of the fields (10.9).
 - The default model masks the same bases as before. With lists of k-mers longer than 16 and formula terms for one or two mismatches, more k-mers are counted, so more bases can be masked.
 
 ## 10. C library
@@ -709,6 +711,7 @@ Functions that only got a new name are in 10.9.
 | `add_seq_and_rev_comp_to_seq_lib()`, `create_empty_seq_lib()` | `p3_init_library()` and `p3_add_library_sequence()` in `read_boulder.h`, see 10.1; the reverse complements are added automatically |
 | `get_header_name_from_input()`, `word_to_string()` (`masker.h`) | None |
 | `p3_set_gs_max_diff_tm()` | `p3_set_gs_primer_max_diff_tm()` |
+| `oligo_max_template_mispriming_thermod()` | `oligo_max_template_mispriming()`, same argument and same value; whether it is a score or a Tm depends on `thermodynamic_template_alignment` |
 
 The helper functions for argument holders and structures in `libprimer3.cc` that no header declared (`create_dpal_arg_holder()`, `create_thal_arg_holder()`, `recalc_secundary_structures()` and others) are static now.
 

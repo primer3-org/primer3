@@ -67,7 +67,7 @@ drawDimer(int *partner1, int *partner2, const thal_mode thal_mode, double temp_k
    char *sec_struct = NULL;
    int column, label_missing;
    char vals_line[400];
-   char* drawing_lines[4];
+   char *strand1_line, *pair_line, *strand2_line, *drawing;
    int i, j, k, num_unpaired1, num_unpaired2;
    /* The four lines of the drawing, all of the same length: the unpaired and
       the paired bases of strand1, the paired and the unpaired ones of
@@ -162,100 +162,96 @@ drawDimer(int *partner1, int *partner2, const thal_mode thal_mode, double temp_k
      printf("%s\n", duplex_lines[3]);
    }
    if (thal_mode == THL_STRUCT) {
-     drawing_lines[3] = NULL;
-     drawing_lines[0] = (char*) thal_malloc(strand1_len + strand2_len + 10, _jmp_buf, thal_res);
-     drawing_lines[1] = (char*) thal_malloc(strand1_len + strand2_len + 10, _jmp_buf, thal_res);
-     drawing_lines[2] = (char*) thal_malloc(strand1_len + strand2_len + 10, _jmp_buf, thal_res);
-     drawing_lines[0][0] = drawing_lines[1][0] = drawing_lines[2][0] = '\0';
+     drawing = NULL;
+     strand1_line = (char*) thal_malloc(strand1_len + strand2_len + 10, _jmp_buf, thal_res);
+     pair_line = (char*) thal_malloc(strand1_len + strand2_len + 10, _jmp_buf, thal_res);
+     strand2_line = (char*) thal_malloc(strand1_len + strand2_len + 10, _jmp_buf, thal_res);
+     strand1_line[0] = pair_line[0] = strand2_line[0] = '\0';
 
      /* Join top primer */
-     strcpy(drawing_lines[0], "   ");
-     strcat(drawing_lines[0], duplex_lines[0]);
-     column = 0;
-     while (duplex_lines[1][column] != '\0') {
-       if (duplex_lines[1][column] != ' ') {
-         drawing_lines[0][column + 3] = duplex_lines[1][column];
+     strcpy(strand1_line, "   ");
+     strcat(strand1_line, duplex_lines[0]);
+     for (i = 0 ; duplex_lines[1][i] != '\0' ; i++) {
+       if (duplex_lines[1][i] != ' ') {
+         strand1_line[i + 3] = duplex_lines[1][i];
        }
-       column++;
      }
      if (strlen(duplex_lines[1]) > strlen(duplex_lines[0])) {
-       drawing_lines[0][strlen(duplex_lines[1]) + 3] = '\0';
+       strand1_line[strlen(duplex_lines[1]) + 3] = '\0';
      }
      /* Clean Ends */
-     column = strlen(drawing_lines[0]) - 1;
-     while (column > 0 && (drawing_lines[0][column] == ' ' || drawing_lines[0][column] == '-')) {
-       drawing_lines[0][column--] = '\0';
+     column = strlen(strand1_line) - 1;
+     while (column > 0 && (strand1_line[column] == ' ' || strand1_line[column] == '-')) {
+       strand1_line[column--] = '\0';
      }
      /* Write the 5' */
      column = 3;
      label_missing = 1;
-     while (drawing_lines[0][column] != '\0' && label_missing == 1) {
-       if (drawing_lines[0][column] != ' ') {
-         drawing_lines[0][column - 3] = '5';
-         drawing_lines[0][column - 2] = '\'';
+     while (strand1_line[column] != '\0' && label_missing == 1) {
+       if (strand1_line[column] != ' ') {
+         strand1_line[column - 3] = '5';
+         strand1_line[column - 2] = '\'';
          label_missing = 0;
        }
        column++;
      }
 
      /* Create the align tics */
-     strcpy(drawing_lines[1], "     ");
+     strcpy(pair_line, "     ");
      for (i = 0 ; i < strlen(duplex_lines[1]) ; i++) {
        if (duplex_lines[1][i] != ' ' && duplex_lines[1][i] != '-') {
-         drawing_lines[1][i + 3] = '|';
+         pair_line[i + 3] = '|';
        } else {
-         drawing_lines[1][i + 3] = ' ';
+         pair_line[i + 3] = ' ';
        }
-       drawing_lines[1][i + 4] = '\0';
+       pair_line[i + 4] = '\0';
      }
      /* Clean Ends */
-     column = strlen(drawing_lines[1]) - 1;
-     while (column > 0 && drawing_lines[1][column] == ' ') {
-       drawing_lines[1][column--] = '\0';
+     column = strlen(pair_line) - 1;
+     while (column > 0 && pair_line[column] == ' ') {
+       pair_line[column--] = '\0';
      }
      /* Join bottom primer */
-     strcpy(drawing_lines[2], "   ");
-     strcat(drawing_lines[2], duplex_lines[2]);
-     column = 0;
-     while (duplex_lines[3][column] != '\0') {
-       if (duplex_lines[3][column] != ' ') {
-         drawing_lines[2][column + 3] = duplex_lines[3][column];
+     strcpy(strand2_line, "   ");
+     strcat(strand2_line, duplex_lines[2]);
+     for (i = 0 ; duplex_lines[3][i] != '\0' ; i++) {
+       if (duplex_lines[3][i] != ' ') {
+         strand2_line[i + 3] = duplex_lines[3][i];
        }
-       column++;
      }
      if (strlen(duplex_lines[3]) > strlen(duplex_lines[2])) {
-       drawing_lines[2][strlen(duplex_lines[3]) + 3] = '\0';
+       strand2_line[strlen(duplex_lines[3]) + 3] = '\0';
      }
      /* Clean Ends */
-     column = strlen(drawing_lines[2]) - 1;
-     while (column > 0 && (drawing_lines[2][column] == ' ' || drawing_lines[2][column] == '-')) {
-       drawing_lines[2][column--] = '\0';
+     column = strlen(strand2_line) - 1;
+     while (column > 0 && (strand2_line[column] == ' ' || strand2_line[column] == '-')) {
+       strand2_line[column--] = '\0';
      }
      /* Write the 3' */
      column = 3;
      label_missing = 1;
-     while (drawing_lines[2][column] != '\0' && label_missing == 1) {
-       if (drawing_lines[2][column] != ' ') {
-         drawing_lines[2][column - 3] = '3';
-         drawing_lines[2][column - 2] = '\'';
+     while (strand2_line[column] != '\0' && label_missing == 1) {
+       if (strand2_line[column] != ' ') {
+         strand2_line[column - 3] = '3';
+         strand2_line[column - 2] = '\'';
          label_missing = 0;
        }
        column++;
      }
 
-     append_to_drawing(&drawing_lines[3], &storage_size, thal_res, vals_line, _jmp_buf);
-     append_to_drawing(&drawing_lines[3], &storage_size, thal_res, drawing_lines[0], _jmp_buf);
-     append_to_drawing(&drawing_lines[3], &storage_size, thal_res, " 3\'\\n", _jmp_buf);
-     append_to_drawing(&drawing_lines[3], &storage_size, thal_res, drawing_lines[1], _jmp_buf);
-     append_to_drawing(&drawing_lines[3], &storage_size, thal_res, "\\n", _jmp_buf);
-     append_to_drawing(&drawing_lines[3], &storage_size, thal_res, drawing_lines[2], _jmp_buf);
-     append_to_drawing(&drawing_lines[3], &storage_size, thal_res, " 5\'\\n", _jmp_buf);
+     append_to_drawing(&drawing, &storage_size, thal_res, vals_line, _jmp_buf);
+     append_to_drawing(&drawing, &storage_size, thal_res, strand1_line, _jmp_buf);
+     append_to_drawing(&drawing, &storage_size, thal_res, " 3\'\\n", _jmp_buf);
+     append_to_drawing(&drawing, &storage_size, thal_res, pair_line, _jmp_buf);
+     append_to_drawing(&drawing, &storage_size, thal_res, "\\n", _jmp_buf);
+     append_to_drawing(&drawing, &storage_size, thal_res, strand2_line, _jmp_buf);
+     append_to_drawing(&drawing, &storage_size, thal_res, " 5\'\\n", _jmp_buf);
 
      /* The drawing outlives thal(), which frees its own memory at the end, so
         it gets a block of its own. This must be the last call that can jump,
         otherwise the block would be lost. */
-     sec_struct = (char *) safe_malloc(strlen(drawing_lines[3]) + 1, _jmp_buf, thal_res);
-     strcpy(sec_struct, drawing_lines[3]);
+     sec_struct = (char *) safe_malloc(strlen(drawing) + 1, _jmp_buf, thal_res);
+     strcpy(sec_struct, drawing);
    }
    return sec_struct;
 }
@@ -483,7 +479,7 @@ report_hairpin(int *partner, double dh, double ds, const thal_mode thal_mode, do
      top_indent = 0;
      bottom_indent = 0;
      if (top_len > bottom_len) {
-       bottom_indent = top_len - bottom_len + 1;
+       bottom_indent = top_len - bottom_len;
      }
      if (bottom_len > top_len) {
        top_indent = bottom_len - top_len;
@@ -508,7 +504,7 @@ report_hairpin(int *partner, double dh, double ds, const thal_mode thal_mode, do
        append_char_to_drawing(&drawing, &storage_size, thal_res, turn_char, _jmp_buf);
      }
      append_to_drawing(&drawing, &storage_size, thal_res, "\\n", _jmp_buf);
-     for (i = 0 ; i < bottom_indent - 1 ; i++) {
+     for (i = 0 ; i < bottom_indent ; i++) {
        append_char_to_drawing(&drawing, &storage_size, thal_res, ' ', _jmp_buf);
      }
      append_to_drawing(&drawing, &storage_size, thal_res, "3' ", _jmp_buf);

@@ -480,6 +480,7 @@ store_tag(p3_record_state *rec, const char *tag, const char *tag_val)
   const char *rest;
   pr_append_str *error_text;
   int int_val;
+  int num_vals;  /* in a list; 0 or -1 after an error */
   int min_three_prime_distance;           /* holder for the value of this tag */
   double double_val;
 
@@ -498,12 +499,12 @@ store_tag(p3_record_state *rec, const char *tag, const char *tag_val)
     return P3_EXIT_OK;
   }
   if (COMPARE("SEQUENCE_QUALITY")) {
-    int_val = parse_seq_quality(tag_val, sa);
-    if (int_val == -1) {
+    num_vals = parse_seq_quality(tag_val, sa);
+    if (num_vals == -1) {
       return P3_EXIT_OUT_OF_MEMORY;
     }
-    sa->num_quality_vals = int_val;
-    if (int_val == 0
+    sa->num_quality_vals = num_vals;
+    if (num_vals == 0
         && tag_val[strspn(tag_val, " \t")] != '\0') {
       /* No values, but the tag is not empty */
       pr_append_new_chunk(error_text,
@@ -523,13 +524,13 @@ store_tag(p3_record_state *rec, const char *tag, const char *tag_val)
   COMPARE_INTERVAL_LIST("SEQUENCE_INTERNAL_EXCLUDED_REGION",
                           &sa->intl_excluded_regs);
   if (COMPARE("SEQUENCE_OVERLAP_JUNCTION_LIST")) {
-    int_val = parse_junction_list(tag_val, sa->primer_overlap_junctions,
+    num_vals = parse_junction_list(tag_val, sa->primer_overlap_junctions,
                                 &sa->num_primer_overlap_junctions,
                                 PR_MAX_INTERVAL_ARRAY);
-    if (int_val == -1) {
+    if (num_vals == -1) {
       pr_append_new_chunk(error_text,
                           "Too many elements for tag SEQUENCE_OVERLAP_JUNCTION_LIST");
-    } else if (int_val == 0
+    } else if (num_vals == 0
                && tag_val[strspn(tag_val, " \t")] != '\0') {
       /* No values, but the tag is not empty */
       pr_append_new_chunk(error_text,
@@ -538,13 +539,13 @@ store_tag(p3_record_state *rec, const char *tag, const char *tag_val)
     return P3_EXIT_OK;
   }
   if (COMPARE("SEQUENCE_INTERNAL_OVERLAP_JUNCTION_LIST")) {
-    int_val = parse_junction_list(tag_val, sa->intl_overlap_junctions,
+    num_vals = parse_junction_list(tag_val, sa->intl_overlap_junctions,
                                 &sa->num_intl_overlap_junctions,
                                 PR_MAX_INTERVAL_ARRAY);
-    if (int_val == -1) {
+    if (num_vals == -1) {
       pr_append_new_chunk(error_text,
                           "Too many elements for tag SEQUENCE_INTERNAL_OVERLAP_JUNCTION_LIST");
-    } else if (int_val == 0
+    } else if (num_vals == 0
                && tag_val[strspn(tag_val, " \t")] != '\0') {
       /* No values, but the tag is not empty */
       pr_append_new_chunk(error_text,
@@ -1281,7 +1282,7 @@ static int
 read_lines(FILE *boulder_file,
            p3_record_state *rec,
            int strict_tags,
-           int echo_input,  /* should be echo_input */
+           int echo_input,
            const p3_file_type expected_file_type,
            read_boulder_record_results *record_flags)
 {
@@ -1293,6 +1294,7 @@ read_lines(FILE *boulder_file,
   int num_bad_lines = 0;  /* Lines without '=' or with an unknown tag */
   char error_msg[100];
   char *input_line, *tag_val;
+  const char *tag;
 
   while (((input_line = p3_read_line(boulder_file)) != NULL) && (strcmp(input_line,"="))) {
     /* If we are reading from a settings file, then skip every 
@@ -1319,15 +1321,16 @@ read_lines(FILE *boulder_file,
       }
       continue;
     } 
-    /* Cut the line at the "=": input_line is now the tag, tag_val the value */
+    /* Cut the line at the "=" into tag and value */
     *tag_val = '\0';
     tag_val++;
+    tag = input_line;
 
-    if (expected_file_type == settings && !strcmp(input_line, "P3_FILE_ID")) {
+    if (expected_file_type == settings && !strcmp(tag, "P3_FILE_ID")) {
       continue;
     }
 
-    tag_status = p3_set_tag(rec, input_line, tag_val);
+    tag_status = p3_set_tag(rec, tag, tag_val);
     if (tag_status == P3_EXIT_OUT_OF_MEMORY) {
       return P3_EXIT_OUT_OF_MEMORY;
     }
@@ -1340,9 +1343,9 @@ read_lines(FILE *boulder_file,
       }
     }
     /* These two are also returned in record_flags */
-    if (NULL != record_flags && !strcmp(input_line, "P3_FILE_FLAG")) {
+    if (NULL != record_flags && !strcmp(tag, "P3_FILE_FLAG")) {
       record_flags->file_flag = pa->file_flag;
-    } else if (NULL != record_flags && !strcmp(input_line, "PRIMER_EXPLAIN_FLAG")) {
+    } else if (NULL != record_flags && !strcmp(tag, "PRIMER_EXPLAIN_FLAG")) {
       record_flags->explain_flag = pa->explain_flag;
     }
   }  /* End of the loop over the lines */
@@ -1424,20 +1427,19 @@ static void
 add_bad_line(pr_append_str *error_text, const char *error_msg, const char *input_line)
 {
   char line_start[MAX_LISTED_LENGTH + 1];
-  size_t line_len = strlen(input_line);
+  size_t line_start_len = MAX_LISTED_LENGTH;
 
   pr_append_new_chunk(error_text, error_msg);
-  if (line_len <= MAX_LISTED_LENGTH) {
+  if (strlen(input_line) <= MAX_LISTED_LENGTH) {
     pr_append(error_text, input_line);
     return;
   }
-  line_len = MAX_LISTED_LENGTH;
   /* Do not cut inside a UTF-8 character */
-  while (line_len > 0 && ((unsigned char) input_line[line_len] & 0xC0) == 0x80) {
-    line_len--;
+  while (line_start_len > 0 && ((unsigned char) input_line[line_start_len] & 0xC0) == 0x80) {
+    line_start_len--;
   }
-  memcpy(line_start, input_line, line_len);
-  line_start[line_len] = '\0';
+  memcpy(line_start, input_line, line_start_len);
+  line_start[line_start_len] = '\0';
   pr_append(error_text, line_start);
   pr_append(error_text, "...");
 }

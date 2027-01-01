@@ -133,10 +133,10 @@ amplicon_result amplicontm(const  char *given_seq,
       amp_res.melt_points[i] = -10.0;
     }
 
-    /* From here on in mol/l; the fields of amp_res stay in mM */
-    salt_conc /= 1000.0;
-    divalent_conc /= 1000.0;
-    dntp_conc /= 1000.0;
+    /* The concentrations in mol/l */
+    double salt_molar = salt_conc / 1000.0;
+    double divalent_molar = divalent_conc / 1000.0;
+    double dntp_molar = dntp_conc / 1000.0;
 
     // Check Input
     if (tm_method != breslauer_amp && tm_method != santalucia_amp) {
@@ -156,18 +156,17 @@ amplicon_result amplicontm(const  char *given_seq,
         return amp_res;
     }
     /* The negated tests also reject NaN */
-    if (!(salt_conc >= 0.0) || !(divalent_conc >= 0.0) || !(dntp_conc >= 0.0)
+    if (!(salt_molar >= 0.0) || !(divalent_molar >= 0.0) || !(dntp_molar >= 0.0)
         || isnan(dmso_conc) || isnan(dmso_fact) || isnan(formamide_conc)) {
         amp_res.amp_error = 9;
         return amp_res;
     }
     /* The limit applies to the sodium equivalent, which includes the divalent
        cations not bound by dNTPs. 3.795 is 120 / sqrt(1000), the factor of
-       divalent_to_monovalent() in oligotm.c for mol/l instead of mM; the
-       conversion of salt_conc below has to use the same. */
-    double sodium_equivalent = salt_conc;
-    if (divalent_conc > dntp_conc) {
-        sodium_equivalent += sqrt(divalent_conc - dntp_conc) * 3.795;
+       divalent_to_monovalent() in oligotm.c for mol/l instead of mM. */
+    double sodium_equivalent = salt_molar;
+    if (divalent_molar > dntp_molar) {
+        sodium_equivalent += sqrt(divalent_molar - dntp_molar) * 3.795;
     }
     if (sodium_equivalent < 0.01) {
         amp_res.amp_error = 2;
@@ -215,12 +214,12 @@ amplicon_result amplicontm(const  char *given_seq,
            divalent_to_monovalent() used by long_seq_tm() in primer3. Its
            factor is 120 for mM, that is 120 / sqrt(1000) for mol/l. */
         double free_divalent = 0.0;
-        if (divalent_conc > dntp_conc) {
-            free_divalent = divalent_conc - dntp_conc;
+        if (divalent_molar > dntp_molar) {
+            free_divalent = divalent_molar - dntp_molar;
         }
         amp_res.melt_points[0] = 81.5 - amp_res.dmso_conc * amp_res.dmso_fact
                                   + (0.453 * amp_res.gc_content / 100.0 - 2.88) * amp_res.formamide_conc
-                                  + 16.6 * (log10(salt_conc + sqrt(free_divalent) * (120.0 / sqrt(1000.0))))
+                                  + 16.6 * (log10(salt_molar + sqrt(free_divalent) * (120.0 / sqrt(1000.0))))
                                   + 0.41 * amp_res.gc_content
                                   - 600.0 / amp_res.seq_len;
         amp_res.num_melt_points = 1;
@@ -369,12 +368,6 @@ amplicon_result amplicontm(const  char *given_seq,
     dS_010[2] = -20.2; // G
     dS_010[3] = -20.2; // T
 
-    if (salt_corrections != owczarzy_salt_amp) {
-        if ((divalent_conc > 0.0) && (dntp_conc >= 0.0) && (divalent_conc > dntp_conc)) {
-            salt_conc += sqrt(divalent_conc - dntp_conc) * 3.795;
-        }
-    }
-
     double RT, s_11[4][4], s_end[4], s_010[4], Q_tot;
     double p_closed;
     /* The weight of m open pairs between two helices is sigma times (2 * m +
@@ -419,11 +412,13 @@ amplicon_result amplicontm(const  char *given_seq,
         return amp_res;
     }
 
-    /* Schildkraut shifts the temperature instead of changing the entropy:
-       with salt_conc = 1 the terms 0.368 * log(salt_conc) below are 0 */
+    /* SantaLucia changes the entropy of each base pair, Schildkraut shifts the
+       temperature instead */
+    double salt_S = 0.0;
     if (salt_corrections == schildkraut_salt_amp) {
-        salt_corr = 16.6 * log10(salt_conc);
-        salt_conc = 1.0;
+        salt_corr = 16.6 * log10(sodium_equivalent);
+    } else {
+        salt_S = 0.368*log(sodium_equivalent);
     }
 
     int temp_index_stack_top = 2, temp_index = 0, temp_phase = 0;
@@ -482,18 +477,18 @@ amplicon_result amplicontm(const  char *given_seq,
                 s_11[i][j] = exp((-1000*dH[i][j] +
                                   (273.15 + amp_res.dmso_conc * amp_res.dmso_fact - salt_corr
                                    - (0.453 * amp_res.gc_content / 100.0 - 2.88) * amp_res.formamide_conc + temps[temp_index])
-                                  * (dS[i][j] + 0.368*log(salt_conc))) / RT);
+                                  * (dS[i][j] + salt_S)) / RT);
             }
         }
         for (i = 0; i < 4; i++) {
             s_end[i] = exp((-1000*dH_end[i] +
                             (273.15 + amp_res.dmso_conc * amp_res.dmso_fact - salt_corr
                              - (0.453 * amp_res.gc_content / 100.0 - 2.88) * amp_res.formamide_conc + temps[temp_index])
-                            * (dS_end[i] + 0.368*log(salt_conc))) / RT);
+                            * (dS_end[i] + salt_S)) / RT);
             s_010[i] = exp((-1000*dH_010[i] +
                              (273.15 + amp_res.dmso_conc * amp_res.dmso_fact - salt_corr
                               - (0.453 * amp_res.gc_content / 100.0 - 2.88) * amp_res.formamide_conc + temps[temp_index])
-                             * (dS_010[i] + 0.368*log(salt_conc))) / RT);
+                             * (dS_010[i] + salt_S)) / RT);
         }
 
         // initialize to zero
@@ -754,7 +749,6 @@ amplicon_result ampliconfindsalt(const  char *given_seq,
                                  amp_tm_formula_type tm_formula,
                                  int output_format) {
     int num_tries = 0;
-    int cont = 1;
     double salt_conc = 10.0;
     double salt_min_conc = 10.0;
     double salt_max_conc = 10.0;
@@ -768,7 +762,7 @@ amplicon_result ampliconfindsalt(const  char *given_seq,
     wanted_tm = ((int) (wanted_tm * 10.0 + 0.5)) / 10.0;
 
     /* Up to 1 M in steps of 10 mM, then at most 10 steps of 1 mM */
-    while ((cont == 1) && (salt_conc < 1000.5) && (num_tries < 200)) {
+    while ((salt_conc < 1000.5) && (num_tries < 200)) {
         num_tries++;
         amp_res = amplicontm(given_seq, salt_conc, 0.0, 0.0, dmso_conc, dmso_fact, formamide_conc,
                          tm_method, salt_corrections, tm_formula, 1);

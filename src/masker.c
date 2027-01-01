@@ -900,6 +900,8 @@ calculate_failure_rates (kmer_pair *kmer_pair, const masker_parameters *mp, unsi
   kmer_list **kmer_lists = mp->kmer_lists;
   unsigned int num_lists = mp->num_lists;
   unsigned int i;
+  /* The sums of the terms of all lists, x in masker.h without the intercept */
+  double term_sum_fwd = 0.0, term_sum_rev = 0.0;
   
   for (i = 0; i < num_lists; i++) {
     kmer_counts kmer_counts = {0};
@@ -935,32 +937,32 @@ calculate_failure_rates (kmer_pair *kmer_pair, const masker_parameters *mp, unsi
       if (mp->kmer_count_cutoff) {
         kmer_pair->kmer_count = kmer_count;
       } else {
-        kmer_pair->failure_rate_fwd += term_sum;
-        kmer_pair->failure_rate_rev += term_sum;
+        term_sum_fwd += term_sum;
+        term_sum_rev += term_sum;
       }
     } else {
       if (mp->masking_direction != rev) {
         get_kmer_counts (&kmer_counts, kmer_list, kmer_pair->kmer_word_fwd, max_mismatches, STRAND_FWD);
-        if (kmer_counts.count_mm0_fwd) kmer_pair->failure_rate_fwd += kmer_list->coefficient_mm0 * log(kmer_counts.count_mm0_fwd) + kmer_list->coefficient_mm0_squared * log(kmer_counts.count_mm0_fwd) * log(kmer_counts.count_mm0_fwd);
-        if (kmer_counts.count_mm1_fwd) kmer_pair->failure_rate_fwd += kmer_list->coefficient_mm1 * log(kmer_counts.count_mm1_fwd) + kmer_list->coefficient_mm1_squared * log(kmer_counts.count_mm1_fwd) * log(kmer_counts.count_mm1_fwd);
-        if (kmer_counts.count_mm2_fwd) kmer_pair->failure_rate_fwd += kmer_list->coefficient_mm2 * log(kmer_counts.count_mm2_fwd) + kmer_list->coefficient_mm2_squared * log(kmer_counts.count_mm2_fwd) * log(kmer_counts.count_mm2_fwd);
+        if (kmer_counts.count_mm0_fwd) term_sum_fwd += kmer_list->coefficient_mm0 * log(kmer_counts.count_mm0_fwd) + kmer_list->coefficient_mm0_squared * log(kmer_counts.count_mm0_fwd) * log(kmer_counts.count_mm0_fwd);
+        if (kmer_counts.count_mm1_fwd) term_sum_fwd += kmer_list->coefficient_mm1 * log(kmer_counts.count_mm1_fwd) + kmer_list->coefficient_mm1_squared * log(kmer_counts.count_mm1_fwd) * log(kmer_counts.count_mm1_fwd);
+        if (kmer_counts.count_mm2_fwd) term_sum_fwd += kmer_list->coefficient_mm2 * log(kmer_counts.count_mm2_fwd) + kmer_list->coefficient_mm2_squared * log(kmer_counts.count_mm2_fwd) * log(kmer_counts.count_mm2_fwd);
       }
       if (mp->masking_direction != fwd) {
         get_kmer_counts (&kmer_counts, kmer_list, kmer_pair->kmer_word_rev, max_mismatches, STRAND_REV);
-        if (kmer_counts.count_mm0_rev) kmer_pair->failure_rate_rev += kmer_list->coefficient_mm0 * log(kmer_counts.count_mm0_rev) + kmer_list->coefficient_mm0_squared * log(kmer_counts.count_mm0_rev) * log(kmer_counts.count_mm0_rev);
-        if (kmer_counts.count_mm1_rev) kmer_pair->failure_rate_rev += kmer_list->coefficient_mm1 * log(kmer_counts.count_mm1_rev) + kmer_list->coefficient_mm1_squared * log(kmer_counts.count_mm1_rev) * log(kmer_counts.count_mm1_rev);
-        if (kmer_counts.count_mm2_rev) kmer_pair->failure_rate_rev += kmer_list->coefficient_mm2 * log(kmer_counts.count_mm2_rev) + kmer_list->coefficient_mm2_squared * log(kmer_counts.count_mm2_rev) * log(kmer_counts.count_mm2_rev);
+        if (kmer_counts.count_mm0_rev) term_sum_rev += kmer_list->coefficient_mm0 * log(kmer_counts.count_mm0_rev) + kmer_list->coefficient_mm0_squared * log(kmer_counts.count_mm0_rev) * log(kmer_counts.count_mm0_rev);
+        if (kmer_counts.count_mm1_rev) term_sum_rev += kmer_list->coefficient_mm1 * log(kmer_counts.count_mm1_rev) + kmer_list->coefficient_mm1_squared * log(kmer_counts.count_mm1_rev) * log(kmer_counts.count_mm1_rev);
+        if (kmer_counts.count_mm2_rev) term_sum_rev += kmer_list->coefficient_mm2 * log(kmer_counts.count_mm2_rev) + kmer_list->coefficient_mm2_squared * log(kmer_counts.count_mm2_rev) * log(kmer_counts.count_mm2_rev);
       }
     }
   }
   /* A sum of 0 means that all counts are 1 (ln(1) is 0) or that the strand is
      not scored. The result stays 0 then, so that the place is never masked.
      Not as exp(x) / (1 + exp(x)), which is NaN if exp(x) overflows */
-  if (kmer_pair->failure_rate_fwd) {
-    kmer_pair->failure_rate_fwd = 1.0 / (1.0 + exp(-(kmer_pair->failure_rate_fwd + mp->formula_intercept)));
+  if (term_sum_fwd) {
+    kmer_pair->failure_rate_fwd = 1.0 / (1.0 + exp(-(term_sum_fwd + mp->formula_intercept)));
   }
-  if (kmer_pair->failure_rate_rev) {
-    kmer_pair->failure_rate_rev = 1.0 / (1.0 + exp(-(kmer_pair->failure_rate_rev + mp->formula_intercept)));
+  if (term_sum_rev) {
+    kmer_pair->failure_rate_rev = 1.0 / (1.0 + exp(-(term_sum_rev + mp->formula_intercept)));
   }
   
   return;
@@ -972,7 +974,7 @@ mask_kmer_reg (kmer_pair *kmer_pair, const masker_parameters *mp, masking_buffer
   calculate_failure_rates (kmer_pair, mp, window_size);
   
   if (debug_level > 1) {
-    fprintf (stderr, "score-fwd: %f score-rev: %f\n", kmer_pair->failure_rate_fwd, kmer_pair->failure_rate_rev);
+    fprintf (stderr, "failure_rate_fwd: %f failure_rate_rev: %f\n", kmer_pair->failure_rate_fwd, kmer_pair->failure_rate_rev);
   }
   
   if (mp->masking_direction != rev && ((mp->failure_rate_cutoff && kmer_pair->failure_rate_fwd > mp->failure_rate_cutoff) || 

@@ -233,10 +233,10 @@ thal(const unsigned char *seq1,
    if(thal_check_errors(seq1, seq2, &seq1_len, &seq2_len, thal_args, thal_res))
       return;
 
-   /* strand1 and strand2 are copies of the input. thal_end2 (3) is calculated
+   /* strand1 and strand2 are copies of the input. thal_end2 is calculated
       like thal_end1 with exchanged sequences: from here on strand1 is then the
       second sequence, also in align_end_1 and in the drawing. */
-   if(thal_args->align_type!=3) {
+   if(thal_args->align_type!=thal_end2) {
       strand1 = (unsigned char*) thal_malloc((seq1_len + 1) * sizeof(unsigned char), _jmp_buf, thal_res);
       strand2 = (unsigned char*) thal_malloc((seq2_len + 1) * sizeof(unsigned char), _jmp_buf, thal_res);
       strcpy((char*)strand1,(const char*)seq1);
@@ -252,7 +252,7 @@ thal(const unsigned char *seq1,
    for(int i = 0; i < strand1_len; i++) strand1[i] = toupper(strand1[i]);
    for(int i = 0; i < strand2_len; i++) strand2[i] = toupper(strand2[i]);
    /*** INIT values for unimolecular and bimolecular structures ***/
-   if (thal_args->align_type==4) { /* unimolecular folding */
+   if (thal_args->align_type==thal_hairpin) { /* unimolecular folding */
       conc_S=0;
    } else  {
       /* hybridization of two oligos. A self-complementary oligo paired
@@ -292,7 +292,7 @@ thal(const unsigned char *seq1,
       nothing. */
    base_codes1[0] = base_codes1[strand1_len + 1] = base_codes2[0] = base_codes2[strand2_len + 1] = 4;
 
-   if (thal_args->align_type==4) { /* calculate structure of monomer */
+   if (thal_args->align_type==thal_hairpin) { /* calculate structure of monomer */
       double dh, ds;
       /* The salt correction of the entropy is part of the DP: every base
          pair after the first one of a stem gets it. So the structure is
@@ -305,7 +305,7 @@ thal(const unsigned char *seq1,
       init_dpt_hairpin(dpt, base_codes1, strand1_len);
       fill_dpt_hairpin(thal_args->maxLoop, dpt, salt_S, base_codes1, strand1_len, thal_res);
       choose_hairpin((const struct dpt_entry **)dpt, prefix_S, prefix_H, conc_S, base_codes1, strand1_len);
-      prefix_dump(prefix_S, prefix_H, strand1_len, "after calc_terminal_bp");
+      prefix_dump(prefix_S, prefix_H, strand1_len, "after choose_hairpin");
       dh = prefix_H[strand1_len];
       ds = prefix_S[strand1_len];
       for (int i = 0; i < strand1_len; ++i) partner[i] = 0;
@@ -329,7 +329,7 @@ thal(const unsigned char *seq1,
       thal_free_blocks(thal_res);
       dpt_dump_end_call();
       return;
-   } else if(thal_args->align_type!=4) { /* Hybridization of two molecules */
+   } else if(thal_args->align_type!=thal_hairpin) { /* Hybridization of two molecules */
       int align_end_1;
       int align_end_2;
       double newG, bestG;
@@ -348,7 +348,7 @@ thal(const unsigned char *seq1,
       align_end_1 = align_end_2 = 1; 
       newG = bestG = _INFINITY;
 
-      if(thal_args->align_type==1)
+      if(thal_args->align_type==thal_any)
          i = 1;
       else
          i = strand1_len; //thal_end1: strand1 3' end must be part of terminal pair
@@ -491,7 +491,7 @@ static void fill_dpt_dimer(int maxLoop, struct dpt_entry **dpt, double salt_S,
       } /* for */
       {
          char dump_title[64];
-         snprintf(dump_title, sizeof dump_title, "fillMatrix_dimer after row i=%d", i);
+         snprintf(dump_title, sizeof dump_title, "fill_dpt_dimer after row i=%d", i);
          dpt_dump(dpt, strand1_len, strand2_len, 0, dump_title);
       }
    } /* for */
@@ -741,7 +741,7 @@ init_dpt_hairpin(struct dpt_entry **dpt, const unsigned char *base_codes1, int s
        dpt[i][j].prev_j = -1;
       }
    }
-   dpt_dump(dpt, strand1_len, strand1_len, 1, "initMatrix_monomer");
+   dpt_dump(dpt, strand1_len, strand1_len, 1, "init_dpt_hairpin");
 }
 
 /* Fills dpt for a hairpin: each cell gets S and H of the most stable
@@ -799,7 +799,7 @@ fill_dpt_hairpin(int maxLoop, struct dpt_entry **dpt, double salt_S, const unsig
       }
       {
          char dump_title[64];
-         snprintf(dump_title, sizeof dump_title, "fillMatrix_monomer after outer j=%d", j);
+         snprintf(dump_title, sizeof dump_title, "fill_dpt_hairpin after outer j=%d", j);
          dpt_dump(dpt, strand1_len, strand1_len, 1, dump_title);
       }
    }

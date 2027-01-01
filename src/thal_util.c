@@ -46,8 +46,8 @@ safe_malloc(size_t num_bytes, jmp_buf _jmp_buf, thal_results *thal_res)
 void *
 safe_realloc(void *old_memory_block, size_t num_bytes, jmp_buf _jmp_buf, thal_results *thal_res)
 {
-   old_memory_block = realloc(old_memory_block, num_bytes);
-   if (old_memory_block == NULL) {
+   void *memory_block = realloc(old_memory_block, num_bytes);
+   if (memory_block == NULL) {
 #ifdef DEBUG
       fputs("Error in realloc()\n", stderr);
 #endif
@@ -55,7 +55,7 @@ safe_realloc(void *old_memory_block, size_t num_bytes, jmp_buf _jmp_buf, thal_re
       errno = ENOMEM;
       longjmp(_jmp_buf, 1);
    }
-   return old_memory_block;
+   return memory_block;
 }
 
 /* The next free place in the list of the blocks */

@@ -88,10 +88,6 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
                                       penalty accepted. Much larger values
                                       can make a penalty overflow. */
 
-#define PR_POSITION_PENALTY_IS_NULL(PA) \
-(PR_DEFAULT_INSIDE_PENALTY == (PA)->inside_penalty \
- && PR_DEFAULT_OUTSIDE_PENALTY == (PA)->outside_penalty)
-
 #define INITIAL_LIST_LEN     2000 /* Initial size of oligo lists. */
 #define INITIAL_NUM_RETURN   5    /* Initial space to allocate for pairs to
                                      return. */
@@ -106,8 +102,6 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 /* Undefined value for alignment score (meaning do not check) used for
    maximum template mispriming or mishyb. */
 #define PR_UNDEFINED_ALIGN_OPT        -100.0
-
-#define TRIMMED_SEQ_LEN(X) ((X)->incl_length)
 
 typedef struct dpal_arg_holder {
   dpal_args *local;
@@ -260,7 +254,7 @@ static void recalc_secondary_structures(const p3_global_settings *pa,
                                         p3retval *retval);
 
 static void recalc_oligo_sec_struct(primer_rec *oligo,
-                                     const int oligo_type,
+                                     oligo_type oligo_type,
                                      const p3_global_settings *pa,
                                      const seq_args *sa,
                                      const dpal_arg_holder *dpal_holder,
@@ -281,7 +275,7 @@ static int    check_pair_position_and_tm(p3retval *,
 static int    characterize_pair(p3retval *retval,
                                 const p3_global_settings *,
                                 const seq_args *,
-                                int, int, int,
+                                int, int,
                                 primer_pair *,
                                 const dpal_arg_holder*,
                                 const thal_arg_holder*,
@@ -448,7 +442,7 @@ static int    print_oligo_list_line(FILE *, const seq_args *, int, const primer_
                           oligo_type, int, int,int);
 static int    oligo_in_sequence(const char *, const char *);
 
-static double calc_oligo_penalty(const p3_global_settings *, primer_rec *, int );
+static double calc_oligo_penalty(const p3_global_settings *, primer_rec *, oligo_type);
 
 static void   complete_oligo_checks(primer_rec *, oligo_type, oligo_stats *,
                                     const p3_global_settings *, const seq_args *,
@@ -467,12 +461,11 @@ static void   dpal_oligo_compl(primer_rec *,
                           const char *full_seq,
                           const char *full_seq_revcomp
                           );
-static void   thal_oligo_compl(primer_rec *,    /* TO DO 2012-06-01 -- update by removing last argument. */
+static void   thal_oligo_compl(primer_rec *,
                           const args_for_one_oligo_or_primer *oligo_args,
                           oligo_stats *,
                           const thal_arg_holder *,
-                          const char *full_seq,
-                          const char *revc_oligo_seq
+                          const char *full_seq
                           );
 static void   thal_oligo_hairpin(primer_rec *,
                             const args_for_one_oligo_or_primer *oligo_args,
@@ -1659,7 +1652,7 @@ complete_oligo_checks(primer_rec *oligo, oligo_type oligo_type, oligo_stats *oli
       dpal_oligo_compl(oligo, oligo_args, oligo_stats, dpal_holder, full_seq, full_seq_revcomp);
   } else {
     if (oligo->self_any == ALIGN_SCORE_UNDEF)
-      thal_oligo_compl(oligo, oligo_args, oligo_stats, thal_holder, full_seq, full_seq);
+      thal_oligo_compl(oligo, oligo_args, oligo_stats, thal_holder, full_seq);
     if (!p3_ol_has_any_problem(oligo) && oligo->hairpin_th == ALIGN_SCORE_UNDEF)
       thal_oligo_hairpin(oligo, oligo_args, oligo_stats, thal_holder, full_seq);
   }
@@ -1868,9 +1861,7 @@ choose_pair_or_triple(p3retval *retval,
            in every pass: after that all its pairs count as seen. */
         if (left_max_index_seen[right_index] < retval->left_list.num_oligos) {
           if (trace_search)
-            fprintf(stderr,
-                    "i=%d, j=%d, overlaps_oligo_in_better_pair++\n",
-                    right_index, left_index);
+            fprintf(stderr, "right_index=%d, too_close++\n", right_index);
           pair_stats->too_close++;
           left_max_index_seen[right_index] = retval->left_list.num_oligos;
         }
@@ -1945,11 +1936,11 @@ choose_pair_or_triple(p3retval *retval,
         if (left_index > left_max_index_seen[right_index]) {
           if (trace_search)
             fprintf(stderr, 
-                    "updates ON: i=%d, j=%d, max_j_seen[%d]=%d\n", 
+                    "updates ON: right_index=%d, left_index=%d, left_max_index_seen[%d]=%d\n", 
                     right_index, left_index, right_index, left_max_index_seen[right_index]);
           left_max_index_seen[right_index] = left_index;
           if (trace_search)
-            fprintf(stderr, "max_j_seen[%d] --> %d\n", right_index, left_max_index_seen[right_index]);
+            fprintf(stderr, "left_max_index_seen[%d] --> %d\n", right_index, left_max_index_seen[right_index]);
           if (trace_search) fprintf(stderr, "updates on\n");
           first_visit = 1;
         }
@@ -1962,7 +1953,7 @@ choose_pair_or_triple(p3retval *retval,
           if (first_visit) {
             if (trace_search)
               fprintf(stderr,
-                      "i=%d, j=%d, overlaps_oligo_in_better_pair++\n",
+                      "right_index=%d, left_index=%d, too_close++\n",
                       right_index, left_index);
             pair_stats->too_close++;
           }
@@ -2111,7 +2102,6 @@ choose_pair_or_triple(p3retval *retval,
           if (pair_status == PAIR_OK) {
             pair_status =
               characterize_pair(retval, pa, sa, left_index, right_index,
-                                product_size_range_index,
                                 &pair, dpal_holder,
                                 thal_holder_primer,
                                 first_visit);
@@ -2203,14 +2193,14 @@ choose_pair_or_triple(p3retval *retval,
       /* Store the best pair for output */
 
       if (trace_search)
-        fprintf(stderr, "ADD pair i=%d, j=%d\n", pair_best_right_index, pair_best_left_index);
+        fprintf(stderr, "ADD pair right_index=%d, left_index=%d\n", pair_best_right_index, pair_best_left_index);
 
       if (!pa->pick_intl_oligo || !(sa->num_intl_overlap_junctions > 0)) {
         add_pair(&pair_best, best_pairs);
       } else {
         intl_is_usable = 1;
-        for (left_index = 0; left_index < best_pairs->num_pairs; left_index++) {
-          if (intl_oligo_too_close(best_pairs->pairs[left_index].intl,
+        for (int i = 0; i < best_pairs->num_pairs; i++) {
+          if (intl_oligo_too_close(best_pairs->pairs[i].intl,
                                                      &pair_best,
                                                      pa->min_intl_three_prime_distance)) {
             intl_is_usable = 0;
@@ -2247,11 +2237,11 @@ choose_pair_or_triple(p3retval *retval,
       }
       /* Only exclude oligos if an overlap position is given */
       if ((pa->pick_intl_oligo) && (sa->num_intl_overlap_junctions > 0)) {
-        for (left_index = 0; left_index < retval->intl_list.num_oligos; left_index++) {
-          if (intl_oligo_too_close(&retval->intl_list.oligos[left_index],
+        for (int i = 0; i < retval->intl_list.num_oligos; i++) {
+          if (intl_oligo_too_close(&retval->intl_list.oligos[i],
                                                      &pair_best,
                                                      pa->min_intl_three_prime_distance)) {
-            retval->intl_list.oligos[left_index].too_close = 1;
+            retval->intl_list.oligos[i].too_close = 1;
           }
         }
       }
@@ -2384,7 +2374,7 @@ choose_intl_oligo(p3retval *retval,
        
       if (intl->self_any == ALIGN_SCORE_UNDEF && pa->thermodynamic_oligo_alignment==1) {
         thal_oligo_compl(intl, &pa->intl_args, &retval->intl_list.oligo_stats,
-                            thal_holder_intl, oligo_seq, oligo_seq);
+                            thal_holder_intl, oligo_seq);
         if (!OK_OR_MUST_USE(intl)) continue;
       }
       if(intl->hairpin_th == ALIGN_SCORE_UNDEF && pa->thermodynamic_oligo_alignment==1) {
@@ -3845,7 +3835,7 @@ calc_and_check_oligo_features(const p3_global_settings *pa,
     three_prime_pos = first;
   }
   PROGRAM_CHECK(last >= 0);
-  PROGRAM_CHECK(last < TRIMMED_SEQ_LEN(sa));
+  PROGRAM_CHECK(last < sa->incl_length);
 
   /* oligo->start and start_codon_pos are relative to the included region,
      the stop codon positions are positions in the full sequence. */
@@ -3952,7 +3942,7 @@ calc_and_check_oligo_features(const p3_global_settings *pa,
          codon, so that the product includes the whole stop codon. */
       int stop_codon_last = retval->stop_codon_pos - sa->incl_start + 2;
       if (-1 == retval->stop_codon_pos) {
-        oligo->position_penalty = (TRIMMED_SEQ_LEN(sa) - oligo->start - 1) * INSIDE_STOP_WT;
+        oligo->position_penalty = (sa->incl_length - oligo->start - 1) * INSIDE_STOP_WT;
       } else if (stop_codon_last < oligo->start) {
         oligo->position_penalty
           = (oligo->start - stop_codon_last) * OUTSIDE_STOP_WT;
@@ -4174,7 +4164,7 @@ calc_and_check_oligo_features(const p3_global_settings *pa,
        && pa->thermodynamic_oligo_alignment==1) {
       thal_oligo_compl(oligo, oligo_args,
                           oligo_stats, thal_holder,
-                          full_seq, full_seq);
+                          full_seq);
       if ((!(op_has_no_problem_yet(oligo))) && !must_use) {
         return;
       }
@@ -4470,7 +4460,7 @@ oligo_overlaps_interval(int first,
 static double
 calc_oligo_penalty(const p3_global_settings *pa,
          primer_rec *oligo,
-         int  oligo_type) {
+         oligo_type oligo_type) {
   double penalty;
 
   penalty = 0;
@@ -4594,14 +4584,14 @@ calc_oligo_penalty(const p3_global_settings *pa,
                                             
       if (pa->primer_args.weights.template_mispriming_th && pa->thermodynamic_template_alignment==1) {
 
-        PROGRAM_CHECK(oligo_max_template_mispriming_thermod(oligo) != ALIGN_SCORE_UNDEF);
+        PROGRAM_CHECK(oligo_max_template_mispriming(oligo) != ALIGN_SCORE_UNDEF);
 
-        if((oligo->tm - pa->primer_args.weights.tm_cutoff) <= oligo_max_template_mispriming_thermod(oligo))
+        if((oligo->tm - pa->primer_args.weights.tm_cutoff) <= oligo_max_template_mispriming(oligo))
           penalty += pa->primer_args.weights.template_mispriming_th * 
-            (oligo_max_template_mispriming_thermod(oligo) - (oligo->tm - pa->primer_args.weights.tm_cutoff - 1.0));
-        if((oligo->tm - pa->primer_args.weights.tm_cutoff) > oligo_max_template_mispriming_thermod(oligo))
+            (oligo_max_template_mispriming(oligo) - (oligo->tm - pa->primer_args.weights.tm_cutoff - 1.0));
+        if((oligo->tm - pa->primer_args.weights.tm_cutoff) > oligo_max_template_mispriming(oligo))
           penalty += pa->primer_args.weights.template_mispriming_th *
-            (1/(oligo->tm - pa->primer_args.weights.tm_cutoff + 1.0 - oligo_max_template_mispriming_thermod(oligo)));
+            (1/(oligo->tm - pa->primer_args.weights.tm_cutoff + 1.0 - oligo_max_template_mispriming(oligo)));
       }
       return penalty;
   } else if (oligo_type == OT_INTL) {
@@ -4700,17 +4690,10 @@ calc_oligo_penalty(const p3_global_settings *pa,
 
 /* Return max of oligo->template_mispriming_own and
    oligo->template_mispriming_other (max template mispriming on either
-   strand). */
+   strand). With thermodynamic_template_alignment=1 the two values are Tm in C
+   instead of scores of dpal. */
 double 
 oligo_max_template_mispriming(const primer_rec *oligo) {
-   return oligo->template_mispriming_own > oligo->template_mispriming_other ?
-     oligo->template_mispriming_own : oligo->template_mispriming_other;
-}
-
-/* The same: with thermodynamic_template_alignment=1 the two values are Tm in
-   C instead of scores of dpal */
-double 
-oligo_max_template_mispriming_thermod(const primer_rec *oligo) {
    return oligo->template_mispriming_own > oligo->template_mispriming_other ?
      oligo->template_mispriming_own : oligo->template_mispriming_other;
 }
@@ -4970,7 +4953,7 @@ static int
 characterize_pair(p3retval *retval,
                   const p3_global_settings *pa,
                   const seq_args *sa,
-                  int left_index, int right_index, int int_num,
+                  int left_index, int right_index,
                   primer_pair *pair,
                   const dpal_arg_holder *dpal_holder,
                   const thal_arg_holder *thal_holder_primer,
@@ -4981,7 +4964,7 @@ characterize_pair(p3retval *retval,
   pair_stats *pair_stats = &retval->best_pairs.pair_stats;
   int must_use = pair->must_use;
   int newly_checked;  /* a mispriming check ran in this call */
-  int overhang_len;
+  int overhang_left_len, overhang_right_len;
   const thal_args *thal_args_template
     = thal_use_end_for_template_mispriming
     ? thal_holder_primer->end1
@@ -5010,12 +4993,12 @@ characterize_pair(p3retval *retval,
      right_full_seq_revcomp reads like the template at the site of the right
      primer. */
   if (NULL != sa->overhang_left) {
-    overhang_len = strlen(sa->overhang_left);
+    overhang_left_len = strlen(sa->overhang_left);
     strcpy(left_full_seq, sa->overhang_left);
     _pr_shift_substr(sa->trimmed_seq,
                      retval->left_list.oligos[left_index].start,
                      retval->left_list.oligos[left_index].length,
-                     overhang_len,
+                     overhang_left_len,
                      left_full_seq);
   } else {
     _pr_substr(sa->trimmed_seq,
@@ -5028,8 +5011,8 @@ characterize_pair(p3retval *retval,
              retval->right_list.oligos[right_index].length,
              right_full_seq_revcomp);
   if (NULL != sa->overhang_right) {
-    overhang_len = strlen(sa->overhang_right);
-    _pr_shift_substr(sa->overhang_right_revcomp, 0, overhang_len, retval->right_list.oligos[right_index].length, right_full_seq_revcomp);
+    overhang_right_len = strlen(sa->overhang_right);
+    _pr_shift_substr(sa->overhang_right_revcomp, 0, overhang_right_len, retval->right_list.oligos[right_index].length, right_full_seq_revcomp);
   }
   p3_reverse_complement(left_full_seq, left_full_seq_revcomp);
   p3_reverse_complement(right_full_seq_revcomp, right_full_seq);
@@ -5051,7 +5034,7 @@ characterize_pair(p3retval *retval,
    if (retval->left_list.oligos[left_index].self_any == ALIGN_SCORE_UNDEF 
        && pa->thermodynamic_oligo_alignment==1) {
       thal_oligo_compl(&retval->left_list.oligos[left_index], &pa->primer_args,
-                          &retval->left_list.oligo_stats, thal_holder_primer, left_full_seq, left_full_seq);
+                          &retval->left_list.oligo_stats, thal_holder_primer, left_full_seq);
       
       if (!OK_OR_MUST_USE(&retval->left_list.oligos[left_index])) {
          pair_stats->considered--;
@@ -5082,7 +5065,7 @@ characterize_pair(p3retval *retval,
    /* Thermodynamic approach */
    if (retval->right_list.oligos[right_index].self_any == ALIGN_SCORE_UNDEF && pa->thermodynamic_oligo_alignment==1) {
       thal_oligo_compl(&retval->right_list.oligos[right_index], &pa->primer_args,
-                          &retval->right_list.oligo_stats, thal_holder_primer, right_full_seq, right_full_seq);
+                          &retval->right_list.oligo_stats, thal_holder_primer, right_full_seq);
       
       if (!OK_OR_MUST_USE(&retval->right_list.oligos[right_index])) {
          pair_stats->considered--;
@@ -5753,7 +5736,7 @@ recalc_thal_template_mispriming_struct(primer_rec *oligo, oligo_type oligo_type,
   const char *oligo_seq;
   char *strand_own, *strand_other, *struct_after_site;
   int first, last, site_first, site_last, template_len;
-  double tm_before_site, tm_after_site;
+  double tm_before_site, tm_after_site, tm_strand_other;
 
   get_site_seq(oligo, sa, oligo_type, &first, &last, site_seq, site_seq_revcomp);
   thal_template_strands(sa, oligo_type, first, last, site_seq, site_seq_revcomp, &oligo_seq, &strand_own,
@@ -5778,7 +5761,7 @@ recalc_thal_template_mispriming_struct(primer_rec *oligo, oligo_type oligo_type,
   if (oligo->template_mispriming_other > 0.0)
     replace_sec_struct(&oligo->template_mispriming_other_struct,
                               thal_template_part_struct(oligo_seq, strand_other, 
-                                                      template_len, thal_args_template, &tm_before_site));
+                                                      template_len, thal_args_template, &tm_strand_other));
 }
 
 /* Calculate the secondary structures for selected primers */
@@ -5804,31 +5787,31 @@ recalc_secondary_structures(const p3_global_settings *pa,
       num_returned = retval->left_list.num_oligos;
     }
     for (int i = 0 ; i < num_returned ; i++) {
-      recalc_oligo_sec_struct(&retval->left_list.oligos[i],0,pa,sa,dpal_holder,thal_holder_primer);
+      recalc_oligo_sec_struct(&retval->left_list.oligos[i],OT_LEFT,pa,sa,dpal_holder,thal_holder_primer);
     }
     num_returned = pa->num_return;
     if (num_returned > retval->right_list.num_oligos) {
       num_returned = retval->right_list.num_oligos;
     }
     for (int i = 0 ; i < num_returned ; i++) {
-      recalc_oligo_sec_struct(&retval->right_list.oligos[i],1,pa,sa,dpal_holder,thal_holder_primer);
+      recalc_oligo_sec_struct(&retval->right_list.oligos[i],OT_RIGHT,pa,sa,dpal_holder,thal_holder_primer);
     }
     num_returned = pa->num_return;
     if (num_returned > retval->intl_list.num_oligos) {
       num_returned = retval->intl_list.num_oligos;
     }
     for (int i = 0 ; i < num_returned ; i++) {
-      recalc_oligo_sec_struct(&retval->intl_list.oligos[i],2,pa,sa,dpal_holder,thal_holder_intl);
+      recalc_oligo_sec_struct(&retval->intl_list.oligos[i],OT_INTL,pa,sa,dpal_holder,thal_holder_intl);
     }
   } else {
     /* Get how many pairs are printed */
     num_returned = retval->best_pairs.num_pairs;
     for (int i = 0 ; i < num_returned ; i++) {
-      recalc_oligo_sec_struct(retval->best_pairs.pairs[i].left,0,pa,sa,dpal_holder,thal_holder_primer);
-      recalc_oligo_sec_struct(retval->best_pairs.pairs[i].right,1,pa,sa,dpal_holder,thal_holder_primer);
+      recalc_oligo_sec_struct(retval->best_pairs.pairs[i].left,OT_LEFT,pa,sa,dpal_holder,thal_holder_primer);
+      recalc_oligo_sec_struct(retval->best_pairs.pairs[i].right,OT_RIGHT,pa,sa,dpal_holder,thal_holder_primer);
       recalc_pair_sec_struct(&retval->best_pairs.pairs[i],pa,sa,dpal_holder,thal_holder_primer);
       if (retval->intl_list.num_oligos > 0) {
-        recalc_oligo_sec_struct(retval->best_pairs.pairs[i].intl,2,pa,sa,dpal_holder,thal_holder_intl);
+        recalc_oligo_sec_struct(retval->best_pairs.pairs[i].intl,OT_INTL,pa,sa,dpal_holder,thal_holder_intl);
       }
     }
   }
@@ -5840,7 +5823,7 @@ recalc_secondary_structures(const p3_global_settings *pa,
    search, so a difference between them shows up in the output. */
 static void
 recalc_oligo_sec_struct(primer_rec *oligo,
-                         const int oligo_type,  /* left 0, right 1, intl 2 */
+                         oligo_type oligo_type,
                          const p3_global_settings *pa,
                          const seq_args *sa,
                          const dpal_arg_holder *dpal_holder,
@@ -5849,7 +5832,7 @@ recalc_oligo_sec_struct(primer_rec *oligo,
   int overhang_len;
   /* full_seq is the oligo as it is printed, 5' to 3', a primer with its
      overhang; full_seq_revcomp is its reverse complement */
-  if (oligo_type == 0) {   /*left */
+  if (oligo_type == OT_LEFT) {
     if (NULL != sa->overhang_left) {
       overhang_len = strlen(sa->overhang_left);
       strcpy(full_seq, sa->overhang_left);
@@ -5859,7 +5842,7 @@ recalc_oligo_sec_struct(primer_rec *oligo,
       _pr_substr(sa->trimmed_seq, oligo->start, oligo->length, full_seq);
     }
     p3_reverse_complement(full_seq, full_seq_revcomp);
-  } else if (oligo_type == 2) {   /* intl */
+  } else if (oligo_type == OT_INTL) {
     /* full_seq is the printed oligo: PRIMER_INTERNAL_REV_COMP_G_RICH may
        print the reverse complement of the template */
     if (oligo->is_revcomp) {
@@ -5929,10 +5912,9 @@ recalc_oligo_sec_struct(primer_rec *oligo,
     }
   }
   /* Template mispriming, thermodynamic approach; primers only */
-  if (pa->thermodynamic_template_alignment == 1 && oligo_type != 2
+  if (pa->thermodynamic_template_alignment == 1 && oligo_type != OT_INTL
       && oligo->template_mispriming_own != ALIGN_SCORE_UNDEF) {
-    recalc_thal_template_mispriming_struct(oligo,
-                                         oligo_type == 0 ? OT_LEFT : OT_RIGHT, sa,
+    recalc_thal_template_mispriming_struct(oligo, oligo_type, sa,
                                          thal_use_end_for_template_mispriming
                                          ? thal_holder->end1
                                          : thal_holder->any);
@@ -5950,16 +5932,16 @@ recalc_pair_sec_struct(primer_pair *pair,
                        const thal_arg_holder *thal_holder_primer) {
   char left_full_seq[THAL_MAX_ALIGN+1], left_full_seq_revcomp[THAL_MAX_ALIGN+1];
   char right_full_seq_revcomp[THAL_MAX_ALIGN+1], right_full_seq[THAL_MAX_ALIGN+1];
-  int overhang_len;
+  int overhang_left_len, overhang_right_len;
 
   /* The same sequences as in characterize_pair() */
   if (NULL != sa->overhang_left) {
-    overhang_len = strlen(sa->overhang_left);
+    overhang_left_len = strlen(sa->overhang_left);
     strcpy(left_full_seq, sa->overhang_left);
     _pr_shift_substr(sa->trimmed_seq,
                      pair->left->start,
                      pair->left->length,
-                     overhang_len,
+                     overhang_left_len,
                      left_full_seq);
   } else {
     _pr_substr(sa->trimmed_seq,
@@ -5972,8 +5954,8 @@ recalc_pair_sec_struct(primer_pair *pair,
              pair->right->length,
              right_full_seq_revcomp);
   if (NULL != sa->overhang_right) {
-    overhang_len = strlen(sa->overhang_right);
-    _pr_shift_substr(sa->overhang_right_revcomp, 0, overhang_len, pair->right->length, right_full_seq_revcomp);
+    overhang_right_len = strlen(sa->overhang_right);
+    _pr_shift_substr(sa->overhang_right_revcomp, 0, overhang_right_len, pair->right->length, right_full_seq_revcomp);
   }
   p3_reverse_complement(left_full_seq, left_full_seq_revcomp);
   p3_reverse_complement(right_full_seq_revcomp, right_full_seq);
@@ -6095,7 +6077,8 @@ char *
 pr_right_overhang_sequence(const seq_args *sa,
     const primer_rec *oligo)
 {
-  static P3_THREAD_LOCAL char full_seq[THAL_MAX_ALIGN+1], oligo_seq[THAL_MAX_ALIGN+1];
+  static P3_THREAD_LOCAL char full_seq[THAL_MAX_ALIGN+1];
+  char site_seq[THAL_MAX_ALIGN+1], oligo_seq[THAL_MAX_ALIGN+1];
   int first, overhang_len;
   if (NULL == sa || NULL == oligo) {
     return NULL;
@@ -6104,8 +6087,8 @@ pr_right_overhang_sequence(const seq_args *sa,
   if (!is_in_sequence(sa, first, oligo->length)) {
     return NULL;
   }
-  _pr_substr(sa->sequence, first, oligo->length, full_seq);
-  p3_reverse_complement(full_seq,oligo_seq);
+  _pr_substr(sa->sequence, first, oligo->length, site_seq);
+  p3_reverse_complement(site_seq,oligo_seq);
   if (NULL != sa->overhang_right) {
     overhang_len = strlen(sa->overhang_right);
     _pr_substr(sa->overhang_right, 0, overhang_len, full_seq);
@@ -6182,23 +6165,22 @@ dpal_oligo_compl(primer_rec *oligo,
 }
 
 /* The same by thal(); the values are melting temperatures in C. thal() needs
-   no reverse complement: pass the oligo itself twice. */
+   no reverse complement: it gets the oligo itself twice. */
 static void
 thal_oligo_compl(primer_rec *oligo,
                     const args_for_one_oligo_or_primer *oligo_args,
                     oligo_stats *oligo_stats,
                     const thal_arg_holder *thal_holder,
-                    const char *full_seq,
-                    const char *revc_oligo_seq)
+                    const char *full_seq)
 {
-   oligo->self_any = thal_align(full_seq, revc_oligo_seq, thal_holder->any);
+   oligo->self_any = thal_align(full_seq, full_seq, thal_holder->any);
    if(oligo->self_any > oligo_args->max_self_any_th) { 
       op_set_high_self_any(oligo);
       oligo_stats->self_any++;
       oligo_stats->ok--;
       if (!oligo->must_use) return;
    }  
-   oligo->self_end = thal_align(full_seq, revc_oligo_seq, thal_holder->end1);  
+   oligo->self_end = thal_align(full_seq, full_seq, thal_holder->end1);  
    if(oligo->self_end > oligo_args->max_self_end_th){  
       op_set_high_self_end(oligo);
       oligo_stats->self_end++;
@@ -6270,7 +6252,7 @@ dpal_primer_mispriming_to_template(primer_rec *oligo,
     strand_other_revcomp = &sa->upcased_seq_revcomp[0];
   } else {  /* oligo_type == OT_RIGHT */
     if (debug_level)
-      fprintf(stderr, "first_untrimmed = %d, last_untrimmed = %d\n",
+      fprintf(stderr, "site_first = %d, site_last = %d\n",
               site_first, site_last);
     oligo_seq = &site_seq_revcomp[0];
     strand_own_revcomp = &sa->upcased_seq_revcomp[0];
@@ -6294,7 +6276,7 @@ dpal_primer_mispriming_to_template(primer_rec *oligo,
   if (debug_level) {
     if (oligo_type == OT_LEFT) fprintf(stderr, "\n************ OLIGO = LEFT\n");
     else fprintf(stderr,              "\n************ OLIGO = RIGHT\n");
-    fprintf(stderr, "first_untrimmed = %d, last_untrimmed = %d,first = %d, last = %d\n",
+    fprintf(stderr, "site_first = %d, site_last = %d,first = %d, last = %d\n",
             site_first, site_last, first, last);
 
     fprintf(stderr, "5' of oligo: Score %f aligning %s against %s\n\n", score_before_site,
@@ -6374,7 +6356,7 @@ thal_primer_mispriming_to_template(primer_rec *oligo,
    if (debug_level) {
         if (oligo_type == OT_LEFT) fprintf(stdout, "\n************ OLIGO = LEFT\n");
         else fprintf(stdout,              "\n************ OLIGO = RIGHT\n");
-        fprintf(stdout, "first_untrimmed = %d, last_untrimmed = %d, first = %d, last = %d\n",
+        fprintf(stdout, "site_first = %d, site_last = %d, first = %d, last = %d\n",
                 site_first, site_last, first, last);
         
         fprintf(stdout, "5' of oligo: Score %f aligning %s against %s\n\n", tm_before_site,
@@ -6400,12 +6382,12 @@ thal_primer_mispriming_to_template(primer_rec *oligo,
    
    if (debug_level)
      fprintf(stdout,
-             "In primer_mispriming_to_template_thermod\n"
+             "In thal_primer_mispriming_to_template\n"
              " other strand Score %f aligning %s against %s\n\n",
              oligo->template_mispriming_other, oligo_seq, strand_other);
 
    if (pa->primer_args.max_template_mispriming_th >= 0) {
-     if (oligo_max_template_mispriming_thermod(oligo)
+     if (oligo_max_template_mispriming(oligo)
          > pa->primer_args.max_template_mispriming_th) {
        op_set_high_template_mispriming(oligo);
        if (OT_LEFT == oligo_type || OT_RIGHT == oligo_type ) {
@@ -6675,6 +6657,7 @@ find_stop_codon(const char* seq,
   const char *codon, *base_ptr;
   int codon_step = 3 * direction;
   int seq_len = strlen(seq);
+  int first_codon_pos = start_codon_pos;  /* where the search begins */
 
   if (seq_len < 3)
     return -1;  /* no codon fits */
@@ -6682,13 +6665,13 @@ find_stop_codon(const char* seq,
 
   if (start_codon_pos < 0) {
     if (direction == 1) {
-      start_codon_pos = ((start_codon_pos % 3) + 3) % 3;  /* same reading frame, >= 0 */
+      first_codon_pos = ((start_codon_pos % 3) + 3) % 3;  /* same reading frame, >= 0 */
     } else {
       return -1;
     }
   }
 
-  for (codon = &seq[start_codon_pos];
+  for (codon = &seq[first_codon_pos];
        codon >= &seq[0]
          && *codon
          && *(codon + 1)
@@ -8642,7 +8625,7 @@ _pr_data_control(const p3_global_settings *pa,
      The codon must not reach beyond the right end of the included region; it
      may lie left of it. */
   if (!PR_START_CODON_POS_IS_NULL(sa)) {
-    if (!PR_POSITION_PENALTY_IS_NULL(pa)) {
+    if (!_PR_DEFAULT_POSITION_PENALTIES(pa)) {
       pr_append_new_chunk(per_sequence_err,
                           "Cannot accept both SEQUENCE_START_CODON_POSITION and non-default ");
       pr_append(per_sequence_err,
@@ -10101,7 +10084,7 @@ p3_read_line(FILE *input_file)
   static P3_THREAD_LOCAL char *input_line = NULL;
 
   size_t space_left, new_size;
-  char *write_ptr, *line_end;
+  char *write_ptr, *line_end, *new_data;
   int saved_errno;
 
   if (NULL == input_line) {
@@ -10163,13 +10146,13 @@ p3_read_line(FILE *input_file)
     } else {
       new_size = storage_size * 2;
     }
-    line_end = (char *) realloc(input_line, new_size);
-    if (NULL == line_end) {
+    new_data = (char *) realloc(input_line, new_size);
+    if (NULL == new_data) {
       saved_errno = ENOMEM;
       goto release_buffer;
     }
-    write_ptr = line_end + storage_size - 1; /* The terminating NUL of what was read so far */
-    input_line = line_end;
+    write_ptr = new_data + storage_size - 1; /* The terminating NUL of what was read so far */
+    input_line = new_data;
     storage_size = new_size;
     space_left = storage_size - (write_ptr - input_line);
   }
@@ -11892,7 +11875,7 @@ _print_intervals(const char *title, const interval_array_t2 *interval_list)
   int i;
 
   if (interval_list->num_intervals > 0) {
-    printf("%s_count %i\n", title, interval_list->num_intervals);
+    printf("num_%s %i\n", title, interval_list->num_intervals);
     printf("%s_list [\n", title);
     for (i = 0; i < interval_list->num_intervals; i++) {
       printf("   %i,%i\n", interval_list->intervals[i][0], interval_list->intervals[i][1]);
@@ -11912,9 +11895,9 @@ p3_print_args(const p3_global_settings *pa, seq_args *sa)
     printf("  primer_task %i\n", pa->primer_task);
     printf("  pick_left_primer %i\n", pa->pick_left_primer);
     printf("  pick_right_primer %i\n", pa->pick_right_primer);
-    printf("  pick_internal_oligo %i\n", pa->pick_intl_oligo);
-    printf("  rev_comp_internal_oligo_g_c %i\n", pa->revcomp_intl_g_rich);
-    printf("  no_internal_oligo_5_G %i\n", pa->no_intl_5_prime_g);
+    printf("  pick_intl_oligo %i\n", pa->pick_intl_oligo);
+    printf("  revcomp_intl_g_rich %i\n", pa->revcomp_intl_g_rich);
+    printf("  no_intl_5_prime_g %i\n", pa->no_intl_5_prime_g);
     printf("  file_flag %i\n", pa->file_flag) ;
     printf("  explain_flag %i\n", pa->explain_flag);
     printf("  first_base_index %i\n", pa->first_base_index);
@@ -11926,7 +11909,7 @@ p3_print_args(const p3_global_settings *pa, seq_args *sa)
     printf("  quality_range_min %i\n", pa->quality_range_min) ;
     printf("  quality_range_max %i\n", pa->quality_range_max) ;
 
-    printf("  tm_santalucia %i\n", pa->tm_method) ;
+    printf("  tm_method %i\n", pa->tm_method) ;
     printf("  salt_corrections %i\n", pa->salt_corrections) ;
     printf("  annealing_temp %f\n", pa->annealing_temp) ;
     printf("  max_end_stability %f\n", pa->max_end_stability) ;
@@ -11936,7 +11919,7 @@ p3_print_args(const p3_global_settings *pa, seq_args *sa)
     printf("  thermodynamic_oligo_alignment %i\n", pa->thermodynamic_oligo_alignment);
     printf("  thermodynamic_template_alignment %i\n", pa->thermodynamic_template_alignment);
     /* The path of loaded parameters is not stored */
-    printf("  thermodynamic_parameters loaded %i\n",
+    printf("  thal_parameters loaded %i\n",
            pa->thal_parameters.stack_ds != NULL);
     printf("  show_secondary_structure_alignment %i\n",
            pa->show_secondary_structure_alignment);
@@ -11956,36 +11939,36 @@ p3_print_args(const p3_global_settings *pa, seq_args *sa)
     printf("  product_opt_tm %f\n", pa->product_opt_tm) ;
     printf("  pair_max_template_mispriming %f\n", pa->pair_max_template_mispriming) ;
     printf("  pair_max_template_mispriming_th %f\n", pa->pair_max_template_mispriming_th) ;
-    printf("  pair_repeat_compl %f\n", pa->pair_max_repeat_sim) ;
-    printf("  pair_compl_any %f\n", pa->pair_max_compl_any) ;
-    printf("  pair_compl_end %f\n", pa->pair_max_compl_end) ;
-    printf("  pair_compl_any_th %f\n", pa->pair_max_compl_any_th) ;
-    printf("  pair_compl_end_th %f\n", pa->pair_max_compl_end_th) ;
-    printf("  max_diff_tm %f\n", pa->pair_max_diff_tm);
+    printf("  pair_max_repeat_sim %f\n", pa->pair_max_repeat_sim) ;
+    printf("  pair_max_compl_any %f\n", pa->pair_max_compl_any) ;
+    printf("  pair_max_compl_end %f\n", pa->pair_max_compl_end) ;
+    printf("  pair_max_compl_any_th %f\n", pa->pair_max_compl_any_th) ;
+    printf("  pair_max_compl_end_th %f\n", pa->pair_max_compl_end_th) ;
+    printf("  pair_max_diff_tm %f\n", pa->pair_max_diff_tm);
      
     printf("  min_left_three_prime_distance %i\n", pa->min_left_three_prime_distance) ;
-    printf("  min_internal_three_prime_distance %i\n", pa->min_intl_three_prime_distance) ;
+    printf("  min_intl_three_prime_distance %i\n", pa->min_intl_three_prime_distance) ;
     printf("  min_right_three_prime_distance %i\n", pa->min_right_three_prime_distance) ;
     printf("  min_5_prime_overlap_of_junction %i\n", pa->primer_args.min_5_prime_overlap_of_junction);
     printf("  min_3_prime_overlap_of_junction %i\n", pa->primer_args.min_3_prime_overlap_of_junction);
-    printf("  min_5_internal_overlap_of_junction %i\n", pa->intl_args.min_5_prime_overlap_of_junction);
-    printf("  min_3_internal_overlap_of_junction %i\n", pa->intl_args.min_3_prime_overlap_of_junction);
+    printf("  intl_args.min_5_prime_overlap_of_junction %i\n", pa->intl_args.min_5_prime_overlap_of_junction);
+    printf("  intl_args.min_3_prime_overlap_of_junction %i\n", pa->intl_args.min_3_prime_overlap_of_junction);
     printf("  mask_template %i\n", pa->mask_template);
-    printf("  failure_rate %f\n", pa->mp.failure_rate_cutoff);
-    printf("  nucl_masked_in_5p_direction %i\n", pa->mp.num_masked_5p);
-    printf("  nucl_masked_in_3p_direction %i\n", pa->mp.num_masked_3p);
+    printf("  failure_rate_cutoff %f\n", pa->mp.failure_rate_cutoff);
+    printf("  num_masked_5p %i\n", pa->mp.num_masked_5p);
+    printf("  num_masked_3p %i\n", pa->mp.num_masked_3p);
     printf("  list_prefix %s\n", pa->mp.list_prefix);
-    printf("  dump %i\n", pa->dump_args);
+    printf("  dump_args %i\n", pa->dump_args);
 
     printf("  begin pr_pair_weights\n") ;
-    printf("    primer_quality %f\n", pa->pr_pair_weights.primer_penalty) ;
-    printf("    io_quality %f\n", pa->pr_pair_weights.intl_penalty) ;
+    printf("    primer_penalty %f\n", pa->pr_pair_weights.primer_penalty) ;
+    printf("    intl_penalty %f\n", pa->pr_pair_weights.intl_penalty) ;
     printf("    diff_tm %f\n", pa->pr_pair_weights.diff_tm) ;
     printf("    compl_any %f\n", pa->pr_pair_weights.compl_any) ;
     printf("    compl_end %f\n", pa->pr_pair_weights.compl_end) ;
     printf("    compl_any_th %f\n", pa->pr_pair_weights.compl_any_th) ;
     printf("    compl_end_th %f\n", pa->pr_pair_weights.compl_end_th) ;
-    printf("    temp_cutoff %f\n", pa->pr_pair_weights.tm_cutoff);
+    printf("    tm_cutoff %f\n", pa->pr_pair_weights.tm_cutoff);
     printf("    product_tm_lt %f\n", pa->pr_pair_weights.product_tm_lt) ;
     printf("    product_tm_gt %f\n", pa->pr_pair_weights.product_tm_gt) ;
     printf("    product_size_lt %f\n", pa->pr_pair_weights.product_size_lt) ;
@@ -12000,24 +11983,24 @@ p3_print_args(const p3_global_settings *pa, seq_args *sa)
     printf("=============\n");
     printf("BEGIN primer_args\n");
     printf("begin oligo_weights\n");
-    printf("temp_gt %f\n", pa->primer_args.weights.tm_gt) ;
-    printf("temp_lt %f\n", pa->primer_args.weights.tm_lt) ;
+    printf("tm_gt %f\n", pa->primer_args.weights.tm_gt) ;
+    printf("tm_lt %f\n", pa->primer_args.weights.tm_lt) ;
     printf("bound_gt %f\n", pa->primer_args.weights.bound_gt) ;
     printf("bound_lt %f\n", pa->primer_args.weights.bound_lt) ;
     printf("gc_content_gt %f\n", pa->primer_args.weights.gc_content_gt) ;
     printf("gc_content_lt %f\n", pa->primer_args.weights.gc_content_lt) ;
-    printf("compl_any %f\n", pa->primer_args.weights.self_any) ;
-    printf("compl_end %f\n", pa->primer_args.weights.self_end) ;
-    printf("compl_any_th %f\n", pa->primer_args.weights.self_any_th) ;
-    printf("compl_end_th %f\n", pa->primer_args.weights.self_end_th) ;
-    printf("hairpin %f\n", pa->primer_args.weights.hairpin_th) ;
-    printf("temp_cutoff %f\n", pa->primer_args.weights.tm_cutoff);
+    printf("self_any %f\n", pa->primer_args.weights.self_any) ;
+    printf("self_end %f\n", pa->primer_args.weights.self_end) ;
+    printf("self_any_th %f\n", pa->primer_args.weights.self_any_th) ;
+    printf("self_end_th %f\n", pa->primer_args.weights.self_end_th) ;
+    printf("hairpin_th %f\n", pa->primer_args.weights.hairpin_th) ;
+    printf("tm_cutoff %f\n", pa->primer_args.weights.tm_cutoff);
     printf("repeat_sim %f\n", pa->primer_args.weights.repeat_sim) ;
     printf("length_lt %f\n", pa->primer_args.weights.length_lt) ;
     printf("length_gt %f\n", pa->primer_args.weights.length_gt) ;
     printf("seq_quality %f\n", pa->primer_args.weights.seq_quality) ;
-    printf("end_quality %f\n", pa->primer_args.weights.seq_end_quality) ;
-    printf("pos_penalty %f\n", pa->primer_args.weights.position_penalty) ;
+    printf("seq_end_quality %f\n", pa->primer_args.weights.seq_end_quality) ;
+    printf("position_penalty %f\n", pa->primer_args.weights.position_penalty) ;
     printf("end_stability %f\n", pa->primer_args.weights.end_stability) ;
     printf("num_ns %f\n", pa->primer_args.weights.num_ns) ;
     printf("template_mispriming %f\n", pa->primer_args.weights.template_mispriming) ;
@@ -12025,7 +12008,7 @@ p3_print_args(const p3_global_settings *pa, seq_args *sa)
     printf("failure_rate %f\n", pa->primer_args.weights.failure_rate) ;
     printf("end oligo_weights\n") ;
 
-    printf("repeat_lib %s\n", _library_file_name(pa->primer_args.seq_lib));
+    printf("seq_lib %s\n", _library_file_name(pa->primer_args.seq_lib));
     printf("opt_tm %f\n", pa->primer_args.opt_tm) ;
     printf("min_tm %f\n", pa->primer_args.min_tm) ;
     printf("max_tm %f\n", pa->primer_args.max_tm) ;
@@ -12033,8 +12016,8 @@ p3_print_args(const p3_global_settings *pa, seq_args *sa)
     printf("min_bound %f\n", pa->primer_args.min_bound) ;
     printf("max_bound %f\n", pa->primer_args.max_bound) ;
     printf("opt_gc_content %f\n", pa->primer_args.opt_gc_content) ;
-    printf("max_gc %f\n", pa->primer_args.max_gc_content) ;
-    printf("min_gc %f\n", pa->primer_args.min_gc_content) ;
+    printf("max_gc_content %f\n", pa->primer_args.max_gc_content) ;
+    printf("min_gc_content %f\n", pa->primer_args.min_gc_content) ;
     printf("salt_conc %f\n", pa->primer_args.salt_conc);
     printf("divalent_conc %f\n", pa->primer_args.divalent_conc) ;
     printf("dntp_conc %f\n", pa->primer_args.dntp_conc) ;
@@ -12042,19 +12025,19 @@ p3_print_args(const p3_global_settings *pa, seq_args *sa)
     printf("dmso_conc %f\n", pa->primer_args.dmso_conc) ;
     printf("dmso_fact %f\n", pa->primer_args.dmso_fact) ;
     printf("formamide_conc %f\n", pa->primer_args.formamide_conc) ;
-    printf("num_ns_accepted %i\n", pa->primer_args.max_num_ns) ;
+    printf("max_num_ns %i\n", pa->primer_args.max_num_ns) ;
     printf("opt_size %i\n", pa->primer_args.opt_size) ;
     printf("min_size %i\n", pa->primer_args.min_size) ;
     printf("max_size %i\n", pa->primer_args.max_size) ;
     printf("max_poly_x %i\n", pa->primer_args.max_poly_x) ;
-    printf("min_end_quality %i\n", pa->primer_args.min_seq_end_quality) ;
-    printf("min_quality %i\n", pa->primer_args.min_seq_quality) ;
+    printf("min_seq_end_quality %i\n", pa->primer_args.min_seq_end_quality) ;
+    printf("min_seq_quality %i\n", pa->primer_args.min_seq_quality) ;
     printf("max_self_any %f\n", pa->primer_args.max_self_any) ;
     printf("max_self_end %f\n", pa->primer_args.max_self_end) ;
     printf("max_self_any_th %f\n", pa->primer_args.max_self_any_th) ;
     printf("max_self_end_th %f\n", pa->primer_args.max_self_end_th) ;
-    printf("max_hairpin %f\n", pa->primer_args.max_hairpin_th) ;
-    printf("max_repeat_compl %f\n", pa->primer_args.max_repeat_sim) ;
+    printf("max_hairpin_th %f\n", pa->primer_args.max_hairpin_th) ;
+    printf("max_repeat_sim %f\n", pa->primer_args.max_repeat_sim) ;
     printf("max_template_mispriming %f\n", pa->primer_args.max_template_mispriming) ;
     printf("max_template_mispriming_th %f\n", pa->primer_args.max_template_mispriming_th) ;
     printf("must_match_five_prime %s\n",
@@ -12063,27 +12046,27 @@ p3_print_args(const p3_global_settings *pa, seq_args *sa)
            _null_to_empty(pa->primer_args.must_match_three_prime));
     printf("end primer args\n") ;
 
-    printf("begin internal oligo args (p->o_args.)\n") ;
+    printf("begin internal oligo args (pa->intl_args.)\n") ;
 
-    printf("  begin internal oligo_weights (p->o_args.weights.)\n") ;
-    printf("    temp_gt %f\n", pa->intl_args.weights.tm_gt) ;
-    printf("    temp_lt %f\n", pa->intl_args.weights.tm_lt) ;
+    printf("  begin internal oligo_weights (pa->intl_args.weights.)\n") ;
+    printf("    tm_gt %f\n", pa->intl_args.weights.tm_gt) ;
+    printf("    tm_lt %f\n", pa->intl_args.weights.tm_lt) ;
     printf("    bound_gt %f\n", pa->intl_args.weights.bound_gt) ;
     printf("    bound_lt %f\n", pa->intl_args.weights.bound_lt) ;
     printf("    gc_content_gt %f\n", pa->intl_args.weights.gc_content_gt) ;
     printf("    gc_content_lt %f\n", pa->intl_args.weights.gc_content_lt) ;
-    printf("    compl_any %f\n", pa->intl_args.weights.self_any) ;
-    printf("    compl_end %f\n", pa->intl_args.weights.self_end) ;
-    printf("    compl_any_th %f\n", pa->intl_args.weights.self_any_th) ;
-    printf("    compl_end_th %f\n", pa->intl_args.weights.self_end_th) ;
-    printf("    hairpin %f\n", pa->intl_args.weights.hairpin_th) ;
-    printf("    temp_cutoff %f\n", pa->intl_args.weights.tm_cutoff);
+    printf("    self_any %f\n", pa->intl_args.weights.self_any) ;
+    printf("    self_end %f\n", pa->intl_args.weights.self_end) ;
+    printf("    self_any_th %f\n", pa->intl_args.weights.self_any_th) ;
+    printf("    self_end_th %f\n", pa->intl_args.weights.self_end_th) ;
+    printf("    hairpin_th %f\n", pa->intl_args.weights.hairpin_th) ;
+    printf("    tm_cutoff %f\n", pa->intl_args.weights.tm_cutoff);
     printf("    repeat_sim %f\n", pa->intl_args.weights.repeat_sim) ;
     printf("    length_lt %f\n", pa->intl_args.weights.length_lt) ;
     printf("    length_gt %f\n", pa->intl_args.weights.length_gt) ;
     printf("    seq_quality %f\n", pa->intl_args.weights.seq_quality) ;
-    printf("    end_quality %f\n", pa->intl_args.weights.seq_end_quality) ;
-    printf("    pos_penalty %f\n", pa->intl_args.weights.position_penalty) ;
+    printf("    seq_end_quality %f\n", pa->intl_args.weights.seq_end_quality) ;
+    printf("    position_penalty %f\n", pa->intl_args.weights.position_penalty) ;
     printf("    end_stability %f\n", pa->intl_args.weights.end_stability) ;
     printf("    num_ns %f\n", pa->intl_args.weights.num_ns) ;
     printf("    template_mispriming %f\n", pa->intl_args.weights.template_mispriming);
@@ -12091,7 +12074,7 @@ p3_print_args(const p3_global_settings *pa, seq_args *sa)
     printf("    failure_rate %f\n", pa->intl_args.weights.failure_rate);
     printf("  end internal oligo_weights\n") ;
 
-    printf("  repeat_lib %s\n", _library_file_name(pa->intl_args.seq_lib));
+    printf("  seq_lib %s\n", _library_file_name(pa->intl_args.seq_lib));
     printf("  opt_tm %f\n", pa->intl_args.opt_tm) ;
     printf("  min_tm %f\n", pa->intl_args.min_tm) ;
     printf("  max_tm %f\n", pa->intl_args.max_tm) ;
@@ -12099,8 +12082,8 @@ p3_print_args(const p3_global_settings *pa, seq_args *sa)
     printf("  min_bound %f\n", pa->intl_args.min_bound) ;
     printf("  max_bound %f\n", pa->intl_args.max_bound) ;
     printf("  opt_gc_content %f\n", pa->intl_args.opt_gc_content) ;
-    printf("  max_gc %f\n", pa->intl_args.max_gc_content) ;
-    printf("  min_gc %f\n", pa->intl_args.min_gc_content) ;
+    printf("  max_gc_content %f\n", pa->intl_args.max_gc_content) ;
+    printf("  min_gc_content %f\n", pa->intl_args.min_gc_content) ;
     printf("  salt_conc %f\n", pa->intl_args.salt_conc);
     printf("  divalent_conc %f\n", pa->intl_args.divalent_conc) ;
     printf("  dntp_conc %f\n", pa->intl_args.dntp_conc) ;
@@ -12108,19 +12091,19 @@ p3_print_args(const p3_global_settings *pa, seq_args *sa)
     printf("  dmso_conc %f\n", pa->intl_args.dmso_conc) ;
     printf("  dmso_fact %f\n", pa->intl_args.dmso_fact) ;
     printf("  formamide_conc %f\n", pa->intl_args.formamide_conc) ;
-    printf("  num_ns_accepted %i\n", pa->intl_args.max_num_ns) ;
+    printf("  max_num_ns %i\n", pa->intl_args.max_num_ns) ;
     printf("  opt_size %i\n", pa->intl_args.opt_size) ;
     printf("  min_size %i\n", pa->intl_args.min_size) ;
     printf("  max_size %i\n", pa->intl_args.max_size) ;
     printf("  max_poly_x %i\n", pa->intl_args.max_poly_x) ;
-    printf("  min_end_quality %i\n", pa->intl_args.min_seq_end_quality) ;
-    printf("  min_quality %i\n", pa->intl_args.min_seq_quality) ;
+    printf("  min_seq_end_quality %i\n", pa->intl_args.min_seq_end_quality) ;
+    printf("  min_seq_quality %i\n", pa->intl_args.min_seq_quality) ;
     printf("  max_self_any %f\n", pa->intl_args.max_self_any) ;
     printf("  max_self_end %f\n", pa->intl_args.max_self_end) ;
     printf("  max_self_any_th %f\n", pa->intl_args.max_self_any_th);
     printf("  max_self_end_th %f\n", pa->intl_args.max_self_end_th);
-    printf("  max_hairpin %f\n", pa->intl_args.max_hairpin_th);
-    printf("  max_repeat_compl %f\n", pa->intl_args.max_repeat_sim) ;
+    printf("  max_hairpin_th %f\n", pa->intl_args.max_hairpin_th);
+    printf("  max_repeat_sim %f\n", pa->intl_args.max_repeat_sim) ;
     printf("  must_match_five_prime %s\n",
            _null_to_empty(pa->intl_args.must_match_five_prime));
     printf("  must_match_three_prime %s\n",
@@ -12135,16 +12118,16 @@ p3_print_args(const p3_global_settings *pa, seq_args *sa)
   if (sa != NULL) {
     printf("=============\n");
     printf("BEGIN SEQUENCE ARGS\n") ;
-    _print_intervals("tar2", &sa->targets);
-    _print_intervals("excl2", &sa->excluded_regs);
-    _print_intervals("excl_internal2", &sa->intl_excluded_regs);
+    _print_intervals("targets", &sa->targets);
+    _print_intervals("excluded_regs", &sa->excluded_regs);
+    _print_intervals("intl_excluded_regs", &sa->intl_excluded_regs);
 
     if (sa->ok_regs.num_intervals > 0) {
-      printf("ok_regions_count %i\n", sa->ok_regs.num_intervals);
-      printf("ok_regions any_left %i any_right %i any_pair %i\n",
+      printf("num_ok_regs %i\n", sa->ok_regs.num_intervals);
+      printf("ok_regs any_left %i any_right %i any_pair %i\n",
              sa->ok_regs.any_left, sa->ok_regs.any_right,
              sa->ok_regs.any_pair);
-      printf("ok_regions_list [\n");
+      printf("ok_regs_list [\n");
       for (i = 0; i < sa->ok_regs.num_intervals; i++) {
         printf("   %i,%i,%i,%i\n",
                sa->ok_regs.left_intervals[i][0], sa->ok_regs.left_intervals[i][1],
@@ -12154,7 +12137,7 @@ p3_print_args(const p3_global_settings *pa, seq_args *sa)
     }
 
     if (sa->num_primer_overlap_junctions > 0) {
-      printf("primer_overlap_junctions_count %i\n",
+      printf("num_primer_overlap_junctions %i\n",
              sa->num_primer_overlap_junctions);
       printf("primer_overlap_junctions_list [\n");
       for (i = 0; i < sa->num_primer_overlap_junctions; i++) {
@@ -12164,7 +12147,7 @@ p3_print_args(const p3_global_settings *pa, seq_args *sa)
     }
 
     if (sa->num_intl_overlap_junctions > 0) {
-      printf("intl_overlap_junctions_count %i\n",
+      printf("num_intl_overlap_junctions %i\n",
              sa->num_intl_overlap_junctions);
       printf("intl_overlap_junctions_list [\n");
       for (i = 0; i < sa->num_intl_overlap_junctions; i++) {
@@ -12173,25 +12156,25 @@ p3_print_args(const p3_global_settings *pa, seq_args *sa)
       printf("]\n");
     }
 
-    printf("incl_s %i\n", sa->incl_start) ;
-    printf("incl_l %i\n", sa->incl_length) ;
+    printf("incl_start %i\n", sa->incl_start) ;
+    printf("incl_length %i\n", sa->incl_length) ;
     printf("start_codon_pos %i\n", sa->start_codon_pos) ;
     printf("start_codon_seq %s\n", sa->start_codon_seq);
     printf("first_base_index %i\n", sa->first_base_index) ;
-    printf("n_quality %i\n", sa->num_quality_vals) ;
+    printf("num_quality_vals %i\n", sa->num_quality_vals) ;
     /* TO DO printf("quality%i\", sa->quality) ; */
     printf("quality_storage_size %i\n", sa->quality_storage_size) ;
     printf("*sequence %s\n", _null_to_empty(sa->sequence)) ;
     printf("*sequence_name %s\n", _null_to_empty(sa->sequence_name)) ;
     printf("*trimmed_seq %s\n", _null_to_empty(sa->trimmed_seq)) ;
     printf("*trimmed_orig_seq %s\n", _null_to_empty(sa->trimmed_orig_seq)) ;
-    printf("*trimmed_masked_seq %s\n", _null_to_empty(sa->trimmed_masked_seq_left)) ;
-    printf("*trimmed_masked_seq_r %s\n", _null_to_empty(sa->trimmed_masked_seq_right)) ;
+    printf("*trimmed_masked_seq_left %s\n", _null_to_empty(sa->trimmed_masked_seq_left)) ;
+    printf("*trimmed_masked_seq_right %s\n", _null_to_empty(sa->trimmed_masked_seq_right)) ;
     printf("*upcased_seq %s\n", _null_to_empty(sa->upcased_seq)) ;
-    printf("*upcased_seq_r %s\n", _null_to_empty(sa->upcased_seq_revcomp)) ;
+    printf("*upcased_seq_revcomp %s\n", _null_to_empty(sa->upcased_seq_revcomp)) ;
     printf("*left_input %s\n", _null_to_empty(sa->left_input)) ;
     printf("*right_input %s\n", _null_to_empty(sa->right_input)) ;
-    printf("*internal_input %s\n", _null_to_empty(sa->intl_input)) ;
+    printf("*intl_input %s\n", _null_to_empty(sa->intl_input)) ;
     printf("force_left_start %i\n", sa->force_left_start) ;
     printf("force_left_end %i\n", sa->force_left_end) ;
     printf("force_right_start %i\n", sa->force_right_start) ;

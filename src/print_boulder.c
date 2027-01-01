@@ -659,14 +659,14 @@ output_all_tags(output_target *output_target,
 
     /* Print primer template mispriming, thermodynamical approach*/
     if ( (pa->thermodynamic_template_alignment == 1) && (print_left == 1) &&
-         (oligo_max_template_mispriming_thermod(left) != ALIGN_SCORE_UNDEF)) {
+         (oligo_max_template_mispriming(left) != ALIGN_SCORE_UNDEF)) {
       output_number(output_target, "PRIMER_LEFT", i, "TEMPLATE_MISPRIMING_TH", 4,
-                    oligo_max_template_mispriming_thermod(left));
+                    oligo_max_template_mispriming(left));
     }
     if ( (pa->thermodynamic_template_alignment == 1) && (print_right == 1) &&
-         (oligo_max_template_mispriming_thermod(right) != ALIGN_SCORE_UNDEF)) {
+         (oligo_max_template_mispriming(right) != ALIGN_SCORE_UNDEF)) {
       output_number(output_target, "PRIMER_RIGHT", i, "TEMPLATE_MISPRIMING_TH", 4,
-                    oligo_max_template_mispriming_thermod(right));
+                    oligo_max_template_mispriming(right));
     }
     /* Print primer secondary structures*/
     if ((print_left == 1) && (pa->show_secondary_structure_alignment==1) && 

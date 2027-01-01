@@ -159,7 +159,7 @@ main (int argc, const char *argv[])
 
     } else if (!strcmp (argv[i], "-l") || !strcmp (argv[i], "--list")) {
       /* lists specified from the commandline */
-      if (num_terms == MAX_VARIABLES) {
+      if (num_list_options == MAX_VARIABLES) {
         pr_append_new_chunk_external (&error_text, "Maximum number of list variables reached.");
         print_error_and_help (&error_text);
       }
@@ -172,29 +172,28 @@ main (int argc, const char *argv[])
       /* Count the values of this -l. An argument that does not fit, for
          example the input file, is not part of it; a negative number is a
          value and not an option. */
-      list_option_index[num_terms] = i;
+      list_option_index[num_list_options] = i;
       while (argv[i + 1]) {
         /* At most four values: name, coefficient, mismatches and "sq";
            a further argument is parsed as the next option */
-        if (i - list_option_index[num_terms] == 4) break;
+        if (i - list_option_index[num_list_options] == 4) break;
         if (argv[i + 1][0] == '-') {
           if (!argv[i + 1][1]) break;
             strtod (argv[i + 1] + 1, &rest);
           if (*rest != 0) break;
-        } else if (i + 1 != list_option_index[num_terms] + 1 && i + 1 != list_option_index[num_terms] + 4) {
+        } else if (i + 1 != list_option_index[num_list_options] + 1 && i + 1 != list_option_index[num_list_options] + 4) {
           strtod (argv[i + 1], &rest);
           if (*rest != 0) break;
-        } else if (i + 1 == list_option_index[num_terms] + 4 && strcmp (argv[i + 1], "sq")) {
+        } else if (i + 1 == list_option_index[num_list_options] + 4 && strcmp (argv[i + 1], "sq")) {
           break;
         }
         i += 1;
       }
-      if (i == list_option_index[num_terms]) {
+      if (i == list_option_index[num_list_options]) {
         fprintf(stderr, "%s: No list name specified with -l\n", pr_program_name);
         exit(P3_EXIT_USAGE);
       }
-      list_option_num_vals[num_terms] = i - list_option_index[num_terms];
-      num_terms += 1;
+      list_option_num_vals[num_list_options] = i - list_option_index[num_list_options];
       num_list_options += 1;
 
     } else if (!strcmp (argv[i], "-lp") || !strcmp (argv[i], "--list_prefix")) {
@@ -351,6 +350,7 @@ main (int argc, const char *argv[])
       }
     }
     num_lists = parameters_builder.num_lists;
+    num_terms += num_list_options;
     mp.kmer_lists = parameters_builder.kmer_lists;
 
   } else if (num_lists == 0 && !lists_file_name) {
@@ -439,23 +439,23 @@ print_parameters (masker_parameters *mp)
   unsigned int i;
   fprintf (stderr, "Current masker parameters:\n");
   fprintf (stderr, "    masking_direction = %s\n", mp->masking_direction == both_on_same ? "both" : (mp->masking_direction == fwd ? "fwd" : "rev"));
-  fprintf (stderr, "    failure_rate = %f\n", mp->failure_rate_cutoff);
-  fprintf (stderr, "    abs_cutoff = %u\n", mp->kmer_count_cutoff);
-  fprintf (stderr, "    m5p = %u\n", mp->num_masked_5p);
-  fprintf (stderr, "    m3p = %u\n", mp->num_masked_3p);
+  fprintf (stderr, "    failure_rate_cutoff = %f\n", mp->failure_rate_cutoff);
+  fprintf (stderr, "    kmer_count_cutoff = %u\n", mp->kmer_count_cutoff);
+  fprintf (stderr, "    num_masked_5p = %u\n", mp->num_masked_5p);
+  fprintf (stderr, "    num_masked_3p = %u\n", mp->num_masked_3p);
   fprintf (stderr, "    print_sequence = %d\n", mp->print_sequence);
   fprintf (stderr, "    do_soft_masking = %d\n", mp->do_soft_masking);
   fprintf (stderr, "    masking_char = %c\n", mp->masking_char);
-  fprintf (stderr, "    nlists = %u\n", mp->num_lists);
-  fprintf (stderr, "    intercept = %f\n", mp->formula_intercept);
+  fprintf (stderr, "    num_lists = %u\n", mp->num_lists);
+  fprintf (stderr, "    formula_intercept = %f\n", mp->formula_intercept);
   for (i = 0; i < mp->num_lists; i++) {
     fprintf (stderr, "    LIST: %u\n", i);
     kmer_list *kmer_list = mp->kmer_lists[i];
     if (!kmer_list) continue;
-    fprintf (stderr, "        name = %s\n", kmer_list->list_file_name);
-    fprintf (stderr, "        oligo_length = %u\n", kmer_list->kmer_length);
-    fprintf (stderr, "        words_in_list = %llu\n", kmer_list->num_kmers);
-    fprintf (stderr, "        mm0 %f mm1 %f mm2 %f mm0_2 %f mm1_2 %f mm2_2 %f\n", kmer_list->coefficient_mm0, kmer_list->coefficient_mm1, kmer_list->coefficient_mm2, kmer_list->coefficient_mm0_squared, kmer_list->coefficient_mm1_squared, kmer_list->coefficient_mm2_squared);
+    fprintf (stderr, "        list_file_name = %s\n", kmer_list->list_file_name);
+    fprintf (stderr, "        kmer_length = %u\n", kmer_list->kmer_length);
+    fprintf (stderr, "        num_kmers = %llu\n", kmer_list->num_kmers);
+    fprintf (stderr, "        coefficient_mm0 %f coefficient_mm1 %f coefficient_mm2 %f coefficient_mm0_squared %f coefficient_mm1_squared %f coefficient_mm2_squared %f\n", kmer_list->coefficient_mm0, kmer_list->coefficient_mm1, kmer_list->coefficient_mm2, kmer_list->coefficient_mm0_squared, kmer_list->coefficient_mm1_squared, kmer_list->coefficient_mm2_squared);
   }
   return;
 

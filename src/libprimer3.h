@@ -1595,10 +1595,9 @@ const char *primer3_copyright(void);
 
 /* Return the larger one of template_mispriming_own and
    template_mispriming_other, or the structure that belongs to it (NULL if it
-   was not drawn). The first two functions do the same: whether the value is a
-   score or a Tm depends on thermodynamic_template_alignment. */
+   was not drawn). Whether the value is a score or a Tm depends on
+   thermodynamic_template_alignment. */
 double oligo_max_template_mispriming(const primer_rec *);
-double oligo_max_template_mispriming_thermod(const primer_rec *);
 char * oligo_max_template_mispriming_struct(const primer_rec *oligo);
 
 /* Compare two strings without regard to case. Returns 0 if they are equal and

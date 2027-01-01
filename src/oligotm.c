@@ -205,18 +205,19 @@ oligotm(const  char *seq,
   double tm_corr; /* Tm shift by DMSO and formamide */
   tm_ret tm_res;
   tm_res.bound = OLIGOTM_ERROR;
-  double salt_corr;
-  int seq_len, self_complementary, i;
+  double sodium_equivalent; /* all cations as monovalent ones, in mol/l */
+  int seq_len, last, self_complementary, i;
   int num_gc = 0;
 
   if(divalent_to_monovalent(divalent_conc, dntp_conc) == OLIGOTM_ERROR) {
     tm_res.tm = OLIGOTM_ERROR;
     return tm_res;
   }
+  sodium_equivalent
+    = (salt_conc + divalent_to_monovalent(divalent_conc, dntp_conc)) / 1000.0;
   /* The logarithms below need concentrations above 0; the negated tests
      also reject NaN */
-  if (!(dna_conc > 0.0) || !(salt_conc >= 0.0)
-      || !((salt_conc + divalent_to_monovalent(divalent_conc, dntp_conc)) / 1000.0 > 0.0)) {
+  if (!(dna_conc > 0.0) || !(salt_conc >= 0.0) || !(sodium_equivalent > 0.0)) {
     tm_res.tm = OLIGOTM_ERROR;
     return tm_res;
   }
@@ -239,8 +240,7 @@ oligotm(const  char *seq,
   }
 
   /* Translate to int array */
-  seq_len = seq_len - 1;
-  for (i = 0; i < seq_len + 1; i++) {
+  for (i = 0; i < seq_len; i++) {
     switch (upper_base(seq[i])) {
       case 'A':
         base_codes[i] = 0;
@@ -265,6 +265,7 @@ oligotm(const  char *seq,
     }
   }
 
+  last = seq_len - 1;
   self_complementary = is_self_complementary(seq); /*Add symmetry correction if seq is symmetrical*/
   if(tm_method == santalucia_1998) {
     if(self_complementary == 1) {
@@ -286,12 +287,12 @@ oligotm(const  char *seq,
         break;
     }
     /* Sum the pairs up */
-    for (i = 0; i < seq_len; i++) {
+    for (i = 0; i < last; i++) {
       ds_sum += SantaLucia_1998_dS[base_codes[i]][base_codes[i+1]];
       dh_sum += SantaLucia_1998_dH[base_codes[i]][base_codes[i+1]];
     }
     /** Terminal penalty **/
-    switch (upper_base(seq[seq_len])) {
+    switch (upper_base(seq[last])) {
       case 'A':
       case 'T':
         ds_sum += -41;
@@ -322,12 +323,12 @@ oligotm(const  char *seq,
         break;
     }
     /* Sum the pairs up */
-    for (i = 0; i < seq_len; i++) {
+    for (i = 0; i < last; i++) {
       ds_sum += SantaLucia_2004_dS[base_codes[i]][base_codes[i+1]];
       dh_sum += SantaLucia_2004_dH[base_codes[i]][base_codes[i+1]];
     }
     /** Terminal penalty **/
-    switch (upper_base(seq[seq_len])) {
+    switch (upper_base(seq[last])) {
       case 'A':
       case 'T':
         ds_sum += -69;
@@ -338,7 +339,7 @@ oligotm(const  char *seq,
     /* Start of the helix: dS -10.8 cal/(K*mol); no terms for the ends */
     ds_sum = 108;
     /* Sum the pairs up */
-    for (i = 0; i < seq_len; i++) {
+    for (i = 0; i < last; i++) {
       ds_sum += Breslauer_1986_dS[base_codes[i]][base_codes[i+1]];
       dh_sum += Breslauer_1986_dH[base_codes[i]][base_codes[i+1]];
     }
@@ -353,7 +354,6 @@ oligotm(const  char *seq,
                             * are in .1 cal/K per mol of interaction.
                             */
   tm_res.tm=0;  /* Melting temperature */
-  seq_len=seq_len+1;
 
   /* Tm shift by DMSO and formamide. The fraction bound at the
      annealing temperature is computed at the temperature shifted the
@@ -364,8 +364,7 @@ oligotm(const  char *seq,
 
    /**********************************************/
   if (salt_corrections == schildkraut) {
-    salt_conc = salt_conc + divalent_to_monovalent(divalent_conc, dntp_conc);
-    salt_corr = 16.6 * log10(salt_conc/1000.0);
+    double salt_corr = 16.6 * log10(sodium_equivalent); /* in C */
     tm_res.tm = dh / (ds + 1.987 * log(dna_conc/4000000000.0)) + salt_corr - KELVIN_OFFSET;
     tm_res.tm -= dmso_conc * dmso_fact;
     tm_res.tm += (0.453 * ((double) num_gc) / seq_len - 2.88) * formamide_conc;
@@ -375,8 +374,7 @@ oligotm(const  char *seq,
       tm_res.bound = fraction_bound((dna_conc/4000000000.0) * ka);
     }
   } else if (salt_corrections == santalucia) {
-    salt_conc = salt_conc + divalent_to_monovalent(divalent_conc, dntp_conc);
-    ds = ds + 0.368 * (seq_len - 1) * log(salt_conc / 1000.0 );
+    ds = ds + 0.368 * (seq_len - 1) * log(sodium_equivalent);
     if(self_complementary == 1) {
       /* Self-complementary: both strands are the same molecule, so ln(C) */
       tm_res.tm = dh / (ds + 1.987 * log(dna_conc/1000000000.0)) - KELVIN_OFFSET;
@@ -401,12 +399,12 @@ oligotm(const  char *seq,
   } else if (salt_corrections == owczarzy) {
     double gc_fraction;
     double free_divalent; /* conc of divalent cations minus dNTP conc */
+    double owczarzy_corr; /* added to 1/Tm, in 1/K */
     gc_fraction = (double)num_gc/((double)seq_len);
     /**** BEGIN: UPDATED SALT BY OWCZARZY *****/
-    /* This correction is added to 1/Tm, in 1/K; the other two change the Tm
-       or the entropy. salt_conc holds only the monovalent cations here,
-       free_divalent is in mol/l. The gas constant is 1.9872 on purpose, not
-       1.987 as above. */
+    /* This correction changes 1/Tm; the other two change the Tm or the
+       entropy. salt_conc holds only the monovalent cations, free_divalent is
+       in mol/l. The gas constant is 1.9872 on purpose, not 1.987 as above. */
     /* different salt corrections for monovalent (Owczarzy et al.,2004)
        and divalent cations (Owczarzy et al.,2008)
     */
@@ -434,7 +432,7 @@ oligotm(const  char *seq,
     }
     if (div_monov_ratio < div_monov_ratio_limit) {
       /* use only monovalent salt correction, Eq 22 (Owczarzy et al., 2004) */
-      salt_corr = (((4.29 * gc_fraction) - 3.95) * pow(10,-5) * log(salt_conc / 1000.0))
+      owczarzy_corr = (((4.29 * gc_fraction) - 3.95) * pow(10,-5) * log(salt_conc / 1000.0))
                    + (9.40 * pow(10,-6) * (pow(log(salt_conc / 1000.0),2)));
     } else {
       /* magnesium effects are dominant, Eq 16 (Owczarzy et al., 2008) is used */
@@ -453,7 +451,7 @@ oligotm(const  char *seq,
         owczarzy_g = 8.31 * pow(10,-5) * (0.486 - 0.258 * log(salt_conc/1000.0) + 5.25 * pow(10,-3) * pow(log(salt_conc/1000.0),3));
       }
 
-      salt_corr = owczarzy_a + (owczarzy_b * log(free_divalent))
+      owczarzy_corr = owczarzy_a + (owczarzy_b * log(free_divalent))
                      + gc_fraction * (owczarzy_c + (owczarzy_d * log(free_divalent)))
                      + (1/(2 * (((double) seq_len)- 1))) * (owczarzy_e + (owczarzy_f * log(free_divalent)) + owczarzy_g * (pow((log(free_divalent)),2)));
     }
@@ -463,11 +461,11 @@ oligotm(const  char *seq,
          4) */
       tm_res.tm = 1/((1/(dh
                     /
-                    (ds + 1.9872 * log(dna_conc/1000000000.0)))) + salt_corr) - KELVIN_OFFSET;
+                    (ds + 1.9872 * log(dna_conc/1000000000.0)))) + owczarzy_corr) - KELVIN_OFFSET;
     } else {
       tm_res.tm = 1/((1/(dh
                       /
-                      (ds + 1.9872 * log(dna_conc/4000000000.0)))) + salt_corr) - KELVIN_OFFSET;
+                      (ds + 1.9872 * log(dna_conc/4000000000.0)))) + owczarzy_corr) - KELVIN_OFFSET;
     }
     tm_res.tm -= dmso_conc * dmso_fact;
     tm_res.tm += (0.453 * ((double) num_gc) / ((double) seq_len) - 2.88) * formamide_conc;
@@ -486,7 +484,7 @@ oligodg(const char *seq,    /* The sequence. */
 {
   register int dg_sum = 0;
   int base_codes[MAX_PRIMER_LENGTH+1];
-  int seq_len, i, self_complementary;
+  int seq_len, last, i, self_complementary;
 
   /* SantaLucia & Hicks (2004) use the same nearest-neighbor dG values
      as SantaLucia (1998), so both share the branch below. */
@@ -500,8 +498,7 @@ oligodg(const char *seq,    /* The sequence. */
     return OLIGOTM_ERROR;
 
   /* Translate to int array */
-  seq_len = seq_len - 1;
-  for (i = 0; i < seq_len + 1; i++) {
+  for (i = 0; i < seq_len; i++) {
     switch (upper_base(seq[i])) {
       case 'A':
         base_codes[i] = 0;
@@ -523,6 +520,7 @@ oligodg(const char *seq,    /* The sequence. */
     }
   }
 
+  last = seq_len - 1;
   if ((tm_method == santalucia_1998) || (tm_method == santalucia_2004)) {
     dg_sum  = -1960; /* Initial dG */
 
@@ -539,11 +537,11 @@ oligodg(const char *seq,    /* The sequence. */
         break;
     }
      /* Sum the pairs up */
-    for (i = 0; i < seq_len; i++) {
+    for (i = 0; i < last; i++) {
       dg_sum += SantaLucia_1998_dG[base_codes[i]][base_codes[i+1]];
     }
     /** Terminal penalty **/
-    switch (upper_base(seq[seq_len])) {
+    switch (upper_base(seq[last])) {
       case 'A':
       case 'T':
         dg_sum += -50; /* terminal AT penalty */
@@ -551,7 +549,7 @@ oligodg(const char *seq,    /* The sequence. */
     }
   } else {
     /* Sum the pairs up */
-    for (i = 0; i < seq_len; i++) {
+    for (i = 0; i < last; i++) {
       dg_sum += Breslauer_1986_dG[base_codes[i]][base_codes[i+1]];
     }
   }
@@ -626,6 +624,7 @@ long_seq_tm(const char *seq,
             double formamide_conc)
 {
   int num_gc = 0;
+  double sodium_equivalent; /* all cations as monovalent ones, in mol/l */
   const char *base_ptr, *seq_end;
   tm_ret tm_res;
   tm_res.bound = OLIGOTM_ERROR;
@@ -634,9 +633,10 @@ long_seq_tm(const char *seq,
   if (divalent_to_monovalent(divalent_conc, dntp_conc) == OLIGOTM_ERROR)
     return tm_res;
 
-  salt_conc = salt_conc + divalent_to_monovalent(divalent_conc, dntp_conc);
+  sodium_equivalent
+    = (salt_conc + divalent_to_monovalent(divalent_conc, dntp_conc)) / 1000.0;
   /* log10() below; the negated test also rejects NaN */
-  if (!(salt_conc / 1000.0 > 0.0)) {
+  if (!(sodium_equivalent > 0.0)) {
     return tm_res;
   }
 
@@ -653,7 +653,7 @@ long_seq_tm(const char *seq,
 
   tm_res.tm = 81.5 - dmso_conc * dmso_fact
                 + (0.453 * ((double) num_gc) / ((double) length) - 2.88) * formamide_conc
-                + (16.6 * log10(salt_conc / 1000.0))
+                + (16.6 * log10(sodium_equivalent))
                 + (41.0 * (((double) num_gc) / ((double) length)))
                 - (600.0 / ((double) length));
 
