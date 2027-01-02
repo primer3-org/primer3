@@ -6,10 +6,10 @@
 #ifndef P3_VERSION_H
 #define P3_VERSION_H
 
-#define P3_RELEASE "2.6.1"
+#define P3_RELEASE "3.0.0"
 
 /* The line that --version prints, for example
-   "ntthal (primer3 release 2.6.1)" */
+   "ntthal (primer3 release 3.0.0)" */
 #define P3_VERSION_LINE(program) program " (primer3 release " P3_RELEASE ")\n"
 
 #endif

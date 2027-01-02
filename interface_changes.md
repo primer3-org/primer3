@@ -29,7 +29,7 @@ Terms used below:
 
 ### 1.1 Telling the releases apart
 
-- **Programs:** run `primer3_core --version`. Since 3.0.0 it prints one line, `primer3_core (primer3 release X)`, and ends with 0. Release 2.6.1 does not know the option and ends with 255. Test the exit status and not the number, because development versions of 3.0.0 still report 2.6.1. The other five programs accept `--version` in the same way.
+- **Programs:** run `primer3_core --version`. Since 3.0.0 it prints one line, `primer3_core (primer3 release X)`, and ends with 0. Release 2.6.1 does not know the option and ends with 255. Test the exit status and not the number, because early development versions of 3.0.0 report 2.6.1. The other five programs accept `--version` in the same way.
 - **Library, at compile time:** `libprimer3.h` defines `PR_FIRST_BASE_INDEX_NOT_SET` since 3.0.0.
 
 ### 1.2 Checklist: programs that call the command-line tools
@@ -152,7 +152,7 @@ The old defaults bring back the old rules, but not always the old primers, becau
 | `--default_version=2`, `--io_version=4` | Still accepted, without effect; no longer in the usage message |
 | `--p3_settings_file`, `--output`, `--error` | If an option is given twice, the last value counts (before: both values were joined) |
 | `--p3_settings_file=` without a name | Invalid command line, exit code 1. 2.6.1 used the defaults without a message; this happens easily with an unset variable in a script |
-| `--Dump_args` | Debugging output, not in the manual: it uses the new names of the fields (10.9) and has more lines. Do not parse it |
+| `--Dump_args` | Debugging output, not in the manual (in the library: `p3_print_args()`). It uses the new names of the fields (10.9) and has more lines. Do not parse it |
 
 All other options are unchanged: `--format_output`, `--strict_tags`, `--echo_settings_file` and the input file as last argument.
 
